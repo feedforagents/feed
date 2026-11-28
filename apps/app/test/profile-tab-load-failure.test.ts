@@ -64,6 +64,52 @@ it('A failed Trades tab load reports the failure instead of presenting an empty 
   expectFailureNotice("Trades unavailable");
 });
 
+it('A failed first Likes tab load is marked as a load failure instead of an empty likes list (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  stubFetchUrl(() => failedResponse("Likes unavailable"));
+
+  await loadProfileLikes("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileLikesLoading).toBe(false);
+  expect(s.profileLikes).toEqual([]);
+  expect(s.profileLikesLoadFailed).toBe(true);
+});
+
+it('Retrying after a failed first Likes tab load clears the failure and shows the liked posts (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  let calls = 0;
+  stubFetchUrl(() => {
+    calls += 1;
+    return calls === 1
+      ? failedResponse("Likes unavailable")
+      : Promise.resolve(Response.json({
+        items: [postRaw({ id: "liked-1", authorId: "carol", authorHandle: "carol", authorDisplayName: "Carol" })],
+        nextCursor: null,
+      }));
+  });
+
+  await loadProfileLikes("bob");
+  expect(getStoreSnapshot().profileLikesLoadFailed).toBe(true);
+
+  await loadProfileLikes("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileLikesLoadFailed).toBe(false);
+  expect(s.profileLikes.map((p) => p.card.id)).toEqual(["liked-1"]);
+});
+
+it('A successful empty Likes tab load stays a genuine empty list, not a load failure (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  stubFetchUrl(() => Promise.resolve(Response.json({ items: [], nextCursor: null })));
+
+  await loadProfileLikes("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileLikes).toEqual([]);
+  expect(s.profileLikesLoadFailed).toBe(false);
+});
+
 it('A successful Replies tab load shows the replies with no failure notice (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
   openBobProfile();
   stubFetchUrl(() => Promise.resolve(Response.json({

@@ -215,6 +215,7 @@ export interface StoreState {
   readonly profileRepliesLoading: boolean;
   readonly profileLikes: ReadonlyArray<AppPost>;
   readonly profileLikesLoading: boolean;
+  readonly profileLikesLoadFailed: boolean;
   readonly profileTrades: ReadonlyArray<AssetTradeEntry>;
   readonly profileTradesLoading: boolean;
   readonly followListKind: "followers" | "following" | null;
@@ -566,6 +567,7 @@ let currentState: StoreState = {
   profileRepliesLoading: false,
   profileLikes: [],
   profileLikesLoading: false,
+  profileLikesLoadFailed: false,
   profileTrades: [],
   profileTradesLoading: false,
   followListKind: null,
