@@ -1252,6 +1252,7 @@ export function resetAccountLoads(): void {
   pnlHistoryRequestSeq += 1;
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
+  authorBlockedAtSeq.clear();
 }
 
 export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<void> {
@@ -2636,6 +2637,7 @@ async function toggleModeration(
 ): Promise<void> {
   const s = getStoreSnapshot();
   if (!s.viewer) return;
+  const viewerId = s.viewer.accountId;
   const lower = handle.toLowerCase();
   const isBlock = kind === "block";
   const active = currentActive
@@ -2654,11 +2656,12 @@ async function toggleModeration(
   if (!active) {
     authorHideSeq += 1;
     authorHiddenAtSeq.set(lower, authorHideSeq);
-    if (isBlock) {
+    const viewerStillCurrent = getStoreSnapshot().viewer?.accountId === viewerId;
+    if (isBlock && viewerStillCurrent) {
       authorBlockSeq += 1;
       authorBlockedAtSeq.set(lower, authorBlockSeq);
     }
-    filterAuthorOutOfFeeds(handle, isBlock);
+    filterAuthorOutOfFeeds(handle, isBlock && viewerStillCurrent);
     if (getStoreSnapshot().feedTab === "following") {
       void loadFeed();
     }
@@ -2720,6 +2723,9 @@ async function toggleModeration(
       await loadProfile(handle);
       if (getStoreSnapshot().profileBundle?.summary.handle.toLowerCase() === lower) {
         await loadProfileReplies(handle);
+        if (isBlock) {
+          await loadProfileTrades(handle);
+        }
       }
     }
   }

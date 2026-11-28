@@ -32,8 +32,8 @@ function bobPositions() {
   });
 }
 
-function bobTrades() {
-  return decodeMarketTrades({
+function bobTradesPayload() {
+  return {
     trades: [
       {
         id: "bob-trade-1",
@@ -48,7 +48,19 @@ function bobTrades() {
         createdAt,
       },
     ],
+  };
+}
+
+function bobTrades() {
+  return decodeMarketTrades(bobTradesPayload());
+}
+
+function makeGate() {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
   });
+  return { gate, release: () => release() };
 }
 
 function seedBobTraderProfile(): void {
@@ -68,6 +80,47 @@ function seedBobTraderProfile(): void {
     blockedAccounts: [],
     mutedAccounts: [],
     errorMessage: null,
+  });
+}
+
+
+const clearedActivity = { positionIds: [] as string[], tradeCount: null, openPositionCount: null, tradeIds: [] as string[] };
+const keptActivity = {
+  positionIds: ["pred:seed-market-1:yes"],
+  tradeCount: 2,
+  openPositionCount: 1,
+  tradeIds: ["bob-trade-1"],
+};
+
+function activityOnly(state: ReturnType<typeof traderActivityState>) {
+  return {
+    positionIds: state.positionIds,
+    tradeCount: state.tradeCount,
+    openPositionCount: state.openPositionCount,
+    tradeIds: state.tradeIds,
+  };
+}
+
+
+function stubBobProfileFetch() {
+  stubFetchUrl((url) => {
+    if (url.includes("/api/users/bob/block")) return Promise.resolve(jsonPayload({ blocked: true }));
+    if (url.includes("/api/users/bob/trades")) return Promise.resolve(jsonPayload(bobTradesPayload()));
+    if (url.includes("/api/users/bob")) return Promise.resolve(jsonPayload(staleBobBundle()));
+    if (url.startsWith("/api/notifications")) return Promise.resolve(jsonPayload({ items: [], unreadCount: 0 }));
+    return Promise.resolve(jsonPayload({}, 404));
+  });
+}
+
+function stubGatedBobFetch(gate: Promise<void>, isGated: (url: string) => boolean, gatedPayload: () => ReturnType<typeof jsonPayload>) {
+  stubFetchUrl(async (url) => {
+    if (isGated(url)) {
+      await gate;
+      return gatedPayload();
+    }
+    if (url.includes("/api/users/bob/block")) return jsonPayload({ blocked: true });
+    if (url.startsWith("/api/notifications")) return jsonPayload({ items: [], unreadCount: 0 });
+    return jsonPayload({}, 404);
   });
 }
 
@@ -127,98 +180,32 @@ afterEach(() => {
 
 it('Blocking a profile owner clears their trader activity from the arrival profile (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
   seedBobTraderProfile();
-  stubFetchUrl((url) => {
-    if (url.includes("/api/users/bob/block")) return Promise.resolve(jsonPayload({ blocked: true }));
-    if (url.startsWith("/api/notifications")) return Promise.resolve(jsonPayload({ items: [], unreadCount: 0 }));
-    return Promise.resolve(jsonPayload({}, 404));
-  });
+  stubBobProfileFetch();
   await toggleBlock("bob", false);
-  expect(traderActivityState()).toEqual({
-    positionIds: [],
-    tradeCount: null,
-    openPositionCount: null,
-    tradeIds: [],
-    isBlocked: true,
-    isMuted: false,
-  });
+  expect(traderActivityState()).toEqual({ ...clearedActivity, isBlocked: true, isMuted: false });
 });
 
 it('Blocking a profile owner keeps trader activity out when a profile load started before the block lands after it (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
   seedBobTraderProfile();
-  let release: () => void = () => {};
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  stubFetchUrl(async (url) => {
-    if (url.includes("/api/users/bob/block")) return jsonPayload({ blocked: true });
-    if (url.includes("/api/users/bob")) {
-      await gate;
-      return jsonPayload(staleBobBundle());
-    }
-    if (url.startsWith("/api/notifications")) return jsonPayload({ items: [], unreadCount: 0 });
-    return jsonPayload({}, 404);
-  });
+  const { gate, release } = makeGate();
+  stubGatedBobFetch(gate, (url) => url.includes("/api/users/bob") && !url.includes("/block"), () => jsonPayload(staleBobBundle()));
   const inFlight = loadProfile("bob");
   await toggleBlock("bob", false);
   release();
   await inFlight;
-  const state = traderActivityState();
-  expect({
-    positionIds: state.positionIds,
-    tradeCount: state.tradeCount,
-    openPositionCount: state.openPositionCount,
-    tradeIds: state.tradeIds,
-  }).toEqual({
-    positionIds: [],
-    tradeCount: null,
-    openPositionCount: null,
-    tradeIds: [],
-  });
+  expect(activityOnly(traderActivityState())).toEqual(clearedActivity);
 });
 
 it('Blocking a profile owner keeps trader activity out when a trades load started before the block lands after it (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
   seedBobTraderProfile();
   setStoreState({ profileTrades: [] });
-  let release: () => void = () => {};
-  const gate = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  stubFetchUrl(async (url) => {
-    if (url.includes("/api/users/bob/block")) return jsonPayload({ blocked: true });
-    if (url.includes("/api/users/bob/trades")) {
-      await gate;
-      return jsonPayload({
-        trades: [
-          {
-            id: "bob-trade-1",
-            marketKind: "prediction",
-            side: "buy_yes",
-            traderId: "bob",
-            traderHandle: "bob",
-            traderDisplayName: "Bob Trader",
-            notionalCents: 200,
-            priceCents: 50,
-            sharesOrSize: 400,
-            createdAt,
-          },
-        ],
-      });
-    }
-    if (url.startsWith("/api/notifications")) return jsonPayload({ items: [], unreadCount: 0 });
-    return jsonPayload({}, 404);
-  });
+  const { gate, release } = makeGate();
+  stubGatedBobFetch(gate, (url) => url.includes("/api/users/bob/trades"), () => jsonPayload(bobTradesPayload()));
   const inFlight = loadProfileTrades("bob");
   await toggleBlock("bob", false);
   release();
   await inFlight;
-  expect(traderActivityState()).toEqual({
-    positionIds: [],
-    tradeCount: null,
-    openPositionCount: null,
-    tradeIds: [],
-    isBlocked: true,
-    isMuted: false,
-  });
+  expect(traderActivityState()).toEqual({ ...clearedActivity, isBlocked: true, isMuted: false });
 });
 
 it('Muting a profile owner keeps their trader activity on the profile (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
@@ -229,14 +216,7 @@ it('Muting a profile owner keeps their trader activity on the profile (spec/soci
     return Promise.resolve(jsonPayload({}, 404));
   });
   await toggleMute("bob", false);
-  expect(traderActivityState()).toEqual({
-    positionIds: ["pred:seed-market-1:yes"],
-    tradeCount: 2,
-    openPositionCount: 1,
-    tradeIds: ["bob-trade-1"],
-    isBlocked: false,
-    isMuted: true,
-  });
+  expect(traderActivityState()).toEqual({ ...keptActivity, isBlocked: false, isMuted: true });
 });
 
 it('Blocking another author keeps the viewed profile trader activity (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
@@ -247,14 +227,7 @@ it('Blocking another author keeps the viewed profile trader activity (spec/socia
     return Promise.resolve(jsonPayload({}, 404));
   });
   await toggleBlock("carol", false);
-  expect(traderActivityState()).toEqual({
-    positionIds: ["pred:seed-market-1:yes"],
-    tradeCount: 2,
-    openPositionCount: 1,
-    tradeIds: ["bob-trade-1"],
-    isBlocked: false,
-    isMuted: false,
-  });
+  expect(traderActivityState()).toEqual({ ...keptActivity, isBlocked: false, isMuted: false });
 });
 
 it('A failed block request keeps the profile trader activity (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
@@ -264,12 +237,26 @@ it('A failed block request keeps the profile trader activity (spec/social/modera
     return Promise.resolve(jsonPayload({}, 404));
   });
   await toggleBlock("bob", false);
-  expect(traderActivityState()).toEqual({
-    positionIds: ["pred:seed-market-1:yes"],
-    tradeCount: 2,
-    openPositionCount: 1,
-    tradeIds: ["bob-trade-1"],
-    isBlocked: false,
-    isMuted: false,
-  });
+  expect(traderActivityState()).toEqual({ ...keptActivity, isBlocked: false, isMuted: false });
+});
+
+it('Unblocking a profile owner restores their trades on the open profile (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+  seedBobTraderProfile();
+  stubBobProfileFetch();
+  await toggleBlock("bob", false);
+  expect(traderActivityState().tradeIds).toEqual([]);
+  await toggleBlock("bob", true);
+  expect(traderActivityState()).toEqual({ ...keptActivity, isBlocked: false, isMuted: false });
+});
+
+it('A block response landing after a sign-in as another account keeps that account trader activity view (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+  seedBobTraderProfile();
+  const { gate, release } = makeGate();
+  stubGatedBobFetch(gate, (url) => url.includes("/api/users/bob/block"), () => jsonPayload({ blocked: true }));
+  const inFlight = toggleBlock("bob", false);
+  seedBobTraderProfile();
+  setStoreState({ viewer: { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Player" } });
+  release();
+  await inFlight;
+  expect(activityOnly(traderActivityState())).toEqual(keptActivity);
 });
