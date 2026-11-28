@@ -1674,6 +1674,7 @@ export async function markChatRead(chatId: string): Promise<void> {
   if (!viewerId) return;
   const cur = getStoreSnapshot();
   const target = cur.chats.find((c) => c.id === chatId);
+  const prevUnreadCount = target?.unreadCount ?? 0;
   if (target && target.unreadCount > 0) {
     setStoreState({
       chats: cur.chats.map((c) => (c.id === chatId ? { ...c, unreadCount: 0 } : c)),
@@ -1692,7 +1693,20 @@ export async function markChatRead(chatId: string): Promise<void> {
     body: {},
     parse: passThrough,
   });
-  if (!res.ok) return;
+  if (!res.ok) {
+    if (prevUnreadCount > 0) {
+      const latest = getStoreSnapshot();
+      const current = latest.viewer?.accountId === viewerId
+        ? latest.chats.find((c) => c.id === chatId)
+        : undefined;
+      if (current && current.unreadCount === 0) {
+        setStoreState({
+          chats: latest.chats.map((c) => (c.id === chatId ? { ...c, unreadCount: prevUnreadCount } : c)),
+        });
+      }
+    }
+    return;
+  }
   const s = getStoreSnapshot();
   if (s.viewer?.accountId !== viewerId) return;
   const mode = currentUiMode(s);

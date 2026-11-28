@@ -529,3 +529,35 @@ it("keeps chat-message notifications unread when the room read request fails (sp
   expect(s.notifications.every((n) => !n.item.read)).toBe(true);
   expect(s.unreadNotifications).toBe(3);
 });
+
+it("restores the conversation list badge when the room read request fails (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  readResponse = () => Response.json({ message: "boom" }, { status: 500 });
+  setStoreState({ chats: [seedChat(1)] });
+  await loadChatMessages("chat-1");
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(1);
+});
+
+it("keeps a fresher list badge when the room read request fails after a reload lands (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  let releaseRead: (() => void) | undefined;
+  stubFetchByUrl((url, init) => {
+    const method = init?.method ?? "GET";
+    if (url.pathname === "/api/chats/chat-1/messages" && method === "GET") {
+      return Promise.resolve(Response.json({ messages: roomMessages }));
+    }
+    if (url.pathname === "/api/chats/chat-1/read" && method === "POST") {
+      readPosts.push(url.pathname);
+      return new Promise<Response>((resolve) => {
+        releaseRead = () => resolve(Response.json({ message: "boom" }, { status: 500 }));
+      });
+    }
+    return Promise.resolve(Response.json({}, { status: 404 }));
+  }, "http://localhost");
+  setStoreState({ chats: [seedChat(1)] });
+  const loading = loadChatMessages("chat-1");
+  for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(0);
+  setStoreState({ chats: [seedChat(2)] });
+  releaseRead?.();
+  await loading;
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(2);
+});
