@@ -808,6 +808,7 @@ function RebalancePerpForm({
   };
 
   const execute = () => {
+    if (pendingConfirm?.kind === "rebalance-perp" && pendingConfirm.action === "reduce" && reduceExceedsSize) return;
     if (mode === "close" || reduceExceedsSize) {
       onClosePerp?.(existingPosition.id);
       return;
