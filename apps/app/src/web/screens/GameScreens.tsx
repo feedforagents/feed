@@ -231,7 +231,11 @@ export function WalletScreen() {
   const handleConfirmClose = async () => {
     if (!pendingClose || s.tradeLoading) return;
     const current = s.positions.find((pos) => pos.row.id === pendingClose.pos.row.id && !pos.isClosed);
-    if (!current || (current.row.kind === "prediction" && current.marketStatus.toLowerCase() !== "open")) {
+    if (
+      !current ||
+      (current.row.kind === "prediction" &&
+        (current.marketStatus.toLowerCase() !== "open" || current.wholeShares !== pendingClose.pos.wholeShares))
+    ) {
       setPendingClose(null);
       return;
     }
