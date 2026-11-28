@@ -1,11 +1,11 @@
 // spec/markets/prediction.md, "Story: Open and trade a prediction market"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadMarkets, submitPredictionOrder } from "../src/web/store-world.ts";
+import { loadExplore, loadMarkets, loadPositionsSilent, submitPredictionOrder } from "../src/web/store-world.ts";
 import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
 import { aliceViewer } from "./moderation-fixtures.ts";
 
-function marketsResponse(status: number): Response {
+function marketsResponse(status: number, shares = 4000): Response {
   if (status !== 200) return jsonResponse({ message: "markets unavailable" }, status);
   return jsonResponse({
     predictions: [],
@@ -15,7 +15,7 @@ function marketsResponse(status: number): Response {
         {
           marketId: "pred-a",
           side: "yes",
-          shares: 4000,
+          shares,
           costBasisCents: 2500,
           estimatedValueCents: 2500,
           question: "Will pred-a happen?",
@@ -140,6 +140,43 @@ describe("trade refresh failure", () => {
       positions: s.positions.map((p) => p.marketId),
       warning: s.errorMessage?.includes("could not be refreshed") ?? false,
     }).toEqual({ ok: true, balance: 7500, tradeError: null, positions: positionIds, warning });
+  });
+
+  it('keeps the post-sell shares when an earlier silent markets load lands after the trade refresh (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+    seedTrade();
+    const queue = installDeferredFetchQueue();
+    const silent = loadPositionsSilent();
+    const trade = submitPredictionOrder("pred-a", "Sell", "yes", 10, 1000);
+    queue.resolveOldest("POST /api/markets/predictions/pred-a/sell", jsonResponse({ balanceAfterCents: 10500 }));
+    await vi.waitFor(() => expect(getStoreSnapshot().marketsLoading).toBe(true));
+    queue.resolveNewest("GET /api/markets", marketsResponse(200, 3000));
+    await trade;
+    queue.resolveOldest("GET /api/markets", marketsResponse(200, 4000));
+    await silent;
+    const s = getStoreSnapshot();
+    expect({ balance: s.viewer?.balanceCents, shares: s.positions.map((p) => p.shares) }).toEqual({
+      balance: 10500,
+      shares: [3000],
+    });
+  });
+
+  it('keeps the post-sell shares when an earlier explore markets load lands after the trade refresh (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+    seedTrade();
+    const queue = installDeferredFetchQueue();
+    const explore = loadExplore("");
+    const trade = submitPredictionOrder("pred-a", "Sell", "yes", 10, 1000);
+    queue.resolveOldest("POST /api/markets/predictions/pred-a/sell", jsonResponse({ balanceAfterCents: 10500 }));
+    await vi.waitFor(() => expect(getStoreSnapshot().marketsLoading).toBe(true));
+    queue.resolveNewest("GET /api/markets", marketsResponse(200, 3000));
+    await trade;
+    queue.resolveOldest("GET /api/explore?q=", jsonResponse({ posts: [], accounts: [], actors: [], organizations: [], tags: [], trending: [], articles: [] }));
+    queue.resolveOldest("GET /api/markets", marketsResponse(200, 4000));
+    await explore;
+    const s = getStoreSnapshot();
+    expect({ balance: s.viewer?.balanceCents, shares: s.positions.map((p) => p.shares) }).toEqual({
+      balance: 10500,
+      shares: [3000],
+    });
   });
 
   it('keeps a failed buy a trade failure (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
