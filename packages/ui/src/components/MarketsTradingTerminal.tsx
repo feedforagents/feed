@@ -808,6 +808,7 @@ function RebalancePerpForm({
   };
 
   const execute = () => {
+    if (insufficientBalance) return;
     if (mode === "close" || reduceExceedsSize) {
       onClosePerp?.(existingPosition.id);
       return;
@@ -1140,6 +1141,17 @@ export function PerpOrderPanel({
   };
 
   const executeOpen = () => {
+    if (pendingConfirm?.kind === "open-perp") {
+      if (pendingConfirm.totalRequiredPts > balancePts + 1e-9) return;
+      onOpenPerp({
+        ticker: pendingConfirm.ticker,
+        side: pendingConfirm.side,
+        marginPts: pendingConfirm.marginPts,
+        notionalPts: pendingConfirm.notionalPts,
+        leverage: pendingConfirm.leverage,
+      });
+      return;
+    }
     onOpenPerp({ ticker: market.ticker, side, marginPts, notionalPts, leverage });
   };
 
