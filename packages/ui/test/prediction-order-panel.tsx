@@ -27,24 +27,7 @@ export interface PredictionPanelProps {
   noPositionShares?: number;
 }
 
-export function predictionPanelHarness() {
-  const harness = reactRootHarness();
-  const container = () => harness.container;
-
-  function renderPanel(props: PredictionPanelProps, submitted: PredictionOrderInput[]): void {
-    harness.render(
-      <PredictionOrderPanel
-        market={market}
-        balancePts={props.balancePts ?? 100}
-        yesPositionShares={props.yesPositionShares}
-        noPositionShares={props.noPositionShares}
-        onSubmitOrder={(order) => {
-          submitted.push(order);
-        }}
-      />,
-    );
-  }
-
+export function domHelpers(container: () => HTMLDivElement | null) {
   function setAmount(value: string): void {
     const input = container()?.querySelector<HTMLInputElement>("input[type='number']");
     expect(input, "amount input").not.toBeNull();
@@ -68,5 +51,26 @@ export function predictionPanelHarness() {
     });
   }
 
-  return { container, renderPanel, setAmount, buttonByText, clickButton };
+  return { setAmount, buttonByText, clickButton };
+}
+
+export function predictionPanelHarness() {
+  const harness = reactRootHarness();
+  const container = () => harness.container;
+
+  function renderPanel(props: PredictionPanelProps, submitted: PredictionOrderInput[]): void {
+    harness.render(
+      <PredictionOrderPanel
+        market={market}
+        balancePts={props.balancePts ?? 100}
+        yesPositionShares={props.yesPositionShares}
+        noPositionShares={props.noPositionShares}
+        onSubmitOrder={(order) => {
+          submitted.push(order);
+        }}
+      />,
+    );
+  }
+
+  return { container, renderPanel, ...domHelpers(container) };
 }

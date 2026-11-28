@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { act } from "react";
 import { expect, it } from "vitest";
 import {
   PerpOrderPanel,
@@ -7,6 +6,7 @@ import {
   type PerpRebalanceOrderInput,
   type TerminalPerpMarket,
 } from "../src/components/MarketsTradingTerminal.tsx";
+import { domHelpers } from "./prediction-order-panel.tsx";
 import { reactRootHarness } from "./react-root.ts";
 
 const market: TerminalPerpMarket = {
@@ -21,7 +21,7 @@ const market: TerminalPerpMarket = {
 };
 
 const harness = reactRootHarness();
-const container = () => harness.container;
+const { setAmount, clickButton } = domHelpers(() => harness.container);
 
 function positionWithNotional(notionalPts: number): ExistingPerpPosition {
   return {
@@ -60,81 +60,53 @@ function renderPanel(
   );
 }
 
-function setAmount(value: string): void {
-  const input = container()?.querySelector<HTMLInputElement>("input[type='number']");
-  expect(input, "amount input").not.toBeNull();
-  if (!input) return;
-  const descriptor = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value");
-  act(() => {
-    descriptor?.set?.bind(input)(value);
-    input.dispatchEvent(new window.Event("input", { bubbles: true }));
-  });
-}
-
-function clickButton(text: string): void {
-  const button = [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
-  expect(button, `button "${text}"`).toBeDefined();
-  act(() => {
-    button?.click();
-  });
-}
-
-it("does not turn a confirmed partial reduce into a full close when the position shrinks below the reduce amount while the confirmation is open (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
+function confirmReduce(amount: string, actionButton: string, rerenderNotionalPts?: number) {
   const submitted: PerpRebalanceOrderInput[] = [];
   const closed: string[] = [];
   renderPanel(250, submitted, closed);
   clickButton("Reduce");
-  setAmount("200");
-  clickButton("Reduce LONG");
-
-  renderPanel(100, submitted, closed);
+  setAmount(amount);
+  clickButton(actionButton);
+  if (rerenderNotionalPts !== undefined) renderPanel(rerenderNotionalPts, submitted, closed);
   clickButton("Confirm Trade");
+  return { submitted, closed };
+}
+
+function expectSubmittedReduce(
+  submitted: PerpRebalanceOrderInput[],
+  resultingNotionalPts?: number,
+): void {
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0]?.mode).toBe("reduce");
+  expect(submitted[0]?.deltaNotionalPts).toBe(200);
+  if (resultingNotionalPts !== undefined) {
+    expect(submitted[0]?.resultingNotionalPts).toBe(resultingNotionalPts);
+  }
+}
+
+it("does not turn a confirmed partial reduce into a full close when the position shrinks below the reduce amount while the confirmation is open (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
+  const { submitted, closed } = confirmReduce("200", "Reduce LONG", 100);
 
   expect(closed).toEqual([]);
   expect(submitted).toEqual([]);
 });
 
 it("submits the confirmed partial reduce while the position still covers the reduce amount (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
-  const submitted: PerpRebalanceOrderInput[] = [];
-  const closed: string[] = [];
-  renderPanel(250, submitted, closed);
-  clickButton("Reduce");
-  setAmount("200");
-  clickButton("Reduce LONG");
-  clickButton("Confirm Trade");
+  const { submitted, closed } = confirmReduce("200", "Reduce LONG");
 
   expect(closed).toEqual([]);
-  expect(submitted).toHaveLength(1);
-  expect(submitted[0]?.mode).toBe("reduce");
-  expect(submitted[0]?.deltaNotionalPts).toBe(200);
-  expect(submitted[0]?.resultingNotionalPts).toBe(50);
+  expectSubmittedReduce(submitted, 50);
 });
 
 it("submits the confirmed partial reduce when the position grows while the confirmation is open (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
-  const submitted: PerpRebalanceOrderInput[] = [];
-  const closed: string[] = [];
-  renderPanel(250, submitted, closed);
-  clickButton("Reduce");
-  setAmount("200");
-  clickButton("Reduce LONG");
-
-  renderPanel(400, submitted, closed);
-  clickButton("Confirm Trade");
+  const { submitted, closed } = confirmReduce("200", "Reduce LONG", 400);
 
   expect(closed).toEqual([]);
-  expect(submitted).toHaveLength(1);
-  expect(submitted[0]?.mode).toBe("reduce");
-  expect(submitted[0]?.deltaNotionalPts).toBe(200);
+  expectSubmittedReduce(submitted);
 });
 
 it("still closes when the reduce amount already covers the whole position before confirmation (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
-  const submitted: PerpRebalanceOrderInput[] = [];
-  const closed: string[] = [];
-  renderPanel(250, submitted, closed);
-  clickButton("Reduce");
-  setAmount("250");
-  clickButton("Close LONG $SAMALT");
-  clickButton("Confirm Trade");
+  const { submitted, closed } = confirmReduce("250", "Close LONG $SAMALT");
 
   expect(closed).toEqual(["pos-1"]);
   expect(submitted).toEqual([]);
