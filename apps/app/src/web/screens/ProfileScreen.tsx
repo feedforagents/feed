@@ -458,13 +458,21 @@ export function ProfileScreen({ mode }: { readonly mode: UiMode }) {
           <FlatPostList posts={s.profileLikes} mode={mode} />
         )
       ) : activeTab === "trades" ? (
-        <div className="p-4">
-          <AssetTradesFeed
-            trades={s.profileTrades}
-            loading={s.profileTradesLoading && s.profileTrades.length === 0}
-            emptyMessage="No trades recorded yet."
-          />
-        </div>
+        s.profileTradesLoadFailed && s.profileTrades.length === 0 ? (
+          <EmptyState title="Couldn't load trades">
+            <Button variant="outline" onClick={() => { void storeActions.loadProfileTrades(bundle.summary.handle); }}>
+              Retry
+            </Button>
+          </EmptyState>
+        ) : (
+          <div className="p-4">
+            <AssetTradesFeed
+              trades={s.profileTrades}
+              loading={s.profileTradesLoading && s.profileTrades.length === 0}
+              emptyMessage="No trades recorded yet."
+            />
+          </div>
+        )
       ) : openPositions.length === 0 ? (
         <EmptyState title="No open positions" />
       ) : (

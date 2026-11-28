@@ -28,7 +28,7 @@ function expectFailureNotice(message: string): void {
 afterEach(() => {
   vi.unstubAllGlobals();
   resetModerationStore();
-  setStoreState({ errorMessage: null, toasts: [], profileLikes: [], profileTrades: [] });
+  setStoreState({ errorMessage: null, toasts: [], profileLikes: [], profileTrades: [], profileTradesLoadFailed: false });
 });
 
 it('A failed Replies tab load reports the failure instead of presenting an empty list (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
@@ -62,6 +62,51 @@ it('A failed Trades tab load reports the failure instead of presenting an empty 
   expect(getStoreSnapshot().profileTradesLoading).toBe(false);
   expect(getStoreSnapshot().profileTrades).toEqual([]);
   expectFailureNotice("Trades unavailable");
+});
+
+it('A failed first Trades tab load is marked as a load failure instead of an empty trades list (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  stubFetchUrl(() => failedResponse("Trades unavailable"));
+
+  await loadProfileTrades("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileTradesLoading).toBe(false);
+  expect(s.profileTrades).toEqual([]);
+  expect(s.profileTradesLoadFailed).toBe(true);
+});
+
+it('Retrying after a failed first Trades tab load clears the failure and shows the trades (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  let calls = 0;
+  stubFetchUrl(() => {
+    calls += 1;
+    return calls === 1
+      ? failedResponse("Trades unavailable")
+      : Promise.resolve(Response.json({
+        trades: [{ id: "bob-trade-1", traderId: "bob", traderHandle: "bob", traderDisplayName: "Bob Trader", marketKind: "prediction", side: "buy_yes", sharesOrSize: 2000, priceCents: 50, notionalCents: 1000, createdAt: Date.now() - 30_000 }],
+      }));
+  });
+
+  await loadProfileTrades("bob");
+  expect(getStoreSnapshot().profileTradesLoadFailed).toBe(true);
+
+  await loadProfileTrades("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileTradesLoadFailed).toBe(false);
+  expect(s.profileTrades.map((t) => t.id)).toEqual(["bob-trade-1"]);
+});
+
+it('A successful empty Trades tab load stays a genuine empty list, not a load failure (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  stubFetchUrl(() => Promise.resolve(Response.json({ trades: [] })));
+
+  await loadProfileTrades("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileTrades).toEqual([]);
+  expect(s.profileTradesLoadFailed).toBe(false);
 });
 
 it('A successful Replies tab load shows the replies with no failure notice (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {

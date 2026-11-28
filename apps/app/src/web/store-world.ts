@@ -2187,6 +2187,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       profileReplies: [],
       profileLikes: [],
       profileTrades: [],
+      profileTradesLoadFailed: false,
       profileLoading: false,
     });
     return;
@@ -2206,7 +2207,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   setStoreState({
     profileLoading: true,
     profileHandle: handle,
-    ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileLikes: [], profileTrades: [] }),
+    ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileLikes: [], profileTrades: [], profileTradesLoadFailed: false }),
   });
   const url = appendAnonymousModeParam(`/api/users/${encodeURIComponent(handle)}`, s);
   const res = await requestJson(url, {
@@ -2328,7 +2329,7 @@ export async function loadProfileTrades(handleOrSelf?: string | null): Promise<v
   const handle = (handleOrSelf ?? s.profileBundle?.summary.handle ?? s.profileHandle ?? s.viewer?.handle ?? "").replace(/^@/, "").trim();
   if (!handle) return;
   const loadId = ++profileTradesLoadCount;
-  setStoreState({ profileTradesLoading: true });
+  setStoreState({ profileTradesLoading: true, profileTradesLoadFailed: false });
   const res = await requestJson(`/api/users/${encodeURIComponent(handle)}/trades?limit=50`, {
     parse: decodeMarketTrades,
   });
@@ -2338,10 +2339,10 @@ export async function loadProfileTrades(handleOrSelf?: string | null): Promise<v
     return;
   }
   if (res.ok) {
-    setStoreState({ profileTrades: res.data, profileTradesLoading: false });
+    setStoreState({ profileTrades: res.data, profileTradesLoading: false, profileTradesLoadFailed: false });
     return;
   }
-  setStoreState({ profileTradesLoading: false });
+  setStoreState({ profileTradesLoading: false, profileTradesLoadFailed: getStoreSnapshot().profileTrades.length === 0 });
   setErrorNotice(res.message);
 }
 
