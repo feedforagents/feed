@@ -1407,6 +1407,14 @@ function PredictionQuoteSummary({
   );
 }
 
+function exceedsPredictionOddsBounds(initialYesPct: number, postYesPct: number): boolean {
+  const postOutsideBounds = postYesPct < 2 || postYesPct > 98;
+  const unwindingTowardBounds =
+    (initialYesPct < 2 && postYesPct > initialYesPct && postYesPct <= 98) ||
+    (initialYesPct > 98 && postYesPct < initialYesPct && postYesPct >= 2);
+  return postOutsideBounds && !unwindingTowardBounds;
+}
+
 /** CPMM YES/NO prediction market order ticket with payout preview, impact guard, and resolution info modal. */
 export function PredictionOrderPanel({
   market,
@@ -1463,12 +1471,7 @@ export function PredictionOrderPanel({
   const activePriceImpactPct = action === "buy" ? buyQuote.priceImpactPct : sellQuote.priceImpactPct;
   const activePostYesPct = action === "buy" ? buyQuote.postYesPct : sellQuote.postYesPct;
   const exceedsOddsMove = validInput && activePriceImpactPct > maxOddsMovePct;
-  const activeInitialYesPct = action === "buy" ? buyQuote.initialYesPct : sellQuote.initialYesPct;
-  const postOutsideBounds = activePostYesPct < 2 || activePostYesPct > 98;
-  const unwindingTowardBounds =
-    (activeInitialYesPct < 2 && activePostYesPct > activeInitialYesPct && activePostYesPct <= 98) ||
-    (activeInitialYesPct > 98 && activePostYesPct < activeInitialYesPct && activePostYesPct >= 2);
-  const exceedsOddsBounds = validInput && postOutsideBounds && !unwindingTowardBounds;
+  const exceedsOddsBounds = validInput && exceedsPredictionOddsBounds(action === "buy" ? buyQuote.initialYesPct : sellQuote.initialYesPct, activePostYesPct);
   const cannotSubmit =
     isMarketClosed ||
     submitting ||
