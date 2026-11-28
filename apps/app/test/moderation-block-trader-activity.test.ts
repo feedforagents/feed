@@ -55,6 +55,18 @@ function bobTrades() {
   return decodeMarketTrades(bobTradesPayload());
 }
 
+function carolTradesPayload() {
+  return {
+    trades: bobTradesPayload().trades.map((trade) => ({
+      ...trade,
+      id: "carol-trade-1",
+      traderId: "carol",
+      traderHandle: "carol",
+      traderDisplayName: "Carol Trader",
+    })),
+  };
+}
+
 function makeGate() {
   let release: () => void = () => {};
   const gate = new Promise<void>((resolve) => {
@@ -102,14 +114,16 @@ function activityOnly(state: ReturnType<typeof traderActivityState>) {
 }
 
 
+function bobFetchResponse(url: string) {
+  if (url.includes("/api/users/bob/block")) return jsonPayload({ blocked: true });
+  if (url.includes("/api/users/bob/trades")) return jsonPayload(bobTradesPayload());
+  if (url.includes("/api/users/bob")) return jsonPayload(staleBobBundle());
+  if (url.startsWith("/api/notifications")) return jsonPayload({ items: [], unreadCount: 0 });
+  return jsonPayload({}, 404);
+}
+
 function stubBobProfileFetch() {
-  stubFetchUrl((url) => {
-    if (url.includes("/api/users/bob/block")) return Promise.resolve(jsonPayload({ blocked: true }));
-    if (url.includes("/api/users/bob/trades")) return Promise.resolve(jsonPayload(bobTradesPayload()));
-    if (url.includes("/api/users/bob")) return Promise.resolve(jsonPayload(staleBobBundle()));
-    if (url.startsWith("/api/notifications")) return Promise.resolve(jsonPayload({ items: [], unreadCount: 0 }));
-    return Promise.resolve(jsonPayload({}, 404));
-  });
+  stubFetchUrl((url) => Promise.resolve(bobFetchResponse(url)));
 }
 
 function stubGatedBobFetch(gate: Promise<void>, isGated: (url: string) => boolean, gatedPayload: () => ReturnType<typeof jsonPayload>) {
@@ -259,4 +273,49 @@ it('A block response landing after a sign-in as another account keeps that accou
   release();
   await inFlight;
   expect(activityOnly(traderActivityState())).toEqual(keptActivity);
+});
+
+it('Unblocking a profile owner keeps another profile trades load that started during the unblock replies reload (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+  seedBobTraderProfile();
+  stubBobProfileFetch();
+  await toggleBlock("bob", false);
+  expect(traderActivityState().tradeIds).toEqual([]);
+  const repliesGate = makeGate();
+  const carolGate = makeGate();
+  let repliesStarted = false;
+  let carolTradesStarted = false;
+  stubFetchUrl(async (url) => {
+    if (url.includes("authorHandle=bob")) {
+      repliesStarted = true;
+      await repliesGate.gate;
+      return jsonPayload({}, 404);
+    }
+    if (url.includes("/api/users/carol/trades")) {
+      carolTradesStarted = true;
+      await carolGate.gate;
+      return jsonPayload(carolTradesPayload());
+    }
+    return bobFetchResponse(url);
+  });
+  const unblocking = toggleBlock("bob", true);
+  await vi.waitFor(() => {
+    expect(repliesStarted).toBe(true);
+  });
+  setStoreState({
+    profileHandle: "carol",
+    profileBundle: { ...makeProfileBundle("carol", "Carol Trader", 0, 0, false), tradeCount: 1, openPositionCount: 0 },
+    profileTrades: [],
+    profileTradesLoading: false,
+  });
+  const carolLoad = loadProfileTrades("carol");
+  await vi.waitFor(() => {
+    expect(carolTradesStarted).toBe(true);
+  });
+  repliesGate.release();
+  await unblocking;
+  carolGate.release();
+  await carolLoad;
+  expect(getStoreSnapshot().profileHandle).toBe("carol");
+  expect(getStoreSnapshot().profileTrades.map((trade) => trade.id)).toEqual(["carol-trade-1"]);
+  expect(getStoreSnapshot().profileTradesLoading).toBe(false);
 });

@@ -2723,7 +2723,7 @@ async function toggleModeration(
       await loadProfile(handle);
       if (getStoreSnapshot().profileBundle?.summary.handle.toLowerCase() === lower) {
         await loadProfileReplies(handle);
-        if (isBlock) {
+        if (isBlock && isProfileHandleCurrent(handle)) {
           await loadProfileTrades(handle);
         }
       }
