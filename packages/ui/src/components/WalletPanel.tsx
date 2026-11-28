@@ -54,6 +54,8 @@ export interface WalletOpenPosition {
   liquidationLabel?: string;
   /** Distance to liquidation as a percentage (`< 5` triggers near-liquidation alert). */
   liquidationDistancePct?: number;
+  /** False when the position cannot be closed yet, such as a prediction market awaiting resolution. */
+  canClose?: boolean;
 }
 
 export interface WalletClosedPosition {
@@ -238,7 +240,7 @@ function OpenPositionsSection({
                   </Alert>
                 ) : null}
 
-                {onClosePosition ? (
+                {onClosePosition && pos.canClose !== false ? (
                   <Button
                     variant="outline"
                     size="sm"
@@ -248,6 +250,8 @@ function OpenPositionsSection({
                   >
                     Close
                   </Button>
+                ) : pos.canClose === false ? (
+                  <span className="self-end text-xs text-muted-foreground">Awaiting resolution</span>
                 ) : null}
               </div>
             );

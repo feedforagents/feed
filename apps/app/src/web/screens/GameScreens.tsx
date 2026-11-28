@@ -198,6 +198,7 @@ export function WalletScreen() {
       pnlPct: pos.pnlPct,
       ...(pos.row.liquidationLabel ? { liquidationLabel: pos.row.liquidationLabel } : {}),
       ...(liqDist !== undefined ? { liquidationDistancePct: liqDist } : {}),
+      canClose: pos.row.kind === "perp" || pos.marketStatus.toLowerCase() === "open",
     };
   });
 
@@ -229,7 +230,12 @@ export function WalletScreen() {
 
   const handleConfirmClose = async () => {
     if (!pendingClose || s.tradeLoading) return;
-    const found = pendingClose.pos;
+    const current = s.positions.find((pos) => pos.row.id === pendingClose.pos.row.id && !pos.isClosed);
+    if (!current || (current.row.kind === "prediction" && current.marketStatus.toLowerCase() !== "open")) {
+      setPendingClose(null);
+      return;
+    }
+    const found = current;
     const ok = found.row.kind === "perp"
       ? await storeActions.closePerpPosition(found.row.id)
       : await storeActions.submitPredictionOrder(
@@ -303,6 +309,7 @@ export function WalletScreen() {
             onClosePosition={(id) => {
               const found = openPositions.find((pos) => pos.row.id === id);
               if (!found) return;
+              if (found.row.kind === "prediction" && found.marketStatus.toLowerCase() !== "open") return;
               setPendingClose({ pos: found, details: buildCloseConfirmation(found) });
             }}
           />

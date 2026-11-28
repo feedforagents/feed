@@ -165,6 +165,7 @@ export interface AppPosition {
   readonly avgPricePct: number;
   readonly currentPricePct: number;
   readonly isClosed: boolean;
+  readonly marketStatus: string;
 }
 
 export interface AppLeaderboardEntry extends LeaderboardEntry {
@@ -1171,6 +1172,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
         avgPricePct,
         currentPricePct,
         isClosed: entry.settledAt !== null && entry.settledAt !== undefined,
+        marketStatus: str(entry.marketStatus ?? entry.market_status, "open"),
         row: {
           id: `pred:${marketId}:${rawSide}`,
           kind: "prediction",
@@ -1221,6 +1223,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
         avgPricePct: 0,
         currentPricePct: 0,
         isClosed: str(entry.status, "open") !== "open",
+        marketStatus: str(entry.status, "open"),
         row: {
           id,
           kind: "perp",
