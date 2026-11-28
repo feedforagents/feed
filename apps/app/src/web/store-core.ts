@@ -213,6 +213,7 @@ export interface StoreState {
   readonly profileBundle: AppProfileBundle | null;
   readonly profileReplies: ReadonlyArray<AppPost>;
   readonly profileRepliesLoading: boolean;
+  readonly profileRepliesLoadFailed: boolean;
   readonly profileLikes: ReadonlyArray<AppPost>;
   readonly profileLikesLoading: boolean;
   readonly profileTrades: ReadonlyArray<AssetTradeEntry>;
@@ -564,6 +565,7 @@ let currentState: StoreState = {
   profileBundle: null,
   profileReplies: [],
   profileRepliesLoading: false,
+  profileRepliesLoadFailed: false,
   profileLikes: [],
   profileLikesLoading: false,
   profileTrades: [],

@@ -427,6 +427,12 @@ export function ProfileScreen({ mode }: { readonly mode: UiMode }) {
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />
           </div>
+        ) : s.profileRepliesLoadFailed && replyPosts.length === 0 ? (
+          <EmptyState title="Couldn't load replies">
+            <Button variant="outline" onClick={() => { void storeActions.loadProfileReplies(bundle.summary.handle); }}>
+              Retry
+            </Button>
+          </EmptyState>
         ) : replyPosts.length === 0 ? (
           <EmptyState title="No replies yet" />
         ) : (

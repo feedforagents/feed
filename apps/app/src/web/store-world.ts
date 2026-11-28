@@ -2174,6 +2174,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       profileBundle: null,
       profileHandle: null,
       profileReplies: [],
+      profileRepliesLoadFailed: false,
       profileLikes: [],
       profileTrades: [],
       profileLoading: false,
@@ -2195,7 +2196,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   setStoreState({
     profileLoading: true,
     profileHandle: handle,
-    ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileLikes: [], profileTrades: [] }),
+    ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileRepliesLoadFailed: false, profileLikes: [], profileTrades: [] }),
   });
   const url = appendAnonymousModeParam(`/api/users/${encodeURIComponent(handle)}`, s);
   const res = await requestJson(url, {
@@ -2246,7 +2247,7 @@ export async function loadProfileReplies(handleOrSelf?: string | null): Promise<
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
   const viewerId = s.viewer?.accountId ?? null;
-  setStoreState({ profileRepliesLoading: true });
+  setStoreState({ profileRepliesLoading: true, profileRepliesLoadFailed: false });
   const url = appendAnonymousModeParam(
     `/api/posts?authorHandle=${encodeURIComponent(handle)}&filter=replies&limit=40`,
     s,
@@ -2260,10 +2261,10 @@ export async function loadProfileReplies(handleOrSelf?: string | null): Promise<
     return;
   }
   if (res.ok) {
-    setStoreState({ profileReplies: dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(res.data.items, engagementAtStart), deletionsAtStart), hidesAtStart), profileRepliesLoading: false });
+    setStoreState({ profileReplies: dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(res.data.items, engagementAtStart), deletionsAtStart), hidesAtStart), profileRepliesLoading: false, profileRepliesLoadFailed: false });
     return;
   }
-  setStoreState({ profileRepliesLoading: false });
+  setStoreState({ profileRepliesLoading: false, profileRepliesLoadFailed: getStoreSnapshot().profileReplies.length === 0 });
   setErrorNotice(res.message);
 }
 
