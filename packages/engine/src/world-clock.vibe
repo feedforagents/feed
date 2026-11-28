@@ -994,7 +994,6 @@ export effect function runWorldFactsTick(nowMs?: number): { readonly skipped: bo
 function decodeXmlEntities(raw: string): string {
   return raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, "\"")
@@ -1004,6 +1003,9 @@ function decodeXmlEntities(raw: string): string {
       if (!Number.isInteger(code) || code < 1 || code > 0x10_ffff || (code >= 0xd800 && code <= 0xdfff)) return ""
       return String.fromCodePoint(code)
     })
+    // Decode &amp; last: decoding it first turns a literal &amp;lt; into &lt;
+    // and the next pass strips it as markup, losing the source text.
+    .replace(/&amp;/g, "&")
     .replace(/<[^>]+>/g, " ")
 }
 
