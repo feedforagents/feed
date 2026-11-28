@@ -149,6 +149,7 @@ import {
   selectFeedTab,
   selectMarket,
   sendChatMessage,
+  setChatThreadOpen,
   setMarketTimeRange,
   startDirectChat,
   submitPerpOrder,
@@ -220,8 +221,9 @@ async function loadDataForRoute(route: AppRoute, search = ""): Promise<void> {
       return;
     case "Chats": {
       const params = new URLSearchParams(search);
-      const chatId = params.get("chat")?.trim() || consumeInitialChatId() || s.selectedChatId;
-      await loadChats(true, chatId);
+      const paramChatId = params.get("chat")?.trim() || consumeInitialChatId();
+      setStoreState({ chatThreadOpen: Boolean(paramChatId) });
+      await loadChats(true, paramChatId || s.selectedChatId);
       return;
     }
     case "Notifications":
@@ -832,6 +834,7 @@ export const storeActions = {
   loadChatMessages,
   markChatRead,
   selectChat,
+  setChatThreadOpen,
   startDirectChat,
   createGroupChat,
   inviteToGroupChat,

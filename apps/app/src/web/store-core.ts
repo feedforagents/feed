@@ -202,6 +202,7 @@ export interface StoreState {
   readonly chatsLoading: boolean;
   readonly chats: ReadonlyArray<AppChatSummary>;
   readonly selectedChatId: string | null;
+  readonly chatThreadOpen: boolean;
   readonly chatMessages: ReadonlyArray<ChatMessageItem>;
   readonly alphaInvites: ReadonlyArray<AppAlphaInvite>;
   readonly chatSending: boolean;
@@ -553,6 +554,7 @@ let currentState: StoreState = {
   chatsLoading: false,
   chats: [],
   selectedChatId: initialLocation.chatId,
+  chatThreadOpen: initialLocation.chatId !== null,
   chatMessages: [],
   alphaInvites: [],
   chatSending: false,

@@ -3,7 +3,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { reconnectRealtime } from "../src/web/store.ts";
-import { loadChatMessages, selectChat, sendChatMessage, startDirectChat } from "../src/web/store-world.ts";
+import { loadChatMessages, loadChats, selectChat, sendChatMessage, startDirectChat } from "../src/web/store-world.ts";
 import { decodeNotifications, type AppChatSummary } from "../src/web/types.ts";
 import { makeViewerSession, stubFetchByUrl } from "./app-test-helpers.tsx";
 
@@ -33,6 +33,14 @@ function seedChat(unreadCount: number): AppChatSummary {
     isOwner: false,
     isBlocked: false,
   };
+}
+
+function bobChatsResponse(unreadCount: number): Response {
+  return Response.json({
+    chats: [
+      { id: "chat-1", kind: "direct", unreadCount, lastMessagePreview: "hello", members: [{ memberId: "bob", handle: "bob", displayName: "Bob" }] },
+    ],
+  });
 }
 
 const bobMessage = {
@@ -133,6 +141,59 @@ it("does not mark read when the room loads with no messages (spec/social/messagi
   await loadChatMessages("chat-1");
   expect(getStoreSnapshot().chatMessages).toEqual([]);
   expect(readPosts).toEqual([]);
+});
+
+function restoreViewport(): void {
+  Reflect.deleteProperty(window, "matchMedia");
+}
+
+function stubNarrowViewport(): void {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+it("keeps the first room unread when the chat list loads without opening its thread (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  stubNarrowViewport();
+  stubFetchByUrl((url, init) => {
+    const method = init?.method ?? "GET";
+    if (url.pathname === "/api/chats" && method === "GET") {
+      return Promise.resolve(bobChatsResponse(1));
+    }
+    if (url.pathname === "/api/chats/invites") return Promise.resolve(Response.json({ invites: [] }));
+    if (url.pathname === "/api/chats/chat-1/messages" && method === "GET") {
+      return Promise.resolve(Response.json({ messages: roomMessages }));
+    }
+    return fallbackReadOrNotFound(url, method, readPosts);
+  }, "http://localhost");
+  setStoreState({ viewer, chats: [], selectedChatId: null, chatThreadOpen: false, chatMessages: [] });
+  await loadChats(true);
+  const s = getStoreSnapshot();
+  expect(s.selectedChatId).toBe("chat-1");
+  expect(s.chatMessages.map((m) => m.content)).toEqual(["hello"]);
+  expect(readPosts).toEqual([]);
+  expect(s.chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(1);
+  restoreViewport();
+});
+
+it("marks the room read when it is opened from the list on a narrow screen (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  stubNarrowViewport();
+  setStoreState({ chats: [seedChat(1)], selectedChatId: null, chatThreadOpen: false, chatMessages: [] });
+  await selectChat("chat-1");
+  expect(readPosts).toEqual(["/api/chats/chat-1/read"]);
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(0);
+  restoreViewport();
 });
 
 it("arrives on the direct thread when a DM is started from a profile (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
@@ -446,13 +507,7 @@ it("surfaces a failed thread refresh after a successful send instead of silently
       return Promise.resolve(Response.json({ message: "Reload exploded" }, { status: 500 }));
     }
     if (url.pathname === "/api/chats" && method === "GET") {
-      return Promise.resolve(
-        Response.json({
-          chats: [
-            { id: "chat-1", kind: "direct", unreadCount: 0, lastMessagePreview: "hello", members: [{ memberId: "bob", handle: "bob", displayName: "Bob" }] },
-          ],
-        }),
-      );
+      return Promise.resolve(bobChatsResponse(0));
     }
     if (url.pathname === "/api/chats/invites") return Promise.resolve(Response.json({ invites: [] }));
     return fallbackReadOrNotFound(url, method, readPosts);
