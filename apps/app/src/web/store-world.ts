@@ -2043,6 +2043,22 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
   return true;
 }
 
+function dropActorNotifications(handle: string): void {
+  const lower = handle.toLowerCase();
+  const cur = getStoreSnapshot();
+  const isActor = (n: AppNotification): boolean => n.item.actorHandle?.toLowerCase() === lower;
+  const kept = cur.notifications.filter((n) => !isActor(n));
+  if (kept.length === cur.notifications.length) return;
+  captureNotificationIdsBeforeMutation();
+  invalidateNotificationsLoads();
+  const mode = currentUiMode(cur);
+  const removedUnread = cur.notifications.filter((n) => isActor(n) && !n.item.read && isNotificationVisibleInMode(n, mode)).length;
+  setStoreState({
+    notifications: kept,
+    unreadNotifications: Math.max(0, cur.unreadNotifications - removedUnread),
+  });
+}
+
 export async function loadNotifications(): Promise<void> {
   if (!getStoreSnapshot().viewer) return;
   const loadId = ++notificationsLoadCount;
@@ -2626,6 +2642,7 @@ async function toggleModeration(
     authorHideSeq += 1;
     authorHiddenAtSeq.set(lower, authorHideSeq);
     filterAuthorOutOfFeeds(handle);
+    dropActorNotifications(handle);
     if (getStoreSnapshot().feedTab === "following") {
       void loadFeed();
     }
