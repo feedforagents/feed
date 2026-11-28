@@ -2194,6 +2194,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   const followSeqAtStart = followSeqSnapshot(bundle && sameProfile ? profileIdentityKeys(bundle) : [lower]);
   setStoreState({
     profileLoading: true,
+    profileLoadFailed: false,
     profileHandle: handle,
     ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileLikes: [], profileTrades: [] }),
   });
@@ -2222,16 +2223,17 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
         postsCount: Math.max(0, fetched.postsCount - droppedOwnPosts),
       },
       profileLoading: false,
+      profileLoadFailed: false,
     });
     return;
   }
   const cur = getStoreSnapshot().profileBundle;
   if (!res.ok && res.status !== 404 && cur !== null && cur.summary.handle.toLowerCase() === handle.toLowerCase()) {
-    setStoreState({ profileLoading: false });
+    setStoreState({ profileLoading: false, profileLoadFailed: false });
     setErrorNotice(res.message);
     return;
   }
-  setStoreState({ profileBundle: null, profileLoading: false });
+  setStoreState({ profileBundle: null, profileLoading: false, profileLoadFailed: !res.ok && res.status !== 404 });
   setErrorNotice(res.ok ? "Profile not found" : res.message);
 }
 

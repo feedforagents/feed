@@ -295,6 +295,15 @@ export function ProfileScreen({ mode }: { readonly mode: UiMode }) {
   }
 
   if (!bundle) {
+    if (s.profileLoadFailed) {
+      return (
+        <EmptyState title="Couldn't load this profile">
+          <Button variant="outline" onClick={() => { void storeActions.loadProfile(requestedHandle); }}>
+            Retry
+          </Button>
+        </EmptyState>
+      );
+    }
     return (
       <EmptyState title="Profile not found">
         <Button variant="outline" onClick={() => { void storeActions.navigate("/"); }}>
