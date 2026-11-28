@@ -4,8 +4,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadProfile } from "../src/web/store-world.ts";
-import { flush, installAppTestLifecycle, installMockNetwork, makeRawProfileBundle, mountApp } from "./app-test-helpers.tsx";
+import { flush, installAppTestLifecycle, makeRawProfileBundle, openProfileForTest } from "./app-test-helpers.tsx";
 
 const opened: Root[] = [];
 
@@ -31,13 +30,7 @@ function stubClipboard(writeText: ((text: string) => Promise<void>) | undefined)
 }
 
 async function openBobProfile(): Promise<HTMLElement> {
-  installMockNetwork(respond);
-  const { container } = await mountApp(opened);
-  await flush();
-  await act(() => loadProfile("bob"));
-  await act(() => Promise.resolve(setStoreState({ route: "Profile", profileHandle: "bob" })));
-  await flush();
-  return container;
+  return openProfileForTest(opened, respond);
 }
 
 async function clickCopyProfileLink(container: HTMLElement): Promise<void> {
@@ -63,38 +56,41 @@ async function clickCopyProfileLink(container: HTMLElement): Promise<void> {
   await flush();
 }
 
+async function copyProfileLinkToasts(): Promise<ReturnType<typeof getStoreSnapshot>["toasts"]> {
+  const container = await openBobProfile();
+  await clickCopyProfileLink(container);
+  return getStoreSnapshot().toasts;
+}
+
+function expectCopyFailureReported(toasts: ReturnType<typeof getStoreSnapshot>["toasts"]): void {
+  expect(toasts.some((t) => t.message === "Profile link copied.")).toBe(false);
+  expect(toasts.some((t) => t.tone === "destructive" && t.message === "Could not copy the profile link.")).toBe(true);
+}
+
 it('A rejected profile link copy reports the failure instead of claiming it copied (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
   const writeText = vi.fn(() => Promise.reject(new DOMException("Permission denied", "NotAllowedError")));
   stubClipboard(writeText);
-  const container = await openBobProfile();
 
-  await clickCopyProfileLink(container);
+  const toasts = await copyProfileLinkToasts();
 
-  const toasts = getStoreSnapshot().toasts;
   expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/u/bob`);
-  expect(toasts.some((t) => t.message === "Profile link copied.")).toBe(false);
-  expect(toasts.some((t) => t.tone === "destructive" && t.message === "Could not copy the profile link.")).toBe(true);
+  expectCopyFailureReported(toasts);
 });
 
 it('A profile link copy without a clipboard API reports the failure instead of claiming it copied (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
   stubClipboard(undefined);
-  const container = await openBobProfile();
 
-  await clickCopyProfileLink(container);
+  const toasts = await copyProfileLinkToasts();
 
-  const toasts = getStoreSnapshot().toasts;
-  expect(toasts.some((t) => t.message === "Profile link copied.")).toBe(false);
-  expect(toasts.some((t) => t.tone === "destructive" && t.message === "Could not copy the profile link.")).toBe(true);
+  expectCopyFailureReported(toasts);
 });
 
 it('A successful profile link copy still confirms the copy (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
   const writeText = vi.fn(() => Promise.resolve());
   stubClipboard(writeText);
-  const container = await openBobProfile();
 
-  await clickCopyProfileLink(container);
+  const toasts = await copyProfileLinkToasts();
 
-  const toasts = getStoreSnapshot().toasts;
   expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/u/bob`);
   expect(toasts.some((t) => t.tone === "info" && t.message === "Profile link copied.")).toBe(true);
   expect(toasts.some((t) => t.tone === "destructive")).toBe(false);
