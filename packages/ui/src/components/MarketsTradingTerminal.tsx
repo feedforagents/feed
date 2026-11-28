@@ -1436,10 +1436,8 @@ export function PredictionOrderPanel({
   const [resolutionOpen, setResolutionOpen] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<TradeConfirmationDetails | null>(null);
 
-  const isResolved = market.status === "resolved";
-  const isCancelled = market.status === "cancelled";
-  const isExpired = market.status === "expired";
-  const isMarketClosed = isResolved || isCancelled || isExpired;
+  const isMarketClosed = market.status === "resolved" || market.status === "cancelled" || market.status === "expired";
+  if (isMarketClosed && pendingConfirm !== null) setPendingConfirm(null);
 
   const numericValue = Number(amountText);
   const validInput = Number.isFinite(numericValue) && numericValue > 0;
@@ -1477,6 +1475,7 @@ export function PredictionOrderPanel({
   };
 
   const executeConfirmedOrder = () => {
+    if (isMarketClosed) return;
     if (pendingConfirm?.kind === "buy-prediction" && pendingConfirm.amountPts <= balancePts + 1e-9) {
       onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
     } else if (pendingConfirm?.kind === "sell-prediction" && pendingConfirm.shares <= (pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares) + 1e-9) {
