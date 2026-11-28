@@ -1673,8 +1673,12 @@ it('A failed profile refetch keeps the open profile (spec/app/navigation.md, "St
     await act(async () => {
       await storeActions.navigate(path);
     });
-    await vi.waitFor(() => expect(getStoreSnapshot().profileBundle).toBeNull());
-    await expect.element(page.getByText("Profile not found")).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(getStoreSnapshot().profileBundle).toBeNull();
+      expect(getStoreSnapshot().profileLoading).toBe(false);
+      expect(getStoreSnapshot().profileLoadFailed).toBe(shouldFail);
+    });
+    await expect.element(page.getByText(shouldFail ? "Couldn't load this profile" : "Profile not found")).toBeInTheDocument();
     profileShouldFail = false;
     await act(async () => {
       await storeActions.navigate("/u/ailonmusk");
