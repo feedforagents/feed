@@ -396,6 +396,60 @@ function calcLiquidationPrice(entryPrice: number, side: "long" | "short", levera
   return side === "long" ? Math.max(0, entryPrice * (1 - maintenanceBuffer)) : entryPrice * (1 + maintenanceBuffer);
 }
 
+function calcResultingLiquidationPrice(
+  position: ExistingPerpPosition,
+  mode: "add" | "reduce" | "flip",
+  deltaNotionalPts: number,
+  marginPts: number,
+  currentPrice: number,
+): number {
+  const pricePnlPts =
+    position.entryPrice > 0
+      ? (position.notionalPts *
+          (position.side === "long"
+            ? position.markPrice - position.entryPrice
+            : position.entryPrice - position.markPrice)) /
+        position.entryPrice
+      : 0;
+  const fundingPaidPts = pricePnlPts - position.unrealizedPnlPts;
+  let entryPrice: number;
+  let sizePts: number;
+  let nextMarginPts: number;
+  let nextFundingPaidPts: number;
+  if (mode === "reduce") {
+    entryPrice = position.entryPrice;
+    const closedMarginPts = Math.min(
+      Math.max(0.01, position.marginPts - 0.01),
+      Math.max(0.01, Math.floor(((position.marginPts * deltaNotionalPts) / position.notionalPts) * 100) / 100),
+    );
+    sizePts = position.notionalPts - deltaNotionalPts;
+    nextMarginPts = position.marginPts - closedMarginPts;
+    nextFundingPaidPts =
+      fundingPaidPts - Math.trunc(((fundingPaidPts * deltaNotionalPts) / position.notionalPts) * 100) / 100;
+  } else if (mode === "add") {
+    entryPrice =
+      position.entryPrice > 0 && currentPrice > 0
+        ? (position.notionalPts + deltaNotionalPts) /
+          (position.notionalPts / position.entryPrice + deltaNotionalPts / currentPrice)
+        : currentPrice;
+    sizePts = position.notionalPts + deltaNotionalPts;
+    nextMarginPts = position.marginPts + marginPts;
+    nextFundingPaidPts = fundingPaidPts;
+  } else {
+    entryPrice = currentPrice;
+    sizePts = deltaNotionalPts;
+    nextMarginPts = marginPts;
+    nextFundingPaidPts = 0;
+  }
+  if (entryPrice <= 0 || sizePts <= 0) return 0;
+  const maintenanceMarginPts = Math.max(0.01, Math.floor(sizePts * 2.5) / 100);
+  const netBufferPts = nextMarginPts - nextFundingPaidPts - maintenanceMarginPts;
+  const side = mode === "flip" ? (position.side === "long" ? "short" : "long") : position.side;
+  return side === "long"
+    ? Math.max(0, entryPrice * (1 - netBufferPts / sizePts))
+    : entryPrice * (1 + netBufferPts / sizePts);
+}
+
 function calcLiquidationDistancePct(markPrice: number, liquidationPrice: number, side: "long" | "short"): number {
   if (markPrice <= 0) return 100;
   const diff = side === "long" ? markPrice - liquidationPrice : liquidationPrice - markPrice;
@@ -794,7 +848,9 @@ function RebalancePerpForm({
 
   const nextSide = mode === "flip" ? oppositeSide : existingPosition.side;
   const nextLiqPrice =
-    mode === "close" ? undefined : calcLiquidationPrice(market.currentPrice, nextSide, activeLeverage);
+    mode === "close"
+      ? undefined
+      : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, market.currentPrice);
   const nextLiqDist =
     nextLiqPrice !== undefined ? calcLiquidationDistancePct(market.currentPrice, nextLiqPrice, nextSide) : undefined;
 
