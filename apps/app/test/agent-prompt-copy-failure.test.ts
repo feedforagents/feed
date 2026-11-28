@@ -3,14 +3,16 @@ import { afterEach, expect, it, vi } from "vitest";
 import { copySkillPrompt, launchAgentHost } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 
-const STORY = 'spec/app/index.md, "Story: Connect and revoke the account\'s single AI agent"';
+const STORY = `spec/app/index.md, "Story: Connect and revoke the account's single AI agent"`;
+
+const initialSkills = getStoreSnapshot().skills;
 
 function stubClipboard(writeText: ((text: string) => Promise<void>) | null): void {
   vi.stubGlobal("navigator", writeText ? { clipboard: { writeText } } : {});
 }
 
 function resetCopyState(): void {
-  setStoreState({ hostActionNote: null, toasts: [] });
+  setStoreState({ hostActionNote: null, toasts: [], skills: initialSkills });
 }
 
 afterEach(() => {
@@ -54,6 +56,21 @@ it(`launching an agent host whose clipboard write fails does not claim the promp
   await vi.waitFor(() => {
     expect(getStoreSnapshot().hostActionNote).toContain("Could not copy");
   });
+});
+
+it(`launching a CLI agent host whose clipboard write fails still shows the exact command (${STORY})`, async () => {
+  resetCopyState();
+  stubClipboard(() => Promise.reject(new Error("clipboard denied")));
+  const cliCommand = "openclaw mcp add feed --url https://feed.fun/mcp --auth oauth";
+  const skills = getStoreSnapshot().skills;
+  setStoreState({ skills: { ...skills, hosts: skills.hosts.map((h, i) => (i === 0 ? { ...h, cliCommand } : h)) } });
+
+  launchAgentHost(skills.hosts[0].launcher.id);
+
+  await vi.waitFor(() => {
+    expect(getStoreSnapshot().hostActionNote).toContain(cliCommand);
+  });
+  expect(getStoreSnapshot().hostActionNote).not.toContain("prompt box");
 });
 
 it(`launching an agent host whose clipboard write succeeds still reports the copy (${STORY})`, async () => {

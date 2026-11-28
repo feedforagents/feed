@@ -793,7 +793,9 @@ export function launchAgentHost(hostId: AgentHostId): void {
   void copied.then((ok) => {
     const note = ok
       ? buildHostActionNote(hostId)
-      : "Could not copy the Feed setup prompt. Copy it from the prompt box, then paste it into your agent.";
+      : host?.cliCommand
+        ? `Could not copy the CLI command for ${host.launcher.label}: ${host.cliCommand}`
+        : "Could not copy the Feed setup prompt. Copy it from the prompt box, then paste it into your agent.";
     setStoreState({ hostActionNote: note });
     pushToast(note, ok ? "info" : "destructive");
   });
