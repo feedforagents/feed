@@ -54,6 +54,20 @@ export function PostDetailScreen({ mode }: { readonly mode: UiMode }) {
           <Skeleton className="h-16" />
           <Skeleton className="h-20" />
         </div>
+      ) : !thread && s.threadLoadFailed ? (
+        <EmptyState title="Couldn't load this post">
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Button
+              variant="outline"
+              onClick={() => { if (s.activePostId) void storeActions.openThread(s.activePostId); }}
+            >
+              Retry
+            </Button>
+            <Button variant="ghost" onClick={() => { void storeActions.navigate("/"); }}>
+              Back to Home
+            </Button>
+          </div>
+        </EmptyState>
       ) : !thread ? (
         <EmptyState title="Post not found">
           <Button variant="outline" onClick={() => { void storeActions.navigate("/"); }}>

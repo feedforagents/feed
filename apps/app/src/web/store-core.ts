@@ -154,6 +154,7 @@ export interface StoreState {
   readonly activeThread: PostThreadData | null;
   readonly threadSort: ThreadReplySort;
   readonly threadLoading: boolean;
+  readonly threadLoadFailed: boolean;
   readonly postedReplyClear: PostedReplyClear | null;
   readonly exploreQuery: string;
   readonly exploreLoading: boolean;
@@ -505,6 +506,7 @@ let currentState: StoreState = {
   activeThread: null,
   threadSort: "popular",
   threadLoading: false,
+  threadLoadFailed: false,
   postedReplyClear: null,
   exploreQuery: initialLocation.exploreQuery ?? "",
   exploreLoading: false,
