@@ -397,7 +397,8 @@ async function navigateWithNewsRequest(path: string, exploreNewsRequest: number 
         window.history.replaceState(null, "", parsed.canonicalPath);
       } else {
         incrementSpaNavDepth();
-        window.history.pushState(null, "", parsed.canonicalPath);
+        const fromExplore = window.location.pathname === "/explore" && parsed.route === "PostDetail";
+        window.history.pushState(fromExplore ? { feedPostBackToExplore: true } : null, "", parsed.canonicalPath);
       }
     }
     if (typeof window.scrollTo === "function") {
