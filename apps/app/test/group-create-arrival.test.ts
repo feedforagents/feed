@@ -111,6 +111,97 @@ it("adds no group when the viewer signs out while creation is in flight (spec/so
   expect(s.chats.find((c) => c.id === "chat-new")).toBeUndefined();
 });
 
+it("does not select the new group or notify the next account after an account switch (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
+  const nextViewer = makeViewerSession({ accountId: "carol", handle: "carol", displayName: "Carol" });
+  const carolChat = {
+    id: "chat-carol",
+    kind: "group",
+    title: "Carol Group",
+    createdBy: "carol",
+    memberCount: 2,
+    unreadCount: 0,
+    members: [member("carol", "owner"), member("dave", "member")],
+  };
+  stubFetchByUrl((url, init) => {
+    const method = init?.method ?? "GET";
+    if (url.pathname === "/api/chats/group" && method === "POST") {
+      setStoreState({
+        viewer: nextViewer,
+        chats: [],
+        selectedChatId: "chat-carol",
+        chatMessages: [],
+        errorMessage: null,
+        statusMessage: null,
+        toasts: [],
+      });
+      return Promise.resolve(Response.json({ chat: createdChat }, { status: 201 }));
+    }
+    if (url.pathname === "/api/chats") return Promise.resolve(Response.json({ chats: [carolChat] }));
+    if (url.pathname === "/api/chats/invites") return Promise.resolve(Response.json({ invites: [] }));
+    if (url.pathname === "/api/chats/chat-new/messages") {
+      return Promise.resolve(Response.json({ message: "Not a member" }, { status: 403 }));
+    }
+    return Promise.resolve(Response.json({}, { status: 404 }));
+  }, "http://localhost");
+
+  const ok = await createGroupChat("Alpha Crew", ["bob"]);
+
+  const s = getStoreSnapshot();
+  expect(ok).toBe(false);
+  expect(s.viewer?.accountId).toBe("carol");
+  expect(s.selectedChatId).toBe("chat-carol");
+  expect(s.chats.find((c) => c.id === "chat-new")).toBeUndefined();
+  expect(s.statusMessage).toBeNull();
+  expect(s.errorMessage).toBeNull();
+});
+
+it("does not select the new group or notify after sign-out (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
+  stubFetchByUrl((url, init) => {
+    const method = init?.method ?? "GET";
+    if (url.pathname === "/api/chats/group" && method === "POST") {
+      setStoreState({ viewer: null, chats: [], selectedChatId: null, chatMessages: [] });
+      return Promise.resolve(Response.json({ chat: createdChat }, { status: 201 }));
+    }
+    return Promise.resolve(Response.json({}, { status: 404 }));
+  }, "http://localhost");
+
+  const ok = await createGroupChat("Alpha Crew", ["bob"]);
+
+  const s = getStoreSnapshot();
+  expect(ok).toBe(false);
+  expect(s.selectedChatId).toBeNull();
+  expect(s.statusMessage).toBeNull();
+  expect(s.errorMessage).toBeNull();
+});
+
+it("does not show the creation failure to the next account after an account switch (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
+  const nextViewer = makeViewerSession({ accountId: "carol", handle: "carol", displayName: "Carol" });
+  stubFetchByUrl((url, init) => {
+    const method = init?.method ?? "GET";
+    if (url.pathname === "/api/chats/group" && method === "POST") {
+      setStoreState({
+        viewer: nextViewer,
+        chats: [],
+        selectedChatId: "chat-carol",
+        chatMessages: [],
+        errorMessage: null,
+        statusMessage: null,
+        toasts: [],
+      });
+      return Promise.resolve(Response.json({ message: "Group creation failed" }, { status: 500 }));
+    }
+    return Promise.resolve(Response.json({}, { status: 404 }));
+  }, "http://localhost");
+
+  const ok = await createGroupChat("Alpha Crew", ["bob"]);
+
+  const s = getStoreSnapshot();
+  expect(ok).toBe(false);
+  expect(s.selectedChatId).toBe("chat-carol");
+  expect(s.errorMessage).toBeNull();
+  expect(s.statusMessage).toBeNull();
+});
+
 it("keeps the failure visible and adds no group when creation itself fails (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
   stubCreateWithChats(() => Promise.resolve(Response.json({ chats: [] })), 500);
 
