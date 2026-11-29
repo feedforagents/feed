@@ -10,86 +10,63 @@ import { reactRootHarness } from "./react-root.ts";
 
 const harness = reactRootHarness();
 
-function renderPanel(
-  existingPosition: ExistingPerpPosition,
-  submitted: PerpRebalanceOrderInput[],
-  closed: string[],
-): void {
+type ReduceAttempt = {
+  submitDisabled: boolean | undefined;
+  submitted: PerpRebalanceOrderInput[];
+  closed: string[];
+};
+
+function attemptReduce(overrides: Partial<ExistingPerpPosition>, amount: string): ReduceAttempt {
+  const submitted: PerpRebalanceOrderInput[] = [];
+  const closed: string[] = [];
   harness.render(
     <PerpOrderPanel
       market={samaltPerpMarket}
-      balancePts={100}
-      existingPosition={existingPosition}
+      balancePts={1000}
+      existingPosition={makePerpPosition(overrides)}
       onOpenPerp={() => {}}
       onRebalancePerp={(order) => submitted.push(order)}
       onClosePerp={(positionId) => closed.push(positionId)}
     />,
   );
-}
-
-function reduceButton(): HTMLButtonElement | undefined {
-  return buttonByText("Reduce LONG");
+  clickButton("Reduce");
+  setAmount(harness, amount);
+  const submitLabel = buttonByText("Reduce LONG") ? "Reduce LONG" : "Close LONG $SAMALT";
+  const submitDisabled = buttonByText(submitLabel)?.disabled;
+  clickButton(submitLabel);
+  if (buttonByText("Confirm Trade")) clickButton("Confirm Trade");
+  return { submitDisabled, submitted, closed };
 }
 
 it("does not submit a partial reduce below the minimum order size (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
-  const submitted: PerpRebalanceOrderInput[] = [];
-  const closed: string[] = [];
-  renderPanel(makePerpPosition({}), submitted, closed);
-  clickButton("Reduce");
-  setAmount(harness, "5");
+  const attempt = attemptReduce({}, "5");
 
-  expect(reduceButton()?.disabled).toBe(true);
-  clickButton("Reduce LONG");
-
-  expect(submitted).toEqual([]);
-  expect(closed).toEqual([]);
+  expect(attempt.submitDisabled).toBe(true);
+  expect(attempt.submitted).toEqual([]);
+  expect(attempt.closed).toEqual([]);
 });
 
 it("does not submit a partial reduce that would leave a position below the minimum order size (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
-  const submitted: PerpRebalanceOrderInput[] = [];
-  const closed: string[] = [];
-  renderPanel(makePerpPosition({ notionalPts: 15, marginPts: 3 }), submitted, closed);
-  clickButton("Reduce");
-  setAmount(harness, "10");
+  const attempt = attemptReduce({ notionalPts: 15, marginPts: 3 }, "10");
 
-  expect(reduceButton()?.disabled).toBe(true);
-  clickButton("Reduce LONG");
-
-  expect(submitted).toEqual([]);
-  expect(closed).toEqual([]);
+  expect(attempt.submitDisabled).toBe(true);
+  expect(attempt.submitted).toEqual([]);
+  expect(attempt.closed).toEqual([]);
 });
 
 it("submits a partial reduce at the minimum order size boundary (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
-  const submitted: PerpRebalanceOrderInput[] = [];
-  const closed: string[] = [];
-  renderPanel(makePerpPosition({ notionalPts: 20, marginPts: 4 }), submitted, closed);
-  clickButton("Reduce");
-  setAmount(harness, "10");
+  const attempt = attemptReduce({ notionalPts: 20, marginPts: 4 }, "10");
 
-  expect(reduceButton()?.disabled).toBe(false);
-  clickButton("Reduce LONG");
-  clickButton("Confirm Trade");
-
-  expect(submitted).toEqual([
-    expect.objectContaining({
-      action: "reduce",
-      positionId: "pos-1",
-      deltaNotionalPts: 10,
-      resultingNotionalPts: 10,
-    }),
+  expect(attempt.submitDisabled).toBe(false);
+  expect(attempt.submitted).toEqual([
+    expect.objectContaining({ action: "reduce", positionId: "pos-1", deltaNotionalPts: 10, resultingNotionalPts: 10 }),
   ]);
-  expect(closed).toEqual([]);
+  expect(attempt.closed).toEqual([]);
 });
 
 it("still closes the full position from the reduce form (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
-  const submitted: PerpRebalanceOrderInput[] = [];
-  const closed: string[] = [];
-  renderPanel(makePerpPosition({ notionalPts: 15, marginPts: 3 }), submitted, closed);
-  clickButton("Reduce");
-  setAmount(harness, "15");
-  clickButton("Close LONG $SAMALT");
-  clickButton("Confirm Trade");
+  const attempt = attemptReduce({ notionalPts: 15, marginPts: 3 }, "15");
 
-  expect(submitted).toEqual([]);
-  expect(closed).toEqual(["pos-1"]);
+  expect(attempt.submitted).toEqual([]);
+  expect(attempt.closed).toEqual(["pos-1"]);
 });
