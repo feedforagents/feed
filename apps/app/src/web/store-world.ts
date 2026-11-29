@@ -2450,6 +2450,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       profileReplies: [],
       profileRepliesLoadFailed: false,
       profileLikes: [],
+      profileLikesLoadFailed: false,
       profileTrades: [],
       profileTradesLoadFailed: false,
       profileLoading: false,
@@ -2471,7 +2472,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   setStoreState({
     profileLoading: true,
     profileHandle: handle,
-    ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileRepliesLoadFailed: false, profileLikes: [], profileTrades: [], profileTradesLoadFailed: false }),
+    ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileRepliesLoadFailed: false, profileLikes: [], profileLikesLoadFailed: false, profileTrades: [], profileTradesLoadFailed: false }),
   });
   const url = appendAnonymousModeParam(`/api/users/${encodeURIComponent(handle)}`, s);
   const res = await requestJson(url, {
@@ -2570,7 +2571,7 @@ export async function loadProfileLikes(handleOrSelf?: string | null): Promise<vo
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
   const viewerId = s.viewer?.accountId ?? null;
-  setStoreState({ profileLikesLoading: true });
+  setStoreState({ profileLikesLoading: true, profileLikesLoadFailed: false });
   const url = appendAnonymousModeParam(`/api/users/${encodeURIComponent(handle)}/likes?limit=40`, s);
   const res = await requestJson(url, {
     parse: (raw) => decodeFeedPage(raw, viewerId),
@@ -2581,10 +2582,10 @@ export async function loadProfileLikes(handleOrSelf?: string | null): Promise<vo
     return;
   }
   if (res.ok) {
-    setStoreState({ profileLikes: dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(res.data.items, engagementAtStart), deletionsAtStart), hidesAtStart), profileLikesLoading: false });
+    setStoreState({ profileLikes: dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(res.data.items, engagementAtStart), deletionsAtStart), hidesAtStart), profileLikesLoading: false, profileLikesLoadFailed: false });
     return;
   }
-  setStoreState({ profileLikesLoading: false });
+  setStoreState({ profileLikesLoading: false, profileLikesLoadFailed: getStoreSnapshot().profileLikes.length === 0 });
   setErrorNotice(res.message);
 }
 

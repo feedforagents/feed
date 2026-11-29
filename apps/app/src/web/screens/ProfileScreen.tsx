@@ -463,6 +463,12 @@ export function ProfileScreen({ mode }: { readonly mode: UiMode }) {
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />
           </div>
+        ) : s.profileLikesLoadFailed && s.profileLikes.length === 0 ? (
+          <EmptyState title="Couldn't load liked posts">
+            <Button variant="outline" onClick={() => { void storeActions.loadProfileLikes(bundle.summary.handle); }}>
+              Retry
+            </Button>
+          </EmptyState>
         ) : s.profileLikes.length === 0 ? (
           <EmptyState title="No liked posts yet" />
         ) : (
