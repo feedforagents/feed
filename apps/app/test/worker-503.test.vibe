@@ -78,7 +78,7 @@ it.effect("worker fetch returns a generic 503 and logs the cause for missing sec
     "StoreFailure op=open cause=TypeError: Invalid URL"
   ))
   try check(() => assert.strictEqual(
-    describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("password authentication failed for user \"feed_user\"") })).includes("feed_pass_123"),
+    describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("connect failed postgres://feed_user:feed_pass_123@db.internal:5432/feed") })).includes("feed_pass_123"),
     false
   ))
   try check(() => assert.strictEqual(
