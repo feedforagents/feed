@@ -103,6 +103,8 @@ export function markReplyLiveCountLanded(replyPostId: string): void {
 }
 const followInFlight = new Set<string>();
 const followChangeSeq = new Map<string, number>();
+let followCommitSeq = 0;
+const followCommittedAtSeq = new Map<string, number>();
 let profileBundleGen = 0;
 
 function profileIdentityKeys(bundle: AppProfileBundle): string[] {
@@ -2598,6 +2600,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       bundle.id.toLowerCase() === lower ||
       bundle.orgMeta?.ticker?.toLowerCase() === lower);
   const followSeqAtStart = followSeqSnapshot(bundle && sameProfile ? profileIdentityKeys(bundle) : [lower]);
+  const followCommitAtStart = followCommitSeq;
   setStoreState({
     profileLoading: true,
     profileLoadFailed: false,
@@ -2638,6 +2641,12 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       profileLoading: false,
       profileLoadFailed: false,
     });
+    const followCommittedDuringLoad =
+      profileIdentityKeys(res.data).some((key) => (followCommittedAtSeq.get(key) ?? 0) > followCommitAtStart) ||
+      (res.data.summary.isOwnProfile && followCommitSeq > followCommitAtStart);
+    if (followCommittedDuringLoad && fetched === res.data) {
+      void loadProfile(res.data.summary.handle);
+    }
     return;
   }
   const cur = getStoreSnapshot().profileBundle;
@@ -3011,6 +3020,7 @@ export async function toggleFollow(handle: string, currentlyFollowing?: boolean)
       setErrorNotice(res.message);
       return;
     }
+    followCommittedAtSeq.set(lower, ++followCommitSeq);
     const cur = getStoreSnapshot();
     const curBundleHandle = cur.profileBundle?.summary.handle.toLowerCase() ?? null;
     const targetStateStale = curBundleHandle === lower
