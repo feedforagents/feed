@@ -1267,7 +1267,7 @@ export async function loadWorldStatus(): Promise<void> {
 
 export function resetAccountLoads(): void {
   accountResetSeq += 1;
-  latestMarketsLoad = undefined;
+  if (getStoreSnapshot().marketsLoading) void loadMarkets();
   exploreRequestSeq += 1;
   profileTradesLoadCount += 1;
   pnlHistoryRequestSeq += 1;

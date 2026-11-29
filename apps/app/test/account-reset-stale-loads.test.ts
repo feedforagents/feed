@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadExplore, loadMarkets, loadPositionsSilent, loadProfileTrades } from "../src/web/store-world.ts";
-import { installDeferredFetch, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
+import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
 import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
@@ -53,9 +53,25 @@ describe("loads in flight when the account session ends", () => {
     await expectNoPositionsForSignedOutVisitor();
   });
 
-  it('a markets load in flight at sign-out does not write the signed-out account positions (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
-    await signOutWhileLoading("Home", loadMarkets, "GET /api/markets");
-    await expectNoPositionsForSignedOutVisitor();
+  it('a markets load in flight at sign-out is replaced by a signed-out markets load (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const queue = installDeferredFetchQueue();
+    setStoreState({ viewer: aliceViewer, route: "Home", positions: [], predictions: [], perps: [] });
+    const load = loadMarkets();
+    const signingOut = logout();
+    queue.resolveOldest("POST /api/auth/logout", jsonResponse({}));
+    await settle();
+    queue.resolveOldest("GET /api/markets", marketsResponse(200));
+    queue.resolveOldest("GET /api/feed?tab=latest&mode=game", jsonResponse({ items: [], nextCursor: null }));
+    await Promise.all([load, signingOut]);
+    expect(getStoreSnapshot().positions).toEqual([]);
+    expect(getStoreSnapshot().marketsLoading).toBe(true);
+    queue.resolveOldest("GET /api/markets", jsonResponse({ predictions: [{ id: "pred-a", question: "Will pred-a happen?", yesPriceBps: 5000, noPriceBps: 5000, status: "open" }], perps: [] }));
+    await settle();
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.positions).toEqual([]);
+    expect(s.predictions.map((m) => m.card.id)).toEqual(["pred-a"]);
+    expect(s.marketsLoading).toBe(false);
   });
 
   it('an Explore load with markets in flight at sign-out does not write the signed-out account positions (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
