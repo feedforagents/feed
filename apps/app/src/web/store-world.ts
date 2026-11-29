@@ -2210,7 +2210,8 @@ export async function renameGroupChat(chatId: string, title: string): Promise<bo
 }
 
 export async function removeGroupMember(chatId: string, targetHandleOrId: string): Promise<boolean> {
-  if (!getStoreSnapshot().viewer) return false;
+  const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
+  if (!viewerId) return false;
   const cleaned = targetHandleOrId.trim().replace(/^@/, "");
   if (!cleaned) return false;
   const res = await requestJson(`/api/chats/${encodeURIComponent(chatId)}/members/${encodeURIComponent(cleaned)}`, {
@@ -2221,8 +2222,25 @@ export async function removeGroupMember(chatId: string, targetHandleOrId: string
     setErrorNotice(res.message);
     return false;
   }
+  const rec = isRecord(res.data) ? res.data : {};
+  const removedMemberId = optStr(rec.memberId ?? rec.member_id) ?? cleaned;
   setStatusNotice("Member removed from group.");
   const refreshed = await loadChats(false);
+  const s = getStoreSnapshot();
+  if (s.viewer?.accountId === viewerId) {
+    const arrival = s.chats.find((c) => c.id === chatId);
+    if (arrival && arrival.members.some((m) => m.memberId === removedMemberId || m.handle === cleaned)) {
+      setStoreState({
+        chats: s.chats.map((c) => (c.id === chatId
+          ? {
+              ...c,
+              members: c.members.filter((m) => m.memberId !== removedMemberId && m.handle !== cleaned),
+              memberCount: Math.max(0, c.memberCount - 1),
+            }
+          : c)),
+      });
+    }
+  }
   if (!refreshed) {
     setErrorNotice("Member removed, but the member list failed to refresh.");
   }
