@@ -44,12 +44,16 @@ function positionRow(container: HTMLElement, question: string): HTMLElement {
   return row;
 }
 
-it("does not offer a sell close for a prediction position whose market has expired", async () => {
-  const container = await mountWalletWithPredictionPositions(opened, expiredAndOpenPositions);
-  const row = positionRow(container, "Will the expired market resolve YES?");
+function expectAwaitingResolution(container: HTMLElement, question: string): void {
+  const row = positionRow(container, question);
   const closeButtons = [...row.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Close");
   expect(closeButtons).toHaveLength(0);
   expect(row.textContent).toContain("Awaiting resolution");
+}
+
+it("does not offer a sell close for a prediction position whose market has expired", async () => {
+  const container = await mountWalletWithPredictionPositions(opened, expiredAndOpenPositions);
+  expectAwaitingResolution(container, "Will the expired market resolve YES?");
 });
 
 async function openCloseDialog(container: HTMLElement): Promise<void> {
@@ -80,6 +84,15 @@ function recordSellRequests(): Array<Record<string, unknown>> {
   return sells;
 }
 
+async function clickConfirmTrade(): Promise<void> {
+  const confirmButton = findButtonByText("Confirm Trade");
+  if (!confirmButton) throw new Error("Confirm Trade button not found");
+  act(() => {
+    confirmButton.click();
+  });
+  await flush();
+}
+
 async function confirmCloseAfterLivePositionChange(
   changed: Record<string, unknown> | null,
 ): Promise<Array<Record<string, unknown>>> {
@@ -94,12 +107,7 @@ async function confirmCloseAfterLivePositionChange(
     });
     await flush();
   }
-  const confirmButton = findButtonByText("Confirm Trade");
-  if (!confirmButton) throw new Error("Confirm Trade button not found");
-  act(() => {
-    confirmButton.click();
-  });
-  await flush();
+  await clickConfirmTrade();
   return sells;
 }
 
@@ -160,10 +168,7 @@ it("does not offer a sell close for an open-status position whose market is past
   ]);
   seedOpenPredictionMarket(Date.now() - 60_000);
   await flush();
-  const row = positionRow(container, "Will the open market resolve YES?");
-  const closeButtons = [...row.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Close");
-  expect(closeButtons).toHaveLength(0);
-  expect(row.textContent).toContain("Awaiting resolution");
+  expectAwaitingResolution(container, "Will the open market resolve YES?");
 });
 
 it("submits nothing when the market passes its expiry while the close dialog is open", async () => {
@@ -176,12 +181,7 @@ it("submits nothing when the market passes its expiry while the close dialog is 
   await openCloseDialog(container);
   seedOpenPredictionMarket(Date.now() - 60_000);
   await flush();
-  const confirmButton = findButtonByText("Confirm Trade");
-  if (!confirmButton) throw new Error("Confirm Trade button not found");
-  act(() => {
-    confirmButton.click();
-  });
-  await flush();
+  await clickConfirmTrade();
   expect(sells).toEqual([]);
   expect(document.body.textContent).not.toContain("Confirm Sell YES");
 });
