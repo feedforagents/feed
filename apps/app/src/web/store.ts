@@ -780,11 +780,16 @@ function navigateTargetUrl(target: string): void {
 }
 
 function openPredictionQuickTrade(marketId: string, side: "yes" | "no"): void {
+  const path = `/markets/predictions/${encodeURIComponent(marketId)}?side=${encodeURIComponent(side)}`;
   if (!getStoreSnapshot().viewer) {
-    openJoinSheet();
+    requireAuthOrQueue({
+      kind: "navigate",
+      path,
+      label: `trade ${side.toUpperCase()} on this market`,
+    });
     return;
   }
-  void navigate(`/markets/predictions/${encodeURIComponent(marketId)}?side=${encodeURIComponent(side)}`);
+  void navigate(path);
 }
 
 export const storeActions = {
