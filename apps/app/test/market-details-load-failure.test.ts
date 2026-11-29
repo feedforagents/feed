@@ -1,6 +1,7 @@
 // spec/markets/prediction.md, "Story: Open and trade a prediction market"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
+import { navigate } from "../src/web/store.ts";
 import { loadMarketDetails, setMarketTimeRange } from "../src/web/store-world.ts";
 import { jsonResponse } from "./deferred-fetch.ts";
 import { decodedPost, postRaw, resetWorldFeedStore, stubFetchUrl } from "./moderation-fixtures.ts";
@@ -14,6 +15,16 @@ type PartStatuses = {
 function stubMarketParts(statuses: PartStatuses) {
   stubFetchUrl((url) => {
     const path = new URL(url, "https://feed.fun").pathname;
+    if (path === "/api/markets") {
+      return Promise.resolve(
+        jsonResponse({
+          predictions: [{ id: "mkt-2", question: "Will mkt-2 happen?", yesPriceBps: 5000, noPriceBps: 5000, status: "open" }],
+          perps: [],
+          positions: [],
+        }),
+      );
+    }
+    if (path === "/api/world/status") return Promise.resolve(jsonResponse({}));
     if (path.endsWith("/history")) {
       return Promise.resolve(
         statuses.history === 200
@@ -134,6 +145,22 @@ describe("market details reload failure", () => {
     stubMarketParts({ history: 500, trades: 200, social: 200 });
     await loadMarketDetails("prediction", "mkt-1");
     expect(getStoreSnapshot().marketHistory).toEqual(seededHistory);
+  });
+
+  it("does not show the previous market's details when a market opened by URL fails to load", async () => {
+    seedLoadedMarketDetails();
+    stubMarketParts({ history: 500, trades: 500, social: 500 });
+    await navigate("/markets/predictions/mkt-2");
+    await vi.waitFor(() => {
+      expect(getStoreSnapshot().marketHistoryLoading).toBe(false);
+      expect(getStoreSnapshot().marketTradesLoading).toBe(false);
+    });
+    const s = getStoreSnapshot();
+    expect(s.selectedMarketId).toBe("mkt-2");
+    expect(s.marketHistory).toEqual([]);
+    expect(s.marketTrades).toEqual([]);
+    expect(s.marketSocialPosts).toEqual([]);
+    expect(s.errorMessage).toBe("market history unavailable");
   });
 
   it("clears only the chart history when the range changes and its refetch fails", async () => {

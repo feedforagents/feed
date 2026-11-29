@@ -1510,12 +1510,13 @@ export async function loadMarketDetails(
   if (reqSeq !== marketDetailsRequestSeq) return;
   const latest = getStoreSnapshot();
   if (latest.selectedMarketKind !== kind || latest.selectedMarketId !== id) return;
+  const keepLoaded = s.selectedMarketKind === kind && s.selectedMarketId === id;
   setStoreState({
-    marketHistory: histRes.ok ? histRes.data : range === s.marketTimeRange ? latest.marketHistory : [],
+    marketHistory: histRes.ok ? histRes.data : keepLoaded && range === s.marketTimeRange ? latest.marketHistory : [],
     marketHistoryLoading: false,
-    marketTrades: tradesRes.ok ? tradesRes.data : latest.marketTrades,
+    marketTrades: tradesRes.ok ? tradesRes.data : keepLoaded ? latest.marketTrades : [],
     marketTradesLoading: false,
-    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : latest.marketSocialPosts,
+    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : keepLoaded ? latest.marketSocialPosts : [],
   });
   const failed = !histRes.ok ? histRes : !tradesRes.ok ? tradesRes : !socialRes.ok ? socialRes : null;
   if (failed) {
@@ -1633,6 +1634,9 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
     positions,
     selectedMarketKind,
     selectedMarketId,
+    ...(selectedMarketKind !== s.selectedMarketKind || selectedMarketId !== s.selectedMarketId
+      ? { marketHistory: [], marketTrades: [], marketSocialPosts: [] }
+      : {}),
   });
   if (s.route === "Markets" && !s.walletView && marketsViewMode === "terminal" && selectedMarketId) {
     const exists =
