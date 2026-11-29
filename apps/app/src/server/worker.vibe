@@ -217,13 +217,6 @@ function workerJsonError(status: number, code: string, message: string): Respons
   )
 }
 
-/**
- * Detail for the worker fetch error log. A StoreFailure carries its cause in
- * `operation`/`cause` while its `message` is empty, so logging the message
- * alone prints nothing for a database failure. Never the raw error object,
- * the database URL, or a secret: only the error tag, the operation, and the
- * cause name + message, with credential-bearing URL fragments redacted.
- */
 export function describeWorkerFetchError(err: unknown): string {
   if (err instanceof StoreFailure) {
     const cause = err.cause

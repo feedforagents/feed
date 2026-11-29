@@ -1,3 +1,4 @@
+// spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"
 import { assert, it } from "@effect/vitest"
 import { StoreFailure } from "@repo/db"
 import worker from "../src/server/worker.vibe"
