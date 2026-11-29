@@ -337,6 +337,13 @@ export type MarketsTradingTerminalProps = Omit<ComponentProps<"div">, "children"
 };
 
 const MIN_PERP_NOTIONAL_PTS = 10;
+const MIN_PERP_MARKET_ORDER_LIMIT_CENTS = 1_000_000;
+
+function calcPerpMarketOrderLimitPts(openInterestPts: number | undefined): number | undefined {
+  if (openInterestPts === undefined || !Number.isFinite(openInterestPts)) return undefined;
+  const openInterestCents = Math.round(Math.max(0, openInterestPts) * 100);
+  return Math.max(Math.floor(openInterestCents * 0.1), MIN_PERP_MARKET_ORDER_LIMIT_CENTS) / 100;
+}
 const LEVERAGE_CHIPS = [1, 2, 5, 10, 20] as const;
 const PERCENT_PRESETS = [
   { label: "25%", ratio: 0.25 },
@@ -897,6 +904,9 @@ function RebalancePerpForm({
         : marginNeeded + estimatedFeePts;
   const insufficientBalance = (mode === "add" || mode === "flip") && totalRequiredPts > availableForModePts + 1e-9;
   const belowMinNotional = (mode === "add" || mode === "flip") && deltaNotionalPts > 0 && deltaNotionalPts < MIN_PERP_NOTIONAL_PTS;
+  const orderLimitPts = calcPerpMarketOrderLimitPts(market.openInterest);
+  const exceedsOrderLimit =
+    (mode === "add" || mode === "flip") && orderLimitPts !== undefined && deltaNotionalPts > orderLimitPts + 1e-9;
   const reduceExceedsSize = mode === "reduce" && numericInput >= existingPosition.notionalPts;
 
   const nextSide = mode === "flip" ? oppositeSide : existingPosition.side;
@@ -946,7 +956,7 @@ function RebalancePerpForm({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting || !validInput || insufficientBalance || belowMinNotional) return;
+    if (submitting || !validInput || insufficientBalance || belowMinNotional || exceedsOrderLimit) return;
     if (!confirmBeforeSubmit) {
       execute();
       return;
@@ -1059,6 +1069,7 @@ function RebalancePerpForm({
       />
 
       {belowMinNotional ? <Alert variant="warn">Minimum order notional is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
+      {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts(orderLimitPts ?? 0)}).</Alert> : null}
       {insufficientBalance ? <Alert variant="destructive">Insufficient available balance ({formatPts(availableForModePts)}).</Alert> : null}
       {error ? <Alert variant="destructive">{error}</Alert> : null}
 
@@ -1066,7 +1077,7 @@ function RebalancePerpForm({
         type="submit"
         variant={mode === "close" || mode === "reduce" || (mode === "flip" && oppositeSide === "short") ? "destructive" : "primary"}
         loading={submitting}
-        disabled={submitting || !validInput || insufficientBalance || belowMinNotional}
+        disabled={submitting || !validInput || insufficientBalance || belowMinNotional || exceedsOrderLimit}
         className={cn(
           "h-10 w-full",
           (mode === "add" || (mode === "flip" && oppositeSide === "long")) &&
@@ -1226,6 +1237,8 @@ export function PerpOrderPanel({
       : calcLiquidationPrice(estEntryPrice, side, leverage);
   const liqDistPct = calcLiquidationDistancePct(estEntryPrice, liqPrice, side);
   const belowMinNotional = validMargin && notionalPts < MIN_PERP_NOTIONAL_PTS;
+  const orderLimitPts = calcPerpMarketOrderLimitPts(market.openInterest);
+  const exceedsOrderLimit = validMargin && orderLimitPts !== undefined && notionalPts > orderLimitPts + 1e-9;
   const insufficientBalance = validMargin && totalRequiredPts > balancePts;
 
   const requestPreview = (nextSide: "long" | "short", nextMargin: number, nextLeverage: number) => {
@@ -1278,7 +1291,7 @@ export function PerpOrderPanel({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting || !validMargin || belowMinNotional || insufficientBalance) return;
+    if (submitting || !validMargin || belowMinNotional || insufficientBalance || exceedsOrderLimit) return;
     if (!confirmBeforeSubmit) {
       executeOpen();
       return;
@@ -1379,6 +1392,7 @@ export function PerpOrderPanel({
         />
 
         {belowMinNotional ? <Alert variant="warn">Minimum notional size is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
+        {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts(orderLimitPts ?? 0)}).</Alert> : null}
         {insufficientBalance ? <Alert variant="destructive">Insufficient balance ({formatPts(balancePts)} available).</Alert> : null}
         {error ? <Alert variant="destructive">{error}</Alert> : null}
 
@@ -1386,7 +1400,7 @@ export function PerpOrderPanel({
           type="submit"
           variant={side === "short" ? "destructive" : "primary"}
           loading={submitting}
-          disabled={submitting || !validMargin || belowMinNotional || insufficientBalance}
+          disabled={submitting || !validMargin || belowMinNotional || insufficientBalance || exceedsOrderLimit}
           className={cn(
             "h-10 w-full",
             side === "long" && "bg-ok-solid text-ok-solid-foreground hover:bg-ok-solid/90",
