@@ -26,7 +26,6 @@ function viewerWithMode(uiMode: "game" | "social") {
   };
 }
 
-// Loaded while in GameMode: a follow and a market-resolution notification, both unread.
 const gameEraPayload = {
   notifications: [
     { id: "notif-market", kind: "market_resolved", title: "Market resolved", read: false, createdAt: Date.now() - 30_000 },
@@ -50,8 +49,6 @@ function failureResponse(): Response {
 async function runMergeScenario(uiMode: "game" | "social", refetchPayload: unknown): Promise<number> {
   const queue = installDeferredFetchQueue();
   const seeded = decodeNotifications(gameEraPayload);
-  // In the SocialMode case the user just switched modes; the GameMode-era
-  // list is still on screen while the mode-switch reload is in flight.
   setStoreState({ viewer: viewerWithMode(uiMode), notifications: seeded.items, unreadNotifications: 2 });
 
   const firstLoad = loadNotifications();
@@ -60,12 +57,10 @@ async function runMergeScenario(uiMode: "game" | "social", refetchPayload: unkno
   queue.resolveOldest("POST /api/notifications/read", jsonResponse({}));
   await marking;
 
-  // The first (superseded) load lands; its merge keeps locally retained items.
   queue.resolveOldest("GET /api/notifications", jsonResponse(refetchPayload));
   await firstLoad;
   await flushMicrotasks();
 
-  // The remaining reloads fail, so the merged badge is what the user keeps.
   queue.resolveOldest("GET /api/notifications", failureResponse());
   await secondLoad;
   await flushMicrotasks();
@@ -77,14 +72,12 @@ async function runMergeScenario(uiMode: "game" | "social", refetchPayload: unkno
 
 describe("notifications badge in SocialMode", () => {
   it('a discarded refetch merge does not count a suppressed market notification in the badge (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
-    // What the server returns in SocialMode: the market notification is suppressed.
     const socialPayloadAfterRead = {
       notifications: [
         { id: "notif-follow", kind: "follow", actorHandle: "bob", actorName: "Bob", title: "Bob followed you", read: true, createdAt: Date.now() - 60_000 },
       ],
       unreadCount: 0,
     };
-    // No unread notification is visible in SocialMode, so the badge must be 0.
     expect(await runMergeScenario("social", socialPayloadAfterRead)).toBe(0);
   });
 
