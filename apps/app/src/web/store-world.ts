@@ -1511,11 +1511,11 @@ export async function loadMarketDetails(
   const latest = getStoreSnapshot();
   if (latest.selectedMarketKind !== kind || latest.selectedMarketId !== id) return;
   setStoreState({
-    marketHistory: histRes.ok ? histRes.data : [],
+    marketHistory: histRes.ok ? histRes.data : range === s.marketTimeRange ? latest.marketHistory : [],
     marketHistoryLoading: false,
-    marketTrades: tradesRes.ok ? tradesRes.data : [],
+    marketTrades: tradesRes.ok ? tradesRes.data : latest.marketTrades,
     marketTradesLoading: false,
-    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : [],
+    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : latest.marketSocialPosts,
   });
   const failed = !histRes.ok ? histRes : !tradesRes.ok ? tradesRes : !socialRes.ok ? socialRes : null;
   if (failed) {
@@ -1525,10 +1525,11 @@ export async function loadMarketDetails(
 
 export async function setMarketTimeRange(range: MarketTimeRange): Promise<void> {
   const s = getStoreSnapshot();
-  setStoreState({ marketTimeRange: range });
   if (s.marketsViewMode === "terminal" && s.selectedMarketId) {
     await loadMarketDetails(s.selectedMarketKind, s.selectedMarketId, range);
+    return;
   }
+  setStoreState({ marketTimeRange: range });
 }
 
 export type PerpOrderMode = "open" | "add" | "reduce" | "flip";

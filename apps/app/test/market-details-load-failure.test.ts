@@ -1,9 +1,9 @@
 // spec/markets/prediction.md, "Story: Open and trade a prediction market"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadMarketDetails } from "../src/web/store-world.ts";
+import { loadMarketDetails, setMarketTimeRange } from "../src/web/store-world.ts";
 import { jsonResponse } from "./deferred-fetch.ts";
-import { resetWorldFeedStore, stubFetchUrl } from "./moderation-fixtures.ts";
+import { decodedPost, postRaw, resetWorldFeedStore, stubFetchUrl } from "./moderation-fixtures.ts";
 
 type PartStatuses = {
   readonly history: number;
@@ -86,5 +86,63 @@ describe("market details load failure", () => {
     expect(s.marketHistory).toEqual([]);
     expect(s.marketTrades).toEqual([]);
     expect(s.errorMessage).toBeNull();
+  });
+});
+
+const seededHistory = [
+  { id: "pt-1", recordedAt: 1_700_000_000_000, priceCents: 57, yesPriceBps: 5700, markPriceCents: null, volumeCents: 100 },
+];
+const seededTrades = [
+  {
+    id: "trade-1",
+    displayName: "Ada",
+    handle: "ada",
+    actionLabel: "BUY YES",
+    tone: "ok" as const,
+    amountPts: 10,
+    priceLabel: "57%",
+    timeAgoLabel: "1m",
+  },
+];
+
+function seedLoadedMarketDetails() {
+  resetWorldFeedStore({
+    route: "Markets",
+    marketsViewMode: "terminal",
+    selectedMarketKind: "prediction",
+    selectedMarketId: "mkt-1",
+    marketHistory: seededHistory,
+    marketTrades: seededTrades,
+    marketSocialPosts: [decodedPost(postRaw({ id: "post-1" }))],
+  });
+  setStoreState({ errorMessage: null, toasts: [] });
+}
+
+describe("market details reload failure", () => {
+  it("keeps the trades and discussion already on screen when a reload fails to refetch them", async () => {
+    seedLoadedMarketDetails();
+    stubMarketParts({ history: 200, trades: 500, social: 500 });
+    await loadMarketDetails("prediction", "mkt-1");
+    const s = getStoreSnapshot();
+    expect(s.marketTrades).toEqual(seededTrades);
+    expect(s.marketSocialPosts.map((p) => p.card.id)).toEqual(["post-1"]);
+    expect(s.errorMessage).toBe("market trades unavailable");
+  });
+
+  it("keeps the chart history already on screen when a same-range reload fails", async () => {
+    seedLoadedMarketDetails();
+    stubMarketParts({ history: 500, trades: 200, social: 200 });
+    await loadMarketDetails("prediction", "mkt-1");
+    expect(getStoreSnapshot().marketHistory).toEqual(seededHistory);
+  });
+
+  it("clears only the chart history when the range changes and its refetch fails", async () => {
+    seedLoadedMarketDetails();
+    stubMarketParts({ history: 500, trades: 500, social: 500 });
+    await setMarketTimeRange("1W");
+    const s = getStoreSnapshot();
+    expect(s.marketHistory).toEqual([]);
+    expect(s.marketTrades).toEqual(seededTrades);
+    expect(s.marketSocialPosts.map((p) => p.card.id)).toEqual(["post-1"]);
   });
 });
