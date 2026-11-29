@@ -124,6 +124,8 @@ export interface AppPerpMarket {
   readonly orderLimitCents?: number;
   readonly longOiCents: number;
   readonly shortOiCents: number;
+  readonly maxUserExposureCents?: number;
+  readonly maxPositionsPerUser?: number;
   readonly history: ReadonlyArray<{ readonly label: string; readonly value: number }>;
 }
 
@@ -1018,6 +1020,10 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   const orderLimitCents = typeof rawOrderLimitCents === "number" && Number.isFinite(rawOrderLimitCents) && rawOrderLimitCents >= 0 ? rawOrderLimitCents : undefined;
   const change24hPct = num(raw.change24hPct ?? raw.change_24h_pct, 0);
   const volume24hCents = num(raw.volume24hCents ?? raw.volume_24h_cents, 0);
+  const rawMaxUserExposureCents = raw.maxUserExposureCents ?? raw.max_user_exposure_cents;
+  const maxUserExposureCents = typeof rawMaxUserExposureCents === "number" && Number.isFinite(rawMaxUserExposureCents) && rawMaxUserExposureCents >= 0 ? rawMaxUserExposureCents : undefined;
+  const rawMaxPositionsPerUser = raw.maxPositionsPerUser ?? raw.max_positions_per_user;
+  const maxPositionsPerUser = typeof rawMaxPositionsPerUser === "number" && Number.isFinite(rawMaxPositionsPerUser) && rawMaxPositionsPerUser >= 0 ? rawMaxPositionsPerUser : undefined;
   const rawHistory = arr(raw.history ?? raw.priceHistory);
   const history = rawHistory
     .map((pt) => (isRecord(pt) ? { label: str(pt.label, ""), value: num(pt.value, markCents / 100) } : null))
@@ -1035,6 +1041,8 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
     ...(orderLimitCents !== undefined ? { orderLimitCents } : {}),
     longOiCents,
     shortOiCents,
+    ...(maxUserExposureCents !== undefined ? { maxUserExposureCents } : {}),
+    ...(maxPositionsPerUser !== undefined ? { maxPositionsPerUser } : {}),
     history,
     card: {
       kind: "perp",

@@ -65,6 +65,8 @@ export interface PerpMarketView {
   readonly orderLimitCents: number
   readonly volumeCents: number
   readonly maxLeverage: number
+  readonly maxUserExposureCents: number
+  readonly maxPositionsPerUser: number
   readonly fundingRateBps: number
   readonly lastFundingPeriod: number
   readonly baseReserve: number
@@ -337,6 +339,8 @@ function toPerpMarketView(row: Row, stats?: Perp24hStats): PerpMarketView {
     orderLimitCents: getPerpMarketOrderSizeLimitCents(longOi + shortOi),
     volumeCents: row.volume_cents === undefined ? 0 : toInt(row.volume_cents),
     maxLeverage: toInt(row.max_leverage),
+    maxUserExposureCents: MAX_PERP_USER_EXPOSURE_CENTS,
+    maxPositionsPerUser: MAX_POSITIONS_PER_USER,
     fundingRateBps: toInt(row.funding_rate_bps),
     lastFundingPeriod: toInt(row.last_funding_period),
     baseReserve: toInt(row.base_reserve),

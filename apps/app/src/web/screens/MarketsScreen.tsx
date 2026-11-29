@@ -135,6 +135,8 @@ function buildTerminalMarket(
         shortOpenInterest: selectedPerp.shortOiCents / 100,
         fundingRatePct: selectedPerp.fundingRateBps / 100,
         maxLeverage: selectedPerp.card.maxLeverage ?? 20,
+        ...(selectedPerp.maxUserExposureCents !== undefined ? { maxUserExposureCents: selectedPerp.maxUserExposureCents } : {}),
+        ...(selectedPerp.maxPositionsPerUser !== undefined ? { maxPositionsPerUser: selectedPerp.maxPositionsPerUser } : {}),
         feeBps: 10,
         priceHistory,
       },
