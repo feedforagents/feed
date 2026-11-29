@@ -19,10 +19,14 @@ function installModeControlFetch() {
     return Promise.resolve(jsonResponse({ items: [], nextCursor: null, notifications: [], chats: [], predictions: [], perps: [] }));
   });
   return {
-    resolveOldest(key: string, res: Response): void {
-      const next = held.get(key)?.shift();
-      if (!next) throw new Error(`No pending request for ${key}`);
+    resolveAt(key: string, index: number, res: Response): void {
+      const list = held.get(key);
+      const next = list?.splice(index, 1)[0];
+      if (!next) throw new Error(`No pending request for ${key} at ${index}`);
       next.resolve(res);
+    },
+    resolveOldest(key: string, res: Response): void {
+      this.resolveAt(key, 0, res);
     },
   };
 }
@@ -33,29 +37,34 @@ async function settle(): Promise<void> {
   }
 }
 
+async function startSocialSwitchThenSignOut() {
+  const net = installModeControlFetch();
+  setStoreState({
+    viewer: { ...aliceViewer, uiMode: "game" },
+    localUiMode: "game",
+    route: "Settings",
+    walletView: false,
+    errorMessage: null,
+    statusMessage: null,
+  });
+
+  const switching = setPlayMode("social");
+  await settle();
+
+  const signingOut = logout();
+  await settle();
+  net.resolveOldest("POST /api/auth/logout", jsonResponse({}));
+  await signingOut;
+  return { net, switching };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe("setPlayMode replies that land after session or navigation changes", () => {
   it('a mode switch reply that lands after sign-out does not resurrect the signed-out viewer (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async () => {
-    const net = installModeControlFetch();
-    setStoreState({
-      viewer: { ...aliceViewer, uiMode: "game" },
-      localUiMode: "game",
-      route: "Settings",
-      walletView: false,
-      errorMessage: null,
-      statusMessage: null,
-    });
-
-    const switching = setPlayMode("social");
-    await settle();
-
-    const signingOut = logout();
-    await settle();
-    net.resolveOldest("POST /api/auth/logout", jsonResponse({}));
-    await signingOut;
+    const { net, switching } = await startSocialSwitchThenSignOut();
     expect(getStoreSnapshot().viewer).toBeNull();
 
     net.resolveOldest("POST /api/auth/mode", jsonResponse({ mode: "social" }));
@@ -67,23 +76,7 @@ describe("setPlayMode replies that land after session or navigation changes", ()
   });
 
   it('a failed mode switch reply that lands after sign-out does not set a stale error notice (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async () => {
-    const net = installModeControlFetch();
-    setStoreState({
-      viewer: { ...aliceViewer, uiMode: "game" },
-      localUiMode: "game",
-      route: "Settings",
-      walletView: false,
-      errorMessage: null,
-      statusMessage: null,
-    });
-
-    const switching = setPlayMode("social");
-    await settle();
-
-    const signingOut = logout();
-    await settle();
-    net.resolveOldest("POST /api/auth/logout", jsonResponse({}));
-    await signingOut;
+    const { net, switching } = await startSocialSwitchThenSignOut();
 
     net.resolveOldest("POST /api/auth/mode", jsonResponse({ message: "Mode update failed" }, 500));
     const switched = await switching;
@@ -174,5 +167,54 @@ describe("setPlayMode replies that land after session or navigation changes", ()
     expect(switched).toBe(true);
     expect(snap.viewer?.uiMode).toBe("game");
     expect(snap.route).toBe("Home");
+  });
+
+  it('a committed mode switch still applies when a duplicate click fails with 429 (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async () => {
+    const net = installModeControlFetch();
+    setStoreState({
+      viewer: { ...aliceViewer, uiMode: "game" },
+      localUiMode: "game",
+      route: "Home",
+      walletView: false,
+      errorMessage: null,
+    });
+
+    const first = setPlayMode("social");
+    const duplicate = setPlayMode("social");
+    await settle();
+
+    net.resolveAt("POST /api/auth/mode", 1, jsonResponse({ message: "Too many requests" }, 429));
+    expect(await duplicate).toBe(false);
+
+    net.resolveOldest("POST /api/auth/mode", jsonResponse({ mode: "social" }));
+    expect(await first).toBe(true);
+    expect(getStoreSnapshot().viewer?.uiMode).toBe("social");
+    expect(getStoreSnapshot().localUiMode).toBe("social");
+  });
+
+  it('an older mode switch reply that lands after a newer committed switch does not revert the mode (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async () => {
+    const net = installModeControlFetch();
+    setStoreState({
+      viewer: { ...aliceViewer, uiMode: "game" },
+      localUiMode: "game",
+      route: "Home",
+      walletView: false,
+    });
+
+    const first = setPlayMode("social");
+    await settle();
+
+    setStoreState({ viewer: { ...aliceViewer, uiMode: "social" }, localUiMode: "social" });
+    const newer = setPlayMode("game");
+    await settle();
+
+    net.resolveAt("POST /api/auth/mode", 1, jsonResponse({ mode: "game" }));
+    expect(await newer).toBe(true);
+    expect(getStoreSnapshot().viewer?.uiMode).toBe("game");
+
+    net.resolveOldest("POST /api/auth/mode", jsonResponse({ mode: "social" }));
+    expect(await first).toBe(false);
+    expect(getStoreSnapshot().viewer?.uiMode).toBe("game");
+    expect(getStoreSnapshot().localUiMode).toBe("game");
   });
 });

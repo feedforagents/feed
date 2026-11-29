@@ -162,13 +162,11 @@ export async function hydrateAuth(): Promise<void> {
       joinError: null,
     });
     if (prevViewerId !== viewer.accountId) {
-      playModeRequestSeq += 1;
       notifyAuthChanged();
       if (switchedAccount) {
         await refreshViewerSurfaces();
       }
     } else if (prevUiMode !== viewer.uiMode) {
-      playModeRequestSeq += 1;
       await loadNotifications();
     }
     return;
@@ -704,6 +702,7 @@ export async function refreshViewerSurfaces(): Promise<void> {
 }
 
 let playModeRequestSeq = 0;
+let lastCommittedPlayModeSeq = 0;
 
 export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean> {
   const s = getStoreSnapshot();
@@ -711,6 +710,7 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
   if (prevMode === nextMode) return true;
   const reqSeq = ++playModeRequestSeq;
   if (!s.viewer) {
+    lastCommittedPlayModeSeq = reqSeq;
     const leavingGameRoute = nextMode === "social" && (s.route === "Markets" || s.route === "Leaderboard" || s.walletView);
     syncMachineUiMode(nextMode);
     persistUiMode(nextMode);
@@ -732,13 +732,14 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
     parse: passThrough,
   });
   const current = getStoreSnapshot();
-  if (reqSeq !== playModeRequestSeq || current.viewer?.accountId !== accountId) {
+  if (current.viewer?.accountId !== accountId || reqSeq < lastCommittedPlayModeSeq) {
     return false;
   }
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
   }
+  lastCommittedPlayModeSeq = reqSeq;
   const leavingGameRoute = nextMode === "social" && (current.route === "Markets" || current.route === "Leaderboard" || current.walletView);
   syncMachineUiMode(nextMode);
   if (leavingGameRoute) {
@@ -914,7 +915,6 @@ function clearAccountState(): void {
   sendNav({ type: "signOutNav" });
   sendOnboarding({ type: "signOutOnboarding" });
   sendApp({ type: "signOutApp" });
-  playModeRequestSeq += 1;
   resetAccountLoads();
   setStoreState({
     viewer: null,
