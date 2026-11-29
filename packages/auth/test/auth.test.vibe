@@ -1810,6 +1810,31 @@ it.effect('Security hardening (handle hijack, reviewer lockout, RFC 8252 loopbac
   })
 }, 180_000)
 
+it.effect('Per-IP SMS limits count every host of one IPv6 /64 together, also when the address is written with :: (spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code")', () => effect {
+  try TestClock.setTime(Date.now())
+  try withFeedStore(effect {
+    const results: string[] = []
+    for (let i = 0; i < 11; i += 1) {
+      results.push(try refusedCode(startPhoneVerification({
+        phoneE164: `+141555506${String(i).padStart(2, "0")}`,
+        ipAddress: `2001:db8::${(i + 1).toString(16)}:1:2:3`,
+        config: localnetConfig
+      })))
+    }
+    for (let i = 0; i < 11; i += 1) {
+      results.push(try refusedCode(startPhoneVerification({
+        phoneE164: `+141555507${String(i).padStart(2, "0")}`,
+        ipAddress: `::ffff:198.51.100.${i + 1}`,
+        config: localnetConfig
+      })))
+    }
+    try check(() => assert.deepStrictEqual(
+      results.map((r) => r.startsWith("unexpected_success") ? "ok" : r),
+      [...Array.from({ length: 10 }, () => "ok"), "rate_limited:sms_send", ...Array.from({ length: 11 }, () => "ok")]
+    ))
+  })
+}, 60_000)
+
 it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ranges in OAuth DCR and CIMD host checks (spec/auth/oauth.md, "Story: Authorize one MCP client over OAuth 2.1 or Device Flow and rotate tokens safely"; spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
   try TestClock.setTime(Date.now())
   try withFeedStore(effect {

@@ -321,9 +321,15 @@ function extractLast2(phoneE164: string): string {
 
 export function normalizeIpPrefix(ipAddress: string): string {
   const trimmed = ipAddress.trim()
+  if (trimmed.includes(":") && trimmed.includes(".")) {
+    return trimmed.slice(trimmed.lastIndexOf(":") + 1)
+  }
   if (trimmed.includes(":")) {
-    const segments = trimmed.split(":").slice(0, 4)
-    return segments.join(":")
+    const [head = "", tail] = trimmed.toLowerCase().split("::")
+    const headGroups = head === "" ? [] : head.split(":")
+    const tailGroups = tail === undefined || tail === "" ? [] : tail.split(":")
+    const zeroGroups = tail === undefined ? [] : Array.from({ length: Math.max(0, 8 - headGroups.length - tailGroups.length) }, () => "0")
+    return [...headGroups, ...zeroGroups, ...tailGroups].slice(0, 4).join(":")
   }
   return trimmed
 }
