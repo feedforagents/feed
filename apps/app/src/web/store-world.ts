@@ -2886,12 +2886,14 @@ export async function updateOwnProfile(payload: {
     setStoreState({ profileBundle: { ...cur.profileBundle, summary: nextSummary } });
   }
   setStatusNotice("Profile updated.");
+  const ownProfileStillCurrent = () =>
+    getStoreSnapshot().viewer?.accountId === s.viewer.accountId && isProfileHandleCurrent(currentViewer.handle);
   if (cur.route === "Profile" && cur.profileBundle?.summary.isOwnProfile) {
     await loadProfile(currentViewer.handle);
-    if (getStoreSnapshot().profileReplies.length > 0) {
+    if (ownProfileStillCurrent() && getStoreSnapshot().profileReplies.length > 0) {
       await loadProfileReplies(currentViewer.handle);
     }
-    if (getStoreSnapshot().profileLikes.length > 0) {
+    if (ownProfileStillCurrent() && getStoreSnapshot().profileLikes.length > 0) {
       await loadProfileLikes(currentViewer.handle);
     }
   }
