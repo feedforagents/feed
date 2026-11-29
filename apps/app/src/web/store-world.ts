@@ -169,6 +169,8 @@ let exploreLoadedQuery = "";
 let exploreLoadedTag: string | null = null;
 let userSearchRequestSeq = 0;
 let marketDetailsRequestSeq = 0;
+let marketsSnapshotSeq = 0;
+let appliedMarketsSnapshotSeq = 0;
 let leaderboardRequestSeq = 0;
 let leaderboardLoadedControls: {
   readonly audience: LeaderboardAudienceFilter;
@@ -1009,6 +1011,7 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
   });
   const url = appendAnonymousModeParam(`/api/explore?q=${encodeURIComponent(q.trim())}`, s);
   const needMarkets = s.perps.length === 0;
+  const marketsSeq = needMarkets ? ++marketsSnapshotSeq : marketsSnapshotSeq;
   const [res, mktRes] = await Promise.all([
     requestJson(url, {
       parse: (raw) => decodeExplore(raw, viewerId),
@@ -1017,7 +1020,8 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
   ]);
   if (reqSeq !== exploreRequestSeq) return;
   let marketPatch: Partial<Pick<ReturnType<typeof getStoreSnapshot>, "predictions" | "perps" | "positions">> = {};
-  if (mktRes && mktRes.ok && isRecord(mktRes.data)) {
+  if (mktRes && mktRes.ok && isRecord(mktRes.data) && marketsSeq >= appliedMarketsSnapshotSeq) {
+    appliedMarketsSnapshotSeq = marketsSeq;
     const rawPreds = arr(mktRes.data.predictions ?? mktRes.data.predictionMarkets);
     const rawPerps = arr(mktRes.data.perps ?? mktRes.data.perpMarkets);
     const predictions = rawPreds.map(decodePredictionMarket).filter((m): m is AppPredictionMarket => m !== null);
@@ -1122,8 +1126,10 @@ export async function searchAccounts(query: string): Promise<{
 
 export async function loadPositionsSilent(): Promise<void> {
   if (!getStoreSnapshot().viewer) return;
+  const marketsSeq = ++marketsSnapshotSeq;
   const res = await requestJson("/api/markets", { parse: passThrough });
-  if (!res.ok || !isRecord(res.data)) return;
+  if (!res.ok || !isRecord(res.data) || marketsSeq < appliedMarketsSnapshotSeq) return;
+  appliedMarketsSnapshotSeq = marketsSeq;
   const rawPreds = arr(res.data.predictions ?? res.data.predictionMarkets);
   const rawPerps = arr(res.data.perps ?? res.data.perpMarkets);
   const predictions = rawPreds.map(decodePredictionMarket).filter((m): m is AppPredictionMarket => m !== null);
@@ -1391,13 +1397,17 @@ type MarketsLoadOutcome = {
 let latestMarketsLoad: Promise<MarketsLoadOutcome> | undefined;
 
 function startMarketsLoad(): Promise<MarketsLoadOutcome> {
-  const load: Promise<MarketsLoadOutcome> = requestJson("/api/markets", { parse: passThrough }).then(
-    (response) => {
-      if (latestMarketsLoad !== load) return { ok: false, superseded: true };
-      const ok = applyMarketsResponse(response);
-      return ok ? { ok: true } : { ok: false, message: response.ok ? "Markets unavailable" : response.message };
-    },
-  );
+  const marketsSeq = ++marketsSnapshotSeq;
+  const load: Promise<MarketsLoadOutcome> = requestJson("/api/markets", { parse: passThrough }).then((response) => {
+    if (latestMarketsLoad !== load) return { ok: false, superseded: true };
+    if (marketsSeq < appliedMarketsSnapshotSeq) {
+      setStoreState({ marketsLoading: false });
+      return { ok: true };
+    }
+    const ok = applyMarketsResponse(response);
+    if (ok) appliedMarketsSnapshotSeq = marketsSeq;
+    return ok ? { ok: true } : { ok: false, message: response.ok ? "Markets unavailable" : response.message };
+  });
   latestMarketsLoad = load;
   setStoreState({ marketsLoading: true });
   return load;

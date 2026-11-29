@@ -1,10 +1,9 @@
 // spec/markets/prediction.md, "Story: Open and trade a prediction market"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadMarkets, submitPredictionOrder } from "../src/web/store-world.ts";
+import { loadExplore, loadMarkets, loadPositionsSilent, submitPredictionOrder } from "../src/web/store-world.ts";
 import { installDeferredFetchQueue, installFetch, jsonResponse, marketsResponse, unexpectedResponse } from "./deferred-fetch.ts";
 import { aliceViewer } from "./moderation-fixtures.ts";
-
 function installTradeFetch(marketsStatus: number, buyStatus = 200) {
   installFetch((url, method) => {
     if (method === "POST" && url.pathname === "/api/markets/predictions/pred-a/buy") {
@@ -113,6 +112,46 @@ describe("trade refresh failure", () => {
       positions: s.positions.map((p) => p.marketId),
       warning: s.errorMessage?.includes("could not be refreshed") ?? false,
     }).toEqual({ ok: true, balance: 7500, tradeError: null, positions: positionIds, warning });
+  });
+
+  async function sellWhileSnapshotPending(
+    startStale: () => Promise<unknown>,
+    landStale: (queue: ReturnType<typeof installDeferredFetchQueue>) => void,
+  ) {
+    seedTrade();
+    const queue = installDeferredFetchQueue();
+    const stale = startStale();
+    const trade = submitPredictionOrder("pred-a", "Sell", "yes", 10, 1000);
+    queue.resolveOldest("POST /api/markets/predictions/pred-a/sell", jsonResponse({ balanceAfterCents: 10500 }));
+    await vi.waitFor(() => expect(getStoreSnapshot().marketsLoading).toBe(true));
+    queue.resolveNewest("GET /api/markets", marketsResponse(200, 3000));
+    await trade;
+    landStale(queue);
+    queue.resolveOldest("GET /api/markets", marketsResponse(200, 4000));
+    await stale;
+    const s = getStoreSnapshot();
+    expect({ balance: s.viewer?.balanceCents, shares: s.positions.map((p) => p.shares) }).toEqual({
+      balance: 10500,
+      shares: [3000],
+    });
+  }
+
+  it('keeps the post-sell shares when an earlier silent markets load lands after the trade refresh (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+    await sellWhileSnapshotPending(
+      () => loadPositionsSilent(),
+      () => {},
+    );
+  });
+
+  it('keeps the post-sell shares when an earlier explore markets load lands after the trade refresh (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+    await sellWhileSnapshotPending(
+      () => loadExplore(""),
+      (queue) =>
+        queue.resolveOldest(
+          "GET /api/explore?q=",
+          jsonResponse({ posts: [], accounts: [], actors: [], organizations: [], tags: [], trending: [], articles: [] }),
+        ),
+    );
   });
 
   it('keeps a failed buy a trade failure (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
