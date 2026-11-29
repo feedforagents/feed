@@ -62,6 +62,20 @@ export function makeSeedGroupChat(): AppChatSummary {
   };
 }
 
+export function seedChatSessionState(viewer: ViewerSession, route: "Home" | "Profile" | "Chats"): void {
+  setStoreState({
+    viewer,
+    route,
+    chats: [],
+    selectedChatId: null,
+    chatMessages: [],
+    alphaInvites: [],
+    errorMessage: null,
+    statusMessage: null,
+    toasts: [],
+  });
+}
+
 export function seedChatsRouteState(
   viewer: ViewerSession,
   chats: AppChatSummary[],

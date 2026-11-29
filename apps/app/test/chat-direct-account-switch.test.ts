@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 // spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
+import { getStoreSnapshot } from "../src/web/store-core.ts";
 import { startDirectChat } from "../src/web/store-world.ts";
-import { makeRawDirectChat, makeViewerSession, stubFetchByUrl } from "./app-test-helpers.tsx";
+import { makeRawDirectChat, makeViewerSession, seedChatSessionState, stubFetchByUrl } from "./app-test-helpers.tsx";
 
 const alice = makeViewerSession({ displayName: "Alice" });
 const carol = makeViewerSession({ accountId: "carol", handle: "carol", displayName: "Carol" });
@@ -32,32 +32,18 @@ function stubHeldDirect(gate: { promise: Promise<void> }, directStatus = 201): v
   }, "http://localhost");
 }
 
-function completeAccountSwitch(): void {
-  setStoreState({
-    viewer: carol,
-    route: "Home",
-    chats: [],
-    selectedChatId: null,
-    chatMessages: [],
-    alphaInvites: [],
-    errorMessage: null,
-    statusMessage: null,
-    toasts: [],
-  });
+async function directReplyAfterSwitch(directStatus = 201): Promise<boolean> {
+  const gate = makeGate();
+  stubHeldDirect(gate, directStatus);
+  const opening = startDirectChat("bob");
+  seedChatSessionState(carol, "Home");
+  gate.release();
+  return opening;
 }
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/profile/bob");
-  setStoreState({
-    viewer: alice,
-    route: "Profile",
-    chats: [],
-    selectedChatId: null,
-    chatMessages: [],
-    errorMessage: null,
-    statusMessage: null,
-    toasts: [],
-  });
+  seedChatSessionState(alice, "Profile");
 });
 
 afterEach(() => {
@@ -65,13 +51,7 @@ afterEach(() => {
 });
 
 it("does not open the previous account's DM when the creation reply lands after an account switch (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
-  const gate = makeGate();
-  stubHeldDirect(gate);
-
-  const opening = startDirectChat("bob");
-  completeAccountSwitch();
-  gate.release();
-  const opened = await opening;
+  const opened = await directReplyAfterSwitch();
 
   const s = getStoreSnapshot();
   expect(opened).toBe(false);
@@ -83,13 +63,7 @@ it("does not open the previous account's DM when the creation reply lands after 
 });
 
 it("does not show the previous account's DM failure when the refusal lands after an account switch (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
-  const gate = makeGate();
-  stubHeldDirect(gate, 500);
-
-  const opening = startDirectChat("bob");
-  completeAccountSwitch();
-  gate.release();
-  const opened = await opening;
+  const opened = await directReplyAfterSwitch(500);
 
   const s = getStoreSnapshot();
   expect(opened).toBe(false);

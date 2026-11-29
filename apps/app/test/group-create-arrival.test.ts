@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { createGroupChat } from "../src/web/store-world.ts";
-import { makeViewerSession, stubFetchByUrl } from "./app-test-helpers.tsx";
+import { makeViewerSession, seedChatSessionState, stubFetchByUrl } from "./app-test-helpers.tsx";
 
 const viewer = makeViewerSession({ displayName: "Alice" });
 
@@ -48,16 +48,7 @@ function expectGroupOnArrival(ok: boolean) {
 }
 
 beforeEach(() => {
-  setStoreState({
-    viewer,
-    route: "Chats",
-    chats: [],
-    selectedChatId: null,
-    chatMessages: [],
-    errorMessage: null,
-    statusMessage: null,
-    toasts: [],
-  });
+  seedChatSessionState(viewer, "Chats");
 });
 
 afterEach(() => {
