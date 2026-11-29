@@ -428,6 +428,7 @@ const initialLocation = typeof window !== "undefined"
 
 let pendingInitialEmailMagicToken: string | null = initialLocation.emailMagicToken;
 let pendingInitialChatId: string | null = initialLocation.chatId;
+let spaNavDepth = 0;
 
 export function consumeInitialEmailMagicToken(): string | null {
   const token = pendingInitialEmailMagicToken;
@@ -441,27 +442,20 @@ export function consumeInitialChatId(): string | null {
   return id;
 }
 
-// The browser restores each entry's state on Back and Forward. A process
-// counter cannot distinguish those directions and drifts on history traversal.
+export function incrementSpaNavDepth(): void {
+  spaNavDepth += 1;
+}
+
+export function decrementSpaNavDepth(): void {
+  spaNavDepth = Math.max(0, spaNavDepth - 1);
+}
+
 export function hasInternalBackHistory(): boolean {
-  const state: unknown = typeof window === "undefined" ? null : window.history.state;
-  return isRecord(state) && state.feedInternalBack === true;
+  return spaNavDepth > 0;
 }
 
-export function pushSpaRoute(path: string): void {
-  if (typeof window !== "undefined") {
-    window.history.pushState({ feedInternalBack: true }, "", path);
-  }
-}
-
-export function replaceSpaRoute(path: string): void {
-  if (typeof window !== "undefined") {
-    window.history.replaceState(window.history.state, "", path);
-  }
-}
-
-if (initialLocation.replaceCanonical) {
-  replaceSpaRoute(initialLocation.canonicalPath);
+if (typeof window !== "undefined" && initialLocation.replaceCanonical) {
+  window.history.replaceState(null, "", initialLocation.canonicalPath);
 }
 
 const initialUiMode = readStoredUiMode();
@@ -822,7 +816,8 @@ export function pushBrowserRoute(
   if (typeof window !== "undefined") {
     const current = `${window.location.pathname}${window.location.search}`;
     if (current !== nextPath) {
-      pushSpaRoute(nextPath);
+      incrementSpaNavDepth();
+      window.history.pushState(null, "", nextPath);
     }
   }
 }

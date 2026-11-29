@@ -64,9 +64,11 @@ import {
   consumeInitialEmailMagicToken,
   currentUiMode,
   cycleThemePreference,
+  decrementSpaNavDepth,
   dismissToast,
   getStoreSnapshot,
   hasInternalBackHistory,
+  incrementSpaNavDepth,
   navRuntime,
   openBlockDialog,
   openComposeDialog,
@@ -74,12 +76,10 @@ import {
   openMuteDialog,
   openReportDialog,
   pushBrowserRoute,
-  pushSpaRoute,
   pushToast,
   recordPublicView,
   registerAuthChangedHook,
   registerNavigateHook,
-  replaceSpaRoute,
   requireAuthOrQueue,
   sendApp,
   sendNav,
@@ -247,7 +247,7 @@ async function loadDataForRoute(route: AppRoute, search = ""): Promise<void> {
       const params = new URLSearchParams(search);
       const token = params.get("token")?.trim() || consumeInitialEmailMagicToken();
       if (typeof window !== "undefined" && window.location.search.includes("token=")) {
-        replaceSpaRoute("/auth/email");
+        window.history.replaceState(null, "", "/auth/email");
       }
       await verifyEmailMagicLink(token);
       return;
@@ -359,7 +359,7 @@ async function redirectToHome(options?: { readonly replace?: boolean }): Promise
   }
   if (options?.replace) {
     if (typeof window !== "undefined") {
-      replaceSpaRoute("/");
+      window.history.replaceState(null, "", "/");
     }
   } else {
     pushBrowserRoute("Home");
@@ -394,9 +394,11 @@ async function navigateWithNewsRequest(path: string, exploreNewsRequest: number 
     const current = `${window.location.pathname}${window.location.search}`;
     if (current !== parsed.canonicalPath) {
       if (parsed.replaceCanonical) {
-        replaceSpaRoute(parsed.canonicalPath);
+        window.history.replaceState(null, "", parsed.canonicalPath);
       } else {
-        pushSpaRoute(parsed.canonicalPath);
+        incrementSpaNavDepth();
+        const fromExplore = window.location.pathname === "/explore" && parsed.route === "PostDetail";
+        window.history.pushState(fromExplore ? { feedPostBackToExplore: true } : null, "", parsed.canonicalPath);
       }
     }
     if (typeof window.scrollTo === "function") {
@@ -439,7 +441,7 @@ export function navigateRoute(route: AppNavRoute): void {
 export function setSettingsTab(tab: SettingsTabId): void {
   setStoreState({ settingsTab: tab });
   if (typeof window !== "undefined") {
-    replaceSpaRoute(`/settings?tab=${encodeURIComponent(tab)}`);
+    window.history.replaceState(null, "", `/settings?tab=${encodeURIComponent(tab)}`);
   }
   if (tab === "privacy") {
     void loadModerationLists();
@@ -458,7 +460,7 @@ export function setExploreUrlQuery(q: string): void {
   const trimmed = q.trim();
   const nextPath = trimmed ? `/explore?q=${encodeURIComponent(trimmed)}` : "/explore";
   if (typeof window !== "undefined") {
-    replaceSpaRoute(nextPath);
+    window.history.replaceState(null, "", nextPath);
   }
   setStoreState({ activeArticleId: null, activeTrendingTag: null, exploreQuery: q });
   void loadExplore(q);
@@ -700,6 +702,7 @@ export function bootStore(): void {
       });
     }
     window.addEventListener("popstate", () => {
+      decrementSpaNavDepth();
       const parsed = parseLocation(window.location.pathname, window.location.search);
       const guard = guardRouteAccess(parsed, `${window.location.pathname}${window.location.search}`);
       if (guard === "blocked_auth") return;
@@ -737,7 +740,7 @@ export function bootStore(): void {
     ) {
       setStoreState({ route: "Home", walletView: false });
       if (typeof window !== "undefined") {
-        replaceSpaRoute("/");
+        window.history.replaceState(null, "", "/");
       }
     }
     const route = getStoreSnapshot().route;

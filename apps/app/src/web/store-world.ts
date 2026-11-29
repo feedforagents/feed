@@ -14,8 +14,8 @@ import {
   clearReplyFailureNotice,
   currentUiMode,
   getStoreSnapshot,
+  incrementSpaNavDepth,
   pushBrowserRoute,
-  pushSpaRoute,
   recordPublicView,
   requireAuthOrQueue,
   sendApp,
@@ -1679,7 +1679,8 @@ export function selectMarket(kind: "prediction" | "perp", id: string): void {
       ? `/markets/perps/${encodeURIComponent(id)}`
       : `/markets/predictions/${encodeURIComponent(id)}`;
     if (window.location.pathname !== targetPath) {
-      pushSpaRoute(targetPath);
+      incrementSpaNavDepth();
+      window.history.pushState(null, "", targetPath);
     }
     if (typeof window.scrollTo === "function") {
       window.scrollTo(0, 0);
@@ -1700,7 +1701,8 @@ export function openMarketsDashboard(): void {
   });
   if (typeof window !== "undefined") {
     if (window.location.pathname !== "/markets") {
-      pushSpaRoute("/markets");
+      incrementSpaNavDepth();
+      window.history.pushState(null, "", "/markets");
     }
     if (typeof window.scrollTo === "function") {
       window.scrollTo(0, 0);
