@@ -1892,3 +1892,33 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('Deleting an account keeps the send history of numbers and addresses it sent codes to, so their hourly limits still hold (spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code"; spec/auth/phone.md, "Sign out everywhere bumps `sessionsEpoch`, and self-serve deletion holds the phone hash for 30 days")', () => effect {
+  try TestClock.setTime(Date.now())
+  try withFeedStore(effect {
+    const emailConfig: AuthRuntimeConfig = { ...localnetConfig, emailMode: "loopback", emailPublicOrigin: "http://localhost:5173" }
+    const targetPhone = "+14155550401"
+    const targetEmail = "target@example.com"
+    const sender = try onboardViaPhone("+14155550402", "sender_one")
+    for (let i = 0; i < 3; i += 1) {
+      try requestPhoneChange({ accountId: sender.account.accountId, newPhoneE164: targetPhone, oldPhoneVerifiedOrRecovery: true, config: localnetConfig })
+      try startEmailLink({ accountId: sender.account.accountId, email: targetEmail, config: emailConfig })
+      try TestClock.adjust("31 seconds")
+    }
+    let pendingToken = ""
+    for (let i = 0; i < 2; i += 1) {
+      pendingToken = (try startEmailLink({ accountId: sender.account.accountId, email: targetEmail, config: emailConfig })).devToken ?? ""
+      try TestClock.adjust("31 seconds")
+    }
+    const now = try Clock.currentTimeMillis
+    try deleteAccountSelfServe({ accountId: sender.account.accountId, authAt: now, config: localnetConfig })
+    const nextSender = try onboardViaPhone("+14155550403", "sender_two")
+    const phoneAfterDeletion = try refusedCode(requestPhoneChange({ accountId: nextSender.account.accountId, newPhoneE164: targetPhone, oldPhoneVerifiedOrRecovery: true, config: localnetConfig }))
+    const emailAfterDeletion = try refusedCode(startEmailLink({ accountId: nextSender.account.accountId, email: targetEmail, config: emailConfig }))
+    const pendingLinkAfterDeletion = try refusedCode(verifyEmailMagicLink({ token: pendingToken, sessionAccountId: sender.account.accountId, config: emailConfig }))
+    try check(() => assert.deepStrictEqual(
+      { phoneAfterDeletion, emailAfterDeletion, pendingLinkAfterDeletion },
+      { phoneAfterDeletion: "rate_limited:sms_send", emailAfterDeletion: "rate_limited:email_send", pendingLinkAfterDeletion: "magic_link_superseded" }
+    ))
+  })
+}, 60_000)
