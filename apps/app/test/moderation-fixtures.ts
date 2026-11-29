@@ -22,6 +22,17 @@ export const aliceViewer = {
   agentGrant: null,
 };
 
+export const erinViewer = { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" };
+
+export function erinAuthMeBody() {
+  return {
+    authenticated: true,
+    viewer: erinViewer,
+    acceptedCountries: ["+1"],
+    publicAppUrl: "https://feed.fun",
+  };
+}
+
 export function makeBobChatSummary(): AppChatSummary {
   return {
     id: "chat-1",
