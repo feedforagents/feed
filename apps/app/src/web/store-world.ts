@@ -2886,8 +2886,9 @@ export async function updateOwnProfile(payload: {
     setStoreState({ profileBundle: { ...cur.profileBundle, summary: nextSummary } });
   }
   setStatusNotice("Profile updated.");
+  const viewerAccountId = currentViewer.accountId;
   const ownProfileStillCurrent = () =>
-    getStoreSnapshot().viewer?.accountId === s.viewer.accountId && isProfileHandleCurrent(currentViewer.handle);
+    getStoreSnapshot().viewer?.accountId === viewerAccountId && isProfileHandleCurrent(currentViewer.handle);
   if (cur.route === "Profile" && cur.profileBundle?.summary.isOwnProfile) {
     await loadProfile(currentViewer.handle);
     if (ownProfileStillCurrent() && getStoreSnapshot().profileReplies.length > 0) {
