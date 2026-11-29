@@ -177,6 +177,8 @@ function buildTerminalMarket(
 export function MarketsScreen() {
   const s = useAppStore();
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [dashboardTabChoice, setDashboardTabChoice] = useState<"perps" | "predictions" | null>(null);
+  const [visitedTerminal, setVisitedTerminal] = useState(() => s.marketsViewMode === "terminal");
 
   const balancePtsNum = s.viewer ? s.viewer.balanceCents / 100 : 0;
   const balancePts = formatPts(balancePtsNum);
@@ -220,12 +222,24 @@ export function MarketsScreen() {
   };
 
   const handleSelectMarket = (selection: MarketsDashboardSelection) => {
+    setVisitedTerminal(true);
+    setDashboardTabChoice(selection.kind === "perp" ? "perps" : "predictions");
     if (selection.kind === "perp") {
       storeActions.selectMarket("perp", selection.ticker);
       return;
     }
     storeActions.selectMarket("prediction", selection.id);
   };
+
+  const dashboardTab =
+    dashboardTabChoice ??
+    (visitedTerminal
+      ? s.selectedMarketKind === "prediction"
+        ? "predictions"
+        : "perps"
+      : s.perps.length > 0
+        ? "perps"
+        : "predictions");
 
   const perpRows: PerpMarketRow[] = s.perps.map((p) => ({
     ticker: p.ticker,
@@ -397,7 +411,8 @@ export function MarketsScreen() {
           <MarketsDashboard
             perpMarkets={perpRows}
             predictionMarkets={predictionRows}
-            defaultTab={s.perps.length > 0 ? "perps" : "predictions"}
+            tab={dashboardTab}
+            onTabChange={setDashboardTabChoice}
             onSelectMarket={handleSelectMarket}
             onToggleFavorite={toggleFavorite}
             loading={s.marketsLoading && s.perps.length === 0 && s.predictions.length === 0}
