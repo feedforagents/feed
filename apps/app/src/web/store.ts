@@ -64,11 +64,9 @@ import {
   consumeInitialEmailMagicToken,
   currentUiMode,
   cycleThemePreference,
-  decrementSpaNavDepth,
   dismissToast,
   getStoreSnapshot,
   hasInternalBackHistory,
-  incrementSpaNavDepth,
   navRuntime,
   openBlockDialog,
   openComposeDialog,
@@ -76,10 +74,12 @@ import {
   openMuteDialog,
   openReportDialog,
   pushBrowserRoute,
+  pushSpaRoute,
   pushToast,
   recordPublicView,
   registerAuthChangedHook,
   registerNavigateHook,
+  replaceSpaRoute,
   requireAuthOrQueue,
   sendApp,
   sendNav,
@@ -247,7 +247,7 @@ async function loadDataForRoute(route: AppRoute, search = ""): Promise<void> {
       const params = new URLSearchParams(search);
       const token = params.get("token")?.trim() || consumeInitialEmailMagicToken();
       if (typeof window !== "undefined" && window.location.search.includes("token=")) {
-        window.history.replaceState(null, "", "/auth/email");
+        replaceSpaRoute("/auth/email");
       }
       await verifyEmailMagicLink(token);
       return;
@@ -359,7 +359,7 @@ async function redirectToHome(options?: { readonly replace?: boolean }): Promise
   }
   if (options?.replace) {
     if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", "/");
+      replaceSpaRoute("/");
     }
   } else {
     pushBrowserRoute("Home");
@@ -394,10 +394,9 @@ async function navigateWithNewsRequest(path: string, exploreNewsRequest: number 
     const current = `${window.location.pathname}${window.location.search}`;
     if (current !== parsed.canonicalPath) {
       if (parsed.replaceCanonical) {
-        window.history.replaceState(null, "", parsed.canonicalPath);
+        replaceSpaRoute(parsed.canonicalPath);
       } else {
-        incrementSpaNavDepth();
-        window.history.pushState(null, "", parsed.canonicalPath);
+        pushSpaRoute(parsed.canonicalPath);
       }
     }
     if (typeof window.scrollTo === "function") {
@@ -440,7 +439,7 @@ export function navigateRoute(route: AppNavRoute): void {
 export function setSettingsTab(tab: SettingsTabId): void {
   setStoreState({ settingsTab: tab });
   if (typeof window !== "undefined") {
-    window.history.replaceState(null, "", `/settings?tab=${encodeURIComponent(tab)}`);
+    replaceSpaRoute(`/settings?tab=${encodeURIComponent(tab)}`);
   }
   if (tab === "privacy") {
     void loadModerationLists();
@@ -459,7 +458,7 @@ export function setExploreUrlQuery(q: string): void {
   const trimmed = q.trim();
   const nextPath = trimmed ? `/explore?q=${encodeURIComponent(trimmed)}` : "/explore";
   if (typeof window !== "undefined") {
-    window.history.replaceState(null, "", nextPath);
+    replaceSpaRoute(nextPath);
   }
   setStoreState({ activeArticleId: null, activeTrendingTag: null, exploreQuery: q });
   void loadExplore(q);
@@ -701,7 +700,6 @@ export function bootStore(): void {
       });
     }
     window.addEventListener("popstate", () => {
-      decrementSpaNavDepth();
       const parsed = parseLocation(window.location.pathname, window.location.search);
       const guard = guardRouteAccess(parsed, `${window.location.pathname}${window.location.search}`);
       if (guard === "blocked_auth") return;
@@ -739,7 +737,7 @@ export function bootStore(): void {
     ) {
       setStoreState({ route: "Home", walletView: false });
       if (typeof window !== "undefined") {
-        window.history.replaceState(null, "", "/");
+        replaceSpaRoute("/");
       }
     }
     const route = getStoreSnapshot().route;
