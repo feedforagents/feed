@@ -217,6 +217,7 @@ export interface StoreState {
   readonly notifications: ReadonlyArray<AppNotification>;
   readonly unreadNotifications: number;
   readonly profileLoading: boolean;
+  readonly profileLoadFailed: boolean;
   readonly profileLoadingMore: boolean;
   readonly profileBundle: AppProfileBundle | null;
   readonly profileReplies: ReadonlyArray<AppPost>;
@@ -576,6 +577,7 @@ let currentState: StoreState = {
   notifications: [],
   unreadNotifications: 0,
   profileLoading: false,
+  profileLoadFailed: false,
   profileLoadingMore: false,
   profileBundle: null,
   profileReplies: [],
