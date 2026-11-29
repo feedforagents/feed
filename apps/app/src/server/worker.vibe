@@ -243,6 +243,7 @@ export default {
       }
       return workerJsonError(404, "not_found", "Route not found.")
     } catch (_err) {
+      await Effect.runPromise(Effect.logError(`worker fetch failed: ${_err instanceof Error ? _err.message : String(_err)}`))
       return workerJsonError(503, "service_unavailable", "Database unavailable.")
     }
   },
