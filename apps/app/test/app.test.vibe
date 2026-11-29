@@ -1521,17 +1521,20 @@ it.effect('REST perp idempotency: same Idempotency-Key replays the open/close re
       }
     }))
     const orderWithMode = effect (side: "long" | "short", mode: string, collateralCents = 1000) => {
+      const preview = try readJson(try callApp("/api/markets/perp/preview", { cookie: alice.cookie, json: { ticker: "XTRPC", side, collateralCents, leverage: 2, mode } }))
       const res = try callApp("/api/markets/perp/XTRPC/open", { cookie: alice.cookie, json: { side, collateralCents, leverage: 2, mode } })
       const body = try readJson(res)
       const markets = try readJson(try callApp("/api/markets", { cookie: alice.cookie }))
       const held = (markets.positions as { readonly perpPositions: ReadonlyArray<{ readonly side: string; readonly sizeCents: number }> }).perpPositions
-      return [res.status, body.code ?? body.action, ...held.flatMap((pos) => [pos.side, pos.sizeCents])]
+      const previewed = preview.code ?? (preview.preview as { readonly action: string } | undefined)?.action
+      return [previewed, res.status, body.code ?? body.action, ...held.flatMap((pos) => [pos.side, pos.sizeCents])]
     }
     const staleAdd = try orderWithMode("long", "add")
     const staleFlip = try orderWithMode("short", "flip")
     const reduceOnHeldSide = try orderWithMode("short", "reduce")
     const reducePastHeldSize = try orderWithMode("long", "reduce", 1500)
     const openWhileHolding = try orderWithMode("short", "open")
+    const addAgainstHeldSide = try orderWithMode("long", "add", 500)
     const matchingReduce = try orderWithMode("long", "reduce", 500)
     const matchingClose = try orderWithMode("long", "reduce", 500)
     const addAfterClose = try orderWithMode("short", "add")
@@ -1543,20 +1546,22 @@ it.effect('REST perp idempotency: same Idempotency-Key replays the open/close re
         reduceOnHeldSide,
         reducePastHeldSize,
         openWhileHolding,
+        addAgainstHeldSide,
         matchingReduce,
         matchingClose,
         addAfterClose
       },
       {
         agentFlip: "flip",
-        staleAdd: [400, "ORDER_MODE_MISMATCH", "short", 2000],
-        staleFlip: [400, "ORDER_MODE_MISMATCH", "short", 2000],
-        reduceOnHeldSide: [400, "ORDER_MODE_MISMATCH", "short", 2000],
-        reducePastHeldSize: [400, "ORDER_MODE_MISMATCH", "short", 2000],
-        openWhileHolding: [400, "ORDER_MODE_MISMATCH", "short", 2000],
-        matchingReduce: [201, "reduce", "short", 1000],
-        matchingClose: [201, "close"],
-        addAfterClose: [400, "ORDER_MODE_MISMATCH"]
+        staleAdd: ["ORDER_MODE_MISMATCH", 400, "ORDER_MODE_MISMATCH", "short", 2000],
+        staleFlip: ["ORDER_MODE_MISMATCH", 400, "ORDER_MODE_MISMATCH", "short", 2000],
+        reduceOnHeldSide: ["ORDER_MODE_MISMATCH", 400, "ORDER_MODE_MISMATCH", "short", 2000],
+        reducePastHeldSize: ["ORDER_MODE_MISMATCH", 400, "ORDER_MODE_MISMATCH", "short", 2000],
+        openWhileHolding: ["ORDER_MODE_MISMATCH", 400, "ORDER_MODE_MISMATCH", "short", 2000],
+        addAgainstHeldSide: ["ORDER_MODE_MISMATCH", 400, "ORDER_MODE_MISMATCH", "short", 2000],
+        matchingReduce: ["reduce", 201, "reduce", "short", 1000],
+        matchingClose: ["close", 201, "close"],
+        addAfterClose: ["ORDER_MODE_MISMATCH", 400, "ORDER_MODE_MISMATCH"]
       }
     ))
 
