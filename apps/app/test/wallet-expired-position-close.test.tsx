@@ -4,7 +4,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { setStoreState } from "../src/web/store-core.ts";
-import { decodePositions } from "../src/web/types.ts";
+import { decodePositions, decodePredictionMarket } from "../src/web/types.ts";
 import {
   findButtonByText,
   flush,
@@ -134,4 +134,54 @@ it("submits nothing when the market stops being open while the close dialog is o
 it("submits the confirmed share count when the position is unchanged", async () => {
   const sells = await confirmCloseAfterLivePositionChange(null);
   expect(sells).toEqual([{ side: "yes", shareUnits: 1500, shares: 1500 }]);
+});
+
+function seedOpenPredictionMarket(expiresAt: number): void {
+  const market = decodePredictionMarket({
+    id: "mkt-open",
+    question: "Will the open market resolve YES?",
+    status: "open",
+    yesPriceBps: 5700,
+    noPriceBps: 4300,
+    yesShares: 43000,
+    noShares: 57000,
+    liquidityCents: 100000,
+    expiresAt,
+  });
+  if (!market) throw new Error("market fixture did not decode");
+  act(() => {
+    setStoreState({ predictions: [market] });
+  });
+}
+
+it("does not offer a sell close for an open-status position whose market is past its expiry", async () => {
+  const container = await mountWalletWithPredictionPositions(opened, [
+    makeRawPredictionPosition({ marketStatus: "open" }),
+  ]);
+  seedOpenPredictionMarket(Date.now() - 60_000);
+  await flush();
+  const row = positionRow(container, "Will the open market resolve YES?");
+  const closeButtons = [...row.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Close");
+  expect(closeButtons).toHaveLength(0);
+  expect(row.textContent).toContain("Awaiting resolution");
+});
+
+it("submits nothing when the market passes its expiry while the close dialog is open", async () => {
+  const container = await mountWalletWithPredictionPositions(opened, [
+    makeRawPredictionPosition({ marketStatus: "open" }),
+  ]);
+  seedOpenPredictionMarket(Date.now() + 3_600_000);
+  await flush();
+  const sells = recordSellRequests();
+  await openCloseDialog(container);
+  seedOpenPredictionMarket(Date.now() - 60_000);
+  await flush();
+  const confirmButton = findButtonByText("Confirm Trade");
+  if (!confirmButton) throw new Error("Confirm Trade button not found");
+  act(() => {
+    confirmButton.click();
+  });
+  await flush();
+  expect(sells).toEqual([]);
+  expect(document.body.textContent).not.toContain("Confirm Sell YES");
 });
