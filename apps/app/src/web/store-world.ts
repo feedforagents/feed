@@ -1046,11 +1046,14 @@ export async function toggleLike(postId: string): Promise<void> {
   }));
   recordEngagementFields(postId, { liked: optimisticLiked, likeCount: optimisticCount });
   const optimisticSeq = engagementChangeSeq;
+  const resetsAtStart = accountResetSeq;
+  const viewerAtStart = currentViewerId();
   try {
     const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}/like`, {
       method: currentlyLiked ? "DELETE" : "POST",
       parse: passThrough,
     });
+    if (resetsAtStart !== accountResetSeq || currentViewerId() !== viewerAtStart) return;
     if (!res.ok) {
       const serverCountLanded = likeServerCountLanded.has(postId);
       patchPostCardAcrossStore(postId, (card) => card.liked === currentlyLiked ? card : ({
