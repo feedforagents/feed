@@ -268,8 +268,10 @@ export function MarketsScreen() {
   }));
 
   const terminalMarket = buildTerminalMarket(s);
+  const marketsLoadFailedEmpty =
+    s.marketsLoadFailed && s.perps.length === 0 && s.predictions.length === 0;
   const missingTerminalTarget =
-    s.marketsViewMode === "terminal" && !terminalMarket && !s.marketsLoading;
+    s.marketsViewMode === "terminal" && !terminalMarket && !s.marketsLoading && !marketsLoadFailedEmpty;
   const loadingTerminalTarget =
     s.marketsViewMode === "terminal" && !terminalMarket && s.marketsLoading;
 
