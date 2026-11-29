@@ -1786,6 +1786,17 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
 
 let chatMessagesLoadCount = 0;
 
+function isChatThreadVisible(): boolean {
+  if (getStoreSnapshot().chatThreadOpen) return true;
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(min-width: 768px)").matches;
+}
+
+export function setChatThreadOpen(open: boolean): void {
+  setStoreState({ chatThreadOpen: open });
+}
+
 export async function loadChatMessages(chatId: string): Promise<boolean> {
   const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
   if (!viewerId) return false;
@@ -1797,7 +1808,7 @@ export async function loadChatMessages(chatId: string): Promise<boolean> {
   if (!res.ok) return false;
   if (getStoreSnapshot().selectedChatId === chatId) {
     setStoreState({ chatMessages: res.data });
-    if (res.data.length > 0) {
+    if (res.data.length > 0 && isChatThreadVisible()) {
       await markChatRead(chatId);
     }
   }
@@ -1808,6 +1819,7 @@ export async function selectChat(chatId: string): Promise<void> {
   const s = getStoreSnapshot();
   setStoreState({
     selectedChatId: chatId,
+    chatThreadOpen: true,
     ...(s.selectedChatId !== chatId ? { chatMessages: [] } : {}),
   });
   const loaded = await loadChatMessages(chatId);
