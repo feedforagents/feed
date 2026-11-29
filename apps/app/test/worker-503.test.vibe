@@ -1,0 +1,101 @@
+// Worker fetch 503: the body stays generic and the server log names the cause.
+// The log line is Effect.logError, so the live log lines are captured by the
+// author run and recorded in the PR body; this file proves the 503 body for
+// the four failure shapes and the exact log content via the exported
+// describeWorkerFetchError. All secrets below are dummy test-only values.
+import { assert, it } from "@effect/vitest"
+import { StoreFailure } from "@repo/db"
+import worker from "../src/server/worker.vibe"
+import { describeWorkerFetchError } from "../src/server/worker.vibe"
+
+error TestWorkerFailure { message: string }
+
+effect function callWorkerFetch(env: Record<string, string>) {
+  const request = new Request("https://test.local/api/feed", { method: "GET" })
+  return try tryPromise({
+    try: () => worker.fetch(request, env, { waitUntil: () => {} }),
+    catch: (cause) => new TestWorkerFailure({ message: cause instanceof Error ? cause.message : String(cause) })
+  })
+}
+
+effect function readWorkerJson(response: Response) {
+  return try tryPromise({
+    try: () => response.json() as Promise<Record<string, unknown>>,
+    catch: () => new TestWorkerFailure({ message: "Invalid JSON response" })
+  })
+}
+
+effect function checkWorker503(response: Response) {
+  const body = try readWorkerJson(response)
+  try check(() => assert.deepStrictEqual(
+    [response.status, body],
+    [503, { error: "service_unavailable", code: "service_unavailable", message: "Database unavailable." }]
+  ))
+  return body
+}
+
+function check(run: () => void): void!! {
+  return orDie(Effect.try(run))
+}
+
+it.effect("worker fetch returns a generic 503 and logs the cause for missing secrets and database failures", effect () => {
+  // Case 1: production, secrets not set.
+  const missingSecretsRes = try callWorkerFetch({
+    DEPLOYMENT_ENV: "production",
+    PUBLIC_APP_URL: "https://feed.fun"
+  })
+  const missingSecretsBody = try checkWorker503(missingSecretsRes)
+  try check(() => assert.strictEqual(JSON.stringify(missingSecretsBody).includes("AUTH_DIGEST_KEY"), false))
+  try check(() => assert.strictEqual(JSON.stringify(missingSecretsBody).includes("OAUTH_SIGNING_SECRET"), false))
+
+  // Case 2: secrets set, no DB binding.
+  const noDbRes = try callWorkerFetch({
+    DEPLOYMENT_ENV: "production",
+    PUBLIC_APP_URL: "https://feed.fun",
+    AUTH_DIGEST_KEY: "test-digest-key-00000000000000000000000000000000",
+    OAUTH_SIGNING_SECRET: "test-oauth-signing-secret-00000000000000000000"
+  })
+  const noDbBody = try checkWorker503(noDbRes)
+  try check(() => assert.strictEqual(JSON.stringify(noDbBody).includes("HYPERDRIVE"), false))
+
+  // Case 3: DB on a closed local port, user + password in the URL.
+  const closedPortRes = try callWorkerFetch({
+    DEPLOYMENT_ENV: "production",
+    PUBLIC_APP_URL: "https://feed.fun",
+    AUTH_DIGEST_KEY: "test-digest-key-00000000000000000000000000000000",
+    OAUTH_SIGNING_SECRET: "test-oauth-signing-secret-00000000000000000000",
+    DATABASE_URL: "postgres://feed_user:feed_pass_123@127.0.0.1:1/feed"
+  })
+  const closedPortBody = try checkWorker503(closedPortRes)
+  try check(() => assert.strictEqual(JSON.stringify(closedPortBody).includes("feed_pass_123"), false))
+  try check(() => assert.strictEqual(JSON.stringify(closedPortBody).includes("127.0.0.1"), false))
+
+  // Case 4: malformed DB URL.
+  const badUrlRes = try callWorkerFetch({
+    DEPLOYMENT_ENV: "production",
+    PUBLIC_APP_URL: "https://feed.fun",
+    AUTH_DIGEST_KEY: "test-digest-key-00000000000000000000000000000000",
+    OAUTH_SIGNING_SECRET: "test-oauth-signing-secret-00000000000000000000",
+    DATABASE_URL: "not-a-url"
+  })
+  try checkWorker503(badUrlRes)
+
+  // Log content: what Effect.logError actually prints for each failure shape.
+  try check(() => assert.strictEqual(
+    describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("connect ECONNREFUSED 127.0.0.1:1") })),
+    "StoreFailure op=open cause=Error: connect ECONNREFUSED 127.0.0.1:1"
+  ))
+  try check(() => assert.strictEqual(
+    describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new TypeError("Invalid URL") })),
+    "StoreFailure op=open cause=TypeError: Invalid URL"
+  ))
+  try check(() => assert.strictEqual(
+    describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("connect failed postgres://feed_user:feed_pass_123@db.internal:5432/feed") })).includes("feed_pass_123"),
+    false
+  ))
+  try check(() => assert.strictEqual(
+    describeWorkerFetchError(new Error("Missing required server secrets for production: AUTH_DIGEST_KEY, OAUTH_SIGNING_SECRET")),
+    "Missing required server secrets for production: AUTH_DIGEST_KEY, OAUTH_SIGNING_SECRET"
+  ))
+  try check(() => assert.strictEqual(describeWorkerFetchError("boom"), "boom"))
+}, 120_000)
