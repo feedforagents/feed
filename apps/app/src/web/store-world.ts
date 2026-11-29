@@ -2063,6 +2063,7 @@ export async function startDirectChat(targetHandleOrId: string): Promise<boolean
     body: { targetHandleOrId, recipientHandleOrId: targetHandleOrId },
     parse: (raw) => decodeChats([isRecord(raw) && raw.chat ? raw.chat : raw], viewerId),
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
