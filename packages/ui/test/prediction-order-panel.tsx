@@ -20,7 +20,10 @@ const market: TerminalPredictionMarket = {
   probabilityHistory: [],
 };
 
+export const predictionPanelMarket = market;
+
 export interface PredictionPanelProps {
+  market?: TerminalPredictionMarket;
   balancePts?: number;
   yesPositionShares?: number;
   noPositionShares?: number;
@@ -35,7 +38,11 @@ export function predictionPanelHarness() {
   function renderPanel(props: PredictionPanelProps, submitted: PredictionOrderInput[]): void {
     harness.render(
       <PredictionOrderPanel
-        market={{ ...market, status: props.marketStatus ?? market.status, resolvedOutcome: props.resolvedOutcome ?? null }}
+        market={{
+          ...(props.market ?? market),
+          status: props.marketStatus ?? (props.market ?? market).status,
+          resolvedOutcome: props.resolvedOutcome ?? (props.market ?? market).resolvedOutcome ?? null,
+        }}
         balancePts={props.balancePts ?? 100}
         yesPositionShares={props.yesPositionShares}
         noPositionShares={props.noPositionShares}

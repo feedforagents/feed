@@ -516,6 +516,7 @@ function estimateCpmmBuy(
   shares: number;
   avgPricePct: number;
   priceImpactPct: number;
+  initialYesPct: number;
   postYesPct: number;
   feePts: number;
   payoutPts: number;
@@ -530,7 +531,7 @@ function estimateCpmmBuy(
   const total = yesR + noR;
   if (yesR <= 0n || noR <= 0n || netCents <= 0 || total <= 0n) {
     const fallbackYesPct = total > 0n ? Number((noR * 10_000n) / total) / 100 : 50;
-    return { shares: 0, avgPricePct: side === "YES" ? fallbackYesPct : 100 - fallbackYesPct, priceImpactPct: 0, postYesPct: fallbackYesPct, feePts, payoutPts: 0, roiPct: 0 };
+    return { shares: 0, avgPricePct: side === "YES" ? fallbackYesPct : 100 - fallbackYesPct, priceImpactPct: 0, initialYesPct: fallbackYesPct, postYesPct: fallbackYesPct, feePts, payoutPts: 0, roiPct: 0 };
   }
   const initialYesPct = Number((noR * 10_000n) / total) / 100;
   const initialSidePct = side === "YES" ? initialYesPct : 100 - initialYesPct;
@@ -549,7 +550,7 @@ function estimateCpmmBuy(
   const priceImpactPct = Math.abs(postSidePct - initialSidePct);
   const payoutPts = shares;
   const roiPct = amountPts > 0 ? ((payoutPts - amountPts) / amountPts) * 100 : 0;
-  return { shares, avgPricePct, priceImpactPct, postYesPct, feePts, payoutPts, roiPct };
+  return { shares, avgPricePct, priceImpactPct, initialYesPct, postYesPct, feePts, payoutPts, roiPct };
 }
 
 function estimateCpmmSell(
@@ -564,6 +565,7 @@ function estimateCpmmSell(
   netPts: number;
   avgPricePct: number;
   priceImpactPct: number;
+  initialYesPct: number;
   postYesPct: number;
 } {
   const yesR = BigInt(Math.max(0, Math.round(yesShares * 100)));
@@ -573,7 +575,7 @@ function estimateCpmmSell(
   const initialSidePct = side === "YES" ? initialYesPct : 100 - initialYesPct;
   const sellCentShares = BigInt(Math.max(0, Math.round(sellWholeShares * 100)));
   if (yesR <= 0n || noR <= 0n || sellCentShares <= 0n) {
-    return { grossPts: 0, feePts: 0, netPts: 0, avgPricePct: initialSidePct, priceImpactPct: 0, postYesPct: initialYesPct };
+    return { grossPts: 0, feePts: 0, netPts: 0, avgPricePct: initialSidePct, priceImpactPct: 0, initialYesPct, postYesPct: initialYesPct };
   }
   const sideR = side === "YES" ? yesR : noR;
   const oppR = side === "YES" ? noR : yesR;
@@ -598,7 +600,7 @@ function estimateCpmmSell(
   const netPts = Math.max(0, Math.round((grossPts - feePts) * 100) / 100);
   const avgPricePct = sellCentShares > 0n ? (Number(grossCents) / Number(sellCentShares)) * 100 : initialSidePct;
   const priceImpactPct = Math.abs(postSidePct - initialSidePct);
-  return { grossPts, feePts, netPts, avgPricePct, priceImpactPct, postYesPct };
+  return { grossPts, feePts, netPts, avgPricePct, priceImpactPct, initialYesPct, postYesPct };
 }
 
 /** Live trade tape list for a perpetual or prediction market. */
@@ -1536,6 +1538,14 @@ function PredictionQuoteSummary({
   );
 }
 
+function exceedsPredictionOddsBounds(initialYesPct: number, postYesPct: number): boolean {
+  const postOutsideBounds = postYesPct < 2 || postYesPct > 98;
+  const unwindingTowardBounds =
+    (initialYesPct < 2 && postYesPct > initialYesPct && postYesPct <= 98) ||
+    (initialYesPct > 98 && postYesPct < initialYesPct && postYesPct >= 2);
+  return postOutsideBounds && !unwindingTowardBounds;
+}
+
 /** CPMM YES/NO prediction market order ticket with payout preview, impact guard, and resolution info modal. */
 export function PredictionOrderPanel({
   market,
@@ -1590,7 +1600,7 @@ export function PredictionOrderPanel({
   const activePriceImpactPct = action === "buy" ? buyQuote.priceImpactPct : sellQuote.priceImpactPct;
   const activePostYesPct = action === "buy" ? buyQuote.postYesPct : sellQuote.postYesPct;
   const exceedsOddsMove = validInput && activePriceImpactPct > maxOddsMovePct && !(action === "sell" && Math.round(numericValue * 100) === Math.round(ownedShares * 100));
-  const exceedsOddsBounds = validInput && (activePostYesPct < 2 || activePostYesPct > 98);
+  const exceedsOddsBounds = validInput && exceedsPredictionOddsBounds(action === "buy" ? buyQuote.initialYesPct : sellQuote.initialYesPct, activePostYesPct);
   const cannotSubmit =
     isMarketClosed ||
     submitting ||
