@@ -757,6 +757,7 @@ export async function openThread(postId: string, sortOverride?: ThreadReplySort)
   const hidesAtStart = captureAuthorHides();
   setStoreState({
     threadLoading: true,
+    threadLoadFailed: false,
     activePostId: postId,
     threadSort: sort,
     activeThread: s.activeThread?.post.card.id === postId ? s.activeThread : null,
@@ -821,12 +822,17 @@ export async function openThread(postId: string, sortOverride?: ThreadReplySort)
         replies: sort === "newest" ? [...preservedReplies, ...landedReplies] : [...landedReplies, ...preservedReplies],
       },
       threadLoading: false,
+      threadLoadFailed: false,
     });
     threadLoadedSort = sort;
     threadLoadedPostId = postId;
     return;
   }
-  setStoreState({ threadLoading: false, threadSort: displayedSortAtStart ?? prevSort });
+  setStoreState({
+    threadLoading: false,
+    threadSort: displayedSortAtStart ?? prevSort,
+    threadLoadFailed: !res.ok && res.status !== 404 && getStoreSnapshot().activeThread === null,
+  });
   setErrorNotice(res.ok ? "Post not found" : res.message);
 }
 
@@ -834,7 +840,7 @@ export function closeThread(): void {
   threadRequestSeq += 1;
   threadLoadedSort = null;
   threadLoadedPostId = null;
-  setStoreState({ activeThread: null, activePostId: null, threadLoading: false });
+  setStoreState({ activeThread: null, activePostId: null, threadLoading: false, threadLoadFailed: false });
 }
 
 export async function loadArticle(articleId: string): Promise<void> {
