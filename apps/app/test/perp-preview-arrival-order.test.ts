@@ -36,14 +36,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+async function startTwoPreviewsWithNewestLanded() {
+  seed();
+  const queue = installDeferredFetchQueue();
+  const first = previewPerpOrder("SAMALT", "long", 10, 5, "open");
+  const second = previewPerpOrder("SAMALT", "long", 10, 5, "open");
+  queue.resolveNewest("POST /api/markets/perp/preview", jsonResponse(previewBody(2000, 1600)));
+  await second;
+  return { queue, first };
+}
+
 describe("perp preview arrival order", () => {
   it("keeps the newest preview when an older preview lands after it", async () => {
-    seed();
-    const queue = installDeferredFetchQueue();
-    const first = previewPerpOrder("SAMALT", "long", 10, 5, "open");
-    const second = previewPerpOrder("SAMALT", "long", 10, 5, "open");
-    queue.resolveNewest("POST /api/markets/perp/preview", jsonResponse(previewBody(2000, 1600)));
-    await second;
+    const { queue, first } = await startTwoPreviewsWithNewestLanded();
     expect(getStoreSnapshot().perpPreview?.entryPriceCents).toBe(2000);
     queue.resolveOldest("POST /api/markets/perp/preview", jsonResponse(previewBody(1000, 800)));
     await first;
@@ -53,12 +58,7 @@ describe("perp preview arrival order", () => {
   });
 
   it("does not clear the newest preview when an older preview fails late", async () => {
-    seed();
-    const queue = installDeferredFetchQueue();
-    const first = previewPerpOrder("SAMALT", "long", 10, 5, "open");
-    const second = previewPerpOrder("SAMALT", "long", 10, 5, "open");
-    queue.resolveNewest("POST /api/markets/perp/preview", jsonResponse(previewBody(2000, 1600)));
-    await second;
+    const { queue, first } = await startTwoPreviewsWithNewestLanded();
     queue.resolveOldest("POST /api/markets/perp/preview", jsonResponse({ message: "preview unavailable" }, 500));
     await first;
     expect(getStoreSnapshot().perpPreview?.entryPriceCents).toBe(2000);
