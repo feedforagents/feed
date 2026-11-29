@@ -1463,9 +1463,16 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
 
 export async function loadMarkets(): Promise<void> {
   const outcome = await startMarketsLoad();
-  if (!outcome.ok && !outcome.superseded) {
-    setErrorNotice(outcome.message ?? "Markets unavailable");
+  if (outcome.superseded) return;
+  if (outcome.ok) {
+    setStoreState({ marketsLoadFailed: false });
+    return;
   }
+  const s = getStoreSnapshot();
+  setStoreState({
+    marketsLoadFailed: s.predictions.length === 0 && s.perps.length === 0 && s.positions.length === 0,
+  });
+  setErrorNotice(outcome.message ?? "Markets unavailable");
 }
 
 export function selectMarket(kind: "prediction" | "perp", id: string): void {
