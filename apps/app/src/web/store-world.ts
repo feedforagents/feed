@@ -2350,6 +2350,7 @@ export async function loadMoreProfilePosts(): Promise<void> {
   const bundle = s.profileBundle;
   if (!bundle || !bundle.postsNextCursor || s.profileLoading || s.profileLoadingMore) return;
   const loadId = profileLoadCount;
+  const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
   setStoreState({ profileLoadingMore: true });
@@ -2370,7 +2371,11 @@ export async function loadMoreProfilePosts(): Promise<void> {
       setStoreState({
         profileBundle: {
           ...latest,
-          posts: appendUniquePosts(latest.posts, dropAuthorsHiddenSince(dropPostsDeletedSince(res.data.posts, deletionsAtStart), hidesAtStart, latest.summary.handle)),
+          posts: appendUniquePosts(latest.posts, dropAuthorsHiddenSince(
+            dropPostsDeletedSince(preserveEngagementSince(res.data.posts, engagementAtStart), deletionsAtStart),
+            hidesAtStart,
+            latest.summary.handle,
+          )),
           postsNextCursor: res.data.postsNextCursor,
         },
         profileLoadingMore: false,
