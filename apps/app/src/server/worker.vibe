@@ -1,6 +1,6 @@
 // spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"; spec/app/gameplayJourney.md, "Story: Walk the full Feed gameplay loop from visitor to settlement"
 import { type CloudflareEmailSender } from "@repo/auth"
-import { migrateFeedSchema, seedFeedWorld, Store, toInt, workerDbStore, type StoreFailure, type Tx } from "@repo/db/worker"
+import { migrateFeedSchema, seedFeedWorld, Store, StoreFailure, toInt, workerDbStore, type Tx } from "@repo/db/worker"
 import { createDbBackedRealtimeBusLayer, RealtimeBus } from "@repo/social"
 import { assertAppServerConfig, parseAppServerConfig, stringEnvRecord, syncProcessEnv } from "./config.vibe"
 import { resolveOptionalRouteResponse, runWorkerCronLane, workerCronLanes } from "./router.vibe"
@@ -217,6 +217,23 @@ function workerJsonError(status: number, code: string, message: string): Respons
   )
 }
 
+/**
+ * Detail for the worker fetch error log. A StoreFailure carries its cause in
+ * `operation`/`cause` while its `message` is empty, so logging the message
+ * alone prints nothing for a database failure. Never the raw error object,
+ * the database URL, or a secret: only the error tag, the operation, and the
+ * cause name + message, with credential-bearing URL fragments redacted.
+ */
+export function describeWorkerFetchError(err: unknown): string {
+  if (err instanceof StoreFailure) {
+    const cause = err.cause
+    const causeText = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause ?? "unknown")
+    const safeCause = causeText.replace(/:\/\/[^\s]*/g, "://***").replace(/password=[^\s&;]*/gi, "password=***")
+    return `StoreFailure op=${err.operation} cause=${safeCause}`
+  }
+  return err instanceof Error ? err.message : String(err)
+}
+
 export default {
   async fetch(request: Request, env: WorkerEnv, _ctx: WorkerExecutionContext): Promise<Response> {
     syncProcessEnv(env)
@@ -243,7 +260,7 @@ export default {
       }
       return workerJsonError(404, "not_found", "Route not found.")
     } catch (_err) {
-      await Effect.runPromise(Effect.logError(`worker fetch failed: ${_err instanceof Error ? _err.message : String(_err)}`))
+      await Effect.runPromise(Effect.logError(`worker fetch failed: ${describeWorkerFetchError(_err)}`))
       return workerJsonError(503, "service_unavailable", "Database unavailable.")
     }
   },
