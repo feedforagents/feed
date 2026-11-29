@@ -1618,11 +1618,51 @@ export function PredictionOrderPanel({
   const executeConfirmedOrder = () => {
     if (isMarketClosed) return;
     if (pendingConfirm?.kind === "buy-prediction" && pendingConfirm.amountPts <= balancePts + 1e-9) {
-      onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
+      const liveQuote = estimateCpmmBuy(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.amountPts, feeBps);
+      const oddsBlocked =
+        exceedsPredictionOddsBounds(liveQuote.initialYesPct, liveQuote.postYesPct) || liveQuote.priceImpactPct > maxOddsMovePct;
+      if (!oddsBlocked) {
+        onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
+      }
     } else if (pendingConfirm?.kind === "sell-prediction" && pendingConfirm.shares <= (pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares) + 1e-9) {
-      onSubmitOrder({ marketId: market.id, action: "sell", side: pendingConfirm.side, amountOrShares: pendingConfirm.shares });
+      const liveQuote = estimateCpmmSell(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.shares, feeBps);
+      const heldShares = pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares;
+      const isFullExit = Math.round(pendingConfirm.shares * 100) === Math.round(heldShares * 100);
+      const oddsBlocked =
+        exceedsPredictionOddsBounds(liveQuote.initialYesPct, liveQuote.postYesPct) ||
+        (liveQuote.priceImpactPct > maxOddsMovePct && !isFullExit);
+      if (!oddsBlocked) {
+        onSubmitOrder({ marketId: market.id, action: "sell", side: pendingConfirm.side, amountOrShares: pendingConfirm.shares });
+      }
     }
   };
+
+  const liveConfirm: TradeConfirmationDetails | null =
+    pendingConfirm?.kind === "buy-prediction"
+      ? (() => {
+          const liveQuote = estimateCpmmBuy(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.amountPts, feeBps);
+          return {
+            ...pendingConfirm,
+            estimatedShares: liveQuote.shares,
+            avgPricePct: liveQuote.avgPricePct,
+            priceImpactPct: liveQuote.priceImpactPct,
+            estimatedFeePts: liveQuote.feePts,
+            estimatedPayoutPts: liveQuote.payoutPts,
+            estimatedRoiPct: liveQuote.roiPct,
+          };
+        })()
+      : pendingConfirm?.kind === "sell-prediction"
+        ? (() => {
+            const liveQuote = estimateCpmmSell(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.shares, feeBps);
+            return {
+              ...pendingConfirm,
+              avgPricePct: liveQuote.avgPricePct,
+              grossProceedsPts: liveQuote.grossPts,
+              estimatedFeePts: liveQuote.feePts,
+              netProceedsPts: liveQuote.netPts,
+            };
+          })()
+        : pendingConfirm;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1808,7 +1848,7 @@ export function PredictionOrderPanel({
       </Dialog>
 
       <PendingTradeDialog
-        details={pendingConfirm}
+        details={liveConfirm}
         submitting={submitting}
         onClear={() => setPendingConfirm(null)}
         onExecute={executeConfirmedOrder}
