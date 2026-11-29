@@ -431,7 +431,7 @@ effect function readSseEventsUntil(
 it.effect('Scheduled ticks run each core world job on its spec cadence (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
-    try seedWorld()
+try seedWorld()
     disableRssFeeds()
     const store = try Store
     const cadenceByJob = new Map([
@@ -1578,6 +1578,71 @@ it.effect('REST perp idempotency: same Idempotency-Key replays the open/close re
         sameCloseTradeId: true,
         sameCloseBalance: true,
         codes: ["IDEMPOTENCY_CONFLICT", "INVALID_IDEMPOTENCY_KEY", "IDEMPOTENCY_CONFLICT"]
+      }
+    ))
+  }
+}, 180_000)
+
+it.effect('REST trade routes reject conflicting duplicate unit aliases, matching aliases still succeed (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/markets/prediction.md, "Story: Open and trade a prediction market")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+
+  disableRssFeeds()
+    const alice = try onboardPhonePlayer("+14155550157", "alias_alice")
+
+    const buyConflictRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+
+cookie: alice.cookie,
+      json: { side: "yes", amountCents: 1000, amountPts: 50 }
+    })
+    const buyConflictBody = try readJson(buyConflictRes)
+    const buyAgreeRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 5000, amountPts: 50 }
+    })
+    const sellAgreeRes = try callApp("/api/markets/prediction/seed-market-1/sell", {
+      cookie: alice.cookie,
+    json: { side: "yes", shareUnits: 100, shares: 100 }
+    })
+    const sellSharesOnlyRes = try callApp("/api/markets/prediction/seed-market-1/sell", {
+      cookie: alice.cookie,
+      json: { side: "yes", shares: 100 }
+    })
+    const sellConflictRes = try callApp("/api/markets/prediction/seed-market-1/sell", {
+      cookie: alice.cookie,
+      json: { side: "yes", shareUnits: 100, shares: 5 }
+    })
+    const sellConflictBody = try readJson(sellConflictRes)
+    const perpConflictRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, collateralPts: 50, leverage: 2 }
+    })
+    const perpConflictBody = try readJson(perpConflictRes)
+    const perpAgreeRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, collateralPts: 10, leverage: 2 }
+    })
+    const perpAgreeBody = try readJson(perpAgreeRes)
+
+    try check(() => assert.deepStrictEqual(
+      {
+        buyConflict: [buyConflictRes.status, buyConflictBody.code],
+        buyAgree: buyAgreeRes.status,
+        sellAgree: sellAgreeRes.status,
+        sellSharesOnly: sellSharesOnlyRes.status,
+        sellConflict: [sellConflictRes.status, sellConflictBody.code],
+        perpConflict: [perpConflictRes.status, perpConflictBody.code],
+        perpAgree: [perpAgreeRes.status, perpAgreeBody.action]
+      },
+      {
+        buyConflict: [400, "conflicting_amount"],
+        buyAgree: 200,
+        sellAgree: 200,
+        sellSharesOnly: 200,
+        sellConflict: [400, "conflicting_amount"],
+        perpConflict: [400, "conflicting_amount"],
+        perpAgree: [201, "open"]
       }
     ))
   }
