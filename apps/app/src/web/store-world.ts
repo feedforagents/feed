@@ -3142,7 +3142,8 @@ export function toggleMute(handle: string, currentMuted?: boolean): Promise<void
 }
 
 export async function submitReport(targetKind: "account" | "post", targetId: string, reason: string): Promise<boolean> {
-  if (!getStoreSnapshot().viewer) {
+  const accountId = getStoreSnapshot().viewer?.accountId;
+  if (!accountId) {
     setErrorNotice("You must be signed in to submit a report.");
     return false;
   }
@@ -3151,6 +3152,7 @@ export async function submitReport(targetKind: "account" | "post", targetId: str
     body: { targetKind, targetId, reason },
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== accountId) return false;
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
