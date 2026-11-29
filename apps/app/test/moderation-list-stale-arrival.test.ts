@@ -8,6 +8,8 @@ const bobEntry = { id: "bob", handle: "bob", displayName: "Bob Trader", avatarUr
 const carolEntry = { id: "carol", handle: "carol", displayName: "Carol Analyst", avatarUrl: null, bio: "" };
 const daveEntry = { id: "dave", handle: "dave", displayName: "Dave Ops", avatarUrl: null, bio: "" };
 
+type Entry = typeof bobEntry;
+
 afterEach(() => {
   vi.unstubAllGlobals();
   resetModerationStore();
@@ -29,44 +31,57 @@ async function settle(): Promise<void> {
   }
 }
 
-it('Unblocking in Settings while the blocked list reload is in flight is not undone when the stale list lands (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
-  let serverBlocked = true;
-  let releaseStale: () => void = () => {};
-  const staleGate = new Promise<void>((resolve) => { releaseStale = resolve; });
-  let blocksRequests = 0;
+function makeGate(): { promise: Promise<void>; release: () => void } {
+  let release: () => void = () => {};
+  const promise = new Promise<void>((resolve) => { release = resolve; });
+  return { promise, release };
+}
+
+function seedSettings(blockedAccounts: Entry[], mutedAccounts: Entry[]): void {
+  setStoreState({
+    viewer: aliceViewer,
+    route: "Settings",
+    blockedAccounts,
+    mutedAccounts,
+    moderationLoading: false,
+    errorMessage: null,
+  });
+}
+
+function installModerationFetch(handler: (url: string, method: string) => Promise<Response> | null): void {
   vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
-    const method = init?.method ?? "GET";
-    if (url.startsWith("/api/moderation/blocks")) {
-      blocksRequests += 1;
-      if (blocksRequests === 1) return staleGate.then(() => Response.json({ items: [bobEntry] }));
-      return Promise.resolve(Response.json({ items: serverBlocked ? [bobEntry] : [] }));
-    }
-    if (url.startsWith("/api/moderation/mutes")) {
-      return Promise.resolve(Response.json({ items: [carolEntry] }));
-    }
-    if (url.includes("/api/users/bob/block")) {
-      serverBlocked = method !== "DELETE";
-      return Promise.resolve(Response.json({ blocked: serverBlocked }));
-    }
+    const handled = handler(url, init?.method ?? "GET");
+    if (handled) return handled;
     if (url.startsWith("/api/notifications")) return Promise.resolve(Response.json({ items: [], unreadCount: 0 }));
     if (url.startsWith("/api/feed")) return Promise.resolve(Response.json({ items: [], nextCursor: null }));
     return Promise.resolve(Response.json({}, { status: 404 }));
   });
+}
 
-  setStoreState({
-    viewer: aliceViewer,
-    route: "Settings",
-    blockedAccounts: [bobEntry],
-    mutedAccounts: [carolEntry],
-    moderationLoading: false,
-    errorMessage: null,
+it('Unblocking in Settings while the blocked list reload is in flight is not undone when the stale list lands (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+  let serverBlocked = true;
+  const stale = makeGate();
+  let blocksRequests = 0;
+  installModerationFetch((url, method) => {
+    if (url.startsWith("/api/moderation/blocks")) {
+      blocksRequests += 1;
+      if (blocksRequests === 1) return stale.promise.then(() => Response.json({ items: [bobEntry] }));
+      return Promise.resolve(Response.json({ items: serverBlocked ? [bobEntry] : [] }));
+    }
+    if (url.startsWith("/api/moderation/mutes")) return Promise.resolve(Response.json({ items: [carolEntry] }));
+    if (url.includes("/api/users/bob/block")) {
+      serverBlocked = method !== "DELETE";
+      return Promise.resolve(Response.json({ blocked: serverBlocked }));
+    }
+    return null;
   });
+  seedSettings([bobEntry], [carolEntry]);
 
   const reloading = loadModerationLists();
   await toggleBlock("bob", true);
   expect(lists().blocked).toEqual([]);
-  releaseStale();
+  stale.release();
   await reloading;
   await settle();
   await settle();
@@ -76,15 +91,12 @@ it('Unblocking in Settings while the blocked list reload is in flight is not und
 
 it('Muting in Settings while an earlier list load is in flight survives the stale load landing after the fresh one (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
   let serverMuted = false;
-  let releaseStale: () => void = () => {};
-  const staleGate = new Promise<void>((resolve) => { releaseStale = resolve; });
+  const stale = makeGate();
   let mutesRequests = 0;
-  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
-    const method = init?.method ?? "GET";
+  installModerationFetch((url, method) => {
     if (url.startsWith("/api/moderation/mutes")) {
       mutesRequests += 1;
-      if (mutesRequests === 1) return staleGate.then(() => Response.json({ items: [] }));
+      if (mutesRequests === 1) return stale.promise.then(() => Response.json({ items: [] }));
       return Promise.resolve(Response.json({ items: serverMuted ? [daveEntry] : [] }));
     }
     if (url.startsWith("/api/moderation/blocks")) return Promise.resolve(Response.json({ items: [] }));
@@ -92,26 +104,16 @@ it('Muting in Settings while an earlier list load is in flight survives the stal
       serverMuted = method !== "DELETE";
       return Promise.resolve(Response.json({ muted: serverMuted }));
     }
-    if (url.startsWith("/api/notifications")) return Promise.resolve(Response.json({ items: [], unreadCount: 0 }));
-    if (url.startsWith("/api/feed")) return Promise.resolve(Response.json({ items: [], nextCursor: null }));
-    return Promise.resolve(Response.json({}, { status: 404 }));
+    return null;
   });
-
-  setStoreState({
-    viewer: aliceViewer,
-    route: "Settings",
-    blockedAccounts: [],
-    mutedAccounts: [],
-    moderationLoading: false,
-    errorMessage: null,
-  });
+  seedSettings([], []);
 
   const staleLoad = loadModerationLists();
   await toggleMute("dave", false);
   await settle();
   await settle();
   expect(lists().muted).toEqual(["dave"]);
-  releaseStale();
+  stale.release();
   await staleLoad;
   await settle();
 
@@ -119,23 +121,13 @@ it('Muting in Settings while an earlier list load is in flight survives the stal
 });
 
 it('A moderation list load in flight at sign-out does not restore the signed-out account lists for the next account (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
-  let releaseStale: () => void = () => {};
-  const staleGate = new Promise<void>((resolve) => { releaseStale = resolve; });
-  vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
-    const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
-    if (url.startsWith("/api/moderation/blocks")) return staleGate.then(() => Response.json({ items: [bobEntry] }));
-    if (url.startsWith("/api/moderation/mutes")) return staleGate.then(() => Response.json({ items: [carolEntry] }));
-    return Promise.resolve(Response.json({}, { status: 404 }));
+  const stale = makeGate();
+  installModerationFetch((url) => {
+    if (url.startsWith("/api/moderation/blocks")) return stale.promise.then(() => Response.json({ items: [bobEntry] }));
+    if (url.startsWith("/api/moderation/mutes")) return stale.promise.then(() => Response.json({ items: [carolEntry] }));
+    return null;
   });
-
-  setStoreState({
-    viewer: aliceViewer,
-    route: "Settings",
-    blockedAccounts: [],
-    mutedAccounts: [],
-    moderationLoading: false,
-    errorMessage: null,
-  });
+  seedSettings([], []);
 
   const staleLoad = loadModerationLists();
   resetAccountLoads();
@@ -145,7 +137,7 @@ it('A moderation list load in flight at sign-out does not restore the signed-out
     mutedAccounts: [],
     moderationLoading: false,
   });
-  releaseStale();
+  stale.release();
   await staleLoad;
   await settle();
 
@@ -153,33 +145,20 @@ it('A moderation list load in flight at sign-out does not restore the signed-out
 });
 
 it('A failed unblock during a blocked list reload does not drop the reload result (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
-  let releaseStale: () => void = () => {};
-  const staleGate = new Promise<void>((resolve) => { releaseStale = resolve; });
-  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
-    const method = init?.method ?? "GET";
-    if (url.startsWith("/api/moderation/blocks")) return staleGate.then(() => Response.json({ items: [bobEntry] }));
+  const stale = makeGate();
+  installModerationFetch((url, method) => {
+    if (url.startsWith("/api/moderation/blocks")) return stale.promise.then(() => Response.json({ items: [bobEntry] }));
     if (url.startsWith("/api/moderation/mutes")) return Promise.resolve(Response.json({ items: [carolEntry] }));
     if (url.includes("/api/users/bob/block") && method === "DELETE") {
       return Promise.resolve(Response.json({ message: "Unblock failed" }, { status: 500 }));
     }
-    if (url.startsWith("/api/notifications")) return Promise.resolve(Response.json({ items: [], unreadCount: 0 }));
-    if (url.startsWith("/api/feed")) return Promise.resolve(Response.json({ items: [], nextCursor: null }));
-    return Promise.resolve(Response.json({}, { status: 404 }));
+    return null;
   });
-
-  setStoreState({
-    viewer: aliceViewer,
-    route: "Settings",
-    blockedAccounts: [bobEntry],
-    mutedAccounts: [carolEntry],
-    moderationLoading: false,
-    errorMessage: null,
-  });
+  seedSettings([bobEntry], [carolEntry]);
 
   const reloading = loadModerationLists();
   await toggleBlock("bob", true);
-  releaseStale();
+  stale.release();
   await reloading;
   await settle();
 
@@ -187,21 +166,12 @@ it('A failed unblock during a blocked list reload does not drop the reload resul
 });
 
 it('A moderation list load with no moderation change during it applies the loaded lists (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
-  vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
-    const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+  installModerationFetch((url) => {
     if (url.startsWith("/api/moderation/blocks")) return Promise.resolve(Response.json({ items: [bobEntry] }));
     if (url.startsWith("/api/moderation/mutes")) return Promise.resolve(Response.json({ items: [carolEntry] }));
-    return Promise.resolve(Response.json({}, { status: 404 }));
+    return null;
   });
-
-  setStoreState({
-    viewer: aliceViewer,
-    route: "Settings",
-    blockedAccounts: [],
-    mutedAccounts: [],
-    moderationLoading: false,
-    errorMessage: null,
-  });
+  seedSettings([], []);
 
   await loadModerationLists();
 
