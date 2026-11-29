@@ -8,8 +8,8 @@ import { decodePositions } from "../src/web/types.ts";
 import {
   findButtonByText,
   flush,
-  installAppTestLifecycle,
   installMockNetwork,
+  installWalletTestLifecycle,
   makeViewerSession,
   mountApp,
   requestUrl,
@@ -17,9 +17,7 @@ import {
 
 const opened: Root[] = [];
 
-installAppTestLifecycle(opened, () => {
-  setStoreState({ viewer: null, positions: [], route: "Home", walletView: false, selectedMarketSide: "YES" });
-});
+installWalletTestLifecycle(opened);
 
 function rawPerpPosition(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {

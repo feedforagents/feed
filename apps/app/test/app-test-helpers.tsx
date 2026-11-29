@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { App } from "../src/web/App.tsx";
+import { setStoreState } from "../src/web/store-core.ts";
 import type { ViewerSession } from "../src/web/types.ts";
 
 const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -208,6 +209,12 @@ export function installAppTestLifecycle(opened: Root[], reset?: () => void | Pro
 
   afterAll(() => {
     environment.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+  });
+}
+
+export function installWalletTestLifecycle(opened: Root[]): void {
+  installAppTestLifecycle(opened, () => {
+    setStoreState({ viewer: null, positions: [], route: "Home", walletView: false, selectedMarketSide: "YES" });
   });
 }
 

@@ -5,13 +5,11 @@ import type { Root } from "react-dom/client";
 import { expect, it } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { decodePositions } from "../src/web/types.ts";
-import { flush, installAppTestLifecycle, installMockNetwork, makeViewerSession, mountApp } from "./app-test-helpers.tsx";
+import { flush, installMockNetwork, installWalletTestLifecycle, makeViewerSession, mountApp } from "./app-test-helpers.tsx";
 
 const opened: Root[] = [];
 
-installAppTestLifecycle(opened, () => {
-  setStoreState({ viewer: null, positions: [], route: "Home", walletView: false, selectedMarketSide: "YES" });
-});
+installWalletTestLifecycle(opened);
 
 function respond(path: string): unknown {
   if (path === "/api/auth/me") {
