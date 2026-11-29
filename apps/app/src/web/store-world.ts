@@ -2116,7 +2116,10 @@ export async function removeGroupMember(chatId: string, targetHandleOrId: string
     return false;
   }
   setStatusNotice("Member removed from group.");
-  await loadChats(false);
+  const refreshed = await loadChats(false);
+  if (!refreshed) {
+    setErrorNotice("Member removed, but the member list failed to refresh.");
+  }
   return true;
 }
 

@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { App } from "../src/web/App.tsx";
 import { setStoreState } from "../src/web/store-core.ts";
 import { loadProfile } from "../src/web/store-world.ts";
-import { decodePositions, type ViewerSession } from "../src/web/types.ts";
+import { decodePositions, type AppChatSummary, type ViewerSession } from "../src/web/types.ts";
 
 const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
 const previousActEnvironment = environment.IS_REACT_ACT_ENVIRONMENT;
@@ -34,6 +34,49 @@ export function makeViewerSession(overrides: Partial<ViewerSession> = {}): Viewe
     agentGrant: null,
     ...overrides,
   };
+}
+
+export function makeGroupMember(memberId: string, role: string) {
+  return { memberId, memberKind: "user", handle: memberId, displayName: memberId, avatarUrl: null, role };
+}
+
+export function makeSeedGroupChat(): AppChatSummary {
+  return {
+    id: "chat-1",
+    chatType: "UserGroup",
+    title: "Group Chat",
+    subtitle: "Group chat",
+    memberCount: 3,
+    unreadCount: 0,
+    lastMessagePreview: null,
+    lastMessageAt: null,
+    peerAvatarUrl: null,
+    peerHandle: null,
+    members: [
+      { memberId: "alice", memberKind: "user", handle: "alice", displayName: "Alice", avatarUrl: null, role: "owner" },
+      { memberId: "bob", memberKind: "user", handle: "bob", displayName: "Bob", avatarUrl: null, role: "member" },
+      { memberId: "carol", memberKind: "user", handle: "carol", displayName: "Carol", avatarUrl: null, role: "member" },
+    ],
+    isOwner: true,
+    isBlocked: false,
+  };
+}
+
+export function seedChatsRouteState(
+  viewer: ViewerSession,
+  chats: AppChatSummary[],
+  selectedChatId: string | null,
+): void {
+  setStoreState({
+    viewer,
+    route: "Chats",
+    chats,
+    selectedChatId,
+    chatMessages: [],
+    errorMessage: null,
+    statusMessage: null,
+    toasts: [],
+  });
 }
 
 export function makeRawPost(createdAt: number, overrides: Record<string, unknown> = {}): Record<string, unknown> {
