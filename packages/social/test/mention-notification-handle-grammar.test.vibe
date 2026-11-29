@@ -1,0 +1,90 @@
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import {
+  createPost,
+  listNotifications,
+  realtimeBusLayer,
+} from "../src/index.vibe"
+
+effect function seedTestAccounts(accounts: ReadonlyArray<readonly [string, string]>) {
+  const store = try Store
+  const now = try Clock.currentTimeMillis
+  try store.transaction(effect (tx) => {
+    for (const [handle, displayName] of accounts) {
+      try tx.query(
+        "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $1, $2, '', 'game', 10000, $3, $3)",
+        [handle, displayName, now]
+      )
+    }
+  })
+}
+
+effect function mentionPostIds(accountId: string) {
+  const notifications = try listNotifications(accountId)
+  return notifications
+    .filter((n) => n.kind === "mention")
+    .map((n) => n.postId)
+    .sort()
+}
+
+it.effect(
+  'a post that mentions a handle before a hyphenated compound notifies that account (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_000_700_000)
+    provide Layer.merge(
+      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+      Layer.fresh(realtimeBusLayer),
+    ) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      try seedTestAccounts([
+        ["alice", "Alice Player"],
+        ["bob", "Bob Trader"],
+      ])
+
+      const plain = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "nice take @alice",
+        nowMs: 1_760_000_700_000
+      })
+      const hyphenated = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "this is @alice-approved",
+        nowMs: 1_760_000_700_100
+      })
+      const dotted = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "ask @alice.bob about it",
+        nowMs: 1_760_000_700_200
+      })
+      const longerHandle = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "shoutout @alice2",
+        nowMs: 1_760_000_700_300
+      })
+
+      const notifiedPostIds = try mentionPostIds("alice")
+      assert.deepStrictEqual(
+        {
+          plain: notifiedPostIds.includes(plain.id),
+          hyphenated: notifiedPostIds.includes(hyphenated.id),
+          dotted: notifiedPostIds.includes(dotted.id),
+          longerHandle: notifiedPostIds.includes(longerHandle.id),
+        },
+        {
+          plain: true,
+          hyphenated: true,
+          dotted: true,
+          longerHandle: false,
+        },
+      )
+    }
+  },
+)
