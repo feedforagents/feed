@@ -2146,12 +2146,14 @@ async function mutateAndClearGroupChat(
   notice: string,
   body?: Record<string, unknown>,
 ): Promise<boolean> {
-  if (!getStoreSnapshot().viewer) return false;
+  const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
+  if (!viewerId) return false;
   const res = await requestJson(path, {
     method,
     ...(body ? { body } : {}),
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
