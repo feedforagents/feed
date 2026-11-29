@@ -141,6 +141,14 @@ export function stubFetchUrl(handler: (url: string) => Promise<Response>): void 
   stubFetch((url) => handler(url));
 }
 
+export function stubFailedBlock(handle: string): void {
+  stubFetchUrl((url) =>
+    Promise.resolve(
+      url.includes(`/api/users/${handle}/block`) ? jsonPayload({ message: "Block failed" }, 500) : jsonPayload({}, 404),
+    ),
+  );
+}
+
 export function expectFailureNotice(message: string): void {
   const current = getStoreSnapshot();
   expect(current.errorMessage).toBe(message);

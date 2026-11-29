@@ -11,6 +11,7 @@ import {
   makeProfileBundle,
   postRaw,
   resetModerationStore,
+  stubFailedBlock,
   stubFetchUrl,
 } from "./moderation-fixtures.ts";
 
@@ -107,10 +108,7 @@ it('Blocking a profile owner keeps the blocked arrival state when a profile load
 
 it('A failed block request keeps the original profile posts, count, and cursor (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
   seedBobProfile();
-  stubFetchUrl((url) => {
-    if (url.includes("/api/users/bob/block")) return Promise.resolve(jsonPayload({ message: "Block failed" }, 500));
-    return Promise.resolve(jsonPayload({}, 404));
-  });
+  stubFailedBlock("bob");
   await toggleBlock("bob", false);
   expect(arrivalState()).toEqual({
     postIds: ["bob-post", "bob-post-2"],

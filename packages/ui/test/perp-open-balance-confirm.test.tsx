@@ -2,24 +2,11 @@
 import { expect, it } from "vitest";
 import {
   PerpOrderPanel,
-  type ExistingPerpPosition,
   type PerpOpenOrderInput,
   type PerpRebalanceOrderInput,
-  type TerminalPerpMarket,
 } from "../src/components/MarketsTradingTerminal.tsx";
-import { clickButton, setAmount } from "./dom-helpers.ts";
+import { clickButton, makePerpPosition, samaltPerpMarket, setAmount } from "./dom-helpers.ts";
 import { reactRootHarness } from "./react-root.ts";
-
-const market: TerminalPerpMarket = {
-  ticker: "SAMALT",
-  name: "Sam Altman",
-  currentPrice: 100,
-  changePercent24h: 1.5,
-  openInterest: 50000,
-  feeBps: 10,
-  maxLeverage: 20,
-  priceHistory: [],
-};
 
 const harness = reactRootHarness();
 const container = () => harness.container;
@@ -27,7 +14,7 @@ const container = () => harness.container;
 function renderPanel(balancePts: number, submitted: PerpOpenOrderInput[]): void {
   harness.render(
     <PerpOrderPanel
-      market={market}
+      market={samaltPerpMarket}
       balancePts={balancePts}
       onOpenPerp={(order) => {
         submitted.push(order);
@@ -61,33 +48,17 @@ it("submits the confirmed perp open while the balance still covers the required 
   expect(submitted).toEqual([{ ticker: "SAMALT", side: "long", marginPts: 80, notionalPts: 400, leverage: 5 }]);
 });
 
-const existingPosition: ExistingPerpPosition = {
-  id: "pos-1",
-  ticker: "SAMALT",
-  side: "long",
-  notionalPts: 250,
-  marginPts: 50,
-  leverage: 5,
-  entryPrice: 100,
-  markPrice: 100,
-  liquidationPrice: 82.5,
-  unrealizedPnlPts: 0,
-  unrealizedPnlPct: 0,
-};
+const existingPosition = makePerpPosition();
 
 function renderRebalancePanel(balancePts: number, submitted: PerpRebalanceOrderInput[], closed: string[] = []): void {
   harness.render(
     <PerpOrderPanel
-      market={market}
+      market={samaltPerpMarket}
       balancePts={balancePts}
       existingPosition={existingPosition}
       onOpenPerp={() => {}}
-      onRebalancePerp={(order) => {
-        submitted.push(order);
-      }}
-      onClosePerp={(positionId) => {
-        closed.push(positionId);
-      }}
+      onRebalancePerp={(order) => submitted.push(order)}
+      onClosePerp={(positionId) => closed.push(positionId)}
     />,
   );
 }

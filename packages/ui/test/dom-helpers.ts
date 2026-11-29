@@ -1,6 +1,35 @@
 import { act } from "react";
 import { expect } from "vitest";
+import type { ExistingPerpPosition, TerminalPerpMarket } from "../src/components/MarketsTradingTerminal.tsx";
 import type { reactRootHarness } from "./react-root.ts";
+
+export const samaltPerpMarket: TerminalPerpMarket = {
+  ticker: "SAMALT",
+  name: "Sam Altman",
+  currentPrice: 100,
+  changePercent24h: 1.5,
+  openInterest: 50000,
+  feeBps: 10,
+  maxLeverage: 20,
+  priceHistory: [],
+};
+
+export function makePerpPosition(overrides: Partial<ExistingPerpPosition> = {}): ExistingPerpPosition {
+  return {
+    id: "pos-1",
+    ticker: "SAMALT",
+    side: "long",
+    notionalPts: 250,
+    marginPts: 50,
+    leverage: 5,
+    entryPrice: 100,
+    markPrice: 100,
+    liquidationPrice: 82.5,
+    unrealizedPnlPts: 0,
+    unrealizedPnlPct: 0,
+    ...overrides,
+  };
+}
 
 type Harness = ReturnType<typeof reactRootHarness>;
 

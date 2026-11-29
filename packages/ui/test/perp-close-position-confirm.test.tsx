@@ -4,39 +4,14 @@ import {
   PerpOrderPanel,
   type ExistingPerpPosition,
   type PerpRebalanceOrderInput,
-  type TerminalPerpMarket,
 } from "../src/components/MarketsTradingTerminal.tsx";
-import { clickButton } from "./dom-helpers.ts";
+import { clickButton, makePerpPosition, samaltPerpMarket } from "./dom-helpers.ts";
 import { reactRootHarness } from "./react-root.ts";
-
-const market: TerminalPerpMarket = {
-  ticker: "SAMALT",
-  name: "Sam Altman",
-  currentPrice: 100,
-  changePercent24h: 1.5,
-  openInterest: 50000,
-  feeBps: 10,
-  maxLeverage: 20,
-  priceHistory: [],
-};
 
 const harness = reactRootHarness();
 
 function position(overrides: Partial<ExistingPerpPosition>): ExistingPerpPosition {
-  return {
-    id: "pos-1",
-    ticker: "SAMALT",
-    side: "long",
-    notionalPts: 250,
-    marginPts: 50,
-    leverage: 5,
-    entryPrice: 100,
-    markPrice: 100,
-    liquidationPrice: 82.5,
-    unrealizedPnlPts: 0,
-    unrealizedPnlPct: 0,
-    ...overrides,
-  };
+  return makePerpPosition(overrides);
 }
 
 function renderPanel(
@@ -46,16 +21,12 @@ function renderPanel(
 ): void {
   harness.render(
     <PerpOrderPanel
-      market={market}
+      market={samaltPerpMarket}
       balancePts={100}
       existingPosition={existingPosition}
       onOpenPerp={() => {}}
-      onRebalancePerp={(order) => {
-        submitted.push(order);
-      }}
-      onClosePerp={(positionId) => {
-        closed.push(positionId);
-      }}
+      onRebalancePerp={(order) => submitted.push(order)}
+      onClosePerp={(positionId) => closed.push(positionId)}
     />,
   );
 }

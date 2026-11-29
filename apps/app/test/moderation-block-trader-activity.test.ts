@@ -10,6 +10,7 @@ import {
   jsonPayload,
   makeProfileBundle,
   resetModerationStore,
+  stubFailedBlock,
   stubFetchUrl,
 } from "./moderation-fixtures.ts";
 
@@ -246,10 +247,7 @@ it('Blocking another author keeps the viewed profile trader activity (spec/socia
 
 it('A failed block request keeps the profile trader activity (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
   seedBobTraderProfile();
-  stubFetchUrl((url) => {
-    if (url.includes("/api/users/bob/block")) return Promise.resolve(jsonPayload({ message: "Block failed" }, 500));
-    return Promise.resolve(jsonPayload({}, 404));
-  });
+  stubFailedBlock("bob");
   await toggleBlock("bob", false);
   expect(traderActivityState()).toEqual({ ...keptActivity, isBlocked: false, isMuted: false });
 });
