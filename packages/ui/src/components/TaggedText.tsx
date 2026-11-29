@@ -23,7 +23,7 @@ type Token =
   | { kind: "hashtag"; value: string; tag: string }
   | { kind: "cashtag"; value: string; symbol: string };
 
-const TOKEN_RE = /(https?:\/\/[^\s<>]+)|((?:^|[\s([{"'])@[A-Za-z0-9_]{1,32})|((?:^|[^A-Za-z0-9_])#[A-Za-z0-9_]{2,40}(?![A-Za-z0-9_]))|((?:^|[\s([{"'])\$[A-Za-z][A-Za-z0-9]{0,9}\b)/gu;
+const TOKEN_RE = /(https?:\/\/[^\s<>]+)|((?:^|[^A-Za-z0-9_])@[A-Za-z0-9_]{2,32}(?![A-Za-z0-9_]))|((?:^|[^A-Za-z0-9_])#[A-Za-z0-9_]{2,40}(?![A-Za-z0-9_]))|((?:^|[\s([{"'])\$[A-Za-z][A-Za-z0-9]{0,9}\b)/gu;
 
 const TRAILING_PUNCT_RE = /[.,!?;:)\]}]+$/;
 
@@ -63,7 +63,7 @@ function tokenize(text: string, showCashtags: boolean): Token[] {
       tokens.push({ kind: "url", value: cleanUrl });
       if (trailing) tokens.push({ kind: "text", value: trailing });
     } else if (match[2]) {
-      const sigilIdx = raw.indexOf("@");
+      const sigilIdx = raw.lastIndexOf("@");
       if (sigilIdx > 0) tokens.push({ kind: "text", value: raw.slice(0, sigilIdx) });
       const tag = raw.slice(sigilIdx);
       tokens.push({ kind: "mention", value: tag, handle: tag.slice(1) });
