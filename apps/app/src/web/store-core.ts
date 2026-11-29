@@ -162,6 +162,7 @@ export interface StoreState {
   readonly rightRailTrending: ReadonlyArray<TrendingItem>;
   readonly rightRailArticles: ReadonlyArray<AppArticle>;
   readonly marketsLoading: boolean;
+  readonly marketsLoadFailed: boolean;
   readonly marketsViewMode: "dashboard" | "terminal";
   readonly predictions: ReadonlyArray<AppPredictionMarket>;
   readonly perps: ReadonlyArray<AppPerpMarket>;
@@ -514,6 +515,7 @@ let currentState: StoreState = {
   rightRailTrending: [],
   rightRailArticles: [],
   marketsLoading: false,
+  marketsLoadFailed: false,
   marketsViewMode: initialLocation.marketId || initialLocation.queryTicker ? "terminal" : "dashboard",
   predictions: [],
   perps: [],

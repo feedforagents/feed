@@ -383,6 +383,14 @@ export function MarketsScreen() {
               </Button>
             </EmptyState>
           </div>
+        ) : s.marketsLoadFailed && !s.marketsLoading && s.perps.length === 0 && s.predictions.length === 0 ? (
+          <div className="p-6">
+            <EmptyState title="Couldn't load markets">
+              <Button variant="outline" onClick={() => { void storeActions.loadMarkets(); }}>
+                Retry
+              </Button>
+            </EmptyState>
+          </div>
         ) : (
           <MarketsDashboard
             perpMarkets={perpRows}
