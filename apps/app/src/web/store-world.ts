@@ -1669,17 +1669,26 @@ export async function rebalancePerpPosition(order: PerpRebalanceOrderInput): Pro
   await submitPerpOrder(order.ticker, order.nextSide, order.marginPts, order.leverage, mode);
 }
 
+const chatReadSuccessCounts = new Map<string, number>();
+let chatsReloadAppliedCount = 0;
+
 export async function markChatRead(chatId: string): Promise<void> {
   const viewerId = getStoreSnapshot().viewer?.accountId;
   if (!viewerId) return;
   const cur = getStoreSnapshot();
   const target = cur.chats.find((c) => c.id === chatId);
   const prevUnreadCount = target?.unreadCount ?? 0;
+  const successKey = `${viewerId}\n${chatId}`;
+  const successesAtStart = chatReadSuccessCounts.get(successKey) ?? 0;
+  const reloadsAtStart = chatsReloadAppliedCount;
   if (target && target.unreadCount > 0) {
     setStoreState({
       chats: cur.chats.map((c) => (c.id === chatId ? { ...c, unreadCount: 0 } : c)),
     });
   }
+  const zeroedChat = prevUnreadCount > 0
+    ? getStoreSnapshot().chats.find((c) => c.id === chatId)
+    : undefined;
   const chatNotificationIds = new Set(
     cur.notifications
       .filter((n) => n.eventKind === "ChatMessage" && n.chatId === chatId && !n.item.read)
@@ -1699,7 +1708,7 @@ export async function markChatRead(chatId: string): Promise<void> {
       const current = latest.viewer?.accountId === viewerId
         ? latest.chats.find((c) => c.id === chatId)
         : undefined;
-      if (current && current.unreadCount === 0) {
+      if (current && current.unreadCount === 0 && current === zeroedChat && (chatReadSuccessCounts.get(successKey) ?? 0) === successesAtStart) {
         setStoreState({
           chats: latest.chats.map((c) => (c.id === chatId ? { ...c, unreadCount: prevUnreadCount } : c)),
         });
@@ -1707,8 +1716,15 @@ export async function markChatRead(chatId: string): Promise<void> {
     }
     return;
   }
+  chatReadSuccessCounts.set(successKey, (chatReadSuccessCounts.get(successKey) ?? 0) + 1);
   const s = getStoreSnapshot();
   if (s.viewer?.accountId !== viewerId) return;
+  const currentChat = s.chats.find((c) => c.id === chatId);
+  if (currentChat && currentChat.unreadCount > 0 && chatsReloadAppliedCount === reloadsAtStart) {
+    setStoreState({
+      chats: s.chats.map((c) => (c.id === chatId ? { ...c, unreadCount: 0 } : c)),
+    });
+  }
   const mode = currentUiMode(s);
   const loadedUnread = s.notifications.filter((n) => isNotificationVisibleInMode(n, mode) && !n.item.read).length;
   const needsServerSync = s.unreadNotifications > loadedUnread;
@@ -1744,6 +1760,7 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
     requestJson("/api/chats/invites", { parse: decodeAlphaInvites }),
   ]);
   if (loadId !== chatsLoadCount) return;
+  if (chatsRes.ok) chatsReloadAppliedCount += 1;
   const s = getStoreSnapshot();
   const nextChats = chatsRes.ok ? chatsRes.data : s.chats;
   const preferred = preferredChatId ?? s.selectedChatId;
