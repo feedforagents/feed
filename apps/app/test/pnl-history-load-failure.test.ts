@@ -25,6 +25,11 @@ function seedPnl() {
     toasts: [],
   });
 }
+function expectFailedFirstLoadNotice(s: ReturnType<typeof getStoreSnapshot>) {
+  expect(s.pnlHistory).toEqual([]);
+  expect(s.errorMessage).toBe("pnl history unavailable");
+  expect(s.toasts.some((t) => t.tone === "destructive" && t.message === "pnl history unavailable")).toBe(true);
+}
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -35,9 +40,7 @@ describe("pnl history load failure", () => {
     await loadPnlHistory();
     const s = getStoreSnapshot();
     expect(s.pnlHistoryLoading).toBe(false);
-    expect(s.pnlHistory).toEqual([]);
-    expect(s.errorMessage).toBe("pnl history unavailable");
-    expect(s.toasts.some((t) => t.tone === "destructive" && t.message === "pnl history unavailable")).toBe(true);
+    expectFailedFirstLoadNotice(s);
   });
   it("stays silent when a background refresh fails after a successful load", async () => {
     seedPnl();
@@ -56,15 +59,11 @@ describe("pnl history load failure", () => {
     installPnlFetch(200);
     await loadPnlHistory();
     expect(getStoreSnapshot().pnlHistory).toHaveLength(1);
-    // Sign-out calls resetAccountLoads() via clearAccountState (store-auth.ts),
-    // so the next account's first failed load must notify again.
     resetAccountLoads();
     seedPnl();
     installPnlFetch(500);
     await loadPnlHistory();
     const s = getStoreSnapshot();
-    expect(s.pnlHistory).toEqual([]);
-    expect(s.errorMessage).toBe("pnl history unavailable");
-    expect(s.toasts.some((t) => t.tone === "destructive" && t.message === "pnl history unavailable")).toBe(true);
+    expectFailedFirstLoadNotice(s);
   });
 });
