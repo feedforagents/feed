@@ -42,6 +42,28 @@ async function settle(): Promise<void> {
   }
 }
 
+function seedAliceSettingsState(viewer: typeof aliceViewer = aliceViewer): void {
+  setStoreState({
+    viewer: { ...viewer, agentGrant: aliceGrant },
+    route: "Settings",
+    errorMessage: null,
+    statusMessage: null,
+  });
+}
+
+async function startRevoke(): Promise<{ revoking: Promise<void> }> {
+  const revoking = revokeAgentGrant();
+  await settle();
+  return { revoking };
+}
+
+async function signOut(net: ReturnType<typeof installRevokeControlFetch>): Promise<void> {
+  const signingOut = logout();
+  await settle();
+  net.resolveOldest("POST /api/auth/logout", jsonResponse({}));
+  await signingOut;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -49,20 +71,11 @@ afterEach(() => {
 describe("revokeAgentGrant replies that land after session changes", () => {
   it('a revoke reply that lands after sign-out does not resurrect the signed-out viewer (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', async () => {
     const net = installRevokeControlFetch();
-    setStoreState({
-      viewer: { ...aliceViewer, agentGrant: aliceGrant },
-      route: "Settings",
-      errorMessage: null,
-      statusMessage: null,
-    });
+    seedAliceSettingsState();
 
-    const revoking = revokeAgentGrant();
-    await settle();
+    const { revoking } = await startRevoke();
 
-    const signingOut = logout();
-    await settle();
-    net.resolveOldest("POST /api/auth/logout", jsonResponse({}));
-    await signingOut;
+    await signOut(net);
     expect(getStoreSnapshot().viewer).toBeNull();
 
     net.resolveOldest("POST /api/auth/agent-grant/revoke", jsonResponse({}));
@@ -72,15 +85,9 @@ describe("revokeAgentGrant replies that land after session changes", () => {
 
   it('a revoke reply that lands after an account switch does not overwrite the new viewer (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', async () => {
     const net = installRevokeControlFetch();
-    setStoreState({
-      viewer: { ...aliceViewer, agentGrant: aliceGrant },
-      route: "Settings",
-      errorMessage: null,
-      statusMessage: null,
-    });
+    seedAliceSettingsState();
 
-    const revoking = revokeAgentGrant();
-    await settle();
+    const { revoking } = await startRevoke();
 
     const rehydrating = hydrateAuth();
     await settle();
@@ -102,15 +109,9 @@ describe("revokeAgentGrant replies that land after session changes", () => {
 
   it('a revoke reply clears the grant on the current viewer without reverting fresher fields (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', async () => {
     const net = installRevokeControlFetch();
-    setStoreState({
-      viewer: { ...aliceViewer, displayName: "Alice Old", agentGrant: aliceGrant },
-      route: "Settings",
-      errorMessage: null,
-      statusMessage: null,
-    });
+    seedAliceSettingsState({ ...aliceViewer, displayName: "Alice Old" });
 
-    const revoking = revokeAgentGrant();
-    await settle();
+    const { revoking } = await startRevoke();
 
     setStoreState({
       viewer: { ...aliceViewer, displayName: "Alice Fresh", agentGrant: aliceGrant },
@@ -126,20 +127,11 @@ describe("revokeAgentGrant replies that land after session changes", () => {
 
   it('a failed revoke reply that lands after sign-out does not set a stale error notice (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', async () => {
     const net = installRevokeControlFetch();
-    setStoreState({
-      viewer: { ...aliceViewer, agentGrant: aliceGrant },
-      route: "Settings",
-      errorMessage: null,
-      statusMessage: null,
-    });
+    seedAliceSettingsState();
 
-    const revoking = revokeAgentGrant();
-    await settle();
+    const { revoking } = await startRevoke();
 
-    const signingOut = logout();
-    await settle();
-    net.resolveOldest("POST /api/auth/logout", jsonResponse({}));
-    await signingOut;
+    await signOut(net);
 
     net.resolveOldest("POST /api/auth/agent-grant/revoke", jsonResponse({ message: "Revoke failed" }, 500));
     await revoking;
