@@ -11,6 +11,15 @@ function openBuyConfirmation(submitted: PredictionOrderInput[]): void {
   clickButton("Buy YES");
 }
 
+function openSellConfirmation(submitted: PredictionOrderInput[], yesPositionSharesAfter: number): void {
+  renderPanel({ yesPositionShares: 20 }, submitted);
+  clickButton("Sell");
+  setAmount("15");
+  clickButton("Sell YES");
+  renderPanel({ market: { ...predictionPanelMarket, yesShares: 16, noShares: 16 }, yesPositionShares: yesPositionSharesAfter }, submitted);
+  clickButton("Confirm Trade");
+}
+
 it("submits the confirmed buy while the pool still gives the quoted shares (spec/markets/prediction.md, \"Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact\")", () => {
   const submitted: PredictionOrderInput[] = [];
   openBuyConfirmation(submitted);
@@ -58,13 +67,7 @@ it("does not submit a confirmed buy after the pool moves past the odds bounds wh
 
 it("does not submit a confirmed partial sell after the pool thins past the odds move guard while the confirmation is open (spec/markets/prediction.md, \"Selling shares floors gross proceeds to whole cents before charging the canonical fee\")", () => {
   const submitted: PredictionOrderInput[] = [];
-  renderPanel({ yesPositionShares: 20 }, submitted);
-  clickButton("Sell");
-  setAmount("15");
-  clickButton("Sell YES");
-
-  renderPanel({ market: { ...predictionPanelMarket, yesShares: 16, noShares: 16 }, yesPositionShares: 20 }, submitted);
-  clickButton("Confirm Trade");
+  openSellConfirmation(submitted, 20);
 
   expect(submitted).toEqual([]);
   expect(container()?.textContent).toContain("max single-trade odds move guard");
@@ -72,13 +75,7 @@ it("does not submit a confirmed partial sell after the pool thins past the odds 
 
 it("submits a confirmed sell that becomes a full exit while the confirmation is open even past the odds move guard (spec/markets/prediction.md, \"Selling shares floors gross proceeds to whole cents before charging the canonical fee\")", () => {
   const submitted: PredictionOrderInput[] = [];
-  renderPanel({ yesPositionShares: 20 }, submitted);
-  clickButton("Sell");
-  setAmount("15");
-  clickButton("Sell YES");
-
-  renderPanel({ market: { ...predictionPanelMarket, yesShares: 16, noShares: 16 }, yesPositionShares: 15 }, submitted);
-  clickButton("Confirm Trade");
+  openSellConfirmation(submitted, 15);
 
   expect(submitted).toEqual([{ marketId: "pred-rain", action: "sell", side: "YES", amountOrShares: 15 }]);
 });

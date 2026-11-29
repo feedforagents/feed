@@ -1546,6 +1546,100 @@ function exceedsPredictionOddsBounds(initialYesPct: number, postYesPct: number):
   return postOutsideBounds && !unwindingTowardBounds;
 }
 
+function isFullExitShares(shares: number, heldShares: number): boolean {
+  return Math.round(shares * 100) === Math.round(heldShares * 100);
+}
+
+function predictionQuoteBlocked(
+  initialYesPct: number,
+  postYesPct: number,
+  priceImpactPct: number,
+  maxOddsMovePct: number,
+  fullExit = false,
+): boolean {
+  return exceedsPredictionOddsBounds(initialYesPct, postYesPct) || (priceImpactPct > maxOddsMovePct && !fullExit);
+}
+
+function confirmedPredictionBlocked(
+  pendingConfirm: TradeConfirmationDetails,
+  market: PredictionOrderPanelProps["market"],
+  feeBps: number,
+  maxOddsMovePct: number,
+  yesPositionShares: number,
+  noPositionShares: number,
+): boolean {
+  if (pendingConfirm.kind === "buy-prediction") {
+    const liveQuote = estimateCpmmBuy(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.amountPts, feeBps);
+    return predictionQuoteBlocked(liveQuote.initialYesPct, liveQuote.postYesPct, liveQuote.priceImpactPct, maxOddsMovePct);
+  }
+  if (pendingConfirm.kind === "sell-prediction") {
+    const liveQuote = estimateCpmmSell(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.shares, feeBps);
+    const heldShares = pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares;
+    return predictionQuoteBlocked(
+      liveQuote.initialYesPct,
+      liveQuote.postYesPct,
+      liveQuote.priceImpactPct,
+      maxOddsMovePct,
+      isFullExitShares(pendingConfirm.shares, heldShares),
+    );
+  }
+  return false;
+}
+
+function buyPredictionConfirm(
+  market: PredictionOrderPanelProps["market"],
+  side: "YES" | "NO",
+  amountPts: number,
+  quote: ReturnType<typeof estimateCpmmBuy>,
+): TradeConfirmationDetails {
+  return {
+    kind: "buy-prediction",
+    question: market.question,
+    side,
+    amountPts,
+    estimatedShares: quote.shares,
+    avgPricePct: quote.avgPricePct,
+    priceImpactPct: quote.priceImpactPct,
+    estimatedFeePts: quote.feePts,
+    estimatedPayoutPts: quote.payoutPts,
+    estimatedRoiPct: quote.roiPct,
+  };
+}
+
+function sellPredictionConfirm(
+  market: PredictionOrderPanelProps["market"],
+  side: "YES" | "NO",
+  shares: number,
+  quote: ReturnType<typeof estimateCpmmSell>,
+): TradeConfirmationDetails {
+  return {
+    kind: "sell-prediction",
+    question: market.question,
+    side,
+    shares,
+    avgPricePct: quote.avgPricePct,
+    grossProceedsPts: quote.grossPts,
+    estimatedFeePts: quote.feePts,
+    netProceedsPts: quote.netPts,
+  };
+}
+
+function livePredictionConfirmDetails(
+  pendingConfirm: TradeConfirmationDetails | null,
+  market: PredictionOrderPanelProps["market"],
+  feeBps: number,
+): TradeConfirmationDetails | null {
+  if (pendingConfirm?.kind === "buy-prediction") {
+    const liveQuote = estimateCpmmBuy(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.amountPts, feeBps);
+    return buyPredictionConfirm(market, pendingConfirm.side, pendingConfirm.amountPts, liveQuote);
+  }
+  if (pendingConfirm?.kind === "sell-prediction") {
+    const liveQuote = estimateCpmmSell(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.shares, feeBps);
+    return sellPredictionConfirm(market, pendingConfirm.side, pendingConfirm.shares, liveQuote);
+  }
+  return pendingConfirm;
+}
+
 /** CPMM YES/NO prediction market order ticket with payout preview, impact guard, and resolution info modal. */
 export function PredictionOrderPanel({
   market,
@@ -1599,7 +1693,7 @@ export function PredictionOrderPanel({
   const insufficientShares = action === "sell" && validInput && numericValue > ownedShares + 1e-9;
   const activePriceImpactPct = action === "buy" ? buyQuote.priceImpactPct : sellQuote.priceImpactPct;
   const activePostYesPct = action === "buy" ? buyQuote.postYesPct : sellQuote.postYesPct;
-  const exceedsOddsMove = validInput && activePriceImpactPct > maxOddsMovePct && !(action === "sell" && Math.round(numericValue * 100) === Math.round(ownedShares * 100));
+  const exceedsOddsMove = validInput && activePriceImpactPct > maxOddsMovePct && !(action === "sell" && isFullExitShares(numericValue, ownedShares));
   const exceedsOddsBounds = validInput && exceedsPredictionOddsBounds(action === "buy" ? buyQuote.initialYesPct : sellQuote.initialYesPct, activePostYesPct);
   const cannotSubmit =
     isMarketClosed ||
@@ -1616,53 +1710,16 @@ export function PredictionOrderPanel({
   };
 
   const executeConfirmedOrder = () => {
-    if (isMarketClosed) return;
-    if (pendingConfirm?.kind === "buy-prediction" && pendingConfirm.amountPts <= balancePts + 1e-9) {
-      const liveQuote = estimateCpmmBuy(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.amountPts, feeBps);
-      const oddsBlocked =
-        exceedsPredictionOddsBounds(liveQuote.initialYesPct, liveQuote.postYesPct) || liveQuote.priceImpactPct > maxOddsMovePct;
-      if (!oddsBlocked) {
-        onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
-      }
-    } else if (pendingConfirm?.kind === "sell-prediction" && pendingConfirm.shares <= (pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares) + 1e-9) {
-      const liveQuote = estimateCpmmSell(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.shares, feeBps);
-      const heldShares = pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares;
-      const isFullExit = Math.round(pendingConfirm.shares * 100) === Math.round(heldShares * 100);
-      const oddsBlocked =
-        exceedsPredictionOddsBounds(liveQuote.initialYesPct, liveQuote.postYesPct) ||
-        (liveQuote.priceImpactPct > maxOddsMovePct && !isFullExit);
-      if (!oddsBlocked) {
-        onSubmitOrder({ marketId: market.id, action: "sell", side: pendingConfirm.side, amountOrShares: pendingConfirm.shares });
-      }
+    if (isMarketClosed || !pendingConfirm) return;
+    if (confirmedPredictionBlocked(pendingConfirm, market, feeBps, maxOddsMovePct, yesPositionShares, noPositionShares)) return;
+    if (pendingConfirm.kind === "buy-prediction" && pendingConfirm.amountPts <= balancePts + 1e-9) {
+      onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
+    } else if (pendingConfirm.kind === "sell-prediction" && pendingConfirm.shares <= (pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares) + 1e-9) {
+      onSubmitOrder({ marketId: market.id, action: "sell", side: pendingConfirm.side, amountOrShares: pendingConfirm.shares });
     }
   };
 
-  const liveConfirm: TradeConfirmationDetails | null =
-    pendingConfirm?.kind === "buy-prediction"
-      ? (() => {
-          const liveQuote = estimateCpmmBuy(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.amountPts, feeBps);
-          return {
-            ...pendingConfirm,
-            estimatedShares: liveQuote.shares,
-            avgPricePct: liveQuote.avgPricePct,
-            priceImpactPct: liveQuote.priceImpactPct,
-            estimatedFeePts: liveQuote.feePts,
-            estimatedPayoutPts: liveQuote.payoutPts,
-            estimatedRoiPct: liveQuote.roiPct,
-          };
-        })()
-      : pendingConfirm?.kind === "sell-prediction"
-        ? (() => {
-            const liveQuote = estimateCpmmSell(market.yesShares, market.noShares, pendingConfirm.side, pendingConfirm.shares, feeBps);
-            return {
-              ...pendingConfirm,
-              avgPricePct: liveQuote.avgPricePct,
-              grossProceedsPts: liveQuote.grossPts,
-              estimatedFeePts: liveQuote.feePts,
-              netProceedsPts: liveQuote.netPts,
-            };
-          })()
-        : pendingConfirm;
+  const liveConfirm = livePredictionConfirmDetails(pendingConfirm, market, feeBps);
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1671,31 +1728,11 @@ export function PredictionOrderPanel({
       executeOrder();
       return;
     }
-    if (action === "buy") {
-      setPendingConfirm({
-        kind: "buy-prediction",
-        question: market.question,
-        side,
-        amountPts: numericValue,
-        estimatedShares: buyQuote.shares,
-        avgPricePct: buyQuote.avgPricePct,
-        priceImpactPct: buyQuote.priceImpactPct,
-        estimatedFeePts: buyQuote.feePts,
-        estimatedPayoutPts: buyQuote.payoutPts,
-        estimatedRoiPct: buyQuote.roiPct,
-      });
-    } else {
-      setPendingConfirm({
-        kind: "sell-prediction",
-        question: market.question,
-        side,
-        shares: numericValue,
-        avgPricePct: sellQuote.avgPricePct,
-        grossProceedsPts: sellQuote.grossPts,
-        estimatedFeePts: sellQuote.feePts,
-        netProceedsPts: sellQuote.netPts,
-      });
-    }
+    setPendingConfirm(
+      action === "buy"
+        ? buyPredictionConfirm(market, side, numericValue, buyQuote)
+        : sellPredictionConfirm(market, side, numericValue, sellQuote),
+    );
   };
 
   const isBuyYes = action === "buy" && side === "YES";
