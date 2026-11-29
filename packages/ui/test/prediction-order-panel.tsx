@@ -5,6 +5,7 @@ import {
   type PredictionOrderInput,
   type TerminalPredictionMarket,
 } from "../src/components/MarketsTradingTerminal.tsx";
+import { buttonByText, clickButton } from "./dom-helpers.ts";
 import { reactRootHarness } from "./react-root.ts";
 
 const market: TerminalPredictionMarket = {
@@ -53,18 +54,6 @@ export function predictionPanelHarness() {
     act(() => {
       descriptor?.set?.bind(input)(value);
       input.dispatchEvent(new window.Event("input", { bubbles: true }));
-    });
-  }
-
-  function buttonByText(text: string): HTMLButtonElement | undefined {
-    return [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
-  }
-
-  function clickButton(text: string): void {
-    const button = buttonByText(text);
-    expect(button, `button "${text}"`).toBeDefined();
-    act(() => {
-      button?.click();
     });
   }
 

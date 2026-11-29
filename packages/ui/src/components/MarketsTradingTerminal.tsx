@@ -751,6 +751,7 @@ function RebalancePerpForm({
   const [inputValue, setInputValue] = useState("10");
   const [flipLeverage, setFlipLeverage] = useState(Math.min(maxLev, existingPosition.leverage));
   const [pendingConfirm, setPendingConfirm] = useState<TradeConfirmationDetails | null>(null);
+  const [pendingPosition, setPendingPosition] = useState<{ id: string; side: "long" | "short"; notionalPts: number } | null>(null);
 
   const numericInput = Number(inputValue);
   const validInput = mode === "close" || (Number.isFinite(numericInput) && numericInput > 0);
@@ -808,6 +809,14 @@ function RebalancePerpForm({
   };
 
   const execute = () => {
+    if (
+      pendingPosition &&
+      (pendingPosition.id !== existingPosition.id ||
+        pendingPosition.side !== existingPosition.side ||
+        pendingPosition.notionalPts !== existingPosition.notionalPts)
+    ) {
+      return;
+    }
     if (mode === "close" || reduceExceedsSize) {
       onClosePerp?.(existingPosition.id);
       return;
@@ -833,6 +842,7 @@ function RebalancePerpForm({
       execute();
       return;
     }
+    setPendingPosition({ id: existingPosition.id, side: existingPosition.side, notionalPts: existingPosition.notionalPts });
     if (mode === "close" || reduceExceedsSize) {
       setPendingConfirm({
         kind: "close-perp",
@@ -967,7 +977,10 @@ function RebalancePerpForm({
       <PendingTradeDialog
         details={pendingConfirm}
         submitting={submitting}
-        onClear={() => setPendingConfirm(null)}
+        onClear={() => {
+          setPendingConfirm(null);
+          setPendingPosition(null);
+        }}
         onExecute={execute}
       />
     </form>
