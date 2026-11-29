@@ -4,25 +4,28 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { repostPost } from "../src/web/store-world.ts";
-import { installDeferredFetch, jsonResponse } from "./deferred-fetch.ts";
+import { installDeferredFetch, jsonResponse, settle } from "./deferred-fetch.ts";
 import { aliceViewer, decodedPost, postRaw } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
 
 const erinViewer = { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" };
 
-async function settle(): Promise<void> {
-  for (let i = 0; i < 30; i += 1) {
-    await Promise.resolve();
+function resolveBackgroundLoads(pending: Pending): void {
+  for (const [key, deferred] of [...pending]) {
+    if (key.endsWith("/repost")) continue;
+    deferred.resolve(jsonResponse({ items: [], nextCursor: null }));
+    pending.delete(key);
   }
 }
 
-function resolveRest(pending: Pending, body: unknown): void {
-  for (const [key, deferred] of pending) {
-    if (key === "POST /api/posts/post-1/repost") continue;
-    deferred.resolve(jsonResponse(body));
-    pending.delete(key);
-  }
+async function landRepostReply(pending: Pending, viewer: typeof aliceViewer | null, countAtLanding: number): Promise<void> {
+  setStoreState({
+    ...(viewer ? { viewer } : {}),
+    feedPosts: [decodedPost(postRaw({ id: "post-1", repostCount: countAtLanding, repostedByViewer: false }))],
+  });
+  pending.get("POST /api/posts/post-1/repost")?.resolve(jsonResponse({ postId: "post-1", reposted: true, repostCount: 6 }));
+  await settle();
 }
 
 async function repostThenSignOut(): Promise<Pending> {
@@ -38,7 +41,7 @@ async function repostThenSignOut(): Promise<Pending> {
   const signingOut = logout();
   pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
   await settle();
-  resolveRest(pending, { items: [], nextCursor: null });
+  resolveBackgroundLoads(pending);
   await signingOut;
   expect(getStoreSnapshot().viewer).toBeNull();
   void toggle;
@@ -52,23 +55,14 @@ afterEach(() => {
 describe("a repost reply that lands after the session ends", () => {
   it('does not mark the post reposted for the next account (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
     const pending = await repostThenSignOut();
-    setStoreState({
-      viewer: erinViewer,
-      feedPosts: [decodedPost(postRaw({ id: "post-1", repostCount: 6, repostedByViewer: false }))],
-    });
-    pending.get("POST /api/posts/post-1/repost")?.resolve(jsonResponse({ postId: "post-1", reposted: true, repostCount: 6 }));
-    await settle();
+    await landRepostReply(pending, erinViewer, 6);
     expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(false);
     expect(getStoreSnapshot().feedPosts[0]?.card.repostCount).toBe(6);
   });
 
   it('does not mark the post reposted for a signed-out visitor (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
     const pending = await repostThenSignOut();
-    setStoreState({
-      feedPosts: [decodedPost(postRaw({ id: "post-1", repostCount: 6, repostedByViewer: false }))],
-    });
-    pending.get("POST /api/posts/post-1/repost")?.resolve(jsonResponse({ postId: "post-1", reposted: true, repostCount: 6 }));
-    await settle();
+    await landRepostReply(pending, null, 6);
     expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(false);
   });
 
@@ -83,6 +77,13 @@ describe("a repost reply that lands after the session ends", () => {
     await settle();
     expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(false);
     expect(getStoreSnapshot().errorMessage).toBeNull();
+  });
+
+  it('still applies a repost that lands after the same account signs in again (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await repostThenSignOut();
+    await landRepostReply(pending, aliceViewer, 5);
+    expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.repostCount).toBe(6);
   });
 
   it('still applies a repost that lands in the same session (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
