@@ -135,5 +135,53 @@ it("blends an add at the post-order mark when confirming (spec/markets/spotPerp.
   setAmount(harness, "100");
   clickButton("Add to LONG");
 
+  expect(document.body.textContent).toContain("Est. Price103.84 pts");
   expect(document.body.textContent).toContain("Est. Liquidation101.06 pts");
+});
+
+function confirmFlip(panelMarket: TerminalPerpMarket, position: ExistingPerpPosition, marginPts: string): void {
+  renderPanel(panelMarket, position);
+  clickButton("Flip");
+  setAmount(harness, marginPts);
+  clickButton(`Flip to ${position.side === "long" ? "SHORT" : "LONG"} 5x`);
+}
+
+it("fills a flip at the post-flip mark when the flipper holds all open interest (spec/markets/spotPerp.md, \"Opening a perp enforces the 20x leverage cap and updates only the mark premium\")", () => {
+  confirmFlip(
+    { ...market, currentPrice: 105, indexPrice: 100, openInterest: 100, longOpenInterest: 100, shortOpenInterest: 0 },
+    { ...longPosition, entryPrice: 105, markPrice: 105, liquidationPrice: 86.63, unrealizedPnlPts: 0, unrealizedPnlPct: 0 },
+    "20",
+  );
+
+  expect(document.body.textContent).toContain("Est. Price95 pts");
+  expect(document.body.textContent).toContain("Est. Liquidation111.62 pts");
+  expect(document.body.textContent).not.toContain("Resulting liquidation distance is tight");
+});
+
+it("fills a short-to-long flip at the post-flip mark (spec/markets/spotPerp.md, \"Opening a perp enforces the 20x leverage cap and updates only the mark premium\")", () => {
+  confirmFlip(
+    { ...market, currentPrice: 100.45, indexPrice: 100, openInterest: 550, longOpenInterest: 300, shortOpenInterest: 250 },
+    {
+      ...longPosition,
+      side: "short",
+      notionalPts: 200,
+      marginPts: 40,
+      entryPrice: 100.45,
+      markPrice: 100.45,
+      liquidationPrice: 112.98,
+      unrealizedPnlPts: 0,
+      unrealizedPnlPct: 0,
+    },
+    "30",
+  );
+
+  expect(document.body.textContent).toContain("Est. Price104 pts");
+  expect(document.body.textContent).toContain("Est. Liquidation85.80 pts");
+});
+
+it("fills a flip at the current mark when open interest is unknown (spec/markets/spotPerp.md, \"Opening a perp enforces the 20x leverage cap and updates only the mark premium\")", () => {
+  confirmFlip(market, longPosition, "20");
+
+  expect(document.body.textContent).toContain("Est. Price90 pts");
+  expect(document.body.textContent).toContain("Est. Liquidation105.75 pts");
 });
