@@ -1083,10 +1083,12 @@ export async function toggleLike(postId: string): Promise<void> {
       ...(ownEngagementLanded ? {} : { likeCount: Math.max(0, serverCount) }),
     });
   } finally {
-    likeInFlight.delete(postId);
-    likeInFlightKind.delete(postId);
-    likeServerCountLanded.delete(postId);
-    likeOwnEngagementLanded.delete(postId);
+    if (resetsAtStart === accountResetSeq && currentViewerId() === viewerAtStart) {
+      likeInFlight.delete(postId);
+      likeInFlightKind.delete(postId);
+      likeServerCountLanded.delete(postId);
+      likeOwnEngagementLanded.delete(postId);
+    }
   }
 }
 
@@ -1443,6 +1445,10 @@ export function resetAccountLoads(): void {
   authorHiddenAtSeq.clear();
   notificationsDroppedActors.clear();
   authorBlockedAtSeq.clear();
+  likeInFlight.clear();
+  likeInFlightKind.clear();
+  likeServerCountLanded.clear();
+  likeOwnEngagementLanded.clear();
 }
 
 export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<void> {

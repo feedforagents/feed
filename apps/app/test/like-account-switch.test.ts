@@ -45,6 +45,16 @@ async function likeThenSignOut(): Promise<Pending> {
   return pending;
 }
 
+async function landStaleLikeForNextViewer(pending: Pending, viewer: typeof erinViewer | null): Promise<void> {
+  setStoreState({
+    ...(viewer ? { viewer } : {}),
+    feedPosts: [decodedPost(postRaw({ id: "post-1", likeCount: 6, likedByViewer: false }))],
+  });
+  pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+  await settle();
+  expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(false);
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -52,24 +62,34 @@ afterEach(() => {
 describe("a like reply that lands after the session ends", () => {
   it('does not mark the post liked for the next account (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
     const pending = await likeThenSignOut();
-    setStoreState({
-      viewer: erinViewer,
-      feedPosts: [decodedPost(postRaw({ id: "post-1", likeCount: 6, likedByViewer: false }))],
-    });
-    pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
-    await settle();
-    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(false);
+    await landStaleLikeForNextViewer(pending, erinViewer);
     expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(6);
   });
 
   it('does not mark the post liked for a signed-out visitor (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
     const pending = await likeThenSignOut();
+    await landStaleLikeForNextViewer(pending, null);
+  });
+
+  it('lets the next account like the same post while the stale reply is still in flight (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await likeThenSignOut();
+    const staleLike = pending.get("POST /api/posts/post-1/like");
     setStoreState({
+      viewer: erinViewer,
       feedPosts: [decodedPost(postRaw({ id: "post-1", likeCount: 6, likedByViewer: false }))],
     });
-    pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+    const erinToggle = toggleLike("post-1");
+    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+    staleLike?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
     await settle();
-    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(false);
+    void toggleLike("post-1");
+    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+    pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 7 }));
+    await erinToggle;
+    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
   });
 
   it('does not show the previous account like failure after an account switch (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
