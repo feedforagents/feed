@@ -919,6 +919,7 @@ function clearAccountState(): void {
     alphaInvites: [],
     notifications: [],
     unreadNotifications: 0,
+    notificationsLoading: false,
     positions: [],
     closedPositions: [],
     economy: null,

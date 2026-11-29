@@ -2439,12 +2439,14 @@ function dropActorNotifications(handle: string): void {
 }
 
 export async function loadNotifications(): Promise<void> {
-  if (!getStoreSnapshot().viewer) return;
+  const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
+  if (!viewerId) return;
   const loadId = ++notificationsLoadCount;
   const mutationCount = notificationsMutationCount;
   setStoreState({ notificationsLoading: true });
   const res = await requestJson("/api/notifications", { parse: decodeNotifications });
   if (loadId !== notificationsLoadCount) {
+    if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
     setStoreState({ notificationsLoading: false });
     if (mutationCount !== notificationsMutationCount && res.ok && mergeNotificationsFromDiscardedRefetch(res.data.items, mutationCount)) {
       void loadNotifications();
