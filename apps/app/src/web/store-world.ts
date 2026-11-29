@@ -2462,8 +2462,9 @@ export async function loadNotifications(): Promise<void> {
 }
 
 export async function markNotificationRead(notificationId: string): Promise<void> {
-  if (!getStoreSnapshot().viewer) return;
   const cur = getStoreSnapshot();
+  const accountId = cur.viewer?.accountId;
+  if (!accountId) return;
   const target = cur.notifications.find((n) => n.item.id === notificationId);
   if (!target || target.item.read) return;
   captureNotificationIdsBeforeMutation();
@@ -2478,6 +2479,7 @@ export async function markNotificationRead(notificationId: string): Promise<void
     body: { notificationIds: [notificationId] },
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== accountId) return;
   if (!res.ok) {
     const latest = getStoreSnapshot();
     const current = latest.notifications.find((n) => n.item.id === notificationId);

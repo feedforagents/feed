@@ -238,4 +238,33 @@ describe("notifications mark-read race", () => {
     expect(notificationsSummary()).toBe("notif-1:u unread=1");
     expect(getStoreSnapshot().errorMessage).toBe("boom");
   });
+
+  it('a single mark-read reply that lands after an account switch does not overwrite the new account unread badge (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const pending = seedUnreadNotifications();
+    const marking = markNotificationRead("notif-1");
+    switchToSecondAccount();
+    pending.get("POST /api/notifications/read")?.resolve(jsonResponse({ unreadCount: 7 }));
+    await marking;
+    expect(notificationsSummary()).toBe("notif-2:u unread=2");
+  });
+
+  it('a failed single mark-read reply that lands after an account switch does not show an error to the new account (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const pending = seedUnreadNotifications();
+    const marking = markNotificationRead("notif-1");
+    switchToSecondAccount();
+    pending.get("POST /api/notifications/read")?.resolve(jsonResponse({ message: "read failed" }, 500));
+    await marking;
+    expect(notificationsSummary()).toBe("notif-2:u unread=2");
+    expect(getStoreSnapshot().errorMessage).toBeNull();
+  });
 });
+
+function switchToSecondAccount(): void {
+  setStoreState({
+    viewer: { ...viewer, accountId: "acct-player-2", handle: "bob", displayName: "Bob Trader" },
+    notifications: decodeNotifications(newItemOnlyPayload).items,
+    unreadNotifications: 2,
+    errorMessage: null,
+    toasts: [],
+  });
+}
