@@ -1690,9 +1690,15 @@ async function executeTradeRequest({
   readonly formatReceiptMessage?: (data: unknown) => string;
 }): Promise<boolean> {
   const scopeAtSubmit = getStoreSnapshot();
+  const viewerIdAtSubmit = scopeAtSubmit.viewer?.accountId ?? null;
   setStoreState({ tradeLoading: true, tradeError: null });
   const res = await requestJson(endpoint, { method: "POST", body, headers, parse: passThrough });
+  const sameViewer = (getStoreSnapshot().viewer?.accountId ?? null) === viewerIdAtSubmit;
   if (!res.ok) {
+    if (!sameViewer) {
+      setStoreState({ tradeLoading: false });
+      return false;
+    }
     const latest = getStoreSnapshot();
     const sameMarketScope =
       latest.selectedMarketKind === scopeAtSubmit.selectedMarketKind &&
@@ -1712,16 +1718,18 @@ async function executeTradeRequest({
   const bal = isRecord(res.data) && typeof res.data.balanceAfterCents === "number" ? res.data.balanceAfterCents : curViewer?.balanceCents;
   setStoreState({
     tradeLoading: false,
-    ...(curViewer && bal !== undefined ? { viewer: { ...curViewer, balanceCents: bal } } : {}),
+    ...(sameViewer && curViewer && bal !== undefined ? { viewer: { ...curViewer, balanceCents: bal } } : {}),
   });
-  setStatusNotice(formatReceiptMessage ? formatReceiptMessage(res.data) : statusMessage);
+  if (sameViewer) {
+    setStatusNotice(formatReceiptMessage ? formatReceiptMessage(res.data) : statusMessage);
+  }
   let refresh = startMarketsLoad();
   let refreshed = (await refresh).ok;
   while (latestMarketsLoad && refresh !== latestMarketsLoad) {
     refresh = latestMarketsLoad;
     refreshed = (await refresh).ok;
   }
-  if (!refreshed) {
+  if (!refreshed && sameViewer) {
     setErrorNotice("Trade executed, but your positions could not be refreshed.");
   }
   return true;

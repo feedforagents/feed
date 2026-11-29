@@ -4,6 +4,7 @@ import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadExplore, loadMarkets, loadPositionsSilent, submitPredictionOrder } from "../src/web/store-world.ts";
 import { installDeferredFetchQueue, installFetch, jsonResponse, marketsResponse, unexpectedResponse } from "./deferred-fetch.ts";
 import { aliceViewer } from "./moderation-fixtures.ts";
+import { seedPredictionTrade } from "./trade-fixtures.ts";
 function installTradeFetch(marketsStatus: number, buyStatus = 200) {
   installFetch((url, method) => {
     if (method === "POST" && url.pathname === "/api/markets/predictions/pred-a/buy") {
@@ -20,27 +21,8 @@ function installTradeFetch(marketsStatus: number, buyStatus = 200) {
   });
 }
 
-function seedTrade(): void {
-  setStoreState({
-    viewer: aliceViewer,
-    positions: [],
-    predictions: [],
-    perps: [],
-    tradeLoading: false,
-    tradeError: null,
-    marketsLoading: false,
-    statusMessage: null,
-    errorMessage: null,
-    toasts: [],
-    walletView: false,
-    route: "Markets",
-    selectedMarketKind: "prediction",
-    selectedMarketId: "pred-a",
-  });
-}
-
 async function runBuy(marketsStatus: number, buyStatus = 200) {
-  seedTrade();
+  seedPredictionTrade();
   installTradeFetch(marketsStatus, buyStatus);
   const ok = await submitPredictionOrder("pred-a", "Buy", "yes", 25);
   return { ok, s: getStoreSnapshot() };
@@ -92,7 +74,7 @@ describe("trade refresh failure", () => {
     { latestStatus: 500, staleStatus: 200, warning: true, positionIds: [] },
     { latestStatus: 200, staleStatus: 500, warning: false, positionIds: ["pred-a"] },
   ])('uses the newer market refresh outcome after a successful buy (HTTP $latestStatus) (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async ({ latestStatus, staleStatus, warning, positionIds }) => {
-    seedTrade();
+    seedPredictionTrade();
     const queue = installDeferredFetchQueue();
     const marketsKey = "GET /api/markets";
     const trade = submitPredictionOrder("pred-a", "Buy", "yes", 25);
