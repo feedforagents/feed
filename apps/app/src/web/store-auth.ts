@@ -936,6 +936,7 @@ function clearAccountState(): void {
     profileRepliesLoadFailed: false,
     profileLikes: [],
     profileTrades: [],
+    profileTradesLoadFailed: false,
     activeThread: null,
     activePostId: null,
     adminStatus: null,
