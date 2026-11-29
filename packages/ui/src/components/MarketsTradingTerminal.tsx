@@ -896,8 +896,7 @@ function RebalancePerpForm({
   const estimatedFeePts = mode === "flip" ? closeFeePts + openFeePts : openFeePts;
 
   const netCloseEquityPts = Math.max(0, existingPosition.marginPts + existingPosition.unrealizedPnlPts - closeFeePts);
-  const flipAvailablePts = balancePts + netCloseEquityPts;
-  const availableForModePts = mode === "flip" ? flipAvailablePts : balancePts;
+  const availableForModePts = mode === "flip" ? balancePts + netCloseEquityPts : balancePts;
 
   const marginNeeded = mode === "add" || mode === "flip" ? Math.max(0, numericInput) : 0;
   const totalRequiredPts =
