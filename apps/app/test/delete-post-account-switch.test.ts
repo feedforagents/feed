@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { deletePost } from "../src/web/store-world.ts";
 import { makeRawPost } from "./app-test-helpers.tsx";
-import { aliceViewer, decodedPost, jsonPayload, resetWorldFeedStore } from "./moderation-fixtures.ts";
+import { aliceViewer, decodedPost, jsonPayload, resetWorldFeedStore, stubFetch } from "./moderation-fixtures.ts";
 
 const createdAt = Date.now() - 60_000;
 const alicePostRaw = makeRawPost(createdAt, { id: "alice-post-1", content: "Alice first call" });
@@ -15,9 +15,7 @@ let deleteStatus = 200;
 beforeEach(() => {
   releaseDelete = null;
   deleteStatus = 200;
-  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
-    const method = init?.method ?? "GET";
+  stubFetch((url, method) => {
     if (method === "DELETE" && url.includes("/api/posts/alice-post-1")) {
       return new Promise<Response>((resolve) => { releaseDelete = resolve; });
     }
