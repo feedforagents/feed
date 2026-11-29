@@ -287,7 +287,13 @@ function ExploreMarketsList() {
 }
 
 export function ExploreScreen({ mode }: { readonly mode: UiMode }) {
-  const { activeArticleId, exploreBrowseTab, exploreSearchTab } = useAppStore();
+  const { activeArticleId, exploreBrowseTab, exploreSearchTab, exploreQuery } = useAppStore();
+  const [draftQuery, setDraftQuery] = useState(exploreQuery);
+  const [syncedQuery, setSyncedQuery] = useState(exploreQuery);
+  if (exploreQuery !== syncedQuery) {
+    setSyncedQuery(exploreQuery);
+    setDraftQuery(exploreQuery);
+  }
   return activeArticleId
     ? <ArticleDetailScreen mode={mode} />
     : (
@@ -297,25 +303,22 @@ export function ExploreScreen({ mode }: { readonly mode: UiMode }) {
         setBrowseTab={storeActions.setExploreBrowseTab}
         searchTab={exploreSearchTab}
         setSearchTab={storeActions.setExploreSearchTab}
+        draftQuery={draftQuery}
+        setDraftQuery={setDraftQuery}
       />
     );
 }
 
-function ExploreBrowseScreen({ mode, browseTab, setBrowseTab, searchTab, setSearchTab }: {
+function ExploreBrowseScreen({ mode, browseTab, setBrowseTab, searchTab, setSearchTab, draftQuery, setDraftQuery }: {
   readonly mode: UiMode;
   readonly browseTab: ExploreBrowseTab;
   readonly setBrowseTab: (tab: ExploreBrowseTab) => void;
   readonly searchTab: ExploreSearchTab;
   readonly setSearchTab: (tab: ExploreSearchTab) => void;
+  readonly draftQuery: string;
+  readonly setDraftQuery: (query: string) => void;
 }) {
   const s = useAppStore();
-  const [draftQuery, setDraftQuery] = useState(s.exploreQuery);
-  const [syncedQuery, setSyncedQuery] = useState(s.exploreQuery);
-
-  if (s.exploreQuery !== syncedQuery) {
-    setSyncedQuery(s.exploreQuery);
-    setDraftQuery(s.exploreQuery);
-  }
 
   const isGame = mode === "GameMode";
   const hasSearch = s.exploreQuery.trim() !== "";
