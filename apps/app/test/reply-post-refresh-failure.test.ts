@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { createPost } from "../src/web/store-world.ts";
 import { reconnectRealtime } from "../src/web/store.ts";
-import { createdReplyRaw, jsonPayload, postRaw, resetReplyThreadStore, stubFetch } from "./moderation-fixtures.ts";
+import { createdReplyRaw, jsonPayload, postRaw, resetReplyThreadStore, stubFetch, threadPost } from "./moderation-fixtures.ts";
 
 let threadFails = true;
 let feedFails = false;
