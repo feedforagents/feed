@@ -28,7 +28,7 @@ function expectFailureNotice(message: string): void {
 afterEach(() => {
   vi.unstubAllGlobals();
   resetModerationStore();
-  setStoreState({ errorMessage: null, toasts: [], profileLikes: [], profileTrades: [] });
+  setStoreState({ errorMessage: null, toasts: [], profileReplies: [], profileRepliesLoadFailed: false, profileLikes: [], profileTrades: [] });
 });
 
 it('A failed Replies tab load reports the failure instead of presenting an empty list (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
@@ -62,6 +62,52 @@ it('A failed Trades tab load reports the failure instead of presenting an empty 
   expect(getStoreSnapshot().profileTradesLoading).toBe(false);
   expect(getStoreSnapshot().profileTrades).toEqual([]);
   expectFailureNotice("Trades unavailable");
+});
+
+it('A failed first Replies tab load is marked as a load failure instead of an empty replies list (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  stubFetchUrl(() => failedResponse("Replies unavailable"));
+
+  await loadProfileReplies("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileRepliesLoading).toBe(false);
+  expect(s.profileReplies).toEqual([]);
+  expect(s.profileRepliesLoadFailed).toBe(true);
+});
+
+it('Retrying after a failed first Replies tab load clears the failure and shows the replies (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  let calls = 0;
+  stubFetchUrl(() => {
+    calls += 1;
+    return calls === 1
+      ? failedResponse("Replies unavailable")
+      : Promise.resolve(Response.json({
+        items: [postRaw({ id: "bob-reply", authorId: "bob", authorHandle: "bob", authorDisplayName: "Bob Trader", replyToPostId: "post-x" })],
+        nextCursor: null,
+      }));
+  });
+
+  await loadProfileReplies("bob");
+  expect(getStoreSnapshot().profileRepliesLoadFailed).toBe(true);
+
+  await loadProfileReplies("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileRepliesLoadFailed).toBe(false);
+  expect(s.profileReplies.map((p) => p.card.id)).toEqual(["bob-reply"]);
+});
+
+it('A successful empty Replies tab load stays a genuine empty list, not a load failure (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  openBobProfile();
+  stubFetchUrl(() => Promise.resolve(Response.json({ items: [], nextCursor: null })));
+
+  await loadProfileReplies("bob");
+
+  const s = getStoreSnapshot();
+  expect(s.profileReplies).toEqual([]);
+  expect(s.profileRepliesLoadFailed).toBe(false);
 });
 
 it('A successful Replies tab load shows the replies with no failure notice (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {

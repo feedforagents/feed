@@ -64,6 +64,18 @@ function GroupManagementDialog({
   const [inviteBusy, setInviteBusy] = useState(false);
   const [transferBusyId, setTransferBusyId] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<ReadonlyArray<ExploreAccountHit>>([]);
+  const [draftChatId, setDraftChatId] = useState<string | null>(null);
+  const [wasOpen, setWasOpen] = useState(false);
+
+  const chatId = chat?.id ?? null;
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open && draftChatId !== chatId) {
+      setInviteHandle("");
+      setSuggestions([]);
+      setDraftChatId(chatId);
+    }
+  }
 
   const handleQueryChange = (value: string) => {
     setInviteHandle(value);
@@ -355,8 +367,7 @@ export function ChatsScreen() {
   const s = useAppStore();
   const [chatTab, setChatTab] = useState<ChatFilterTab>("all");
   const [searchText, setSearchText] = useState("");
-  const arrivedViaChatParam = typeof window !== "undefined" && Boolean(new URLSearchParams(window.location.search).get("chat"));
-  const [mobileShowThread, setMobileShowThread] = useState(arrivedViaChatParam);
+  const mobileShowThread = s.chatThreadOpen;
   const [dmOpen, setDmOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
@@ -374,7 +385,6 @@ export function ChatsScreen() {
   });
 
   const handleSelectChat = (chatId: string) => {
-    setMobileShowThread(true);
     void storeActions.selectChat(chatId);
   };
 
@@ -544,7 +554,7 @@ export function ChatsScreen() {
             }))}
             loading={s.chatSending}
             disabled={activeChat.isBlocked}
-            onBack={() => setMobileShowThread(false)}
+            onBack={() => storeActions.setChatThreadOpen(false)}
             onPeerClick={
               activeChat.chatType === "Direct" && activeChat.peerHandle
                 ? () => { void storeActions.navigate(`/u/${encodeURIComponent(activeChat.peerHandle ?? "")}`); }
@@ -595,7 +605,7 @@ export function ChatsScreen() {
         onDmOpenChange={setDmOpen}
         groupOpen={groupOpen}
         onGroupOpenChange={setGroupOpen}
-        onOpenedThread={() => setMobileShowThread(true)}
+        onOpenedThread={() => storeActions.setChatThreadOpen(true)}
       />
     </div>
   );

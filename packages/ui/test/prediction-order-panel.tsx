@@ -5,6 +5,7 @@ import {
   type PredictionOrderInput,
   type TerminalPredictionMarket,
 } from "../src/components/MarketsTradingTerminal.tsx";
+import { buttonByText, clickButton } from "./dom-helpers.ts";
 import { reactRootHarness } from "./react-root.ts";
 
 const market: TerminalPredictionMarket = {
@@ -25,6 +26,8 @@ export interface PredictionPanelProps {
   balancePts?: number;
   yesPositionShares?: number;
   noPositionShares?: number;
+  marketStatus?: TerminalPredictionMarket["status"];
+  resolvedOutcome?: TerminalPredictionMarket["resolvedOutcome"];
 }
 
 export function predictionPanelHarness() {
@@ -34,7 +37,7 @@ export function predictionPanelHarness() {
   function renderPanel(props: PredictionPanelProps, submitted: PredictionOrderInput[]): void {
     harness.render(
       <PredictionOrderPanel
-        market={market}
+        market={{ ...market, status: props.marketStatus ?? market.status, resolvedOutcome: props.resolvedOutcome ?? null }}
         balancePts={props.balancePts ?? 100}
         yesPositionShares={props.yesPositionShares}
         noPositionShares={props.noPositionShares}
@@ -53,18 +56,6 @@ export function predictionPanelHarness() {
     act(() => {
       descriptor?.set?.bind(input)(value);
       input.dispatchEvent(new window.Event("input", { bubbles: true }));
-    });
-  }
-
-  function buttonByText(text: string): HTMLButtonElement | undefined {
-    return [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
-  }
-
-  function clickButton(text: string): void {
-    const button = buttonByText(text);
-    expect(button, `button "${text}"`).toBeDefined();
-    act(() => {
-      button?.click();
     });
   }
 

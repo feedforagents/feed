@@ -4,8 +4,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { expect, it } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadProfile } from "../src/web/store-world.ts";
-import { flush, installAppTestLifecycle, installMockNetwork, makeRawPost, makeRawProfileBundle, mountApp } from "./app-test-helpers.tsx";
+import { flush, installAppTestLifecycle, makeRawPost, makeRawProfileBundle, openProfileForTest } from "./app-test-helpers.tsx";
 
 const opened: Root[] = [];
 
@@ -72,13 +71,7 @@ function loadMoreButton(container: HTMLElement): HTMLButtonElement | undefined {
 }
 
 it('Profile Posts Load more stays reachable when the first page holds only reposted replies (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
-  installMockNetwork(respond);
-  const { container } = await mountApp(opened);
-  await flush();
-
-  await act(() => loadProfile("bob"));
-  await act(() => Promise.resolve(setStoreState({ route: "Profile", profileHandle: "bob" })));
-  await flush();
+  const container = await openProfileForTest(opened, respond);
 
   expect(getStoreSnapshot().profileBundle?.postsNextCursor).toBe("bob-cursor-1");
   expect(container.textContent).not.toContain("No posts yet");

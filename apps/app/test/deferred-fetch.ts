@@ -59,7 +59,7 @@ export function installDeferredFetchQueue() {
   };
 }
 
-export function marketsResponse(status: number): Response {
+export function marketsResponse(status: number, shares = 4000): Response {
   if (status !== 200) return jsonResponse({ message: "Markets unavailable" }, status);
   return jsonResponse({
     predictions: [],
@@ -69,7 +69,7 @@ export function marketsResponse(status: number): Response {
         {
           marketId: "pred-a",
           side: "yes",
-          shares: 4000,
+          shares,
           costBasisCents: 2500,
           estimatedValueCents: 2500,
           question: "Will pred-a happen?",

@@ -751,6 +751,7 @@ function RebalancePerpForm({
   const [inputValue, setInputValue] = useState("10");
   const [flipLeverage, setFlipLeverage] = useState(Math.min(maxLev, existingPosition.leverage));
   const [pendingConfirm, setPendingConfirm] = useState<TradeConfirmationDetails | null>(null);
+  const [pendingPosition, setPendingPosition] = useState<{ id: string; side: "long" | "short"; notionalPts: number } | null>(null);
 
   const numericInput = Number(inputValue);
   const validInput = mode === "close" || (Number.isFinite(numericInput) && numericInput > 0);
@@ -808,6 +809,14 @@ function RebalancePerpForm({
   };
 
   const execute = () => {
+    if (
+      pendingPosition &&
+      (pendingPosition.id !== existingPosition.id ||
+        pendingPosition.side !== existingPosition.side ||
+        pendingPosition.notionalPts !== existingPosition.notionalPts)
+    ) {
+      return;
+    }
     if (mode === "close" || reduceExceedsSize) {
       onClosePerp?.(existingPosition.id);
       return;
@@ -833,6 +842,7 @@ function RebalancePerpForm({
       execute();
       return;
     }
+    setPendingPosition({ id: existingPosition.id, side: existingPosition.side, notionalPts: existingPosition.notionalPts });
     if (mode === "close" || reduceExceedsSize) {
       setPendingConfirm({
         kind: "close-perp",
@@ -967,7 +977,10 @@ function RebalancePerpForm({
       <PendingTradeDialog
         details={pendingConfirm}
         submitting={submitting}
-        onClear={() => setPendingConfirm(null)}
+        onClear={() => {
+          setPendingConfirm(null);
+          setPendingPosition(null);
+        }}
         onExecute={execute}
       />
     </form>
@@ -1436,10 +1449,8 @@ export function PredictionOrderPanel({
   const [resolutionOpen, setResolutionOpen] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<TradeConfirmationDetails | null>(null);
 
-  const isResolved = market.status === "resolved";
-  const isCancelled = market.status === "cancelled";
-  const isExpired = market.status === "expired";
-  const isMarketClosed = isResolved || isCancelled || isExpired;
+  const isMarketClosed = market.status === "resolved" || market.status === "cancelled" || market.status === "expired";
+  if (isMarketClosed && pendingConfirm !== null) setPendingConfirm(null);
 
   const numericValue = Number(amountText);
   const validInput = Number.isFinite(numericValue) && numericValue > 0;
@@ -1460,7 +1471,7 @@ export function PredictionOrderPanel({
   const insufficientShares = action === "sell" && validInput && numericValue > ownedShares + 1e-9;
   const activePriceImpactPct = action === "buy" ? buyQuote.priceImpactPct : sellQuote.priceImpactPct;
   const activePostYesPct = action === "buy" ? buyQuote.postYesPct : sellQuote.postYesPct;
-  const exceedsOddsMove = validInput && activePriceImpactPct > maxOddsMovePct;
+  const exceedsOddsMove = validInput && activePriceImpactPct > maxOddsMovePct && !(action === "sell" && Math.round(numericValue * 100) === Math.round(ownedShares * 100));
   const exceedsOddsBounds = validInput && (activePostYesPct < 2 || activePostYesPct > 98);
   const cannotSubmit =
     isMarketClosed ||
@@ -1477,6 +1488,7 @@ export function PredictionOrderPanel({
   };
 
   const executeConfirmedOrder = () => {
+    if (isMarketClosed) return;
     if (pendingConfirm?.kind === "buy-prediction" && pendingConfirm.amountPts <= balancePts + 1e-9) {
       onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
     } else if (pendingConfirm?.kind === "sell-prediction" && pendingConfirm.shares <= (pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares) + 1e-9) {

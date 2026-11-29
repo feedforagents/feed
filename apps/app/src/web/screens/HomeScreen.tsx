@@ -24,6 +24,7 @@ function toFeedMarketStatus(status: string): FeedMarketStatus {
   const lower = status.toLowerCase();
   if (lower === "cancelled") return "cancelled";
   if (lower === "resolved") return "resolved";
+  if (lower === "expired" || lower === "awaiting_proof" || lower === "manual_hold") return "expired";
   return "active";
 }
 

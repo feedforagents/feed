@@ -671,7 +671,7 @@ export async function submitReviewerLogin(payload: { readonly identifier: string
 
 export async function refreshViewerSurfaces(): Promise<void> {
   const s = getStoreSnapshot();
-  const tasks: Promise<void>[] = [loadFeed(), loadTrending()];
+  const tasks: Promise<unknown>[] = [loadFeed(), loadTrending()];
   if (s.route === "Explore") {
     if (s.activeArticleId) {
       tasks.push(loadArticle(s.activeArticleId));
@@ -762,9 +762,11 @@ export function dismissBottomBanner(): void {
 }
 
 export async function copySkillPrompt(text: string): Promise<void> {
-  if (typeof navigator !== "undefined" && navigator.clipboard) {
-    await navigator.clipboard.writeText(text);
+  const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+  if (!clipboard) {
+    throw new Error("Clipboard is unavailable in this browser.");
   }
+  await clipboard.writeText(text);
   const note = "Copied Feed agent prompt to clipboard.";
   setStoreState({ hostActionNote: note });
   pushToast(note, "info");
@@ -777,9 +779,10 @@ export function launchAgentHost(hostId: AgentHostId): void {
   sendOnboarding({ type: "launchAgentDoor", host: specHost });
   sendApp({ type: "launchAgentSkillDoor", host: specHost });
   const textToCopy = host?.cliCommand ?? host?.prompt ?? s.skills.prompt;
-  if (typeof navigator !== "undefined" && navigator.clipboard) {
-    void navigator.clipboard.writeText(textToCopy).catch(() => undefined);
-  }
+  const clipboard = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+  const copied = clipboard
+    ? clipboard.writeText(textToCopy).then(() => true, () => false)
+    : Promise.resolve(false);
   if (host && host.resolvedLaunchKind !== "CopyPromptFallback" && host.launcher.href && typeof window !== "undefined") {
     if (host.launcher.href.startsWith("https://")) {
       window.open(host.launcher.href, "_blank", "noopener,noreferrer");
@@ -787,9 +790,15 @@ export function launchAgentHost(hostId: AgentHostId): void {
       window.location.assign(host.launcher.href);
     }
   }
-  const note = buildHostActionNote(hostId);
-  setStoreState({ hostActionNote: note });
-  pushToast(note, "info");
+  void copied.then((ok) => {
+    const note = ok
+      ? buildHostActionNote(hostId)
+      : host?.cliCommand
+        ? `Could not copy the CLI command for ${host.launcher.label}: ${host.cliCommand}`
+        : "Could not copy the Feed setup prompt. Copy it from the prompt box, then paste it into your agent.";
+    setStoreState({ hostActionNote: note });
+    pushToast(note, ok ? "info" : "destructive");
+  });
 }
 
 export async function revokeAgentGrant(): Promise<void> {
@@ -904,6 +913,7 @@ function clearAccountState(): void {
     pendingNewPostCount: 0,
     chats: [],
     selectedChatId: null,
+    chatThreadOpen: false,
     chatMessages: [],
     alphaInvites: [],
     notifications: [],
@@ -915,6 +925,7 @@ function clearAccountState(): void {
     pnlTimeRange: "ALL",
     pnlHistory: [],
     pnlHistoryLoading: false,
+    profileTradesLoading: false,
     perpPreview: null,
     leaderboardCurrentUser: null,
     blockedAccounts: [],
@@ -922,6 +933,7 @@ function clearAccountState(): void {
     profileHandle: null,
     profileBundle: null,
     profileReplies: [],
+    profileRepliesLoadFailed: false,
     profileLikes: [],
     profileTrades: [],
     activeThread: null,

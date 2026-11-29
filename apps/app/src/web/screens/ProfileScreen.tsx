@@ -327,10 +327,15 @@ export function ProfileScreen({ mode }: { readonly mode: UiMode }) {
   const copyProfileLink = () => {
     const origin = typeof window !== "undefined" ? window.location.origin : "https://feed.fun";
     const url = `${origin}/u/${encodeURIComponent(bundle.summary.handle)}`;
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      void navigator.clipboard.writeText(url).catch(() => undefined);
-    }
-    storeActions.pushToast("Profile link copied.", "info");
+    const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+    void (async () => {
+      const copied = clipboard ? await clipboard.writeText(url).then(() => true, () => false) : false;
+      if (copied) {
+        storeActions.pushToast("Profile link copied.", "info");
+      } else {
+        storeActions.pushToast("Could not copy the profile link.", "destructive");
+      }
+    })();
   };
 
   return (
@@ -441,6 +446,12 @@ export function ProfileScreen({ mode }: { readonly mode: UiMode }) {
             <Skeleton className="h-20" />
             <Skeleton className="h-20" />
           </div>
+        ) : s.profileRepliesLoadFailed && replyPosts.length === 0 ? (
+          <EmptyState title="Couldn't load replies">
+            <Button variant="outline" onClick={() => { void storeActions.loadProfileReplies(bundle.summary.handle); }}>
+              Retry
+            </Button>
+          </EmptyState>
         ) : replyPosts.length === 0 ? (
           <EmptyState title="No replies yet" />
         ) : (

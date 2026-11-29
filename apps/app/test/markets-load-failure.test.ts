@@ -54,6 +54,29 @@ describe("markets load failure", () => {
     expect(s.errorMessage).toBe("Markets unavailable");
   });
 
+  it('marks the dashboard load as failed when the first markets load fails (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+    seedMarkets();
+    installMarketsFetch();
+    marketsStatus = 500;
+    await loadMarkets();
+    const s = getStoreSnapshot();
+    expect(s.marketsLoading).toBe(false);
+    expect(s.marketsLoadFailed).toBe(true);
+    marketsStatus = 200;
+    await loadMarkets();
+    expect(getStoreSnapshot().marketsLoadFailed).toBe(false);
+  });
+
+  it('does not mark the dashboard load as failed when a refresh fails over loaded markets (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+    seedMarkets();
+    installMarketsFetch();
+    await loadMarkets();
+    expect(getStoreSnapshot().marketsLoadFailed).toBe(false);
+    marketsStatus = 500;
+    await loadMarkets();
+    expect(getStoreSnapshot().marketsLoadFailed).toBe(false);
+  });
+
   it('loads markets without an error notice when the load succeeds (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
     seedMarkets();
     installMarketsFetch();

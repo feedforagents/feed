@@ -88,6 +88,7 @@ import {
   subscribeStore,
   toggleWatchlistItem,
 } from "./store-core.ts";
+import type { ExploreBrowseTab, ExploreSearchTab } from "./store-core.ts";
 import {
   clearNotifications,
   closeFollowList,
@@ -139,6 +140,7 @@ import {
   patchPostCardAcrossStore,
   previewPerpOrder,
   reactToChatMessage,
+  recordLiveEngagementCounts,
   rebalancePerpPosition,
   removeGroupMember,
   removePostAcrossStore,
@@ -149,6 +151,7 @@ import {
   selectFeedTab,
   selectMarket,
   sendChatMessage,
+  setChatThreadOpen,
   setMarketTimeRange,
   startDirectChat,
   submitPerpOrder,
@@ -220,8 +223,9 @@ async function loadDataForRoute(route: AppRoute, search = ""): Promise<void> {
       return;
     case "Chats": {
       const params = new URLSearchParams(search);
-      const chatId = params.get("chat")?.trim() || consumeInitialChatId() || s.selectedChatId;
-      await loadChats(true, chatId);
+      const paramChatId = params.get("chat")?.trim() || consumeInitialChatId();
+      setStoreState({ chatThreadOpen: Boolean(paramChatId) });
+      await loadChats(true, paramChatId || s.selectedChatId);
       return;
     }
     case "Notifications":
@@ -403,6 +407,12 @@ async function navigateWithNewsRequest(path: string, exploreNewsRequest: number 
   sendNav({ type: "navigateTo", targetRoute: parsed.route });
   sendApp({ type: "navigateApp", targetRoute: parsed.route });
   recordPublicView(parsed.route);
+  if (parsed.route === "Explore" && (exploreNewsRequest !== null || getStoreSnapshot().route !== "Explore")) {
+    setStoreState({
+      exploreBrowseTab: exploreNewsRequest === null ? "trending" : "news",
+      ...(getStoreSnapshot().route !== "Explore" ? { exploreSearchTab: "top" } : {}),
+    });
+  }
   applyParsedLocation(parsed, exploreNewsRequest);
   await loadDataForRoute(parsed.route, url.search);
 }
@@ -435,6 +445,14 @@ export function setSettingsTab(tab: SettingsTabId): void {
   if (tab === "privacy") {
     void loadModerationLists();
   }
+}
+
+export function setExploreBrowseTab(tab: ExploreBrowseTab): void {
+  setStoreState({ exploreBrowseTab: tab });
+}
+
+export function setExploreSearchTab(tab: ExploreSearchTab): void {
+  setStoreState({ exploreSearchTab: tab });
 }
 
 export function setExploreUrlQuery(q: string): void {
@@ -509,6 +527,7 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
         ...(likeCount !== undefined ? { likeCount } : {}),
         ...(repostCount !== undefined ? { repostCount } : {}),
       }));
+      recordLiveEngagementCounts(postId, { likeCount, repostCount });
     }
     return;
   }
@@ -724,7 +743,7 @@ export function bootStore(): void {
       }
     }
     const route = getStoreSnapshot().route;
-    const tasks: Promise<void>[] = [loadDataForRoute(route, initialSearch)];
+    const tasks: Promise<unknown>[] = [loadDataForRoute(route, initialSearch)];
     if (route !== "Markets" && route !== "Leaderboard") {
       tasks.push(loadWorldStatus());
     }
@@ -765,11 +784,16 @@ function navigateTargetUrl(target: string): void {
 }
 
 function openPredictionQuickTrade(marketId: string, side: "yes" | "no"): void {
+  const path = `/markets/predictions/${encodeURIComponent(marketId)}?side=${encodeURIComponent(side)}`;
   if (!getStoreSnapshot().viewer) {
-    openJoinSheet();
+    requireAuthOrQueue({
+      kind: "navigate",
+      path,
+      label: `trade ${side.toUpperCase()} on this market`,
+    });
     return;
   }
-  void navigate(`/markets/predictions/${encodeURIComponent(marketId)}?side=${encodeURIComponent(side)}`);
+  void navigate(path);
 }
 
 export const storeActions = {
@@ -780,6 +804,8 @@ export const storeActions = {
   navigateRoute,
   hasInternalBackHistory,
   setSettingsTab,
+  setExploreBrowseTab,
+  setExploreSearchTab,
   setExploreUrlQuery,
   setTheme: setThemePreference,
   cycleTheme: cycleThemePreference,
@@ -832,6 +858,7 @@ export const storeActions = {
   loadChatMessages,
   markChatRead,
   selectChat,
+  setChatThreadOpen,
   startDirectChat,
   createGroupChat,
   inviteToGroupChat,

@@ -72,6 +72,10 @@ export const onboardingRuntime = ManagedRuntime.make(onboardingLayer);
 
 export type UiFeedTab = "latest" | "following" | "top";
 
+export type ExploreBrowseTab = "trending" | "news" | "people" | "orgs" | "markets";
+
+export type ExploreSearchTab = "top" | "latest" | "people" | "orgs" | "markets";
+
 export type ThreadReplySort = "popular" | "newest" | "oldest";
 
 export interface PostedReplyClear {
@@ -112,6 +116,8 @@ export interface StoreState {
   readonly articleLoading: boolean;
   readonly activeTrendingTag: string | null;
   readonly exploreNewsRequest: number | null;
+  readonly exploreBrowseTab: ExploreBrowseTab;
+  readonly exploreSearchTab: ExploreSearchTab;
   readonly walletView: boolean;
   readonly settingsTab: SettingsTabId;
   readonly selectedTicker: string | null;
@@ -162,6 +168,7 @@ export interface StoreState {
   readonly rightRailTrending: ReadonlyArray<TrendingItem>;
   readonly rightRailArticles: ReadonlyArray<AppArticle>;
   readonly marketsLoading: boolean;
+  readonly marketsLoadFailed: boolean;
   readonly marketsViewMode: "dashboard" | "terminal";
   readonly predictions: ReadonlyArray<AppPredictionMarket>;
   readonly perps: ReadonlyArray<AppPerpMarket>;
@@ -202,6 +209,7 @@ export interface StoreState {
   readonly chatsLoading: boolean;
   readonly chats: ReadonlyArray<AppChatSummary>;
   readonly selectedChatId: string | null;
+  readonly chatThreadOpen: boolean;
   readonly chatMessages: ReadonlyArray<ChatMessageItem>;
   readonly alphaInvites: ReadonlyArray<AppAlphaInvite>;
   readonly chatSending: boolean;
@@ -213,6 +221,7 @@ export interface StoreState {
   readonly profileBundle: AppProfileBundle | null;
   readonly profileReplies: ReadonlyArray<AppPost>;
   readonly profileRepliesLoading: boolean;
+  readonly profileRepliesLoadFailed: boolean;
   readonly profileLikes: ReadonlyArray<AppPost>;
   readonly profileLikesLoading: boolean;
   readonly profileTrades: ReadonlyArray<AssetTradeEntry>;
@@ -464,6 +473,8 @@ let currentState: StoreState = {
   articleLoading: false,
   activeTrendingTag: initialLocation.trendingTag,
   exploreNewsRequest: null,
+  exploreBrowseTab: "trending",
+  exploreSearchTab: "top",
   walletView: initialLocation.walletView,
   settingsTab: initialLocation.settingsTab ?? "profile",
   selectedTicker: initialLocation.queryTicker,
@@ -514,6 +525,7 @@ let currentState: StoreState = {
   rightRailTrending: [],
   rightRailArticles: [],
   marketsLoading: false,
+  marketsLoadFailed: false,
   marketsViewMode: initialLocation.marketId || initialLocation.queryTicker ? "terminal" : "dashboard",
   predictions: [],
   perps: [],
@@ -554,6 +566,7 @@ let currentState: StoreState = {
   chatsLoading: false,
   chats: [],
   selectedChatId: initialLocation.chatId,
+  chatThreadOpen: initialLocation.chatId !== null,
   chatMessages: [],
   alphaInvites: [],
   chatSending: false,
@@ -565,6 +578,7 @@ let currentState: StoreState = {
   profileBundle: null,
   profileReplies: [],
   profileRepliesLoading: false,
+  profileRepliesLoadFailed: false,
   profileLikes: [],
   profileLikesLoading: false,
   profileTrades: [],

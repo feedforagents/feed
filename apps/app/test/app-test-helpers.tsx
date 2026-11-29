@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { App } from "../src/web/App.tsx";
+import { setStoreState } from "../src/web/store-core.ts";
+import { loadProfile } from "../src/web/store-world.ts";
 import type { ViewerSession } from "../src/web/types.ts";
 
 const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
@@ -57,12 +59,31 @@ export function makeRawPost(createdAt: number, overrides: Record<string, unknown
   };
 }
 
+export function makeRawDirectChat(id: string, peerId: string, peerName: string): Record<string, unknown> {
+  const member = (memberId: string, displayName: string) => ({
+    memberId,
+    memberKind: "user",
+    handle: memberId,
+    displayName,
+    avatarUrl: null,
+    role: "member",
+  });
+  return {
+    id,
+    kind: "direct",
+    title: peerName,
+    unreadCount: 0,
+    members: [member("alice", "Alice"), member(peerId, peerName)],
+  };
+}
+
 export function makeRawProfileBundle(input: {
   readonly handle: string;
   readonly displayName: string;
   readonly createdAt: number;
   readonly postsCount: number;
   readonly posts: ReadonlyArray<Record<string, unknown>>;
+  readonly nextCursor?: string | null;
 }): Record<string, unknown> {
   return {
     profile: {
@@ -85,7 +106,7 @@ export function makeRawProfileBundle(input: {
       isParody: false,
     },
     posts: input.posts,
-    nextCursor: null,
+    nextCursor: input.nextCursor ?? null,
     positions: { predictionPositions: [], perpPositions: [] },
   };
 }
@@ -240,4 +261,14 @@ export async function mountApp(opened: Root[]): Promise<{ container: HTMLElement
   opened.push(root);
   await act(() => Promise.resolve(root.render(<App />)));
   return { container, root };
+}
+
+export async function openProfileForTest(opened: Root[], respond: MockResponder, handle = "bob"): Promise<HTMLElement> {
+  installMockNetwork(respond);
+  const { container } = await mountApp(opened);
+  await flush();
+  await act(() => loadProfile(handle));
+  await act(() => Promise.resolve(setStoreState({ route: "Profile", profileHandle: handle })));
+  await flush();
+  return container;
 }

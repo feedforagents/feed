@@ -169,6 +169,8 @@ let exploreLoadedQuery = "";
 let exploreLoadedTag: string | null = null;
 let userSearchRequestSeq = 0;
 let marketDetailsRequestSeq = 0;
+let marketsSnapshotSeq = 0;
+let appliedMarketsSnapshotSeq = 0;
 let leaderboardRequestSeq = 0;
 let leaderboardLoadedControls: {
   readonly audience: LeaderboardAudienceFilter;
@@ -179,8 +181,10 @@ let leaderboardLoadedControls: {
 } = { audience: "traders", timeframe: "ALL", scope: "players", metric: "net_profit", page: 1 };
 let pnlHistoryRequestSeq = 0;
 let pnlHistoryLoadedRange: MarketTimeRange = "ALL";
+let pnlHistoryEverLoaded = false;
 let closedPositionsLoadCount = 0;
 let economyLoadCount = 0;
+let accountResetSeq = 0;
 
 function appendUniquePosts(
   existing: ReadonlyArray<AppPost>,
@@ -216,7 +220,61 @@ function engagementOf(card: AppPost["card"]): EngagementState {
   return { liked: card.liked, likeCount: card.likeCount, reposted: card.reposted, repostCount: card.repostCount };
 }
 
-function captureEngagement(): ReadonlyMap<string, EngagementState> {
+type CapturedEngagement = {
+  readonly states: ReadonlyMap<string, EngagementState>;
+  readonly seq: number;
+};
+
+type EngagementField<T> = { readonly value: T; readonly seq: number };
+
+type EngagementRecord = {
+  readonly viewerId: string | null;
+  readonly liked?: EngagementField<boolean>;
+  readonly likeCount?: EngagementField<number>;
+  readonly reposted?: EngagementField<boolean>;
+  readonly repostCount?: EngagementField<number>;
+};
+
+let engagementChangeSeq = 0;
+const engagementRecords = new Map<string, EngagementRecord>();
+
+function currentViewerId(): string | null {
+  return getStoreSnapshot().viewer?.accountId ?? null;
+}
+
+function engagementRecordFor(postId: string): EngagementRecord | undefined {
+  const record = engagementRecords.get(postId);
+  return record && record.viewerId === currentViewerId() ? record : undefined;
+}
+
+function updateEngagementRecord(postId: string, patch: Partial<Omit<EngagementRecord, "viewerId">>): void {
+  engagementRecords.set(postId, { ...engagementRecordFor(postId), viewerId: currentViewerId(), ...patch });
+}
+
+function recordEngagementFields(
+  postId: string,
+  fields: { readonly liked?: boolean; readonly likeCount?: number; readonly reposted?: boolean; readonly repostCount?: number },
+): void {
+  engagementChangeSeq += 1;
+  const seq = engagementChangeSeq;
+  updateEngagementRecord(postId, {
+    ...(fields.liked !== undefined ? { liked: { value: fields.liked, seq } } : {}),
+    ...(fields.likeCount !== undefined ? { likeCount: { value: fields.likeCount, seq } } : {}),
+    ...(fields.reposted !== undefined ? { reposted: { value: fields.reposted, seq } } : {}),
+    ...(fields.repostCount !== undefined ? { repostCount: { value: fields.repostCount, seq } } : {}),
+  });
+}
+
+export function recordLiveEngagementCounts(
+  postId: string,
+  counts: { readonly likeCount?: number; readonly repostCount?: number },
+): void {
+  if (!engagementRecordFor(postId)) return;
+  if (counts.likeCount === undefined && counts.repostCount === undefined) return;
+  recordEngagementFields(postId, counts);
+}
+
+function captureEngagement(): CapturedEngagement {
   const s = getStoreSnapshot();
   const captured = new Map<string, EngagementState>();
   const lists: ReadonlyArray<ReadonlyArray<AppPost>> = [
@@ -233,20 +291,35 @@ function captureEngagement(): ReadonlyMap<string, EngagementState> {
       if (!captured.has(post.card.id)) captured.set(post.card.id, engagementOf(post.card));
     }
   }
-  return captured;
+  return { states: captured, seq: engagementChangeSeq };
 }
 
 function preserveEngagementSince(
   posts: ReadonlyArray<AppPost>,
-  captured: ReadonlyMap<string, EngagementState>,
+  captured: CapturedEngagement,
 ): ReadonlyArray<AppPost> {
   return posts.map((post) => {
-    const start = captured.get(post.card.id);
+    const start = captured.states.get(post.card.id);
     const current = findPostInState(post.card.id);
-    if (!start || !current) return post;
-    const now = engagementOf(current.card);
-    if (now.liked === start.liked && now.likeCount === start.likeCount && now.reposted === start.reposted && now.repostCount === start.repostCount) return post;
-    return { ...post, card: { ...post.card, ...now } };
+    if (start && current) {
+      const now = engagementOf(current.card);
+      if (now.liked === start.liked && now.likeCount === start.likeCount && now.reposted === start.reposted && now.repostCount === start.repostCount) {
+        return post;
+      }
+      return { ...post, card: { ...post.card, ...now } };
+    }
+    const record = engagementRecordFor(post.card.id);
+    if (!record) return post;
+    return {
+      ...post,
+      card: {
+        ...post.card,
+        ...(record.liked && record.liked.seq > captured.seq ? { liked: record.liked.value } : {}),
+        ...(record.likeCount && record.likeCount.seq > captured.seq ? { likeCount: record.likeCount.value } : {}),
+        ...(record.reposted && record.reposted.seq > captured.seq ? { reposted: record.reposted.value } : {}),
+        ...(record.repostCount && record.repostCount.seq > captured.seq ? { repostCount: record.repostCount.value } : {}),
+      },
+    };
   });
 }
 
@@ -263,6 +336,11 @@ function wasReplyCreatedSince(postId: string, creationsAtStart: number): boolean
 
 let postDeletionSeq = 0;
 const postDeletedAtSeq = new Map<string, number>();
+
+let postDeleteOrderSeq = 0;
+const postDeleteInitiatedAtSeq = new Map<string, number>();
+let profileCountHandle: string | null = null;
+let profileCountLandedAtSeq = 0;
 
 function capturePostDeletions(): number {
   return postDeletionSeq;
@@ -422,10 +500,17 @@ export function removePostAcrossStore(
   const cleanList = (list: ReadonlyArray<AppPost>) =>
     list.filter((p) => p.card.id !== postId).map((p) => adjustParent(tombstoneQuote(p)));
   const bundle = cur.profileBundle;
+  const initiatedAtSeq = postDeleteInitiatedAtSeq.get(postId);
+  const countPredatesDelete = bundle !== null
+    && initiatedAtSeq !== undefined
+    && profileCountHandle === bundle.summary.handle.toLowerCase()
+    && initiatedAtSeq > profileCountLandedAtSeq;
   const removedFromProfile = bundle !== null
     && existing !== undefined
     && existing.card.authorHandle.toLowerCase() === bundle.summary.handle.toLowerCase()
-    && (bundle.posts.some((p) => p.card.id === postId) || cur.profileReplies.some((p) => p.card.id === postId));
+    && (bundle.posts.some((p) => p.card.id === postId)
+      || cur.profileReplies.some((p) => p.card.id === postId)
+      || (countPredatesDelete && (bundle.postsNextCursor !== null || existing.replyToPostId !== null)));
   const cleaned = cleanedPostLists(cur, cleanList);
   setStoreState({
     ...cleaned,
@@ -566,6 +651,7 @@ export async function loadMoreFeed(): Promise<void> {
   const tab = s.feedTab;
   const viewerId = s.viewer?.accountId ?? null;
   const reqSeq = feedRequestSeq;
+  const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
   setStoreState({ feedLoadingMore: true });
@@ -583,7 +669,10 @@ export async function loadMoreFeed(): Promise<void> {
     setStoreState({
       feedPosts: appendUniquePosts(
         latest.feedPosts,
-        dropAuthorsHiddenSince(dropPostsDeletedSince(res.data.items, deletionsAtStart), hidesAtStart),
+        dropAuthorsHiddenSince(
+          dropPostsDeletedSince(preserveEngagementSince(res.data.items, engagementAtStart), deletionsAtStart),
+          hidesAtStart,
+        ),
       ),
       feedNextCursor: res.data.nextCursor,
       feedLoadingMore: false,
@@ -859,11 +948,14 @@ export async function createPost(
 
 export async function deletePost(postId: string): Promise<boolean> {
   if (!getStoreSnapshot().viewer) return false;
+  postDeleteOrderSeq += 1;
+  postDeleteInitiatedAtSeq.set(postId, postDeleteOrderSeq);
   const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}`, {
     method: "DELETE",
     parse: passThrough,
   });
   if (!res.ok) {
+    postDeleteInitiatedAtSeq.delete(postId);
     setErrorNotice(res.message);
     return false;
   }
@@ -890,6 +982,7 @@ export async function toggleLike(postId: string): Promise<void> {
   likeServerCountLanded.delete(postId);
   likeOwnEngagementLanded.delete(postId);
   const prevCount = existing?.card.likeCount ?? 0;
+  const prevRecord = engagementRecordFor(postId);
   const optimisticLiked = !currentlyLiked;
   const delta = optimisticLiked ? 1 : -1;
   const optimisticCount = Math.max(0, prevCount + delta);
@@ -898,6 +991,8 @@ export async function toggleLike(postId: string): Promise<void> {
     liked: optimisticLiked,
     likeCount: Math.max(0, card.likeCount + delta),
   }));
+  recordEngagementFields(postId, { liked: optimisticLiked, likeCount: optimisticCount });
+  const optimisticSeq = engagementChangeSeq;
   try {
     const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}/like`, {
       method: currentlyLiked ? "DELETE" : "POST",
@@ -910,6 +1005,11 @@ export async function toggleLike(postId: string): Promise<void> {
         liked: currentlyLiked,
         ...(serverCountLanded ? {} : { likeCount: Math.max(0, card.likeCount - delta) }),
       }));
+      const liveCount = engagementRecordFor(postId)?.likeCount;
+      updateEngagementRecord(postId, {
+        liked: { value: currentlyLiked, seq: prevRecord?.liked?.seq ?? 0 },
+        likeCount: liveCount && liveCount.seq > optimisticSeq ? liveCount : { value: prevCount, seq: prevRecord?.likeCount?.seq ?? 0 },
+      });
       setErrorNotice(res.message);
       return;
     }
@@ -922,6 +1022,10 @@ export async function toggleLike(postId: string): Promise<void> {
       liked: serverLiked,
       ...(ownEngagementLanded ? {} : { likeCount: Math.max(0, serverCount) }),
     }));
+    recordEngagementFields(postId, {
+      liked: serverLiked,
+      ...(ownEngagementLanded ? {} : { likeCount: Math.max(0, serverCount) }),
+    });
   } finally {
     likeInFlight.delete(postId);
     likeInFlightKind.delete(postId);
@@ -940,6 +1044,7 @@ export async function repostPost(postId: string): Promise<void> {
   repostServerCountLanded.delete(postId);
   repostOwnEngagementLanded.delete(postId);
   const prevCount = existing?.card.repostCount ?? 0;
+  const prevRecord = engagementRecordFor(postId);
   const optimisticReposted = !currentlyReposted;
   const delta = optimisticReposted ? 1 : -1;
   const optimisticCount = Math.max(0, prevCount + delta);
@@ -948,6 +1053,8 @@ export async function repostPost(postId: string): Promise<void> {
     reposted: optimisticReposted,
     repostCount: Math.max(0, card.repostCount + delta),
   }));
+  recordEngagementFields(postId, { reposted: optimisticReposted, repostCount: optimisticCount });
+  const optimisticSeq = engagementChangeSeq;
   try {
     const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}/repost`, {
       method: currentlyReposted ? "DELETE" : "POST",
@@ -960,6 +1067,11 @@ export async function repostPost(postId: string): Promise<void> {
         reposted: currentlyReposted,
         ...(serverCountLanded ? {} : { repostCount: Math.max(0, card.repostCount - delta) }),
       }));
+      const liveCount = engagementRecordFor(postId)?.repostCount;
+      updateEngagementRecord(postId, {
+        reposted: { value: currentlyReposted, seq: prevRecord?.reposted?.seq ?? 0 },
+        repostCount: liveCount && liveCount.seq > optimisticSeq ? liveCount : { value: prevCount, seq: prevRecord?.repostCount?.seq ?? 0 },
+      });
       setErrorNotice(res.message);
       return;
     }
@@ -972,6 +1084,10 @@ export async function repostPost(postId: string): Promise<void> {
       reposted: serverReposted,
       ...(ownEngagementLanded ? {} : { repostCount: Math.max(0, serverCount) }),
     }));
+    recordEngagementFields(postId, {
+      reposted: serverReposted,
+      ...(ownEngagementLanded ? {} : { repostCount: Math.max(0, serverCount) }),
+    });
   } finally {
     repostInFlight.delete(postId);
     repostInFlightKind.delete(postId);
@@ -1000,6 +1116,7 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
   });
   const url = appendAnonymousModeParam(`/api/explore?q=${encodeURIComponent(q.trim())}`, s);
   const needMarkets = s.perps.length === 0;
+  const marketsSeq = needMarkets ? ++marketsSnapshotSeq : marketsSnapshotSeq;
   const [res, mktRes] = await Promise.all([
     requestJson(url, {
       parse: (raw) => decodeExplore(raw, viewerId),
@@ -1008,7 +1125,8 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
   ]);
   if (reqSeq !== exploreRequestSeq) return;
   let marketPatch: Partial<Pick<ReturnType<typeof getStoreSnapshot>, "predictions" | "perps" | "positions">> = {};
-  if (mktRes && mktRes.ok && isRecord(mktRes.data)) {
+  if (mktRes && mktRes.ok && isRecord(mktRes.data) && marketsSeq >= appliedMarketsSnapshotSeq) {
+    appliedMarketsSnapshotSeq = marketsSeq;
     const rawPreds = arr(mktRes.data.predictions ?? mktRes.data.predictionMarkets);
     const rawPerps = arr(mktRes.data.perps ?? mktRes.data.perpMarkets);
     const predictions = rawPreds.map(decodePredictionMarket).filter((m): m is AppPredictionMarket => m !== null);
@@ -1112,14 +1230,18 @@ export async function searchAccounts(query: string): Promise<{
 }
 
 export async function loadPositionsSilent(): Promise<void> {
+  const resetsAtStart = accountResetSeq;
   if (!getStoreSnapshot().viewer) return;
+  const marketsSeq = ++marketsSnapshotSeq;
   const res = await requestJson("/api/markets", { parse: passThrough });
-  if (!res.ok || !isRecord(res.data)) return;
+  if (!res.ok || !isRecord(res.data) || marketsSeq < appliedMarketsSnapshotSeq) return;
+  appliedMarketsSnapshotSeq = marketsSeq;
   const rawPreds = arr(res.data.predictions ?? res.data.predictionMarkets);
   const rawPerps = arr(res.data.perps ?? res.data.perpMarkets);
   const predictions = rawPreds.map(decodePredictionMarket).filter((m): m is AppPredictionMarket => m !== null);
   const perps = rawPerps.map(decodePerpMarket).filter((m): m is AppPerpMarket => m !== null);
   const positions = res.data.positions !== undefined ? decodePositions(res.data.positions) : getStoreSnapshot().positions;
+  if (resetsAtStart !== accountResetSeq) return;
   syncAtRiskPositions(positions);
   setStoreState({ predictions, perps, positions });
 }
@@ -1244,6 +1366,7 @@ export async function loadEconomy(): Promise<void> {
     return;
   }
   setStoreState({ economyLoading: false });
+  setErrorNotice(res.message);
 }
 
 export async function loadWorldStatus(): Promise<void> {
@@ -1254,9 +1377,15 @@ export async function loadWorldStatus(): Promise<void> {
 }
 
 export function resetAccountLoads(): void {
+  accountResetSeq += 1;
+  if (getStoreSnapshot().marketsLoading) void loadMarkets();
+  exploreRequestSeq += 1;
+  profileTradesLoadCount += 1;
   pnlHistoryRequestSeq += 1;
+  pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
+  notificationsDroppedActors.clear();
 }
 
 export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<void> {
@@ -1271,11 +1400,12 @@ export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<v
   if (reqSeq !== pnlHistoryRequestSeq) return;
   if (res.ok) {
     pnlHistoryLoadedRange = range;
+    pnlHistoryEverLoaded = true;
     setStoreState({ pnlHistory: res.data, pnlHistoryLoading: false });
     return;
   }
   setStoreState({ pnlHistoryLoading: false, pnlTimeRange: pnlHistoryLoadedRange });
-  if (range !== pnlHistoryLoadedRange) {
+  if (range !== pnlHistoryLoadedRange || !pnlHistoryEverLoaded) {
     setErrorNotice(res.message);
   }
 }
@@ -1305,6 +1435,7 @@ export async function loadMarketDetails(
   const viewerId = s.viewer?.accountId ?? null;
   const range = rangeOverride ?? s.marketTimeRange;
   const reqSeq = ++marketDetailsRequestSeq;
+  const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
   setStoreState({ marketHistoryLoading: true, marketTradesLoading: true, marketTimeRange: range });
@@ -1330,8 +1461,12 @@ export async function loadMarketDetails(
     marketHistoryLoading: false,
     marketTrades: tradesRes.ok ? tradesRes.data : [],
     marketTradesLoading: false,
-    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(socialRes.data.items, deletionsAtStart), hidesAtStart) : [],
+    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : [],
   });
+  const failed = !histRes.ok ? histRes : !tradesRes.ok ? tradesRes : !socialRes.ok ? socialRes : null;
+  if (failed) {
+    setErrorNotice(failed.message);
+  }
 }
 
 export async function setMarketTimeRange(range: MarketTimeRange): Promise<void> {
@@ -1382,13 +1517,17 @@ type MarketsLoadOutcome = {
 let latestMarketsLoad: Promise<MarketsLoadOutcome> | undefined;
 
 function startMarketsLoad(): Promise<MarketsLoadOutcome> {
-  const load: Promise<MarketsLoadOutcome> = requestJson("/api/markets", { parse: passThrough }).then(
-    (response) => {
-      if (latestMarketsLoad !== load) return { ok: false, superseded: true };
-      const ok = applyMarketsResponse(response);
-      return ok ? { ok: true } : { ok: false, message: response.ok ? "Markets unavailable" : response.message };
-    },
-  );
+  const marketsSeq = ++marketsSnapshotSeq;
+  const load: Promise<MarketsLoadOutcome> = requestJson("/api/markets", { parse: passThrough }).then((response) => {
+    if (latestMarketsLoad !== load) return { ok: false, superseded: true };
+    if (marketsSeq < appliedMarketsSnapshotSeq) {
+      setStoreState({ marketsLoading: false });
+      return { ok: true };
+    }
+    const ok = applyMarketsResponse(response);
+    if (ok) appliedMarketsSnapshotSeq = marketsSeq;
+    return ok ? { ok: true } : { ok: false, message: response.ok ? "Markets unavailable" : response.message };
+  });
   latestMarketsLoad = load;
   setStoreState({ marketsLoading: true });
   return load;
@@ -1454,9 +1593,16 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
 
 export async function loadMarkets(): Promise<void> {
   const outcome = await startMarketsLoad();
-  if (!outcome.ok && !outcome.superseded) {
-    setErrorNotice(outcome.message ?? "Markets unavailable");
+  if (outcome.superseded) return;
+  if (outcome.ok) {
+    setStoreState({ marketsLoadFailed: false });
+    return;
   }
+  const s = getStoreSnapshot();
+  setStoreState({
+    marketsLoadFailed: s.predictions.length === 0 && s.perps.length === 0 && s.positions.length === 0,
+  });
+  setErrorNotice(outcome.message ?? "Markets unavailable");
 }
 
 export function selectMarket(kind: "prediction" | "perp", id: string): void {
@@ -1737,16 +1883,16 @@ export async function markChatRead(chatId: string): Promise<void> {
 
 let chatsLoadCount = 0;
 
-export async function loadChats(loadMessages = true, preferredChatId?: string | null): Promise<void> {
+export async function loadChats(loadMessages = true, preferredChatId?: string | null): Promise<boolean> {
   const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
-  if (!viewerId) return;
+  if (!viewerId) return false;
   const loadId = ++chatsLoadCount;
   if (loadMessages) setStoreState({ chatsLoading: true });
   const [chatsRes, invitesRes] = await Promise.all([
     requestJson("/api/chats", { parse: (raw) => decodeChats(raw, viewerId) }),
     requestJson("/api/chats/invites", { parse: decodeAlphaInvites }),
   ]);
-  if (loadId !== chatsLoadCount) return;
+  if (loadId !== chatsLoadCount) return true;
   const s = getStoreSnapshot();
   const nextChats = chatsRes.ok ? chatsRes.data : s.chats;
   const preferred = preferredChatId ?? s.selectedChatId;
@@ -1766,9 +1912,21 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
   if (loadMessages && selectedId) {
     await loadChatMessages(selectedId);
   }
+  return chatsRes.ok;
 }
 
 let chatMessagesLoadCount = 0;
+
+function isChatThreadVisible(): boolean {
+  if (getStoreSnapshot().chatThreadOpen) return true;
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(min-width: 768px)").matches;
+}
+
+export function setChatThreadOpen(open: boolean): void {
+  setStoreState({ chatThreadOpen: open });
+}
 
 export async function loadChatMessages(chatId: string): Promise<boolean> {
   const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
@@ -1781,7 +1939,7 @@ export async function loadChatMessages(chatId: string): Promise<boolean> {
   if (!res.ok) return false;
   if (getStoreSnapshot().selectedChatId === chatId) {
     setStoreState({ chatMessages: res.data });
-    if (res.data.length > 0) {
+    if (res.data.length > 0 && isChatThreadVisible()) {
       await markChatRead(chatId);
     }
   }
@@ -1792,6 +1950,7 @@ export async function selectChat(chatId: string): Promise<void> {
   const s = getStoreSnapshot();
   setStoreState({
     selectedChatId: chatId,
+    chatThreadOpen: true,
     ...(s.selectedChatId !== chatId ? { chatMessages: [] } : {}),
   });
   const loaded = await loadChatMessages(chatId);
@@ -1824,6 +1983,10 @@ export async function startDirectChat(targetHandleOrId: string): Promise<boolean
     });
   }
   await loadChats(false, createdId);
+  const created = res.data[0] ?? null;
+  if (created && getStoreSnapshot().viewer?.accountId === viewerId && !getStoreSnapshot().chats.some((c) => c.id === created.id)) {
+    setStoreState({ chats: [created, ...getStoreSnapshot().chats] });
+  }
   if (createdId) {
     await selectChat(createdId);
   }
@@ -1831,7 +1994,8 @@ export async function startDirectChat(targetHandleOrId: string): Promise<boolean
 }
 
 export async function createGroupChat(title: string, memberHandles: ReadonlyArray<string>): Promise<boolean> {
-  if (!getStoreSnapshot().viewer) return false;
+  const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
+  if (!viewerId) return false;
   const res = await requestJson("/api/chats/group", {
     method: "POST",
     body: { title, memberHandles },
@@ -1843,8 +2007,12 @@ export async function createGroupChat(title: string, memberHandles: ReadonlyArra
   }
   const rec = isRecord(res.data) ? (isRecord(res.data.chat) ? res.data.chat : res.data) : {};
   const chatId = optStr(rec.id);
+  const created = decodeChats([rec], viewerId)[0] ?? null;
   setStatusNotice(`Created group "${title}".`);
   await loadChats(false, chatId);
+  if (created && getStoreSnapshot().viewer?.accountId === viewerId && !getStoreSnapshot().chats.some((c) => c.id === created.id)) {
+    setStoreState({ chats: [created, ...getStoreSnapshot().chats] });
+  }
   if (chatId) await selectChat(chatId);
   return true;
 }
@@ -1990,8 +2158,10 @@ export async function sendChatMessage(chatId: string, content: string): Promise<
 export async function reactToChatMessage(messageId: string, emoji: string): Promise<void> {
   const s = getStoreSnapshot();
   if (!s.viewer || !s.selectedChatId) return;
+  const chatId = s.selectedChatId;
+  const viewerId = s.viewer.accountId;
   const res = await requestJson(
-    `/api/chats/${encodeURIComponent(s.selectedChatId)}/messages/${encodeURIComponent(messageId)}/reactions`,
+    `/api/chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/reactions`,
     {
       method: "POST",
       body: { emoji },
@@ -2002,7 +2172,44 @@ export async function reactToChatMessage(messageId: string, emoji: string): Prom
     setErrorNotice(res.message);
     return;
   }
-  await loadChatMessages(s.selectedChatId);
+  const reloaded = await loadChatMessages(chatId);
+  if (!reloaded) {
+    applyCommittedReaction(chatId, viewerId, messageId, emoji, res.data);
+  }
+}
+
+function applyCommittedReaction(chatId: string, viewerId: string, messageId: string, emoji: string, data: unknown): void {
+  const s = getStoreSnapshot();
+  if (s.viewer?.accountId !== viewerId || s.selectedChatId !== chatId) return;
+  const rec = isRecord(data) ? data : {};
+  if (typeof rec.added !== "boolean") return;
+  const added = rec.added;
+  const committedEmoji = optStr(rec.emoji) ?? emoji;
+  let changed = false;
+  const chatMessages = s.chatMessages.map((message) => {
+    if (message.id !== messageId) return message;
+    const reactions = message.reactions ?? [];
+    const existing = reactions.find((r) => r.emoji === committedEmoji);
+    if (added) {
+      if (existing?.reacted) return message;
+      changed = true;
+      return {
+        ...message,
+        reactions: existing
+          ? reactions.map((r) => (r.emoji === committedEmoji ? { ...r, count: r.count + 1, reacted: true } : r))
+          : [...reactions, { emoji: committedEmoji, count: 1, reacted: true }],
+      };
+    }
+    if (!existing?.reacted) return message;
+    changed = true;
+    return {
+      ...message,
+      reactions: reactions
+        .map((r) => (r.emoji === committedEmoji ? { ...r, count: r.count - 1, reacted: false } : r))
+        .filter((r) => r.count > 0),
+    };
+  });
+  if (changed) setStoreState({ chatMessages });
 }
 
 const respondingInviteIds = new Set<string>();
@@ -2029,7 +2236,10 @@ export async function respondGroupInvite(inviteId: string, accept: boolean): Pro
         n.inviteId === inviteId ? { ...n, item: { ...n.item, read: true, invitePending: false } } : n,
       ),
     });
-    await Promise.all([loadChats(cur.route === "Chats"), loadNotifications()]);
+    const [refreshed] = await Promise.all([loadChats(cur.route === "Chats"), loadNotifications()]);
+    if (accept && !refreshed) {
+      setErrorNotice("Joined group, but the chat list failed to refresh.");
+    }
   } finally {
     respondingInviteIds.delete(inviteId);
   }
@@ -2038,6 +2248,7 @@ export async function respondGroupInvite(inviteId: string, accept: boolean): Pro
 let notificationsLoadCount = 0;
 let notificationsMutationCount = 0;
 let notificationsIdsBeforeMutation = new Set<string>();
+const notificationsDroppedActors = new Map<string, number>();
 
 function invalidateNotificationsLoads(): void {
   notificationsLoadCount += 1;
@@ -2048,7 +2259,12 @@ function captureNotificationIdsBeforeMutation(): void {
   notificationsIdsBeforeMutation = new Set(getStoreSnapshot().notifications.map((n) => n.item.id));
 }
 
-function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[]): boolean {
+function actorDroppedSince(n: AppNotification, mutationCountAtStart: number): boolean {
+  const actor = n.item.actorHandle?.toLowerCase();
+  return actor !== undefined && (notificationsDroppedActors.get(actor) ?? 0) > mutationCountAtStart;
+}
+
+function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[], mutationCountAtStart: number): boolean {
   const s = getStoreSnapshot();
   const payloadIds = new Set(items.map((n) => n.item.id));
   const merged: AppNotification[] = [];
@@ -2056,7 +2272,7 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
     const local = s.notifications.find((l) => l.item.id === n.item.id);
     if (local) {
       merged.push(local);
-    } else if (!notificationsIdsBeforeMutation.has(n.item.id)) {
+    } else if (!notificationsIdsBeforeMutation.has(n.item.id) && !actorDroppedSince(n, mutationCountAtStart)) {
       merged.push(n);
     }
   }
@@ -2071,6 +2287,23 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
   return true;
 }
 
+function dropActorNotifications(handle: string): void {
+  const lower = handle.toLowerCase();
+  const cur = getStoreSnapshot();
+  const isActor = (n: AppNotification): boolean => n.item.actorHandle?.toLowerCase() === lower;
+  const kept = cur.notifications.filter((n) => !isActor(n));
+  if (kept.length === cur.notifications.length) return;
+  captureNotificationIdsBeforeMutation();
+  invalidateNotificationsLoads();
+  notificationsDroppedActors.set(lower, notificationsMutationCount);
+  const mode = currentUiMode(cur);
+  const removedUnread = cur.notifications.filter((n) => isActor(n) && !n.item.read && isNotificationVisibleInMode(n, mode)).length;
+  setStoreState({
+    notifications: kept,
+    unreadNotifications: Math.max(0, cur.unreadNotifications - removedUnread),
+  });
+}
+
 export async function loadNotifications(): Promise<void> {
   if (!getStoreSnapshot().viewer) return;
   const loadId = ++notificationsLoadCount;
@@ -2079,7 +2312,7 @@ export async function loadNotifications(): Promise<void> {
   const res = await requestJson("/api/notifications", { parse: decodeNotifications });
   if (loadId !== notificationsLoadCount) {
     setStoreState({ notificationsLoading: false });
-    if (mutationCount !== notificationsMutationCount && res.ok && mergeNotificationsFromDiscardedRefetch(res.data.items)) {
+    if (mutationCount !== notificationsMutationCount && res.ok && mergeNotificationsFromDiscardedRefetch(res.data.items, mutationCount)) {
       void loadNotifications();
     }
     return;
@@ -2174,20 +2407,26 @@ export async function markAllNotificationsRead(): Promise<void> {
 }
 
 export async function clearNotifications(): Promise<void> {
-  if (!getStoreSnapshot().viewer) return;
+  const accountId = getStoreSnapshot().viewer?.accountId;
+  if (!accountId) return;
   captureNotificationIdsBeforeMutation();
+  const idsBeforeClear = new Set(notificationsIdsBeforeMutation);
   const res = await requestJson("/api/notifications", {
     method: "DELETE",
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== accountId) return;
   if (!res.ok) {
     setErrorNotice(res.message);
     return;
   }
   invalidateNotificationsLoads();
+  const landed = getStoreSnapshot().notifications;
+  const landedPredatesClear = landed.some((n) => idsBeforeClear.has(n.item.id));
+  const arrivedDuringClear = landedPredatesClear ? [] : landed.filter((n) => !idsBeforeClear.has(n.item.id));
   setStoreState({
-    notifications: [],
-    unreadNotifications: 0,
+    notifications: arrivedDuringClear,
+    unreadNotifications: arrivedDuringClear.filter((n) => !n.item.read).length,
   });
   setStatusNotice("Notifications cleared.");
 }
@@ -2202,6 +2441,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       profileBundle: null,
       profileHandle: null,
       profileReplies: [],
+      profileRepliesLoadFailed: false,
       profileLikes: [],
       profileTrades: [],
       profileLoading: false,
@@ -2223,7 +2463,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   setStoreState({
     profileLoading: true,
     profileHandle: handle,
-    ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileLikes: [], profileTrades: [] }),
+    ...(sameProfile ? {} : { profileBundle: null, profileReplies: [], profileRepliesLoadFailed: false, profileLikes: [], profileTrades: [] }),
   });
   const url = appendAnonymousModeParam(`/api/users/${encodeURIComponent(handle)}`, s);
   const res = await requestJson(url, {
@@ -2239,6 +2479,8 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       (post) => wasPostDeletedSince(post.card.id, deletionsAtStart)
         && post.card.authorHandle.toLowerCase() === fetched.summary.handle.toLowerCase(),
     ).length;
+    profileCountHandle = fetched.summary.handle.toLowerCase();
+    profileCountLandedAtSeq = postDeleteOrderSeq;
     setStoreState({
       profileBundle: {
         ...fetched,
@@ -2274,7 +2516,7 @@ export async function loadProfileReplies(handleOrSelf?: string | null): Promise<
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
   const viewerId = s.viewer?.accountId ?? null;
-  setStoreState({ profileRepliesLoading: true });
+  setStoreState({ profileRepliesLoading: true, profileRepliesLoadFailed: false });
   const url = appendAnonymousModeParam(
     `/api/posts?authorHandle=${encodeURIComponent(handle)}&filter=replies&limit=40`,
     s,
@@ -2288,10 +2530,10 @@ export async function loadProfileReplies(handleOrSelf?: string | null): Promise<
     return;
   }
   if (res.ok) {
-    setStoreState({ profileReplies: dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(res.data.items, engagementAtStart), deletionsAtStart), hidesAtStart), profileRepliesLoading: false });
+    setStoreState({ profileReplies: dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(res.data.items, engagementAtStart), deletionsAtStart), hidesAtStart), profileRepliesLoading: false, profileRepliesLoadFailed: false });
     return;
   }
-  setStoreState({ profileRepliesLoading: false });
+  setStoreState({ profileRepliesLoading: false, profileRepliesLoadFailed: getStoreSnapshot().profileReplies.length === 0 });
   setErrorNotice(res.message);
 }
 
@@ -2641,6 +2883,7 @@ async function toggleModeration(
 ): Promise<void> {
   const s = getStoreSnapshot();
   if (!s.viewer) return;
+  const viewerId = s.viewer.accountId;
   const lower = handle.toLowerCase();
   const isBlock = kind === "block";
   const active = currentActive
@@ -2660,6 +2903,10 @@ async function toggleModeration(
     authorHideSeq += 1;
     authorHiddenAtSeq.set(lower, authorHideSeq);
     filterAuthorOutOfFeeds(handle);
+    const viewerStillCurrent = getStoreSnapshot().viewer?.accountId === viewerId;
+    if (viewerStillCurrent) {
+      dropActorNotifications(handle);
+    }
     if (getStoreSnapshot().feedTab === "following") {
       void loadFeed();
     }
