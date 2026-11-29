@@ -2271,20 +2271,26 @@ export async function markAllNotificationsRead(): Promise<void> {
 }
 
 export async function clearNotifications(): Promise<void> {
-  if (!getStoreSnapshot().viewer) return;
+  const accountId = getStoreSnapshot().viewer?.accountId;
+  if (!accountId) return;
   captureNotificationIdsBeforeMutation();
+  const idsBeforeClear = new Set(notificationsIdsBeforeMutation);
   const res = await requestJson("/api/notifications", {
     method: "DELETE",
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== accountId) return;
   if (!res.ok) {
     setErrorNotice(res.message);
     return;
   }
   invalidateNotificationsLoads();
+  const landed = getStoreSnapshot().notifications;
+  const landedPredatesClear = landed.some((n) => idsBeforeClear.has(n.item.id));
+  const arrivedDuringClear = landedPredatesClear ? [] : landed.filter((n) => !idsBeforeClear.has(n.item.id));
   setStoreState({
-    notifications: [],
-    unreadNotifications: 0,
+    notifications: arrivedDuringClear,
+    unreadNotifications: arrivedDuringClear.filter((n) => !n.item.read).length,
   });
   setStatusNotice("Notifications cleared.");
 }
