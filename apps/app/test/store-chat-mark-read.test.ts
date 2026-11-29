@@ -436,6 +436,34 @@ it("keeps the room the user switched to when a send in the previous room finishe
   expect(view()).toEqual({ selected: "chat-2", thread: ["from B"], roomAPreview: "sent while B loads" });
 });
 
+const chatListPayload = {
+  chats: [
+    { id: "chat-1", kind: "direct", unreadCount: 0, lastMessagePreview: "hello", members: [{ memberId: "bob", handle: "bob", displayName: "Bob" }] },
+  ],
+};
+
+function stubFailingMessagesLoad(withChatList: boolean): void {
+  stubFetchByUrl((url, init) => {
+    const method = init?.method ?? "GET";
+    if (url.pathname === "/api/chats/chat-1/messages" && method === "GET") {
+      return Promise.resolve(Response.json({ message: "Load exploded" }, { status: 500 }));
+    }
+    if (withChatList && url.pathname === "/api/chats" && method === "GET") {
+      return Promise.resolve(Response.json(chatListPayload));
+    }
+    if (withChatList && url.pathname === "/api/chats/invites") return Promise.resolve(Response.json({ invites: [] }));
+    return fallbackReadOrNotFound(url, method, readPosts);
+  }, "http://localhost");
+}
+
+function expectFailedMessagesLoadNotice(): void {
+  const s = getStoreSnapshot();
+  expect(s.selectedChatId).toBe("chat-1");
+  expect(s.chatMessages).toEqual([]);
+  expect(s.toasts.map((t) => t.message)).toEqual(["Failed to load messages. Please try again."]);
+  expect(s.errorMessage).toBe("Failed to load messages. Please try again.");
+}
+
 it("surfaces a failed thread refresh after a successful send instead of silently hiding the sent message (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
   stubFetchByUrl((url, init) => {
     const method = init?.method ?? "GET";
@@ -446,13 +474,7 @@ it("surfaces a failed thread refresh after a successful send instead of silently
       return Promise.resolve(Response.json({ message: "Reload exploded" }, { status: 500 }));
     }
     if (url.pathname === "/api/chats" && method === "GET") {
-      return Promise.resolve(
-        Response.json({
-          chats: [
-            { id: "chat-1", kind: "direct", unreadCount: 0, lastMessagePreview: "hello", members: [{ memberId: "bob", handle: "bob", displayName: "Bob" }] },
-          ],
-        }),
-      );
+      return Promise.resolve(Response.json(chatListPayload));
     }
     if (url.pathname === "/api/chats/invites") return Promise.resolve(Response.json({ invites: [] }));
     return fallbackReadOrNotFound(url, method, readPosts);
@@ -472,13 +494,7 @@ it("surfaces a failed thread refresh after a successful send instead of silently
 });
 
 it("surfaces a failed message load when a conversation is opened instead of showing an empty thread (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
-  stubFetchByUrl((url, init) => {
-    const method = init?.method ?? "GET";
-    if (url.pathname === "/api/chats/chat-1/messages" && method === "GET") {
-      return Promise.resolve(Response.json({ message: "Load exploded" }, { status: 500 }));
-    }
-    return fallbackReadOrNotFound(url, method, readPosts);
-  }, "http://localhost");
+  stubFailingMessagesLoad(false);
   setStoreState({
     chats: [seedChat(0)],
     selectedChatId: null,
@@ -487,30 +503,10 @@ it("surfaces a failed message load when a conversation is opened instead of show
     errorMessage: null,
   });
   await selectChat("chat-1");
-  const s = getStoreSnapshot();
-  expect(s.selectedChatId).toBe("chat-1");
-  expect(s.chatMessages).toEqual([]);
-  expect(s.toasts.map((t) => t.message)).toEqual(["Failed to load messages. Please try again."]);
-  expect(s.errorMessage).toBe("Failed to load messages. Please try again.");
+  expectFailedMessagesLoadNotice();
 });
 it("surfaces a failed message load when the chat list loads instead of showing an empty thread (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
-  stubFetchByUrl((url, init) => {
-    const method = init?.method ?? "GET";
-    if (url.pathname === "/api/chats/chat-1/messages" && method === "GET") {
-      return Promise.resolve(Response.json({ message: "Load exploded" }, { status: 500 }));
-    }
-    if (url.pathname === "/api/chats" && method === "GET") {
-      return Promise.resolve(
-        Response.json({
-          chats: [
-            { id: "chat-1", kind: "direct", unreadCount: 0, lastMessagePreview: "hello", members: [{ memberId: "bob", handle: "bob", displayName: "Bob" }] },
-          ],
-        }),
-      );
-    }
-    if (url.pathname === "/api/chats/invites") return Promise.resolve(Response.json({ invites: [] }));
-    return fallbackReadOrNotFound(url, method, readPosts);
-  }, "http://localhost");
+  stubFailingMessagesLoad(true);
   setStoreState({
     viewer,
     chats: [],
@@ -520,12 +516,8 @@ it("surfaces a failed message load when the chat list loads instead of showing a
     errorMessage: null,
   });
   await loadChats(true);
-  const s = getStoreSnapshot();
-  expect(s.selectedChatId).toBe("chat-1");
-  expect(s.chats).toHaveLength(1);
-  expect(s.chatMessages).toEqual([]);
-  expect(s.toasts.map((t) => t.message)).toEqual(["Failed to load messages. Please try again."]);
-  expect(s.errorMessage).toBe("Failed to load messages. Please try again.");
+  expect(getStoreSnapshot().chats).toHaveLength(1);
+  expectFailedMessagesLoadNotice();
 });
 
 function seedChatNotifications() {
