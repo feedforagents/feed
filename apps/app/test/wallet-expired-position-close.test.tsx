@@ -37,7 +37,7 @@ const expiredAndOpenPositions = [
 
 function positionRow(container: HTMLElement, question: string): HTMLElement {
   let row: HTMLElement | null = walletPositionButton(container, question);
-  while (row && ![...row.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Close") && !row.textContent?.includes("Awaiting resolution")) {
+  while (row && ![...row.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Close") && !row.textContent?.includes("Awaiting resolution") && !row.textContent?.includes("Below minimum sell size")) {
     row = row.parentElement;
   }
   if (!row) throw new Error(`position row container not found: ${question}`);
@@ -134,4 +134,36 @@ it("submits nothing when the market stops being open while the close dialog is o
 it("submits the confirmed share count when the position is unchanged", async () => {
   const sells = await confirmCloseAfterLivePositionChange(null);
   expect(sells).toEqual([{ side: "yes", shareUnits: 1500, shares: 1500 }]);
+});
+
+it('does not offer a sell close for an open prediction position below the minimum sell size (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+  const container = await mountWalletWithPredictionPositions(opened, [
+    makeRawPredictionPosition({
+      marketId: "mkt-dust",
+      marketStatus: "open",
+      shares: 50,
+      costBasisCents: 28,
+      estimatedValueCents: 28,
+      grossEstimatedValueCents: 29,
+      question: "Will the dust market resolve YES?",
+    }),
+  ]);
+  const row = positionRow(container, "Will the dust market resolve YES?");
+  const closeButtons = [...row.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Close");
+  expect(closeButtons).toHaveLength(0);
+});
+
+it('still offers a sell close for an open prediction position at the minimum sell size (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+  const container = await mountWalletWithPredictionPositions(opened, [
+    makeRawPredictionPosition({
+      marketId: "mkt-minimum",
+      marketStatus: "open",
+      shares: 100,
+      costBasisCents: 57,
+      estimatedValueCents: 57,
+      grossEstimatedValueCents: 58,
+      question: "Will the open market resolve YES?",
+    }),
+  ]);
+  await openCloseDialog(container);
 });

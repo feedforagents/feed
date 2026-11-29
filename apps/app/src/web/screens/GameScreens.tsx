@@ -32,6 +32,8 @@ function calcLiquidationDistancePct(markCents: number, liqCents: number, side: "
   return Math.max(0, (diff / markCents) * 100);
 }
 
+const MIN_PREDICTION_SELL_SHARE_UNITS = 100;
+
 function calcCeilFeePts(notionalCents: number, feeBps = 10): number {
   if (notionalCents <= 0 || feeBps <= 0) return 0;
   return Math.ceil((notionalCents * feeBps) / 10_000) / 100;
@@ -198,7 +200,14 @@ export function WalletScreen() {
       pnlPct: pos.pnlPct,
       ...(pos.row.liquidationLabel ? { liquidationLabel: pos.row.liquidationLabel } : {}),
       ...(liqDist !== undefined ? { liquidationDistancePct: liqDist } : {}),
-      canClose: pos.row.kind === "perp" || pos.marketStatus.toLowerCase() === "open",
+      canClose:
+        pos.row.kind === "perp" ||
+        (pos.marketStatus.toLowerCase() === "open" && pos.shares >= MIN_PREDICTION_SELL_SHARE_UNITS),
+      ...(pos.row.kind === "prediction" &&
+      pos.marketStatus.toLowerCase() === "open" &&
+      pos.shares < MIN_PREDICTION_SELL_SHARE_UNITS
+        ? { closeUnavailableLabel: "Below minimum sell size" }
+        : {}),
     };
   });
 
@@ -234,7 +243,9 @@ export function WalletScreen() {
     if (
       !current ||
       (current.row.kind === "prediction" &&
-        (current.marketStatus.toLowerCase() !== "open" || current.wholeShares !== pendingClose.pos.wholeShares)) ||
+        (current.marketStatus.toLowerCase() !== "open" ||
+          current.shares < MIN_PREDICTION_SELL_SHARE_UNITS ||
+          current.wholeShares !== pendingClose.pos.wholeShares)) ||
       (current.row.kind === "perp" &&
         (current.sizeCents !== pendingClose.pos.sizeCents ||
           current.rawSide !== pendingClose.pos.rawSide ||
@@ -317,7 +328,12 @@ export function WalletScreen() {
             onClosePosition={(id) => {
               const found = openPositions.find((pos) => pos.row.id === id);
               if (!found) return;
-              if (found.row.kind === "prediction" && found.marketStatus.toLowerCase() !== "open") return;
+              if (
+                found.row.kind === "prediction" &&
+                (found.marketStatus.toLowerCase() !== "open" || found.shares < MIN_PREDICTION_SELL_SHARE_UNITS)
+              ) {
+                return;
+              }
               setPendingClose({ pos: found, details: buildCloseConfirmation(found) });
             }}
           />

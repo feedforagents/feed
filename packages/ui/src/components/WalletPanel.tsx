@@ -56,6 +56,8 @@ export interface WalletOpenPosition {
   liquidationDistancePct?: number;
   /** False when the position cannot be closed yet, such as a prediction market awaiting resolution. */
   canClose?: boolean;
+  /** Why closing is unavailable, shown instead of the default awaiting-resolution label. */
+  closeUnavailableLabel?: string;
 }
 
 export interface WalletClosedPosition {
@@ -251,7 +253,7 @@ function OpenPositionsSection({
                     Close
                   </Button>
                 ) : pos.canClose === false ? (
-                  <span className="self-end text-xs text-muted-foreground">Awaiting resolution</span>
+                  <span className="self-end text-xs text-muted-foreground">{pos.closeUnavailableLabel ?? "Awaiting resolution"}</span>
                 ) : null}
               </div>
             );
