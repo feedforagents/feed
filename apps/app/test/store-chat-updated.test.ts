@@ -268,7 +268,7 @@ const serverJoinedChat = {
   createdBy: "bob",
   memberCount: 3,
   unreadCount: 0,
-  members: [member("bob", "bob"), member("carol", "carol"), member("alice", "alice")],
+  members: [makeGroupMember("bob", "bob"), makeGroupMember("carol", "carol"), makeGroupMember("alice", "alice")],
 };
 
 function stubInviteRespondWithChats(

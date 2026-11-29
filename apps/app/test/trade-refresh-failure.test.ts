@@ -1,9 +1,8 @@
 // spec/markets/prediction.md, "Story: Open and trade a prediction market"
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
+import { getStoreSnapshot } from "../src/web/store-core.ts";
 import { loadExplore, loadMarkets, loadPositionsSilent, submitPredictionOrder } from "../src/web/store-world.ts";
 import { installDeferredFetchQueue, installFetch, jsonResponse, marketsResponse, unexpectedResponse } from "./deferred-fetch.ts";
-import { aliceViewer } from "./moderation-fixtures.ts";
 import { seedPredictionTrade } from "./trade-fixtures.ts";
 function installTradeFetch(marketsStatus: number, buyStatus = 200) {
   installFetch((url, method) => {
@@ -100,7 +99,7 @@ describe("trade refresh failure", () => {
     startStale: () => Promise<unknown>,
     landStale: (queue: ReturnType<typeof installDeferredFetchQueue>) => void,
   ) {
-    seedTrade();
+    seedPredictionTrade();
     const queue = installDeferredFetchQueue();
     const stale = startStale();
     const trade = submitPredictionOrder("pred-a", "Sell", "yes", 10, 1000);
