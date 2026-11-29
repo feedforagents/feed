@@ -33,13 +33,13 @@ describe("silent positions load ordering", () => {
   it("does not let a silent load that started before a markets refresh overwrite its fresher positions", async () => {
     seedPositions();
     let marketsCalls = 0;
-    let releaseSilent: ((response: Response) => void) | null = null;
+    const heldSilent: { resolve: ((response: Response) => void) | null } = { resolve: null };
     installFetch((url, method) => {
       if (method === "GET" && url.pathname === "/api/markets") {
         marketsCalls += 1;
         if (marketsCalls === 1) {
           return new Promise<Response>((resolve) => {
-            releaseSilent = resolve;
+            heldSilent.resolve = resolve;
           });
         }
         return Promise.resolve(marketsResponse(200));
@@ -49,7 +49,7 @@ describe("silent positions load ordering", () => {
     const silent = loadPositionsSilent();
     await loadMarkets();
     expect(getStoreSnapshot().positions.map((p) => p.marketId)).toEqual(["pred-a"]);
-    releaseSilent?.(jsonResponse(preTradeMarketsBody));
+    heldSilent.resolve?.(jsonResponse(preTradeMarketsBody));
     await silent;
     expect(getStoreSnapshot().positions.map((p) => p.marketId)).toEqual(["pred-a"]);
   });
