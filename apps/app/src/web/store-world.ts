@@ -2347,7 +2347,8 @@ function applyCommittedReaction(chatId: string, viewerId: string, messageId: str
 const respondingInviteIds = new Set<string>();
 
 export async function respondGroupInvite(inviteId: string, accept: boolean): Promise<void> {
-  if (!getStoreSnapshot().viewer) return;
+  const accountId = getStoreSnapshot().viewer?.accountId;
+  if (!accountId) return;
   if (respondingInviteIds.has(inviteId)) return;
   respondingInviteIds.add(inviteId);
   try {
@@ -2356,6 +2357,7 @@ export async function respondGroupInvite(inviteId: string, accept: boolean): Pro
       body: { accept },
       parse: passThrough,
     });
+    if (getStoreSnapshot().viewer?.accountId !== accountId) return;
     if (!res.ok) {
       setErrorNotice(res.message);
       return;
@@ -2369,7 +2371,7 @@ export async function respondGroupInvite(inviteId: string, accept: boolean): Pro
       ),
     });
     const [refreshed] = await Promise.all([loadChats(cur.route === "Chats"), loadNotifications()]);
-    if (accept && !refreshed) {
+    if (accept && !refreshed && getStoreSnapshot().viewer?.accountId === accountId) {
       setErrorNotice("Joined group, but the chat list failed to refresh.");
     }
   } finally {
