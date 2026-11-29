@@ -180,6 +180,30 @@ describe("notifications mark-read race", () => {
     await expectNewItemSurvivesWindow("clear", newItemOnlyPayload, "notif-2:u unread=1", newItemOnlyPayload);
   });
 
+  it('a refetch that lands before the clear-all reply does not lose a notification created after the clear (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const pending = seedUnreadNotifications();
+    const clearing = clearNotifications();
+    const loading = loadNotifications();
+    pending.get("GET /api/notifications")?.resolve(jsonResponse(newItemOnlyPayload));
+    await loading;
+    expect(notificationsSummary()).toBe("notif-2:u unread=1");
+    pending.get("DELETE /api/notifications")?.resolve(jsonResponse({}));
+    await clearing;
+    expect(notificationsSummary()).toBe("notif-2:u unread=1");
+  });
+
+  it('a refetch that lands before the clear-all reply does not resurrect notifications the clear deleted (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const pending = seedUnreadNotifications();
+    const clearing = clearNotifications();
+    const loading = loadNotifications();
+    pending.get("GET /api/notifications")?.resolve(jsonResponse(newItemUnreadTargetPayload));
+    await loading;
+    expect(notificationsSummary()).toBe("notif-2:u,notif-1:u unread=2");
+    pending.get("DELETE /api/notifications")?.resolve(jsonResponse({}));
+    await clearing;
+    expect(notificationsSummary()).toBe(" unread=0");
+  });
+
   it('a refetch that lands before the single mark-read reply does not leave the item unread with a zero badge (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
     const pending = seedUnreadNotifications();
     const marking = markNotificationRead("notif-1");
