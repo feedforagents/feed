@@ -1002,13 +1002,18 @@ export async function createPost(
 }
 
 export async function deletePost(postId: string): Promise<boolean> {
-  if (!getStoreSnapshot().viewer) return false;
+  const viewerId = getStoreSnapshot().viewer?.accountId;
+  if (!viewerId) return false;
   postDeleteOrderSeq += 1;
   postDeleteInitiatedAtSeq.set(postId, postDeleteOrderSeq);
   const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}`, {
     method: "DELETE",
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) {
+    if (!res.ok) postDeleteInitiatedAtSeq.delete(postId);
+    return false;
+  }
   if (!res.ok) {
     postDeleteInitiatedAtSeq.delete(postId);
     setErrorNotice(res.message);
