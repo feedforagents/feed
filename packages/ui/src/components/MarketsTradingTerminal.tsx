@@ -419,7 +419,7 @@ function postOrderMarkCents(
   const nextLongOi = side === "long" ? longOiCents + openSizeCents : Math.max(0, longOiCents - closeOppositeSizeCents);
   const nextShortOi = side === "short" ? shortOiCents + openSizeCents : Math.max(0, shortOiCents - closeOppositeSizeCents);
   const totalOi = nextLongOi + nextShortOi;
-  if (totalOi <= 0) return currentMarkCents;
+  if (totalOi <= 0) return Math.max(1, indexCents);
   const premiumBps = Math.trunc(((nextLongOi - nextShortOi) * 500) / totalOi);
   return Math.max(1, Math.trunc((indexCents * (10_000 + premiumBps)) / 10_000));
 }
@@ -432,6 +432,9 @@ function rebalanceFillPriceCents(
 ): number {
   const deltaCents = Math.round(deltaNotionalPts * 100);
   if (mode === "add") return postOrderMarkCents(market, position.side, deltaCents, 0);
+  if (mode === "reduce") {
+    return postOrderMarkCents(market, position.side === "long" ? "short" : "long", 0, deltaCents);
+  }
   if (mode === "flip") {
     return postOrderMarkCents(market, position.side === "long" ? "short" : "long", deltaCents, Math.round(position.notionalPts * 100));
   }
