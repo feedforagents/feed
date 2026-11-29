@@ -66,3 +66,20 @@ it("does not submit a confirmed NO sell after the held NO shares drop below it w
   expect(submitted).toEqual([]);
   expect(container()?.textContent).toContain("Cannot sell more than your 10.00 NO shares");
 });
+
+it("submits a confirmed full-position sell whose odds move exceeds the single-trade guard, and blocks the same sell when shares remain (spec/markets/prediction.md, \"Selling shares floors gross proceeds to whole cents before charging the canonical fee\")", () => {
+  const submitted: PredictionOrderInput[] = [];
+  renderPanel({ yesPositionShares: 5001 }, submitted);
+  clickButton("Sell");
+  setAmount("5000");
+
+  expect(container()?.textContent).toContain("max single-trade odds move guard");
+  expect(buttonByText("Sell YES")?.disabled).toBe(true);
+
+  renderPanel({ yesPositionShares: 5000 }, submitted);
+  expect(container()?.textContent).not.toContain("max single-trade odds move guard");
+  clickButton("Sell YES");
+  clickButton("Confirm Trade");
+
+  expect(submitted).toEqual([{ marketId: "pred-rain", action: "sell", side: "YES", amountOrShares: 5000 }]);
+});
