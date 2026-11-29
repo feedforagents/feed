@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { act } from "react";
 import { expect, it } from "vitest";
 import {
   MarketsTradingTerminal,
   type ExistingPerpPosition,
   type TerminalPerpMarket,
 } from "../src/components/MarketsTradingTerminal.tsx";
+import { buttonByText, clickButton } from "./dom-helpers.ts";
 import { reactRootHarness } from "./react-root.ts";
 
 const harness = reactRootHarness();
@@ -43,24 +43,14 @@ function renderTerminal(closed: string[], positions: readonly ExistingPerpPositi
     <MarketsTradingTerminal
       market={{ kind: "perp", data: market }}
       balancePts={100}
+      timeRange="1D"
+      onTimeRangeChange={() => {}}
       perpPositions={positions}
       onClosePerp={(id) => {
         closed.push(id);
       }}
     />,
   );
-}
-
-function buttonByText(text: string): HTMLButtonElement | undefined {
-  return [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
-}
-
-function clickButton(text: string): void {
-  const button = buttonByText(text);
-  expect(button, `button "${text}"`).toBeDefined();
-  act(() => {
-    button?.click();
-  });
 }
 
 it('asks for confirmation before a positions-list close executes (spec/markets/spotPerp.md, "Closing a perp settles equity and canonical fees at mark price without touching spot")', () => {
