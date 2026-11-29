@@ -123,6 +123,8 @@ let feedLoadedTab: UiFeedTab = "latest";
 let feedTabSwitchSnapshot: { tab: UiFeedTab; posts: ReadonlyArray<AppPost>; cursor: string | null; viewerId: string | null } | null = null;
 let authorHideSeq = 0;
 const authorHiddenAtSeq = new Map<string, number>();
+let authorBlockSeq = 0;
+const authorBlockedAtSeq = new Map<string, number>();
 
 function captureAuthorHides(): number {
   return authorHideSeq;
@@ -130,6 +132,22 @@ function captureAuthorHides(): number {
 
 function wasAuthorHiddenSince(handle: string, hidesAtStart: number): boolean {
   return (authorHiddenAtSeq.get(handle.toLowerCase()) ?? 0) > hidesAtStart;
+}
+
+function captureAuthorBlocks(): number {
+  return authorBlockSeq;
+}
+
+function wasAuthorBlockedSince(handle: string, blocksAtStart: number): boolean {
+  return (authorBlockedAtSeq.get(handle.toLowerCase()) ?? 0) > blocksAtStart;
+}
+
+function isAuthorBlockedNow(handle: string): boolean {
+  const lower = handle.toLowerCase();
+  const s = getStoreSnapshot();
+  return authorBlockedAtSeq.has(lower)
+    || s.blockedAccounts.some((acc) => acc.handle.toLowerCase() === lower)
+    || (s.profileBundle?.summary.handle.toLowerCase() === lower && s.profileBundle.summary.isBlocked === true);
 }
 
 function stripHiddenAuthorRefs(p: AppPost, isHidden: (handle: string) => boolean): AppPost {
@@ -535,7 +553,7 @@ export function removePostAcrossStore(
   });
 }
 
-function filterAuthorOutOfFeeds(handle: string): void {
+function filterAuthorOutOfFeeds(handle: string, clearTraderActivity = false): void {
   const normalized = handle.toLowerCase();
   const isBlockedHandle = (value: string): boolean => value.toLowerCase() === normalized;
   const isBlockedReposter = (p: AppPost): boolean => {
@@ -552,8 +570,13 @@ function filterAuthorOutOfFeeds(handle: string): void {
         list.filter((p) => !isBlockedHandle(p.card.authorHandle) && !isBlockedReposter(p)).map(cleanPost)
     : cleanList;
   const thread = cur.activeThread;
+  const cleaned = cleanedPostLists(cur, cleanList, cleanProfileList);
   setStoreState({
-    ...cleanedPostLists(cur, cleanList, cleanProfileList),
+    ...cleaned,
+    profileBundle: cleaned.profileBundle && profileOwnerBlocked && clearTraderActivity
+      ? { ...cleaned.profileBundle, tradeCount: null, openPositionCount: null, positions: [] }
+      : cleaned.profileBundle,
+    profileTrades: profileOwnerBlocked && clearTraderActivity ? [] : cur.profileTrades,
     explore: {
       ...cur.explore,
       posts: cleanList(cur.explore.posts),
@@ -1399,6 +1422,7 @@ export function resetAccountLoads(): void {
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
   notificationsDroppedActors.clear();
+  authorBlockedAtSeq.clear();
 }
 
 export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<void> {
@@ -2546,6 +2570,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
+  const blocksAtStart = captureAuthorBlocks();
   const lower = handle.toLowerCase();
   const bundle = s.profileBundle;
   const sameProfile =
@@ -2576,6 +2601,8 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
     ).length;
     profileCountHandle = fetched.summary.handle.toLowerCase();
     profileCountLandedAtSeq = postDeleteOrderSeq;
+    const ownerBlockedSince = wasAuthorBlockedSince(fetched.summary.handle, blocksAtStart)
+      && isAuthorBlockedNow(fetched.summary.handle);
     setStoreState({
       profileBundle: {
         ...fetched,
@@ -2585,6 +2612,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
           fetched.summary.handle,
         ),
         postsCount: Math.max(0, fetched.postsCount - droppedOwnPosts),
+        ...(ownerBlockedSince ? { tradeCount: null, openPositionCount: null, positions: [] } : {}),
       },
       profileLoading: false,
       profileLoadFailed: false,
@@ -2683,6 +2711,7 @@ export async function loadProfileTrades(handleOrSelf?: string | null): Promise<v
   const handle = (handleOrSelf ?? s.profileBundle?.summary.handle ?? s.profileHandle ?? s.viewer?.handle ?? "").replace(/^@/, "").trim();
   if (!handle) return;
   const loadId = ++profileTradesLoadCount;
+  const blocksAtStart = captureAuthorBlocks();
   setStoreState({ profileTradesLoading: true, profileTradesLoadFailed: false });
   const res = await requestJson(`/api/users/${encodeURIComponent(handle)}/trades?limit=50`, {
     parse: decodeMarketTrades,
@@ -2693,7 +2722,8 @@ export async function loadProfileTrades(handleOrSelf?: string | null): Promise<v
     return;
   }
   if (res.ok) {
-    setStoreState({ profileTrades: res.data, profileTradesLoading: false, profileTradesLoadFailed: false });
+    const ownerBlockedSince = wasAuthorBlockedSince(handle, blocksAtStart) && isAuthorBlockedNow(handle);
+    setStoreState({ profileTrades: ownerBlockedSince ? [] : res.data, profileTradesLoading: false, profileTradesLoadFailed: false });
     return;
   }
   setStoreState({ profileTradesLoading: false, profileTradesLoadFailed: getStoreSnapshot().profileTrades.length === 0 });
@@ -2998,8 +3028,12 @@ async function toggleModeration(
   if (!active) {
     authorHideSeq += 1;
     authorHiddenAtSeq.set(lower, authorHideSeq);
-    filterAuthorOutOfFeeds(handle);
     const viewerStillCurrent = getStoreSnapshot().viewer?.accountId === viewerId;
+    if (isBlock && viewerStillCurrent) {
+      authorBlockSeq += 1;
+      authorBlockedAtSeq.set(lower, authorBlockSeq);
+    }
+    filterAuthorOutOfFeeds(handle, isBlock && viewerStillCurrent);
     if (viewerStillCurrent) {
       dropActorNotifications(handle);
     }
@@ -3031,6 +3065,9 @@ async function toggleModeration(
     });
   }
   if (active) {
+    if (isBlock) {
+      authorBlockedAtSeq.delete(lower);
+    }
     const afterUpdate = getStoreSnapshot();
     setStoreState(
       isBlock
@@ -3061,6 +3098,9 @@ async function toggleModeration(
       await loadProfile(handle);
       if (getStoreSnapshot().profileBundle?.summary.handle.toLowerCase() === lower) {
         await loadProfileReplies(handle);
+        if (isBlock && isProfileHandleCurrent(handle)) {
+          await loadProfileTrades(handle);
+        }
       }
     }
   }
