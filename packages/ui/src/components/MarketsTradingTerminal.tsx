@@ -1681,13 +1681,47 @@ function PositionsSidebarList({
   perpPositions,
   predictionPositions,
   onClosePerp,
+  confirmBeforeSubmit,
   submitting,
 }: {
   perpPositions: readonly ExistingPerpPosition[];
   predictionPositions: readonly ExistingPredictionHolding[];
   onClosePerp?: (id: string) => void;
+  confirmBeforeSubmit: boolean;
   submitting: boolean;
 }) {
+  const [pendingClose, setPendingClose] = useState<{
+    readonly positionId: string;
+    readonly details: TradeConfirmationDetails;
+  } | null>(null);
+
+  const requestClose = (pos: ExistingPerpPosition) => {
+    if (!confirmBeforeSubmit) {
+      onClosePerp?.(pos.id);
+      return;
+    }
+    setPendingClose({
+      positionId: pos.id,
+      details: {
+        kind: "close-perp",
+        ticker: pos.ticker,
+        side: pos.side,
+        notionalPts: pos.notionalPts,
+        leverage: pos.leverage,
+        entryPrice: pos.entryPrice,
+        markPrice: pos.markPrice,
+        estimatedFeePts: calcFeePts(pos.notionalPts, 10),
+        unrealizedPnlPts: pos.unrealizedPnlPts,
+        unrealizedPnlPct: pos.unrealizedPnlPct,
+      },
+    });
+  };
+
+  const executePendingClose = () => {
+    if (!pendingClose) return;
+    if (!perpPositions.some((pos) => pos.id === pendingClose.positionId)) return;
+    onClosePerp?.(pendingClose.positionId);
+  };
   if (perpPositions.length === 0 && predictionPositions.length === 0) {
     return <p className="py-8 text-center text-sm text-muted-foreground">No open positions.</p>;
   }
@@ -1718,7 +1752,7 @@ function PositionsSidebarList({
               <Badge variant="warn" className="self-start">Near Liq ({liqDist.toFixed(1)}%)</Badge>
             ) : null}
             {onClosePerp ? (
-              <Button variant="outline" size="sm" disabled={submitting} onClick={() => onClosePerp(pos.id)} className="w-full">
+              <Button variant="outline" size="sm" disabled={submitting} onClick={() => requestClose(pos)} className="w-full">
                 Close Position
               </Button>
             ) : null}
@@ -1743,6 +1777,13 @@ function PositionsSidebarList({
           </div>
         );
       })}
+
+      <PendingTradeDialog
+        details={pendingClose?.details ?? null}
+        submitting={submitting}
+        onClear={() => setPendingClose(null)}
+        onExecute={executePendingClose}
+      />
     </div>
   );
 }
@@ -1974,6 +2015,7 @@ export function MarketsTradingTerminal({
                 perpPositions={perpPositions}
                 predictionPositions={predictionPositions}
                 onClosePerp={onClosePerp}
+                confirmBeforeSubmit={confirmBeforeSubmit}
                 submitting={submitting}
               />
             </TabsContent>
@@ -2013,6 +2055,7 @@ export function MarketsTradingTerminal({
                 perpPositions={perpPositions}
                 predictionPositions={predictionPositions}
                 onClosePerp={onClosePerp}
+                confirmBeforeSubmit={confirmBeforeSubmit}
                 submitting={submitting}
               />
             </TabsContent>
@@ -2034,6 +2077,7 @@ export function MarketsTradingTerminal({
                 perpPositions={perpPositions}
                 predictionPositions={predictionPositions}
                 onClosePerp={onClosePerp}
+                confirmBeforeSubmit={confirmBeforeSubmit}
                 submitting={submitting}
               />
             </div>
