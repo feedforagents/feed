@@ -33,6 +33,13 @@ async function signOut(queue: Queue): Promise<void> {
   await settle();
 }
 
+async function landPostSuccess(queue: Queue, creating: ReturnType<typeof createPost>) {
+  queue.resolveOldest("POST /api/posts", jsonResponse(aliceNewPostRaw));
+  const result = await creating;
+  await settle();
+  return { result, s: getStoreSnapshot() };
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -45,10 +52,7 @@ describe("post creation replies that land after the account session ends", () =>
     await settle();
     await signOut(queue);
     expect(getStoreSnapshot().viewer).toBeNull();
-    queue.resolveOldest("POST /api/posts", jsonResponse(aliceNewPostRaw));
-    const result = await creating;
-    await settle();
-    const s = getStoreSnapshot();
+    const { result, s } = await landPostSuccess(queue, creating);
     expect(result.kind).toBe("published");
     expect(s.feedPosts).toEqual([]);
     expect(s.statusMessage).toBe("Signed out.");
@@ -108,15 +112,26 @@ describe("post creation replies that land after the account session ends", () =>
     expect(s.toasts.some((t) => t.tone === "destructive" && t.message === "Rate limited")).toBe(false);
   });
 
+  it("a post success that lands after the same account signs in again still lands at the top of the feed with its notice", async () => {
+    const queue = installDeferredFetchQueue();
+    resetWorldFeedStore({});
+    const creating = createPost("Alice fresh post");
+    await settle();
+    await signOut(queue);
+    setStoreState({ viewer: aliceViewer, feedPosts: [], statusMessage: null, toasts: [] });
+    const { result, s } = await landPostSuccess(queue, creating);
+    expect(result.kind).toBe("published");
+    expect(s.viewer?.accountId).toBe("alice");
+    expect(s.feedPosts.map((p) => p.card.id)).toEqual(["alice-new-post"]);
+    expect(s.statusMessage).toBe("Post published.");
+  });
+
   it("a post success for the current account still lands at the top of the feed with its notice", async () => {
     const queue = installDeferredFetchQueue();
     resetWorldFeedStore({});
     const creating = createPost("Alice fresh post");
     await settle();
-    queue.resolveOldest("POST /api/posts", jsonResponse(aliceNewPostRaw));
-    const result = await creating;
-    await settle();
-    const s = getStoreSnapshot();
+    const { result, s } = await landPostSuccess(queue, creating);
     expect(result.kind).toBe("published");
     expect(s.feedPosts.map((p) => p.card.id)).toEqual(["alice-new-post"]);
     expect(s.statusMessage).toBe("Post published.");

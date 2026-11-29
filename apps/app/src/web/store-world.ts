@@ -922,7 +922,6 @@ export async function createPost(
   if (!requireAuthOrQueue(pending)) return { kind: "queued" };
   clearNotices();
   const viewerId = getStoreSnapshot().viewer?.accountId ?? null;
-  const resetsAtStart = accountResetSeq;
   const res = await requestJson("/api/posts", {
     method: "POST",
     body: {
@@ -934,8 +933,7 @@ export async function createPost(
     },
     parse: (raw) => decodePost(raw, viewerId),
   });
-  const sessionStillCurrent =
-    resetsAtStart === accountResetSeq && (getStoreSnapshot().viewer?.accountId ?? null) === viewerId;
+  const sessionStillCurrent = (getStoreSnapshot().viewer?.accountId ?? null) === viewerId;
   if (!res.ok) {
     if (sessionStillCurrent) {
       if (options?.replyToPostId) {
