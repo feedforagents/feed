@@ -928,6 +928,7 @@ function clearAccountState(): void {
     profileTradesLoading: false,
     perpPreview: null,
     leaderboardCurrentUser: null,
+    leaderboardLoading: false,
     blockedAccounts: [],
     mutedAccounts: [],
     profileHandle: null,
