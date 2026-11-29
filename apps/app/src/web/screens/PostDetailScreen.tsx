@@ -43,7 +43,7 @@ export function PostDetailScreen({ mode }: { readonly mode: UiMode }) {
 
   return (
     <div className="flex flex-col">
-      <BackHeader fallbackPath="/">
+      <BackHeader fallbackPath="/" allowExploreHistory>
         <h1 className="hidden text-base font-bold text-foreground md:block">Post</h1>
         <span className="text-sm font-medium text-muted-foreground md:hidden">Back</span>
       </BackHeader>
