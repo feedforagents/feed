@@ -1046,14 +1046,13 @@ export async function toggleLike(postId: string): Promise<void> {
   }));
   recordEngagementFields(postId, { liked: optimisticLiked, likeCount: optimisticCount });
   const optimisticSeq = engagementChangeSeq;
-  const resetsAtStart = accountResetSeq;
   const viewerAtStart = currentViewerId();
   try {
     const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}/like`, {
       method: currentlyLiked ? "DELETE" : "POST",
       parse: passThrough,
     });
-    if (resetsAtStart !== accountResetSeq || currentViewerId() !== viewerAtStart) return;
+    if (currentViewerId() !== viewerAtStart) return;
     if (!res.ok) {
       const serverCountLanded = likeServerCountLanded.has(postId);
       patchPostCardAcrossStore(postId, (card) => card.liked === currentlyLiked ? card : ({
@@ -1083,7 +1082,7 @@ export async function toggleLike(postId: string): Promise<void> {
       ...(ownEngagementLanded ? {} : { likeCount: Math.max(0, serverCount) }),
     });
   } finally {
-    if (resetsAtStart === accountResetSeq && currentViewerId() === viewerAtStart) {
+    if (currentViewerId() === viewerAtStart) {
       likeInFlight.delete(postId);
       likeInFlightKind.delete(postId);
       likeServerCountLanded.delete(postId);

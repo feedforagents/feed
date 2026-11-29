@@ -4,18 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { toggleLike } from "../src/web/store-world.ts";
-import { installDeferredFetch, jsonResponse } from "./deferred-fetch.ts";
+import { installDeferredFetch, jsonResponse, settle } from "./deferred-fetch.ts";
 import { aliceViewer, decodedPost, postRaw } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
 
 const erinViewer = { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" };
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 30; i += 1) {
-    await Promise.resolve();
-  }
-}
 
 function resolveRest(pending: Pending, body: unknown): void {
   for (const [key, deferred] of pending) {
@@ -103,6 +97,18 @@ describe("a like reply that lands after the session ends", () => {
     await settle();
     expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(false);
     expect(getStoreSnapshot().errorMessage).toBeNull();
+  });
+
+  it('applies a like that lands after the same account signs in again (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await likeThenSignOut();
+    setStoreState({
+      viewer: aliceViewer,
+      feedPosts: [decodedPost(postRaw({ id: "post-1", likeCount: 5, likedByViewer: false }))],
+    });
+    pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+    await settle();
+    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(6);
   });
 
   it('still applies a like that lands in the same session (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
