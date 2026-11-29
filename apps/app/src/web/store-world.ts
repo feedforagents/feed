@@ -2219,27 +2219,28 @@ export async function removeGroupMember(chatId: string, targetHandleOrId: string
     parse: passThrough,
   });
   if (!res.ok) {
-    setErrorNotice(res.message);
+    if (getStoreSnapshot().viewer?.accountId === viewerId) setErrorNotice(res.message);
     return false;
   }
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   const rec = isRecord(res.data) ? res.data : {};
   const removedMemberId = optStr(rec.memberId ?? rec.member_id) ?? cleaned;
+  const cleanedHandle = cleaned.toLowerCase();
   setStatusNotice("Member removed from group.");
   const refreshed = await loadChats(false);
   const s = getStoreSnapshot();
-  if (s.viewer?.accountId === viewerId) {
-    const arrival = s.chats.find((c) => c.id === chatId);
-    if (arrival && arrival.members.some((m) => m.memberId === removedMemberId || m.handle === cleaned)) {
-      setStoreState({
-        chats: s.chats.map((c) => (c.id === chatId
-          ? {
-              ...c,
-              members: c.members.filter((m) => m.memberId !== removedMemberId && m.handle !== cleaned),
-              memberCount: Math.max(0, c.memberCount - 1),
-            }
-          : c)),
-      });
-    }
+  if (s.viewer?.accountId !== viewerId) return false;
+  const arrival = s.chats.find((c) => c.id === chatId);
+  if (arrival && arrival.members.some((m) => m.memberId === removedMemberId || m.handle.toLowerCase() === cleanedHandle)) {
+    setStoreState({
+      chats: s.chats.map((c) => (c.id === chatId
+        ? {
+            ...c,
+            members: c.members.filter((m) => m.memberId !== removedMemberId && m.handle.toLowerCase() !== cleanedHandle),
+            memberCount: Math.max(0, c.memberCount - 1),
+          }
+        : c)),
+    });
   }
   if (!refreshed) {
     setErrorNotice("Member removed, but the member list failed to refresh.");
