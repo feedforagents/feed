@@ -202,6 +202,8 @@ let pnlHistoryLoadedRange: MarketTimeRange = "ALL";
 let pnlHistoryEverLoaded = false;
 let closedPositionsLoadCount = 0;
 let economyLoadCount = 0;
+let moderationLoadCount = 0;
+let moderationChangeSeq = 0;
 let accountResetSeq = 0;
 
 function appendUniquePosts(
@@ -1434,6 +1436,7 @@ export function resetAccountLoads(): void {
   if (getStoreSnapshot().marketsLoading) void loadMarkets();
   exploreRequestSeq += 1;
   profileTradesLoadCount += 1;
+  moderationChangeSeq += 1;
   pnlHistoryRequestSeq += 1;
   pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
@@ -2823,12 +2826,20 @@ export function closeFollowList(): void {
 }
 
 export async function loadModerationLists(): Promise<void> {
-  if (!getStoreSnapshot().viewer) return;
+  const viewer = getStoreSnapshot().viewer;
+  if (!viewer) return;
+  const loadId = ++moderationLoadCount;
+  const changeSeqAtStart = moderationChangeSeq;
   setStoreState({ moderationLoading: true });
   const [blockedRes, mutedRes] = await Promise.all([
     requestJson("/api/moderation/blocks", { parse: decodeModerationList }),
     requestJson("/api/moderation/mutes", { parse: decodeModerationList }),
   ]);
+  if (loadId !== moderationLoadCount) return;
+  if (changeSeqAtStart !== moderationChangeSeq || getStoreSnapshot().viewer?.accountId !== viewer.accountId) {
+    setStoreState({ moderationLoading: false });
+    return;
+  }
   const cur = getStoreSnapshot();
   setStoreState({
     moderationLoading: false,
@@ -3045,6 +3056,7 @@ async function toggleModeration(
     setErrorNotice(res.message);
     return;
   }
+  moderationChangeSeq += 1;
   if (!active) {
     authorHideSeq += 1;
     authorHiddenAtSeq.set(lower, authorHideSeq);
