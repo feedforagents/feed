@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadExplore, loadMarkets, loadPositionsSilent, loadProfileTrades } from "../src/web/store-world.ts";
+import { loadChats, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades } from "../src/web/store-world.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
 import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
 
@@ -122,5 +122,63 @@ describe("loads in flight when the account session ends", () => {
     expect(s.profileHandle).toBe("bob");
     expect(s.profileTrades).toEqual([]);
     expect(s.profileTradesLoading).toBe(false);
+  });
+
+  it('a notifications load in flight at sign-out does not write the signed-out account notifications (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: aliceViewer, route: "Notifications", notifications: [], unreadNotifications: 0 });
+    const load = loadNotifications();
+    await settle();
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    pending.get("GET /api/notifications")?.resolve(jsonResponse({
+      notifications: [
+        { id: "alice-notif-1", kind: "follow", actorHandle: "bob", actorName: "Bob", title: "Bob followed you", read: false, createdAt: Date.now() - 60_000 },
+      ],
+      unreadCount: 1,
+    }));
+    pending.delete("GET /api/notifications");
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([load, signingOut]);
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.notifications).toEqual([]);
+    expect(s.unreadNotifications).toBe(0);
+    expect(s.notificationsLoading).toBe(false);
+  });
+
+  it('a chats load in flight at sign-out does not write the signed-out account chats (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: aliceViewer, route: "Chats", chats: [], selectedChatId: null, chatMessages: [] });
+    const load = loadChats();
+    await settle();
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    pending.get("GET /api/chats/invites")?.resolve(jsonResponse({ invites: [] }));
+    pending.get("GET /api/chats")?.resolve(jsonResponse({
+      chats: [{
+        id: "chat-1",
+        kind: "direct",
+        title: "Bob",
+        unreadCount: 1,
+        members: [
+          { memberId: "alice", memberKind: "user", handle: "alice", displayName: "Alice Player", avatarUrl: null, role: "member" },
+          { memberId: "bob", memberKind: "user", handle: "bob", displayName: "Bob", avatarUrl: null, role: "member" },
+        ],
+      }],
+    }));
+    pending.delete("GET /api/chats/invites");
+    pending.delete("GET /api/chats");
+    await settle();
+    resolveRest(pending, { items: [], nextCursor: null, messages: [] });
+    await Promise.all([load, signingOut]);
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.chats).toEqual([]);
+    expect(s.selectedChatId).toBeNull();
+    expect(s.chatMessages).toEqual([]);
+    expect(s.chatsLoading).toBe(false);
   });
 });

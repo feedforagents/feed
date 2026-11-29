@@ -913,6 +913,7 @@ function clearAccountState(): void {
     pendingNewPostCount: 0,
     chats: [],
     selectedChatId: null,
+    chatsLoading: false,
     chatThreadOpen: false,
     chatMessages: [],
     alphaInvites: [],
