@@ -57,6 +57,7 @@
     "url": "https://github.com/feedforagents/feed.git"
   },
   "bin": {
+    "vibestack": "dist/spec.js",
     "spec": "dist/spec.js"
   },
   "dependencies": {
