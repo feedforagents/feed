@@ -1266,11 +1266,11 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         nextShortOi: finalShort
       })
     }
-    if (input.ownerId !== undefined) try assertPerpOrderMode(input.mode, "open")
     const nextLong = input.side === "long" ? longOi + sizeCents : longOi
     const nextShort = input.side === "short" ? shortOi + sizeCents : shortOi
     const executionPriceCents = computeMarkPriceCents(indexPriceCents, nextLong, nextShort)
     const feeCents = canonicalTradingFee(sizeCents)
+    if (input.ownerId !== undefined) try assertPerpOrderMode(input.mode, "open")
     return buildFreshPerpOrderPreview({
       ownerId: input.ownerId,
       ticker: input.ticker,
