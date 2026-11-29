@@ -1222,10 +1222,13 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
 }, 180_000)
 it.effect('REST prediction preview rejects shares + amount without an explicit action (spec/markets/prediction.md, "Story: Open and trade a prediction market")', effect () => {
   provide appLayer() {
-    try TestClock.setTime(Date.now())
+    const now = Date.now()
+    try TestClock.setTime(now)
     try seedWorld()
 
     const alice = try onboardPhonePlayer("+14155550158", "preview_alice")
+    const buyRes = try callApp("/api/markets/prediction/seed-market-1/buy", { cookie: alice.cookie, json: { side: "yes", amountCents: 1000 } })
+    try check(() => assert.strictEqual(buyRes.status, 200))
 
     const ambiguousRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
       cookie: alice.cookie,
