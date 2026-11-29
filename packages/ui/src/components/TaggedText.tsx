@@ -23,7 +23,7 @@ type Token =
   | { kind: "hashtag"; value: string; tag: string }
   | { kind: "cashtag"; value: string; symbol: string };
 
-const TOKEN_RE = /(https?:\/\/[^\s<>]+)|((?:^|[\s([{"'])@[A-Za-z0-9_]{1,32})|((?:^|[\s([{"'])#[A-Za-z][A-Za-z0-9_]{0,49})|((?:^|[\s([{"'])\$[A-Za-z][A-Za-z0-9]{0,9}\b)/g;
+const TOKEN_RE = /(https?:\/\/[^\s<>]+)|((?:^|[\s([{"'])@[A-Za-z0-9_]{1,32})|((?:^|[^A-Za-z0-9_#])#[A-Za-z0-9_]{2,40}(?![A-Za-z0-9_]))|((?:^|[\s([{"'])\$[A-Za-z][A-Za-z0-9]{0,9}\b)/g;
 
 const TRAILING_PUNCT_RE = /[.,!?;:)\]}]+$/;
 
