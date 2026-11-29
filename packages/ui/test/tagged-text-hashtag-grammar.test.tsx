@@ -23,8 +23,8 @@ it('A digit-start hashtag indexed for trending opens its tag from the post body 
 });
 
 it('A numeric hashtag indexed for trending opens its tag from the post body (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
-  const { labels } = renderText("#2026 outlook");
-  expect(labels).toContain("#2026");
+  const { labels } = renderText("#20261 outlook");
+  expect(labels).toContain("#20261");
 });
 
 it('An underscore-start hashtag indexed for trending opens its tag from the post body (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
@@ -38,16 +38,16 @@ it('A one-character hashtag that is never indexed stays plain text (spec/app/nav
 });
 
 it('An ordinary letter-start hashtag still opens its tag from the post body (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
-  const { labels } = renderText("#feed fun");
-  expect(labels).toContain("#feed");
+  const { labels } = renderText("#hello fun");
+  expect(labels).toContain("#hello");
 });
 
 it('A hashtag after punctuation that the server indexes opens its tag from the post body (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
-  const { labels } = renderText("hello,#feed");
-  expect(labels).toContain("#feed");
+  const { labels } = renderText("hello,#hello");
+  expect(labels).toContain("#hello");
 });
 
 it('A hash glued to a word stays plain text (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
-  const { labels } = renderText("a#feed");
-  expect(labels).not.toContain("#feed");
+  const { labels } = renderText("a#hello");
+  expect(labels).not.toContain("#hello");
 });
