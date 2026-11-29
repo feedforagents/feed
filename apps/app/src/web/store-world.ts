@@ -638,7 +638,7 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
-  setStoreState({ feedLoading: true });
+  setStoreState({ feedLoading: true, feedLoadingMore: false });
   const url = appendAnonymousModeParam(`/api/feed?tab=${encodeURIComponent(tab)}`, s);
   const res = await requestJson(url, {
     parse: (raw) => decodeFeedPage(raw, viewerId),
@@ -712,10 +712,7 @@ export async function loadMoreFeed(): Promise<void> {
   );
   const res = await requestJson(url, { parse: (raw) => decodeFeedPage(raw, viewerId) });
   const latest = getStoreSnapshot();
-  if (reqSeq !== feedRequestSeq || latest.feedTab !== tab) {
-    setStoreState({ feedLoadingMore: false });
-    return;
-  }
+  if (reqSeq !== feedRequestSeq || latest.feedTab !== tab) return;
   if (res.ok) {
     setStoreState({
       feedPosts: appendUniquePosts(
