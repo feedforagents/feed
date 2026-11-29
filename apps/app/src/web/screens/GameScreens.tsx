@@ -230,6 +230,18 @@ export function WalletScreen() {
   const handleConfirmClose = async () => {
     if (!pendingClose || s.tradeLoading) return;
     const found = pendingClose.pos;
+    if (found.row.kind === "perp") {
+      const current = s.positions.find((pos) => pos.row.id === found.row.id && !pos.isClosed);
+      if (
+        !current ||
+        current.sizeCents !== found.sizeCents ||
+        current.rawSide !== found.rawSide ||
+        current.leverage !== found.leverage
+      ) {
+        setPendingClose(null);
+        return;
+      }
+    }
     const ok = found.row.kind === "perp"
       ? await storeActions.closePerpPosition(found.row.id)
       : await storeActions.submitPredictionOrder(
