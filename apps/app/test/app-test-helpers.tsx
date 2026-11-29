@@ -5,7 +5,7 @@ import { afterAll, afterEach, beforeAll, vi } from "vitest";
 import { App } from "../src/web/App.tsx";
 import { setStoreState } from "../src/web/store-core.ts";
 import { loadProfile } from "../src/web/store-world.ts";
-import type { ViewerSession } from "../src/web/types.ts";
+import { decodePositions, type ViewerSession } from "../src/web/types.ts";
 
 const environment = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
 const previousActEnvironment = environment.IS_REACT_ACT_ENVIRONMENT;
@@ -108,6 +108,21 @@ export function makeRawProfileBundle(input: {
     posts: input.posts,
     nextCursor: input.nextCursor ?? null,
     positions: { predictionPositions: [], perpPositions: [] },
+  };
+}
+
+export function makeRawPredictionPosition(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    marketId: "mkt-open",
+    side: "yes",
+    shares: 1500,
+    costBasisCents: 800,
+    estimatedValueCents: 850,
+    question: "Will the open market resolve YES?",
+    yesPriceBps: 5700,
+    noPriceBps: 4300,
+    settledAt: null,
+    ...overrides,
   };
 }
 
@@ -232,6 +247,12 @@ export function installAppTestLifecycle(opened: Root[], reset?: () => void | Pro
   });
 }
 
+export function installWalletAppTestLifecycle(opened: Root[]): void {
+  installAppTestLifecycle(opened, () => {
+    setStoreState({ viewer: null, positions: [], route: "Home", walletView: false, selectedMarketSide: "YES" });
+  });
+}
+
 export async function flush(): Promise<void> {
   for (let i = 0; i < 30; i += 1) {
     await act(async () => {
@@ -271,4 +292,39 @@ export async function openProfileForTest(opened: Root[], respond: MockResponder,
   await act(() => Promise.resolve(setStoreState({ route: "Profile", profileHandle: handle })));
   await flush();
   return container;
+}
+
+export async function mountWalletWithPredictionPositions(
+  opened: Root[],
+  predictionPositions: ReadonlyArray<Record<string, unknown>>,
+): Promise<HTMLElement> {
+  installMockNetwork((path) =>
+    path === "/api/auth/me"
+      ? {
+          authenticated: true,
+          viewer: makeViewerSession({ balanceCents: 10500, startingGrantCents: 10000 }),
+          acceptedCountries: ["+1"],
+          publicAppUrl: window.location.origin,
+          devSmsCodeEnabled: true,
+        }
+      : undefined,
+  );
+  const { container } = await mountApp(opened);
+  await flush();
+  act(() => {
+    setStoreState({
+      route: "Markets",
+      walletView: true,
+      viewer: makeViewerSession({ balanceCents: 10500, startingGrantCents: 10000 }),
+      positions: decodePositions({ predictionPositions }),
+    });
+  });
+  await flush();
+  return container;
+}
+
+export function walletPositionButton(container: HTMLElement, question: string): HTMLButtonElement {
+  const button = [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.includes(question));
+  if (!button) throw new Error(`position button not found: ${question}; text=${(container.textContent ?? "").slice(0, 400)}`);
+  return button;
 }
