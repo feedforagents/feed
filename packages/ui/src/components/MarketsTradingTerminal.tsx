@@ -1460,7 +1460,7 @@ export function PredictionOrderPanel({
   const insufficientShares = action === "sell" && validInput && numericValue > ownedShares + 1e-9;
   const activePriceImpactPct = action === "buy" ? buyQuote.priceImpactPct : sellQuote.priceImpactPct;
   const activePostYesPct = action === "buy" ? buyQuote.postYesPct : sellQuote.postYesPct;
-  const exceedsOddsMove = validInput && activePriceImpactPct > maxOddsMovePct;
+  const exceedsOddsMove = validInput && activePriceImpactPct > maxOddsMovePct && !(action === "sell" && Math.round(numericValue * 100) === Math.round(ownedShares * 100));
   const exceedsOddsBounds = validInput && (activePostYesPct < 2 || activePostYesPct > 98);
   const cannotSubmit =
     isMarketClosed ||
