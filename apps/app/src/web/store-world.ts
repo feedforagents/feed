@@ -2891,6 +2891,9 @@ export async function updateOwnProfile(payload: {
     if (getStoreSnapshot().profileReplies.length > 0) {
       await loadProfileReplies(currentViewer.handle);
     }
+    if (getStoreSnapshot().profileLikes.length > 0) {
+      await loadProfileLikes(currentViewer.handle);
+    }
   }
   return true;
 }

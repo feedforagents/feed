@@ -6,11 +6,12 @@ import { updateOwnProfile } from "../src/web/store-world.ts";
 import type { AppPost, AppProfileBundle } from "../src/web/types.ts";
 import { makeViewerSession } from "./app-test-helpers.tsx";
 
-function ownPost(id: string, displayName: string, replyToPostId: string | null): AppPost {
+function ownPost(id: string, displayName: string, replyToPostId: string | null, avatarUrl?: string): AppPost {
   return {
     card: {
       id,
       authorDisplayName: displayName,
+      ...(avatarUrl ? { authorAvatarUrl: avatarUrl } : {}),
       authorHandle: "alice",
       isNpcParody: false,
       createdAt: "1970-01-01T00:00:00.001Z",
@@ -59,13 +60,13 @@ function ownBundle(displayName: string): AppProfileBundle {
   };
 }
 
-function postPayload(id: string, displayName: string, replyToPostId: string | null) {
+function postPayload(id: string, displayName: string, replyToPostId: string | null, avatarUrl: string | null = null) {
   return {
     id,
     authorId: "alice",
     authorHandle: "alice",
     authorDisplayName: displayName,
-    authorAvatarUrl: null,
+    authorAvatarUrl: avatarUrl,
     content: "hello",
     createdAt: 1,
     replyToPostId,
@@ -103,6 +104,11 @@ beforeEach(() => {
       if (url.pathname === "/api/users/alice") return Promise.resolve(Response.json(profilePayload("Alice Renamed")));
       if (url.pathname === "/api/posts" && url.searchParams.get("filter") === "replies")
         return Promise.resolve(Response.json(repliesPayload("Alice Renamed")));
+      if (url.pathname === "/api/users/alice/likes")
+        return Promise.resolve(Response.json({
+          items: [postPayload("liked-1", "Alice Renamed", null, "https://example.com/new-avatar.png")],
+          nextCursor: null,
+        }));
       return Promise.resolve(Response.json({}, { status: 404 }));
     }),
   );
@@ -126,4 +132,21 @@ it("saving a new display name on the own profile refreshes the already-loaded re
   const afterSave = getStoreSnapshot();
   expect(afterSave.profileBundle?.summary.displayName).toBe("Alice Renamed");
   expect(afterSave.profileReplies[0]?.card.authorDisplayName).toBe("Alice Renamed");
+});
+
+it("saving a new display name and avatar on the own profile refreshes the already-loaded likes list (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", async () => {
+  setStoreState({
+    profileLikes: [ownPost("liked-1", "Alice Player", null, "https://example.com/old-avatar.png")],
+  });
+
+  const ok = await updateOwnProfile({
+    displayName: "Alice Renamed",
+    avatarUrl: "https://example.com/new-avatar.png",
+  });
+  expect(ok).toBe(true);
+
+  const afterSave = getStoreSnapshot();
+  expect(afterSave.profileBundle?.summary.displayName).toBe("Alice Renamed");
+  expect(afterSave.profileLikes[0]?.card.authorDisplayName).toBe("Alice Renamed");
+  expect(afterSave.profileLikes[0]?.card.authorAvatarUrl).toBe("https://example.com/new-avatar.png");
 });
