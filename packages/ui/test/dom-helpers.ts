@@ -9,6 +9,7 @@ export const samaltPerpMarket: TerminalPerpMarket = {
   currentPrice: 100,
   changePercent24h: 1.5,
   openInterest: 50000,
+  orderLimitCents: 1_000_000,
   feeBps: 10,
   maxLeverage: 20,
   priceHistory: [],
