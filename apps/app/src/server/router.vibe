@@ -1937,16 +1937,16 @@ effect function handlePredictionMarketRoute(
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
-        const explicitAmountCents = numField(data, "amountCents", "amount_cents")
+    const explicitAmountCents = numField(data, "amountCents", "amount_cents")
     const amountPts = numField(data, "amountPts")
     const amountCents = Math.round(explicitAmountCents ?? Math.round((amountPts ?? 0) * 100))
     if (explicitAmountCents !== undefined && amountPts !== undefined && Math.round(amountPts * 100) !== explicitAmountCents) {
       return try badRequest("conflicting_amount", "amountPts and amountCents disagree; provide only one or matching values.")
     }
-        const explicitShareUnits = numField(data, "shareUnits", "share_units")
+    const explicitShareUnits = numField(data, "shareUnits", "share_units")
     const rawShares = numField(data, "shares")
-    const sharesInput = explicitShareUnits ?? (rawShares !== undefined ? Math.round(rawShares * 100) : 0)
-    if (explicitShareUnits !== undefined && rawShares !== undefined && Math.round(rawShares * 100) !== explicitShareUnits) {
+    const sharesInput = explicitShareUnits ?? rawShares ?? 0
+    if (explicitShareUnits !== undefined && rawShares !== undefined && rawShares !== explicitShareUnits) {
       return try badRequest("conflicting_amount", "shares and shareUnits disagree; provide only one or matching values.")
     }
     try checkAndConsumeRateLimit({ accountId: session.accountId, action: "trade", surface: "web" })
@@ -2197,7 +2197,7 @@ effect function handleMarketRoute(
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const rawSizePts = numField(data, "sizePts", "size_pts")
-        const explicitSizeCents = numField(data, "sizeCents", "size_cents")
+    const explicitSizeCents = numField(data, "sizeCents", "size_cents")
     const sizeCents = explicitSizeCents ?? (rawSizePts !== undefined ? Math.round(rawSizePts * 100) : undefined)
     if (explicitSizeCents !== undefined && rawSizePts !== undefined && Math.round(rawSizePts * 100) !== explicitSizeCents) {
       return try badRequest("conflicting_amount", "sizePts and sizeCents disagree; provide only one or matching values.")
