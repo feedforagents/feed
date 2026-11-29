@@ -100,6 +100,7 @@ export function HomeScreen({ mode }: HomeScreenProps) {
             size="sm"
             shape="pill"
             variant="ghost"
+            loading={s.feedLoading}
             onClick={() => { void storeActions.flushPendingNewPosts(); }}
             className="bg-feed-brand/10 px-4 font-semibold text-primary hover:bg-feed-brand/15"
           >

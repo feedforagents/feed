@@ -687,10 +687,10 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
 }
 
 export async function flushPendingNewPosts(): Promise<void> {
+  if (getStoreSnapshot().feedLoading) return;
   if (typeof window !== "undefined") {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  setStoreState({ pendingNewPostCount: 0 });
   await loadFeed();
 }
 
