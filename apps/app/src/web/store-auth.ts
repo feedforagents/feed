@@ -931,6 +931,7 @@ function clearAccountState(): void {
     profileHandle: null,
     profileBundle: null,
     profileReplies: [],
+    profileRepliesLoadFailed: false,
     profileLikes: [],
     profileTrades: [],
     activeThread: null,
