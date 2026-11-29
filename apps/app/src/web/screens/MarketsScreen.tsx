@@ -130,6 +130,8 @@ function buildTerminalMarket(
         changePercent24h: selectedPerp.change24hPct,
         volume24h: selectedPerp.volume24hCents / 100,
         openInterest: selectedPerp.openInterestCents / 100,
+        longOpenInterest: selectedPerp.longOiCents / 100,
+        shortOpenInterest: selectedPerp.shortOiCents / 100,
         fundingRatePct: selectedPerp.fundingRateBps / 100,
         maxLeverage: selectedPerp.card.maxLeverage ?? 20,
         feeBps: 10,

@@ -49,6 +49,10 @@ export interface TerminalPerpMarket {
   volume24h?: number;
   /** Open interest in `pts`. */
   openInterest?: number;
+  /** Long open interest in `pts`, when the split is known. */
+  longOpenInterest?: number;
+  /** Short open interest in `pts`, when the split is known. */
+  shortOpenInterest?: number;
   /** Funding rate percentage. */
   fundingRatePct?: number;
   /** Maximum leverage allowed (defaults to 20). */
@@ -394,6 +398,106 @@ function calcLiquidationPrice(entryPrice: number, side: "long" | "short", levera
   if (entryPrice <= 0 || leverage <= 0) return 0;
   const maintenanceBuffer = Math.max(0, 1 / leverage - 0.025);
   return side === "long" ? Math.max(0, entryPrice * (1 - maintenanceBuffer)) : entryPrice * (1 + maintenanceBuffer);
+}
+
+function floorDivCents(numer: number, denom: number): number {
+  if (denom <= 0) return 0;
+  return numer >= 0 ? Math.trunc(numer / denom) : Math.trunc((numer - denom + 1) / denom);
+}
+
+function postAddMarkCents(
+  market: TerminalPerpMarket,
+  side: "long" | "short",
+  deltaSizeCents: number,
+): number {
+  const currentMarkCents = Math.round(market.currentPrice * 100);
+  const indexCents = Math.round((market.indexPrice ?? 0) * 100);
+  const longOiCents = Math.round((market.longOpenInterest ?? -1) * 100);
+  const shortOiCents = Math.round((market.shortOpenInterest ?? -1) * 100);
+  if (indexCents <= 0 || longOiCents < 0 || shortOiCents < 0) return currentMarkCents;
+  const nextLongOi = side === "long" ? longOiCents + deltaSizeCents : longOiCents;
+  const nextShortOi = side === "short" ? shortOiCents + deltaSizeCents : shortOiCents;
+  const totalOi = nextLongOi + nextShortOi;
+  if (totalOi <= 0) return currentMarkCents;
+  const premiumBps = Math.trunc(((nextLongOi - nextShortOi) * 500) / totalOi);
+  return Math.max(1, Math.trunc((indexCents * (10_000 + premiumBps)) / 10_000));
+}
+
+function blendEntryCents(
+  prevSizeCents: number,
+  prevEntryCents: number,
+  addSizeCents: number,
+  addEntryCents: number,
+  side: "long" | "short",
+): number {
+  if (prevSizeCents <= 0 || prevEntryCents <= 0) return Math.max(1, addEntryCents);
+  const num = BigInt(prevSizeCents + addSizeCents) * BigInt(prevEntryCents) * BigInt(addEntryCents);
+  const den = BigInt(prevSizeCents) * BigInt(addEntryCents) + BigInt(addSizeCents) * BigInt(prevEntryCents);
+  const quo = num / den;
+  const rounded = side === "long" && quo * den < num ? quo + 1n : quo;
+  return Math.max(1, Number(rounded));
+}
+
+function calcResultingLiquidationPrice(
+  position: ExistingPerpPosition,
+  mode: "add" | "reduce" | "flip",
+  deltaNotionalPts: number,
+  marginPts: number,
+  market: TerminalPerpMarket,
+): number {
+  const sizeCents = Math.round(position.notionalPts * 100);
+  const entryCents = Math.round(position.entryPrice * 100);
+  const markCents = Math.round(position.markPrice * 100);
+  const marginCents = Math.round(position.marginPts * 100);
+  const deltaCents = Math.round(deltaNotionalPts * 100);
+  const addMarginCents = Math.round(marginPts * 100);
+  const pricePnlCents =
+    entryCents > 0
+      ? floorDivCents(
+          sizeCents * (position.side === "long" ? markCents - entryCents : entryCents - markCents),
+          entryCents,
+        )
+      : 0;
+  const fundingPaidCents = pricePnlCents - Math.round(position.unrealizedPnlPts * 100);
+  let nextEntryCents: number;
+  let nextSizeCents: number;
+  let nextMarginCents: number;
+  let nextFundingPaidCents: number;
+  if (mode === "reduce") {
+    nextEntryCents = entryCents;
+    const closedMarginCents = Math.min(
+      Math.max(1, marginCents - 1),
+      Math.max(1, Math.floor((marginCents * deltaCents) / sizeCents)),
+    );
+    nextSizeCents = sizeCents - deltaCents;
+    nextMarginCents = marginCents - closedMarginCents;
+    nextFundingPaidCents = fundingPaidCents - Math.trunc((fundingPaidCents * deltaCents) / sizeCents);
+  } else if (mode === "add") {
+    nextEntryCents = blendEntryCents(
+      sizeCents,
+      entryCents,
+      deltaCents,
+      postAddMarkCents(market, position.side, deltaCents),
+      position.side,
+    );
+    nextSizeCents = sizeCents + deltaCents;
+    nextMarginCents = marginCents + addMarginCents;
+    nextFundingPaidCents = fundingPaidCents;
+  } else {
+    nextEntryCents = Math.round(market.currentPrice * 100);
+    nextSizeCents = deltaCents;
+    nextMarginCents = addMarginCents;
+    nextFundingPaidCents = 0;
+  }
+  if (nextEntryCents <= 0 || nextSizeCents <= 0) return 0;
+  const maintenanceMarginCents = Math.max(1, Math.floor((nextSizeCents * 250) / 10_000));
+  const netBufferCents = nextMarginCents - nextFundingPaidCents - maintenanceMarginCents;
+  const side = mode === "flip" ? (position.side === "long" ? "short" : "long") : position.side;
+  const liquidationCents =
+    side === "long"
+      ? Math.floor((nextEntryCents * (nextSizeCents - netBufferCents + 1) - 1) / nextSizeCents)
+      : Math.floor((nextEntryCents * (nextSizeCents + netBufferCents - 1)) / nextSizeCents) + 1;
+  return Math.max(1, liquidationCents) / 100;
 }
 
 function calcLiquidationDistancePct(markPrice: number, liquidationPrice: number, side: "long" | "short"): number {
@@ -795,7 +899,9 @@ function RebalancePerpForm({
 
   const nextSide = mode === "flip" ? oppositeSide : existingPosition.side;
   const nextLiqPrice =
-    mode === "close" ? undefined : calcLiquidationPrice(market.currentPrice, nextSide, activeLeverage);
+    mode === "close"
+      ? undefined
+      : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, market);
   const nextLiqDist =
     nextLiqPrice !== undefined ? calcLiquidationDistancePct(market.currentPrice, nextLiqPrice, nextSide) : undefined;
 
