@@ -1,11 +1,9 @@
-import { act } from "react";
-import { expect } from "vitest";
 import {
   PredictionOrderPanel,
   type PredictionOrderInput,
   type TerminalPredictionMarket,
 } from "../src/components/MarketsTradingTerminal.tsx";
-import { buttonByText, clickButton } from "./dom-helpers.ts";
+import { buttonByText, clickButton, setAmount } from "./dom-helpers.ts";
 import { reactRootHarness } from "./react-root.ts";
 
 const market: TerminalPredictionMarket = {
@@ -48,16 +46,11 @@ export function predictionPanelHarness() {
     );
   }
 
-  function setAmount(value: string): void {
-    const input = container()?.querySelector<HTMLInputElement>("input[type='number']");
-    expect(input, "amount input").not.toBeNull();
-    if (!input) return;
-    const descriptor = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value");
-    act(() => {
-      descriptor?.set?.bind(input)(value);
-      input.dispatchEvent(new window.Event("input", { bubbles: true }));
-    });
-  }
-
-  return { container, renderPanel, setAmount, buttonByText, clickButton };
+  return {
+    container,
+    renderPanel,
+    setAmount: (value: string) => setAmount(harness, value),
+    buttonByText,
+    clickButton,
+  };
 }
