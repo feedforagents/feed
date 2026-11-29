@@ -1228,6 +1228,7 @@ export async function loadWorldStatus(): Promise<void> {
 
 export function resetAccountLoads(): void {
   pnlHistoryRequestSeq += 1;
+  pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
 }
