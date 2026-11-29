@@ -1,8 +1,3 @@
-// Worker fetch 503: the body stays generic and the server log names the cause.
-// The log line is Effect.logError, so the live log lines are captured by the
-// author run and recorded in the PR body; this file proves the 503 body for
-// the four failure shapes and the exact log content via the exported
-// describeWorkerFetchError. All secrets below are dummy test-only values.
 import { assert, it } from "@effect/vitest"
 import { StoreFailure } from "@repo/db"
 import worker from "../src/server/worker.vibe"
@@ -39,7 +34,6 @@ function check(run: () => void): void!! {
 }
 
 it.effect("worker fetch returns a generic 503 and logs the cause for missing secrets and database failures", effect () => {
-  // Case 1: production, secrets not set.
   const missingSecretsRes = try callWorkerFetch({
     DEPLOYMENT_ENV: "production",
     PUBLIC_APP_URL: "https://feed.fun"
@@ -48,7 +42,6 @@ it.effect("worker fetch returns a generic 503 and logs the cause for missing sec
   try check(() => assert.strictEqual(JSON.stringify(missingSecretsBody).includes("AUTH_DIGEST_KEY"), false))
   try check(() => assert.strictEqual(JSON.stringify(missingSecretsBody).includes("OAUTH_SIGNING_SECRET"), false))
 
-  // Case 2: secrets set, no DB binding.
   const noDbRes = try callWorkerFetch({
     DEPLOYMENT_ENV: "production",
     PUBLIC_APP_URL: "https://feed.fun",
@@ -58,7 +51,6 @@ it.effect("worker fetch returns a generic 503 and logs the cause for missing sec
   const noDbBody = try checkWorker503(noDbRes)
   try check(() => assert.strictEqual(JSON.stringify(noDbBody).includes("HYPERDRIVE"), false))
 
-  // Case 3: DB on a closed local port, user + password in the URL.
   const closedPortRes = try callWorkerFetch({
     DEPLOYMENT_ENV: "production",
     PUBLIC_APP_URL: "https://feed.fun",
@@ -70,7 +62,6 @@ it.effect("worker fetch returns a generic 503 and logs the cause for missing sec
   try check(() => assert.strictEqual(JSON.stringify(closedPortBody).includes("feed_pass_123"), false))
   try check(() => assert.strictEqual(JSON.stringify(closedPortBody).includes("127.0.0.1"), false))
 
-  // Case 4: malformed DB URL.
   const badUrlRes = try callWorkerFetch({
     DEPLOYMENT_ENV: "production",
     PUBLIC_APP_URL: "https://feed.fun",
@@ -80,7 +71,6 @@ it.effect("worker fetch returns a generic 503 and logs the cause for missing sec
   })
   try checkWorker503(badUrlRes)
 
-  // Log content: what Effect.logError actually prints for each failure shape.
   try check(() => assert.strictEqual(
     describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("connect ECONNREFUSED 127.0.0.1:1") })),
     "StoreFailure op=open cause=Error: connect ECONNREFUSED 127.0.0.1:1"
