@@ -1279,6 +1279,7 @@ export function resetAccountLoads(): void {
   pnlHistoryRequestSeq += 1;
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
+  notificationsDroppedActors.clear();
 }
 
 export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<void> {
@@ -2135,6 +2136,7 @@ export async function respondGroupInvite(inviteId: string, accept: boolean): Pro
 let notificationsLoadCount = 0;
 let notificationsMutationCount = 0;
 let notificationsIdsBeforeMutation = new Set<string>();
+const notificationsDroppedActors = new Map<string, number>();
 
 function invalidateNotificationsLoads(): void {
   notificationsLoadCount += 1;
@@ -2145,7 +2147,12 @@ function captureNotificationIdsBeforeMutation(): void {
   notificationsIdsBeforeMutation = new Set(getStoreSnapshot().notifications.map((n) => n.item.id));
 }
 
-function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[]): boolean {
+function actorDroppedSince(n: AppNotification, mutationCountAtStart: number): boolean {
+  const actor = n.item.actorHandle?.toLowerCase();
+  return actor !== undefined && (notificationsDroppedActors.get(actor) ?? 0) > mutationCountAtStart;
+}
+
+function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[], mutationCountAtStart: number): boolean {
   const s = getStoreSnapshot();
   const payloadIds = new Set(items.map((n) => n.item.id));
   const merged: AppNotification[] = [];
@@ -2153,7 +2160,7 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
     const local = s.notifications.find((l) => l.item.id === n.item.id);
     if (local) {
       merged.push(local);
-    } else if (!notificationsIdsBeforeMutation.has(n.item.id)) {
+    } else if (!notificationsIdsBeforeMutation.has(n.item.id) && !actorDroppedSince(n, mutationCountAtStart)) {
       merged.push(n);
     }
   }
@@ -2168,6 +2175,23 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
   return true;
 }
 
+function dropActorNotifications(handle: string): void {
+  const lower = handle.toLowerCase();
+  const cur = getStoreSnapshot();
+  const isActor = (n: AppNotification): boolean => n.item.actorHandle?.toLowerCase() === lower;
+  const kept = cur.notifications.filter((n) => !isActor(n));
+  if (kept.length === cur.notifications.length) return;
+  captureNotificationIdsBeforeMutation();
+  invalidateNotificationsLoads();
+  notificationsDroppedActors.set(lower, notificationsMutationCount);
+  const mode = currentUiMode(cur);
+  const removedUnread = cur.notifications.filter((n) => isActor(n) && !n.item.read && isNotificationVisibleInMode(n, mode)).length;
+  setStoreState({
+    notifications: kept,
+    unreadNotifications: Math.max(0, cur.unreadNotifications - removedUnread),
+  });
+}
+
 export async function loadNotifications(): Promise<void> {
   if (!getStoreSnapshot().viewer) return;
   const loadId = ++notificationsLoadCount;
@@ -2176,7 +2200,7 @@ export async function loadNotifications(): Promise<void> {
   const res = await requestJson("/api/notifications", { parse: decodeNotifications });
   if (loadId !== notificationsLoadCount) {
     setStoreState({ notificationsLoading: false });
-    if (mutationCount !== notificationsMutationCount && res.ok && mergeNotificationsFromDiscardedRefetch(res.data.items)) {
+    if (mutationCount !== notificationsMutationCount && res.ok && mergeNotificationsFromDiscardedRefetch(res.data.items, mutationCount)) {
       void loadNotifications();
     }
     return;
@@ -2745,6 +2769,7 @@ async function toggleModeration(
 ): Promise<void> {
   const s = getStoreSnapshot();
   if (!s.viewer) return;
+  const viewerId = s.viewer.accountId;
   const lower = handle.toLowerCase();
   const isBlock = kind === "block";
   const active = currentActive
@@ -2764,6 +2789,10 @@ async function toggleModeration(
     authorHideSeq += 1;
     authorHiddenAtSeq.set(lower, authorHideSeq);
     filterAuthorOutOfFeeds(handle);
+    const viewerStillCurrent = getStoreSnapshot().viewer?.accountId === viewerId;
+    if (viewerStillCurrent) {
+      dropActorNotifications(handle);
+    }
     if (getStoreSnapshot().feedTab === "following") {
       void loadFeed();
     }
