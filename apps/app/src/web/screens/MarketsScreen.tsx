@@ -161,7 +161,7 @@ function buildTerminalMarket(
       endsAtLabel: selectedPrediction.card.closesIn ?? selectedPrediction.card.timeframe,
       feeBps: 10,
       maxOddsMoveBps: 2000,
-      status: toPredictionStatus(selectedPrediction.status),
+      status: toPredictionStatus(selectedPrediction.status, selectedPrediction.expiresAtMs),
       resolvedOutcome: toTerminalOutcome(selectedPrediction.card.resolvedOutcome),
       ...(selectedPrediction.resolutionProof
         ? { resolutionCriteria: selectedPrediction.resolutionProof }
@@ -248,7 +248,7 @@ export function MarketsScreen() {
     liquidityPts: m.liquidityCents / 100,
     endsAtLabel: m.card.closesIn ?? m.card.timeframe,
     ...(m.expiresAtMs > 0 ? { endsAtMs: m.expiresAtMs } : {}),
-    status: toPredictionStatus(m.status),
+    status: toPredictionStatus(m.status, m.expiresAtMs),
     resolvedOutcome: toTerminalOutcome(m.card.resolvedOutcome),
     isFavorite: favorites.has(`prediction:${m.card.id}`),
   }));
