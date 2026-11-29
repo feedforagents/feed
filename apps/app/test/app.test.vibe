@@ -431,7 +431,7 @@ effect function readSseEventsUntil(
 it.effect('Scheduled ticks run each core world job on its spec cadence (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
-    try seedWorld()
+try seedWorld()
       disableRssFeeds()
     const store = try Store
     const cadenceByJob = new Map([
@@ -1545,7 +1545,7 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
     try seedWorld()
 
   disableRssFeeds()
-const alice = try onboardPhonePlayer("+14155550157", "alias_alice")
+    const alice = try onboardPhonePlayer("+14155550157", "alias_alice")
 
     const buyConflictRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
 
@@ -1557,7 +1557,7 @@ cookie: alice.cookie,
       cookie: alice.cookie,
       json: { side: "yes", amountCents: 5000, amountPts: 50 }
     })
-const sellAgreeRes = try callApp("/api/markets/prediction/seed-market-1/sell", {
+    const sellAgreeRes = try callApp("/api/markets/prediction/seed-market-1/sell", {
       cookie: alice.cookie,
     json: { side: "yes", shareUnits: 100, shares: 100 }
     })
