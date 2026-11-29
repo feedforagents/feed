@@ -13,7 +13,7 @@ export interface FeedMarketSparklinePoint {
   yesProbability: number;
 }
 
-export type FeedMarketStatus = "active" | "resolved" | "cancelled";
+export type FeedMarketStatus = "active" | "expired" | "resolved" | "cancelled";
 
 export type FeedMarketCardProps = Omit<ComponentProps<"div">, "children"> & {
   /** Stable prediction market identifier. */
@@ -24,7 +24,7 @@ export type FeedMarketCardProps = Omit<ComponentProps<"div">, "children"> & {
   yesOddsPct: number;
   /** Optional formatted countdown or closing label (e.g. `"4h left"` or `"Ended Nov 24"`). */
   closesAt?: string;
-  /** Lifecycle status of the market (`active`, `resolved`, or `cancelled`). */
+  /** Lifecycle status of the market (`active`, `expired`, `resolved`, or `cancelled`). */
   status?: FeedMarketStatus;
   /** Settled winning side when `status` is `resolved`. */
   resolvedOutcome?: "yes" | "no" | null;
@@ -142,7 +142,8 @@ export function FeedMarketCard({
 
   const isResolved = status === "resolved";
   const isCancelled = status === "cancelled";
-  const isClosed = isResolved || isCancelled;
+  const isExpired = status === "expired";
+  const isClosed = isResolved || isCancelled || isExpired;
   const effectiveYesPct = isResolved && resolvedOutcome === "yes" ? 100 : isResolved && resolvedOutcome === "no" ? 0 : derivedOdds;
   const yesRounded = Math.round(effectiveYesPct);
   const noRounded = 100 - yesRounded;
@@ -262,7 +263,7 @@ export function FeedMarketCard({
               ) : (
                 <XCircle aria-hidden className="size-4" />
               )}
-              <span>{isCancelled ? "Market Cancelled" : `Resolved ${resolvedOutcome === "yes" ? "YES" : "NO"}`}</span>
+              <span>{isCancelled ? "Market Cancelled" : isExpired ? "Trading Closed" : `Resolved ${resolvedOutcome === "yes" ? "YES" : "NO"}`}</span>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-1">
