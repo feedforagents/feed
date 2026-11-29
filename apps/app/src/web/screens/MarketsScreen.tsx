@@ -130,6 +130,7 @@ function buildTerminalMarket(
         changePercent24h: selectedPerp.change24hPct,
         volume24h: selectedPerp.volume24hCents / 100,
         openInterest: selectedPerp.openInterestCents / 100,
+        ...(selectedPerp.orderLimitCents !== undefined ? { orderLimitCents: selectedPerp.orderLimitCents } : {}),
         longOpenInterest: selectedPerp.longOiCents / 100,
         shortOpenInterest: selectedPerp.shortOiCents / 100,
         fundingRatePct: selectedPerp.fundingRateBps / 100,
