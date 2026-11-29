@@ -181,6 +181,7 @@ let pnlHistoryRequestSeq = 0;
 let pnlHistoryLoadedRange: MarketTimeRange = "ALL";
 let closedPositionsLoadCount = 0;
 let economyLoadCount = 0;
+let accountResetSeq = 0;
 
 function appendUniquePosts(
   existing: ReadonlyArray<AppPost>,
@@ -1121,6 +1122,7 @@ export async function searchAccounts(query: string): Promise<{
 }
 
 export async function loadPositionsSilent(): Promise<void> {
+  const resetsAtStart = accountResetSeq;
   if (!getStoreSnapshot().viewer) return;
   const res = await requestJson("/api/markets", { parse: passThrough });
   if (!res.ok || !isRecord(res.data)) return;
@@ -1129,6 +1131,7 @@ export async function loadPositionsSilent(): Promise<void> {
   const predictions = rawPreds.map(decodePredictionMarket).filter((m): m is AppPredictionMarket => m !== null);
   const perps = rawPerps.map(decodePerpMarket).filter((m): m is AppPerpMarket => m !== null);
   const positions = res.data.positions !== undefined ? decodePositions(res.data.positions) : getStoreSnapshot().positions;
+  if (resetsAtStart !== accountResetSeq) return;
   syncAtRiskPositions(positions);
   setStoreState({ predictions, perps, positions });
 }
@@ -1263,6 +1266,10 @@ export async function loadWorldStatus(): Promise<void> {
 }
 
 export function resetAccountLoads(): void {
+  accountResetSeq += 1;
+  latestMarketsLoad = undefined;
+  exploreRequestSeq += 1;
+  profileTradesLoadCount += 1;
   pnlHistoryRequestSeq += 1;
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
