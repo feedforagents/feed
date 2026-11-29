@@ -443,6 +443,29 @@ function preserveFollowSince(
   };
 }
 
+function preserveModerationSince(
+  fetched: AppProfileBundle,
+  hidesAtStart: number,
+): AppProfileBundle {
+  const ownerLower = fetched.summary.handle.toLowerCase();
+  const withoutOwnerReposts = fetched.posts.filter((p) => {
+    const reposter = p.card.repostedBy?.handle ?? p.card.repostedByHandle;
+    return reposter === undefined || reposter.toLowerCase() !== ownerLower;
+  });
+  const local = getStoreSnapshot().profileBundle;
+  const fetchedKeys = profileIdentityKeys(fetched);
+  const localMatches = local !== null && profileIdentityKeys(local).some((key) => fetchedKeys.includes(key));
+  return {
+    ...fetched,
+    posts: dropAuthorsHiddenSince(withoutOwnerReposts, hidesAtStart),
+    postsCount: 0,
+    postsNextCursor: null,
+    summary: localMatches && local
+      ? { ...fetched.summary, isBlocked: local.summary.isBlocked, isMuted: local.summary.isMuted }
+      : fetched.summary,
+  };
+}
+
 export function patchPostCardAcrossStore(postId: string, updater: (card: AppPost["card"]) => AppPost["card"]): void {
   const patchPost = (post: AppPost): AppPost =>
     post.card.id === postId ? { ...post, card: updater(post.card) } : post;
@@ -573,8 +596,13 @@ function filterAuthorOutOfFeeds(handle: string, clearTraderActivity = false): vo
   const cleaned = cleanedPostLists(cur, cleanList, cleanProfileList);
   setStoreState({
     ...cleaned,
-    profileBundle: cleaned.profileBundle && profileOwnerBlocked && clearTraderActivity
-      ? { ...cleaned.profileBundle, tradeCount: null, openPositionCount: null, positions: [] }
+    profileBundle: cleaned.profileBundle && profileOwnerBlocked
+      ? {
+          ...cleaned.profileBundle,
+          postsCount: 0,
+          postsNextCursor: null,
+          ...(clearTraderActivity ? { tradeCount: null, openPositionCount: null, positions: [] } : {}),
+        }
       : cleaned.profileBundle,
     profileTrades: profileOwnerBlocked && clearTraderActivity ? [] : cur.profileTrades,
     explore: {
@@ -2603,15 +2631,17 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
     profileCountLandedAtSeq = postDeleteOrderSeq;
     const ownerBlockedSince = wasAuthorBlockedSince(fetched.summary.handle, blocksAtStart)
       && isAuthorBlockedNow(fetched.summary.handle);
+    const ownerHiddenSince = wasAuthorHiddenSince(fetched.summary.handle, hidesAtStart);
+    const moderated = ownerHiddenSince ? preserveModerationSince(fetched, hidesAtStart) : fetched;
     setStoreState({
       profileBundle: {
-        ...fetched,
+        ...moderated,
         posts: dropAuthorsHiddenSince(
-          dropPostsDeletedSince(preserveEngagementSince(fetched.posts, engagementAtStart), deletionsAtStart),
+          dropPostsDeletedSince(preserveEngagementSince(moderated.posts, engagementAtStart), deletionsAtStart),
           hidesAtStart,
-          fetched.summary.handle,
+          moderated.summary.handle,
         ),
-        postsCount: Math.max(0, fetched.postsCount - droppedOwnPosts),
+        postsCount: ownerHiddenSince ? 0 : Math.max(0, fetched.postsCount - droppedOwnPosts),
         ...(ownerBlockedSince ? { tradeCount: null, openPositionCount: null, positions: [] } : {}),
       },
       profileLoading: false,
@@ -2753,6 +2783,7 @@ export async function loadMoreProfilePosts(): Promise<void> {
   if (res.ok && res.data) {
     const latest = getStoreSnapshot().profileBundle;
     if (latest && latest.id === res.data.id) {
+      const ownerHiddenSince = wasAuthorHiddenSince(latest.summary.handle, hidesAtStart);
       setStoreState({
         profileBundle: {
           ...latest,
@@ -2761,7 +2792,7 @@ export async function loadMoreProfilePosts(): Promise<void> {
             hidesAtStart,
             latest.summary.handle,
           )),
-          postsNextCursor: res.data.postsNextCursor,
+          postsNextCursor: ownerHiddenSince ? null : res.data.postsNextCursor,
         },
         profileLoadingMore: false,
       });
