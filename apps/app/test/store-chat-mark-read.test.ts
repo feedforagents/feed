@@ -607,3 +607,91 @@ it("keeps chat-message notifications unread when the room read request fails (sp
   expect(s.notifications.every((n) => !n.item.read)).toBe(true);
   expect(s.unreadNotifications).toBe(3);
 });
+
+it("restores the conversation list badge when the room read request fails (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  readResponse = () => Response.json({ message: "boom" }, { status: 500 });
+  setStoreState({ chats: [seedChat(1)] });
+  await loadChatMessages("chat-1");
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(1);
+});
+
+function stubRoomRead(read: () => Promise<Response>): void {
+  stubFetchByUrl((url, init) => {
+    const method = init?.method ?? "GET";
+    if (url.pathname === "/api/chats/chat-1/messages" && method === "GET") {
+      return Promise.resolve(Response.json({ messages: roomMessages }));
+    }
+    if (url.pathname === "/api/chats/chat-1/read" && method === "POST") {
+      readPosts.push(url.pathname);
+      return read();
+    }
+    return Promise.resolve(Response.json({}, { status: 404 }));
+  }, "http://localhost");
+}
+
+function pendingReadFailure(): { release?: () => void } {
+  const pending: { release?: () => void } = {};
+  stubRoomRead(
+    () =>
+      new Promise<Response>((resolve) => {
+        pending.release = () => resolve(Response.json({ message: "boom" }, { status: 500 }));
+      }),
+  );
+  return pending;
+}
+
+async function startRoomLoadWithPendingRead(): Promise<{ loading: Promise<boolean>; releaseRead: () => void }> {
+  const pending = pendingReadFailure();
+  setStoreState({ chats: [seedChat(1)] });
+  const loading = loadChatMessages("chat-1");
+  for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(0);
+  return { loading, releaseRead: () => pending.release?.() };
+}
+
+it("keeps a fresher list badge when the room read request fails after a reload lands (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  const { loading, releaseRead } = await startRoomLoadWithPendingRead();
+  setStoreState({ chats: [seedChat(2)] });
+  releaseRead();
+  await loading;
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(2);
+});
+
+it("keeps a reloaded zero list badge when the room read request fails after the reload lands (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  const { loading, releaseRead } = await startRoomLoadWithPendingRead();
+  setStoreState({ chats: [seedChat(0)] });
+  releaseRead();
+  await loading;
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(0);
+});
+
+it("does not restore the list badge when an earlier room read fails after a later read succeeds (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  const pending: { release?: () => void } = {};
+  let readCount = 0;
+  stubRoomRead(() => {
+    readCount += 1;
+    if (readCount === 1) {
+      return new Promise<Response>((resolve) => {
+        pending.release = () => resolve(Response.json({ message: "boom" }, { status: 500 }));
+      });
+    }
+    return Promise.resolve(Response.json({ chatId: "chat-1", accountId: "alice", lastReadAt: 2, unreadCount: 0 }));
+  });
+  setStoreState({ chats: [seedChat(1)] });
+  const firstLoading = loadChatMessages("chat-1");
+  for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(0);
+  await loadChatMessages("chat-1");
+  expect(readPosts).toEqual(["/api/chats/chat-1/read", "/api/chats/chat-1/read"]);
+  pending.release?.();
+  await firstLoading;
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(0);
+});
+
+it("does not restore the list badge for the next viewer when the room read request fails after a viewer change (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  const { loading, releaseRead } = await startRoomLoadWithPendingRead();
+  setStoreState({ viewer: makeViewerSession({ accountId: "bob", handle: "bob", displayName: "Bob" }), chats: [seedChat(0)] });
+  releaseRead();
+  await loading;
+  expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(0);
+});
