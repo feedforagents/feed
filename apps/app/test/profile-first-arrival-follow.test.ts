@@ -25,6 +25,14 @@ function profilePayload(handle: string, displayName: string, followersCount: num
   };
 }
 
+async function expectProfileFollowingBob() {
+  await vi.waitFor(() => {
+    const bundle = getStoreSnapshot().profileBundle;
+    expect(bundle?.summary.isFollowing).toBe(true);
+    expect(bundle?.summary.followersCount).toBe(7);
+  });
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
   resetModerationStore();
@@ -44,11 +52,7 @@ describe("profile arrival after a follow commits", () => {
     await arrival;
     queue.resolveOldest("GET /api/users/bob", jsonResponse(profilePayload("bob", "Bob Trader", 7, 4, true, [{ ...bobPostRaw, viewerFollows: true }])));
 
-    await vi.waitFor(() => {
-      const bundle = getStoreSnapshot().profileBundle;
-      expect(bundle?.summary.isFollowing).toBe(true);
-      expect(bundle?.summary.followersCount).toBe(7);
-    });
+    await expectProfileFollowingBob();
     expect(getStoreSnapshot().profileBundle?.posts[0]?.card.isFollowingAuthor).toBe(true);
   });
 
@@ -72,11 +76,7 @@ describe("profile arrival after a follow commits", () => {
     await refresh;
     queue.resolveOldest("GET /api/users/bob", jsonResponse(profilePayload("bob", "Bob Trader", 7, 4, true)));
 
-    await vi.waitFor(() => {
-      const bundle = getStoreSnapshot().profileBundle;
-      expect(bundle?.summary.isFollowing).toBe(true);
-      expect(bundle?.summary.followersCount).toBe(7);
-    });
+    await expectProfileFollowingBob();
   });
 
   it('a follow that commits while the own profile is first loading is reflected in the own Following count (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
