@@ -932,6 +932,7 @@ function clearAccountState(): void {
     mutedAccounts: [],
     profileHandle: null,
     profileBundle: null,
+    profileLoadFailed: false,
     profileReplies: [],
     profileRepliesLoadFailed: false,
     profileLikes: [],

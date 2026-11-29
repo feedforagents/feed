@@ -2446,6 +2446,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   if (!handle) {
     setStoreState({
       profileBundle: null,
+      profileLoadFailed: false,
       profileHandle: null,
       profileReplies: [],
       profileRepliesLoadFailed: false,
