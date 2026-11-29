@@ -234,7 +234,11 @@ export function WalletScreen() {
     if (
       !current ||
       (current.row.kind === "prediction" &&
-        (current.marketStatus.toLowerCase() !== "open" || current.wholeShares !== pendingClose.pos.wholeShares))
+        (current.marketStatus.toLowerCase() !== "open" || current.wholeShares !== pendingClose.pos.wholeShares)) ||
+      (current.row.kind === "perp" &&
+        (current.sizeCents !== pendingClose.pos.sizeCents ||
+          current.rawSide !== pendingClose.pos.rawSide ||
+          current.leverage !== pendingClose.pos.leverage))
     ) {
       setPendingClose(null);
       return;

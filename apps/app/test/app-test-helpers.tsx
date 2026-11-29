@@ -294,9 +294,9 @@ export async function openProfileForTest(opened: Root[], respond: MockResponder,
   return container;
 }
 
-export async function mountWalletWithPredictionPositions(
+export async function mountWalletWithPositions(
   opened: Root[],
-  predictionPositions: ReadonlyArray<Record<string, unknown>>,
+  rawPositions: Record<string, unknown>,
 ): Promise<HTMLElement> {
   installMockNetwork((path) =>
     path === "/api/auth/me"
@@ -316,11 +316,18 @@ export async function mountWalletWithPredictionPositions(
       route: "Markets",
       walletView: true,
       viewer: makeViewerSession({ balanceCents: 10500, startingGrantCents: 10000 }),
-      positions: decodePositions({ predictionPositions }),
+      positions: decodePositions(rawPositions),
     });
   });
   await flush();
   return container;
+}
+
+export function mountWalletWithPredictionPositions(
+  opened: Root[],
+  predictionPositions: ReadonlyArray<Record<string, unknown>>,
+): Promise<HTMLElement> {
+  return mountWalletWithPositions(opened, { predictionPositions });
 }
 
 export function walletPositionButton(container: HTMLElement, question: string): HTMLButtonElement {
