@@ -432,7 +432,7 @@ it.effect('Scheduled ticks run each core world job on its spec cadence (spec/eng
   provide appLayer() {
     try TestClock.setTime(Date.now())
 try seedWorld()
-      disableRssFeeds()
+    disableRssFeeds()
     const store = try Store
     const cadenceByJob = new Map([
       ["article-tick", 30],
@@ -483,7 +483,7 @@ it.effect('The first scheduled minute arms perp funding for the next 8-hour UTC 
     const now = Date.UTC(2026, 10, 26, 9, 7)
     try TestClock.setTime(now)
     try seedWorld()
-      disableRssFeeds()
+    disableRssFeeds()
     const store = try Store
     try runScheduledTicks(Math.floor(now / 60_000))
     const rows = try store.transaction((tx: Tx) => tx.query("SELECT funding_cutover_period FROM feed_world_state WHERE singleton = true"))
@@ -1401,7 +1401,7 @@ it.effect('Email magic link sign-in, onboarding 100 pts grant, and profile likes
     // spec/social/moderation.md, "Creating notifications skips blocked actors and increments unread count"; spec/markets/prediction.md, "Resolution declassifies the hidden outcome, publishes the proof, and pays 1 pt (100 cents) per winning share idempotently"
     const watcherId = String(watcher.account.accountId ?? "")
     const watcherBuyRes = try callApp("/api/markets/prediction/seed-market-1/buy", { cookie: watcher.cookie, json: { side: "yes", amountCents: 500 } })
-      disableRssFeeds()
+    disableRssFeeds()
     const store = try Store
     const settleStart = try Clock.currentTimeMillis
     try store.transaction((tx: Tx) => tx.query("UPDATE feed_prediction_markets SET expires_at = $1 WHERE id = 'seed-market-1'", [settleStart + 30_000]))
