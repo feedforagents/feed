@@ -836,6 +836,41 @@ it.effect('RSS refresh runs once five minute indices have passed, however many s
   })
 }))
 
+it.effect('RSS refresh records a total outage and can recover before the next interval (spec/engine/worldClock.md, "RSS ingestion and parody generation have one scheduled owner at 5-minute cadence")', () => scoped(effect {
+  const firstMs = Date.UTC(2026, 10, 27, 10, 0, 0)
+  const outageMs = firstMs + 300_000
+  const retryMs = outageMs + 60_000
+  const readHealth = () => queryRows("SELECT last_status, last_success_at FROM feed_tick_health WHERE job_name = 'rss-refresh'")
+  try withSeededEngine(firstMs, effect {
+    try withStubProvider(200, "", effect (healthyUrl: string) => {
+      try withStubProvider(503, "", effect (failedUrl: string) => {
+        const runAt = (nowMs: number, urls: string) => withEnvOverrides({ FEED_RSS_URLS: urls }, runRssRefreshTick(nowMs))
+        const initial = try runAt(firstMs, healthyUrl)
+        const outage = runAt(outageMs, failedUrl) catch (error) => failureCode(error)
+        const [failedHealth] = try readHealth()
+        const recovery = try runAt(retryMs, `${failedUrl},${healthyUrl}`)
+        const [recoveredHealth] = try readHealth()
+        try check(() => assert.deepStrictEqual(
+          {
+            initial,
+            outage,
+            afterOutage: [toText(failedHealth?.last_status), toInt(failedHealth?.last_success_at)],
+            recovery,
+            afterRecovery: [toText(recoveredHealth?.last_status), toInt(recoveredHealth?.last_success_at)]
+          },
+          {
+            initial: { skipped: false, fetchedCount: 0, insertedCount: 0 },
+            outage: "RSS_FAILED",
+            afterOutage: ["error", firstMs],
+            recovery: { skipped: false, fetchedCount: 0, insertedCount: 0 },
+            afterRecovery: ["ok", retryMs]
+          }
+        ))
+      })
+    })
+  })
+}))
+
 it.effect('NPCs execute full trading and social actions, alpha invites honor blocks and cooldowns, and atomic settlement publishes clean proof articles and NEW MARKET posts (spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"; spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', () => scoped(effect {
   const liveNow = try TestClock.withLive(Clock.currentTimeMillis)
   try withSeededEngine(liveNow, effect {
@@ -1056,11 +1091,37 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     })
   })
 }), 180_000)
-it.live('A provider that stalls mid-body times out within one 25 s deadline and keeps the reservation uncertain (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation"; spec/engine/spendBudget.md, "Timeouts and worker restarts mark open reservations uncertain without releasing funds")', () => scoped(effect {
-  const provider = try acquireRelease(
+effect function acquireStalledProvider() {
+  return try acquireRelease(
     tryPromise({ try: () => startStalledProvider(), catch: (cause) => new EngineFailure({ code: "LLM_UNAVAILABLE", message: "stalled provider did not start", cause }) }),
     (stub) => sync(() => stub.close()),
   )
+}
+
+it.effect('An outer completion timeout leaves the reservation eligible for reconciliation (spec/engine/spendBudget.md, "Timeouts and worker restarts mark open reservations uncertain without releasing funds")', () => scoped(effect {
+  const nowMs = Date.UTC(2026, 10, 23, 12, 0, 0)
+  const provider = try acquireStalledProvider()
+  try withSeededEngine(nowMs, withEnvOverrides({ SURPLUS_BASE_URL: provider.url }, effect {
+    const completion = fork Effect.flip(Effect.timeout(
+      generateCompletion({ user: "Hello", estimatedMicros: 5_000, nowMs }),
+      "20 seconds",
+    ))
+    try promise(() => provider.requested)
+    try TestClock.adjust("20 seconds")
+    const failure = join completion
+    const [reservation] = try queryRows("SELECT status, actual_micros FROM feed_llm_spend_reservations")
+    const budget = try getDailySpendStatus(nowMs)
+    const beforeGrace = try reconcileStaleUncertainSpend(nowMs + 20_000)
+    const afterGrace = try reconcileStaleUncertainSpend(nowMs + 20_000 + UNCERTAIN_RESERVATION_TTL_MS)
+    try check(() => assert.deepStrictEqual(
+      [failure._tag, toText(reservation?.status), reservation?.actual_micros, budget.committedMicros, beforeGrace, afterGrace],
+      ["TimeoutError", "uncertain", null, 5_000, { reconciledCount: 0, releasedMicros: 0 }, { reconciledCount: 1, releasedMicros: 5_000 }],
+    ))
+  }))
+}))
+
+it.live('A provider that stalls mid-body times out within one 25 s deadline and keeps the reservation uncertain (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation"; spec/engine/spendBudget.md, "Timeouts and worker restarts mark open reservations uncertain without releasing funds")', () => scoped(effect {
+  const provider = try acquireStalledProvider()
   try withEnvOverrides({ ...OFFLINE_ENGINE_ENV, SURPLUS_BASE_URL: provider.url }, scoped(effect {
     provide localStoreLayer({ kind: "pglite", file: undefined }) {
       try migrateFeedSchema()
