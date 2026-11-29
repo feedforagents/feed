@@ -3041,6 +3041,7 @@ async function toggleModeration(
     method: active ? "DELETE" : "POST",
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
   if (!res.ok) {
     setErrorNotice(res.message);
     return;
