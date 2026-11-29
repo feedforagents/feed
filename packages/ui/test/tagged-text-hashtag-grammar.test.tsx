@@ -51,3 +51,24 @@ it('A hash glued to a word stays plain text (spec/app/navigation.md, "Story: Bro
   const { labels } = renderText("a#hello");
   expect(labels).not.toContain("#hello");
 });
+
+it('A doubled hash opens the tag the server indexes from the post body (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
+  const { labels } = renderText("##ab ok");
+  expect(labels).toContain("#ab");
+  expect(labels).not.toContain("##ab");
+});
+
+it('A hashtag after an emoji opens its tag and keeps the emoji whole (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
+  const { labels } = renderText("😀#ab");
+  expect(labels).toContain("#ab");
+  expect(harness.container?.textContent).toBe("😀#ab");
+  const walker = document.createTreeWalker(harness.container as Node, NodeFilter.SHOW_TEXT);
+  const textNodes: string[] = [];
+  while (walker.nextNode()) textNodes.push(walker.currentNode.textContent ?? "");
+  expect(textNodes.some((node) => /^[\uD800-\uDFFF]$/.test(node))).toBe(false);
+});
+
+it('A hashtag longer than the indexed limit stays plain text (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
+  const { labels } = renderText(`#${"a".repeat(41)} ok`);
+  expect(labels).toEqual([]);
+});
