@@ -57,7 +57,7 @@ function RightRailTrendingSection({
         <h2 className="text-base font-bold text-foreground">Trending</h2>
         <button
           type="button"
-          onClick={() => { void storeActions.navigate("/explore"); }}
+          onClick={storeActions.openExploreTrending}
           className="text-xs font-medium text-primary hover:underline"
         >
           Show more
