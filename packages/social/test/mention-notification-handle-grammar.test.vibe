@@ -1,26 +1,8 @@
 // spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
 import { assert, it } from "@effect/vitest"
-import { Store, migrateFeedSchema, seedFeedWorld } from "@repo/db"
-import { localStoreLayer } from "@repo/db/node"
 import { TestClock } from "effect/testing"
-import {
-  createPost,
-  listNotifications,
-  realtimeBusLayer,
-} from "../src/index.vibe"
-
-effect function seedTestAccounts(accounts: ReadonlyArray<readonly [string, string]>) {
-  const store = try Store
-  const now = try Clock.currentTimeMillis
-  try store.transaction(effect (tx) => {
-    for (const [handle, displayName] of accounts) {
-      try tx.query(
-        "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $1, $2, '', 'game', 10000, $3, $3)",
-        [handle, displayName, now]
-      )
-    }
-  })
-}
+import { createPost, listNotifications } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 
 effect function mentionPostIds(accountId: string) {
   const notifications = try listNotifications(accountId)
@@ -34,13 +16,8 @@ it.effect(
   'a post that mentions a handle before a hyphenated compound notifies that account (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
   () => effect {
     try TestClock.setTime(1_760_000_700_000)
-    provide Layer.merge(
-      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-      Layer.fresh(realtimeBusLayer),
-    ) {
-      try migrateFeedSchema()
-      try seedFeedWorld()
-      try seedTestAccounts([
+    provide socialTestLayer() {
+      try seedSocialTestStore([
         ["alice", "Alice Player"],
         ["bob", "Bob Trader"],
       ])

@@ -1,40 +1,21 @@
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
 import { assert, it } from "@effect/vitest"
-import { Store, migrateFeedSchema, seedFeedWorld } from "@repo/db"
-import { localStoreLayer } from "@repo/db/node"
+import { Store } from "@repo/db"
 import { TestClock } from "effect/testing"
 import {
   createPost,
   muteAccount,
   personalizePostDeletedEvent,
-  realtimeBusLayer,
   type FeedRealtimeEvent,
 } from "../src/index.vibe"
-
-effect function seedTestAccounts(accounts: ReadonlyArray<readonly [string, string]>) {
-  const store = try Store
-  const now = try Clock.currentTimeMillis
-  try store.transaction(effect (tx) => {
-    for (const [handle, displayName] of accounts) {
-      try tx.query(
-        "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $1, $2, '', 'game', 10000, $3, $3)",
-        [handle, displayName, now]
-      )
-    }
-  })
-}
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 
 it.effect(
   'personalizePostDeletedEvent attaches a viewer-visible parentReplyCount to post.created replies (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
   () => effect {
     try TestClock.setTime(1_760_000_700_000)
-    provide Layer.merge(
-      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-      Layer.fresh(realtimeBusLayer),
-    ) {
-      try migrateFeedSchema()
-      try seedFeedWorld()
-      try seedTestAccounts([
+    provide socialTestLayer() {
+      try seedSocialTestStore([
         ["alice", "Alice Player"],
         ["bob", "Bob Trader"],
         ["carol", "Carol Analyst"],
