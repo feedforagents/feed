@@ -27,7 +27,7 @@ it('Keeps new Feed posts reachable after a failed refresh (spec/app/navigation.m
   await flush();
   expect(document.body.textContent).toContain("First neighborhood update");
 
-  await act(() => reconnectRealtime());
+  act(() => reconnectRealtime());
   await flush();
   const stream = eventSources.at(-1);
   if (!stream) throw new Error("No simulated local event stream");

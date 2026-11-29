@@ -31,7 +31,7 @@ it('Retries showing new posts after a temporary feed failure (spec/app/navigatio
   await mountApp(opened);
   await act(async () => { await userEvent.click(page.getByRole("button", { name: "Load more", exact: true })); });
   await expect.element(page.getByText("Neighborhood update 26", { exact: true })).toBeInTheDocument();
-  await act(() => reconnectRealtime());
+  act(() => reconnectRealtime());
   const stream = eventSources.at(-1);
   if (!stream) throw new Error("No simulated local event stream");
   await act(() => stream.dispatchEvent(new MessageEvent("post.created", {
