@@ -4,7 +4,7 @@ import { hydrateAuth } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadMarketDetails } from "../src/web/store-world.ts";
 import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
-import { aliceViewer, bobPostRaw, erinPostRaw } from "./moderation-fixtures.ts";
+import { aliceViewer, bobPostRaw, erinAuthMeBody, erinPostRaw } from "./moderation-fixtures.ts";
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 40; i += 1) {
@@ -45,12 +45,7 @@ describe("market details load in flight when the account session ends", () => {
     const load = loadMarketDetails("prediction", "mkt-1");
     await settle();
     const switching = hydrateAuth();
-    queue.resolveOldest("GET /api/auth/me", jsonResponse({
-      authenticated: true,
-      viewer: { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" },
-      acceptedCountries: ["+1"],
-      publicAppUrl: "https://feed.fun",
-    }));
+    queue.resolveOldest("GET /api/auth/me", jsonResponse(erinAuthMeBody()));
     await settle();
     expect(getStoreSnapshot().viewer?.accountId).toBe("erin");
     queue.resolveOldest(HISTORY_KEY, jsonResponse([]));

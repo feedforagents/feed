@@ -4,7 +4,7 @@ import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadExplore, loadMarkets, loadPositionsSilent, loadProfileTrades } from "../src/web/store-world.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
-import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
+import { aliceViewer, erinAuthMeBody, makeProfileBundle } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
 
@@ -90,12 +90,7 @@ describe("loads in flight when the account session ends", () => {
     });
     const tradesLoad = loadProfileTrades("bob");
     const switching = hydrateAuth();
-    pending.get("GET /api/auth/me")?.resolve(jsonResponse({
-      authenticated: true,
-      viewer: { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" },
-      acceptedCountries: ["+1"],
-      publicAppUrl: "https://feed.fun",
-    }));
+    pending.get("GET /api/auth/me")?.resolve(jsonResponse(erinAuthMeBody()));
     await settle();
     expect(getStoreSnapshot().viewer?.accountId).toBe("erin");
     pending.get("GET /api/users/bob/trades?limit=50")?.resolve(jsonResponse({
