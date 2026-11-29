@@ -405,22 +405,37 @@ function floorDivCents(numer: number, denom: number): number {
   return numer >= 0 ? Math.trunc(numer / denom) : Math.trunc((numer - denom + 1) / denom);
 }
 
-function postAddMarkCents(
+function postOrderMarkCents(
   market: TerminalPerpMarket,
   side: "long" | "short",
-  deltaSizeCents: number,
+  openSizeCents: number,
+  closeOppositeSizeCents: number,
 ): number {
   const currentMarkCents = Math.round(market.currentPrice * 100);
   const indexCents = Math.round((market.indexPrice ?? 0) * 100);
   const longOiCents = Math.round((market.longOpenInterest ?? -1) * 100);
   const shortOiCents = Math.round((market.shortOpenInterest ?? -1) * 100);
   if (indexCents <= 0 || longOiCents < 0 || shortOiCents < 0) return currentMarkCents;
-  const nextLongOi = side === "long" ? longOiCents + deltaSizeCents : longOiCents;
-  const nextShortOi = side === "short" ? shortOiCents + deltaSizeCents : shortOiCents;
+  const nextLongOi = side === "long" ? longOiCents + openSizeCents : Math.max(0, longOiCents - closeOppositeSizeCents);
+  const nextShortOi = side === "short" ? shortOiCents + openSizeCents : Math.max(0, shortOiCents - closeOppositeSizeCents);
   const totalOi = nextLongOi + nextShortOi;
   if (totalOi <= 0) return currentMarkCents;
   const premiumBps = Math.trunc(((nextLongOi - nextShortOi) * 500) / totalOi);
   return Math.max(1, Math.trunc((indexCents * (10_000 + premiumBps)) / 10_000));
+}
+
+function rebalanceFillPriceCents(
+  market: TerminalPerpMarket,
+  position: ExistingPerpPosition,
+  mode: "add" | "reduce" | "close" | "flip",
+  deltaNotionalPts: number,
+): number {
+  const deltaCents = Math.round(deltaNotionalPts * 100);
+  if (mode === "add") return postOrderMarkCents(market, position.side, deltaCents, 0);
+  if (mode === "flip") {
+    return postOrderMarkCents(market, position.side === "long" ? "short" : "long", deltaCents, Math.round(position.notionalPts * 100));
+  }
+  return Math.round(market.currentPrice * 100);
 }
 
 function blendEntryCents(
@@ -443,7 +458,7 @@ function calcResultingLiquidationPrice(
   mode: "add" | "reduce" | "flip",
   deltaNotionalPts: number,
   marginPts: number,
-  market: TerminalPerpMarket,
+  fillPriceCents: number,
 ): number {
   const sizeCents = Math.round(position.notionalPts * 100);
   const entryCents = Math.round(position.entryPrice * 100);
@@ -473,18 +488,12 @@ function calcResultingLiquidationPrice(
     nextMarginCents = marginCents - closedMarginCents;
     nextFundingPaidCents = fundingPaidCents - Math.trunc((fundingPaidCents * deltaCents) / sizeCents);
   } else if (mode === "add") {
-    nextEntryCents = blendEntryCents(
-      sizeCents,
-      entryCents,
-      deltaCents,
-      postAddMarkCents(market, position.side, deltaCents),
-      position.side,
-    );
+    nextEntryCents = blendEntryCents(sizeCents, entryCents, deltaCents, fillPriceCents, position.side);
     nextSizeCents = sizeCents + deltaCents;
     nextMarginCents = marginCents + addMarginCents;
     nextFundingPaidCents = fundingPaidCents;
   } else {
-    nextEntryCents = Math.round(market.currentPrice * 100);
+    nextEntryCents = fillPriceCents;
     nextSizeCents = deltaCents;
     nextMarginCents = addMarginCents;
     nextFundingPaidCents = 0;
@@ -900,12 +909,13 @@ function RebalancePerpForm({
   const reduceExceedsSize = mode === "reduce" && numericInput >= existingPosition.notionalPts;
 
   const nextSide = mode === "flip" ? oppositeSide : existingPosition.side;
+  const fillPriceCents = rebalanceFillPriceCents(market, existingPosition, mode, deltaNotionalPts);
   const nextLiqPrice =
     mode === "close"
       ? undefined
-      : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, market);
+      : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, fillPriceCents);
   const nextLiqDist =
-    nextLiqPrice !== undefined ? calcLiquidationDistancePct(market.currentPrice, nextLiqPrice, nextSide) : undefined;
+    nextLiqPrice !== undefined ? calcLiquidationDistancePct(fillPriceCents / 100, nextLiqPrice, nextSide) : undefined;
 
   const applyPreset = (ratio: number) => {
     if (mode === "reduce") {
@@ -977,7 +987,7 @@ function RebalancePerpForm({
       deltaNotionalPts,
       resultingNotionalPts,
       leverage: activeLeverage,
-      entryPrice: market.currentPrice,
+      entryPrice: fillPriceCents / 100,
       estimatedFeePts,
       totalRequiredPts,
       liquidationPrice: nextLiqPrice,
