@@ -4,47 +4,13 @@ import { logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadLeaderboard } from "../src/web/store-world.ts";
 import { installDeferredFetch, jsonResponse } from "./deferred-fetch.ts";
+import { leaderboardPageBody } from "./leaderboard-fixtures.ts";
 import { aliceViewer } from "./moderation-fixtures.ts";
 
 async function settle(): Promise<void> {
   for (let i = 0; i < 40; i += 1) {
     await Promise.resolve();
   }
-}
-
-function pageBody(handle: string, currentUserHandle: string) {
-  return {
-    scope: "players",
-    metric: "net_profit",
-    entries: [
-      {
-        rank: 1,
-        accountId: `acct-${handle}`,
-        handle,
-        displayName: handle,
-        netProfitCents: 500,
-        balanceCents: 10500,
-        positionValueCents: 0,
-        equityCents: 10500,
-        startingGrantCents: 10000,
-      },
-    ],
-    page: 1,
-    pageSize: 25,
-    totalCount: 1,
-    totalPages: 1,
-    currentUser: {
-      rank: 7,
-      accountId: `acct-${currentUserHandle}`,
-      handle: currentUserHandle,
-      displayName: currentUserHandle,
-      netProfitCents: 500,
-      balanceCents: 10500,
-      positionValueCents: 0,
-      equityCents: 10500,
-      startingGrantCents: 10000,
-    },
-  };
 }
 
 afterEach(() => {
@@ -68,7 +34,7 @@ describe("leaderboard load in flight when the account session ends", () => {
     await settle();
     pending
       .get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")
-      ?.resolve(jsonResponse(pageBody("alice", "alice")));
+      ?.resolve(jsonResponse(leaderboardPageBody({ handle: "alice", page: 1, totalCount: 1, totalPages: 1, currentUserHandle: "alice" })));
     pending.delete("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25");
     for (const deferred of pending.values()) deferred.resolve(jsonResponse({ items: [], nextCursor: null }));
     pending.clear();
