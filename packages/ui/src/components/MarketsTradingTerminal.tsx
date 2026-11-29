@@ -1832,6 +1832,9 @@ function PositionsSidebarList({
 }) {
   const [pendingClose, setPendingClose] = useState<{
     readonly positionId: string;
+    readonly side: "long" | "short";
+    readonly notionalPts: number;
+    readonly leverage: number;
     readonly details: TradeConfirmationDetails;
   } | null>(null);
 
@@ -1842,6 +1845,9 @@ function PositionsSidebarList({
     }
     setPendingClose({
       positionId: pos.id,
+      side: pos.side,
+      notionalPts: pos.notionalPts,
+      leverage: pos.leverage,
       details: {
         kind: "close-perp",
         ticker: pos.ticker,
@@ -1859,7 +1865,15 @@ function PositionsSidebarList({
 
   const executePendingClose = () => {
     if (!pendingClose) return;
-    if (!perpPositions.some((pos) => pos.id === pendingClose.positionId)) return;
+    const current = perpPositions.find((pos) => pos.id === pendingClose.positionId);
+    if (
+      !current ||
+      current.side !== pendingClose.side ||
+      current.notionalPts !== pendingClose.notionalPts ||
+      current.leverage !== pendingClose.leverage
+    ) {
+      return;
+    }
     onClosePerp?.(pendingClose.positionId);
   };
   if (perpPositions.length === 0 && predictionPositions.length === 0) {
