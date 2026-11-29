@@ -1435,6 +1435,7 @@ export function resetAccountLoads(): void {
   exploreRequestSeq += 1;
   profileTradesLoadCount += 1;
   pnlHistoryRequestSeq += 1;
+  pnlHistoryLoadedRange = "ALL";
   pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
