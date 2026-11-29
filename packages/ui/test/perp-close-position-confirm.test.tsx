@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { act } from "react";
 import { expect, it } from "vitest";
 import {
   PerpOrderPanel,
@@ -7,6 +6,7 @@ import {
   type PerpRebalanceOrderInput,
   type TerminalPerpMarket,
 } from "../src/components/MarketsTradingTerminal.tsx";
+import { clickButton } from "./dom-helpers.ts";
 import { reactRootHarness } from "./react-root.ts";
 
 const market: TerminalPerpMarket = {
@@ -21,18 +21,6 @@ const market: TerminalPerpMarket = {
 };
 
 const harness = reactRootHarness();
-
-function buttonByText(text: string): HTMLButtonElement | undefined {
-  return [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
-}
-
-function clickButton(text: string): void {
-  const button = buttonByText(text);
-  expect(button, `button "${text}"`).toBeDefined();
-  act(() => {
-    button?.click();
-  });
-}
 
 function position(overrides: Partial<ExistingPerpPosition>): ExistingPerpPosition {
   return {
