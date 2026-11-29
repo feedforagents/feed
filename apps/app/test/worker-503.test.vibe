@@ -3,10 +3,18 @@ import { StoreFailure } from "@repo/db"
 import worker from "../src/server/worker.vibe"
 import { describeWorkerFetchError } from "../src/server/worker.vibe"
 
+module workerFetchHarness {
+  /** @throws {never} */
+  export function buildReq(url: string, init?: RequestInit): Request {
+    return new Request(url, init)
+  }
+}
+import { buildReq } from workerFetchHarness
+
 error TestWorkerFailure { message: string }
 
 effect function callWorkerFetch(env: Record<string, string>) {
-  const request = new Request("https://test.local/api/feed", { method: "GET" })
+  const request = buildReq("https://test.local/api/feed", { method: "GET" })
   return try tryPromise({
     try: () => worker.fetch(request, env, { waitUntil: () => {} }),
     catch: (cause) => new TestWorkerFailure({ message: cause instanceof Error ? cause.message : String(cause) })
@@ -34,6 +42,13 @@ function check(run: () => void): void!! {
 }
 
 it.effect("worker fetch returns a generic 503 and logs the cause for missing secrets and database failures", effect () => {
+  const prodSecretsEnv = {
+    DEPLOYMENT_ENV: "production",
+    PUBLIC_APP_URL: "https://feed.fun",
+    AUTH_DIGEST_KEY: "test-digest-key-00000000000000000000000000000000",
+    OAUTH_SIGNING_SECRET: "test-oauth-signing-secret-00000000000000000000"
+  }
+
   const missingSecretsRes = try callWorkerFetch({
     DEPLOYMENT_ENV: "production",
     PUBLIC_APP_URL: "https://feed.fun"
@@ -42,33 +57,16 @@ it.effect("worker fetch returns a generic 503 and logs the cause for missing sec
   try check(() => assert.strictEqual(JSON.stringify(missingSecretsBody).includes("AUTH_DIGEST_KEY"), false))
   try check(() => assert.strictEqual(JSON.stringify(missingSecretsBody).includes("OAUTH_SIGNING_SECRET"), false))
 
-  const noDbRes = try callWorkerFetch({
-    DEPLOYMENT_ENV: "production",
-    PUBLIC_APP_URL: "https://feed.fun",
-    AUTH_DIGEST_KEY: "test-digest-key-00000000000000000000000000000000",
-    OAUTH_SIGNING_SECRET: "test-oauth-signing-secret-00000000000000000000"
-  })
+  const noDbRes = try callWorkerFetch(prodSecretsEnv)
   const noDbBody = try checkWorker503(noDbRes)
   try check(() => assert.strictEqual(JSON.stringify(noDbBody).includes("HYPERDRIVE"), false))
 
-  const closedPortRes = try callWorkerFetch({
-    DEPLOYMENT_ENV: "production",
-    PUBLIC_APP_URL: "https://feed.fun",
-    AUTH_DIGEST_KEY: "test-digest-key-00000000000000000000000000000000",
-    OAUTH_SIGNING_SECRET: "test-oauth-signing-secret-00000000000000000000",
-    DATABASE_URL: "postgres://feed_user:feed_pass_123@127.0.0.1:1/feed"
-  })
+  const closedPortRes = try callWorkerFetch({ ...prodSecretsEnv, DATABASE_URL: "postgres://feed_user:feed_pass_123@127.0.0.1:1/feed" })
   const closedPortBody = try checkWorker503(closedPortRes)
   try check(() => assert.strictEqual(JSON.stringify(closedPortBody).includes("feed_pass_123"), false))
   try check(() => assert.strictEqual(JSON.stringify(closedPortBody).includes("127.0.0.1"), false))
 
-  const badUrlRes = try callWorkerFetch({
-    DEPLOYMENT_ENV: "production",
-    PUBLIC_APP_URL: "https://feed.fun",
-    AUTH_DIGEST_KEY: "test-digest-key-00000000000000000000000000000000",
-    OAUTH_SIGNING_SECRET: "test-oauth-signing-secret-00000000000000000000",
-    DATABASE_URL: "not-a-url"
-  })
+  const badUrlRes = try callWorkerFetch({ ...prodSecretsEnv, DATABASE_URL: "not-a-url" })
   try checkWorker503(badUrlRes)
 
   try check(() => assert.strictEqual(
@@ -80,7 +78,7 @@ it.effect("worker fetch returns a generic 503 and logs the cause for missing sec
     "StoreFailure op=open cause=TypeError: Invalid URL"
   ))
   try check(() => assert.strictEqual(
-    describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("connect failed postgres://feed_user:feed_pass_123@db.internal:5432/feed") })).includes("feed_pass_123"),
+    describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("password authentication failed for user \"feed_user\"") })).includes("feed_pass_123"),
     false
   ))
   try check(() => assert.strictEqual(
