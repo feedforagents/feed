@@ -1,0 +1,101 @@
+// @vitest-environment happy-dom
+// spec/social/posts.md, "Story: Like, repost, follow, and block enforcement"
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { logout } from "../src/web/store-auth.ts";
+import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
+import { repostPost } from "../src/web/store-world.ts";
+import { installDeferredFetch, jsonResponse } from "./deferred-fetch.ts";
+import { aliceViewer, decodedPost, postRaw } from "./moderation-fixtures.ts";
+
+type Pending = ReturnType<typeof installDeferredFetch>;
+
+const erinViewer = { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" };
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 30; i += 1) {
+    await Promise.resolve();
+  }
+}
+
+function resolveRest(pending: Pending, body: unknown): void {
+  for (const [key, deferred] of pending) {
+    if (key === "POST /api/posts/post-1/repost") continue;
+    deferred.resolve(jsonResponse(body));
+    pending.delete(key);
+  }
+}
+
+async function repostThenSignOut(): Promise<Pending> {
+  const pending = installDeferredFetch();
+  setStoreState({
+    viewer: aliceViewer,
+    route: "Home",
+    feedPosts: [decodedPost(postRaw({ id: "post-1", repostCount: 5, repostedByViewer: false }))],
+    errorMessage: null,
+  });
+  const toggle = repostPost("post-1");
+  expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(true);
+  const signingOut = logout();
+  pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+  await settle();
+  resolveRest(pending, { items: [], nextCursor: null });
+  await signingOut;
+  expect(getStoreSnapshot().viewer).toBeNull();
+  void toggle;
+  return pending;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("a repost reply that lands after the session ends", () => {
+  it('does not mark the post reposted for the next account (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await repostThenSignOut();
+    setStoreState({
+      viewer: erinViewer,
+      feedPosts: [decodedPost(postRaw({ id: "post-1", repostCount: 6, repostedByViewer: false }))],
+    });
+    pending.get("POST /api/posts/post-1/repost")?.resolve(jsonResponse({ postId: "post-1", reposted: true, repostCount: 6 }));
+    await settle();
+    expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(false);
+    expect(getStoreSnapshot().feedPosts[0]?.card.repostCount).toBe(6);
+  });
+
+  it('does not mark the post reposted for a signed-out visitor (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await repostThenSignOut();
+    setStoreState({
+      feedPosts: [decodedPost(postRaw({ id: "post-1", repostCount: 6, repostedByViewer: false }))],
+    });
+    pending.get("POST /api/posts/post-1/repost")?.resolve(jsonResponse({ postId: "post-1", reposted: true, repostCount: 6 }));
+    await settle();
+    expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(false);
+  });
+
+  it('does not show the previous account repost failure after an account switch (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await repostThenSignOut();
+    setStoreState({
+      viewer: erinViewer,
+      feedPosts: [decodedPost(postRaw({ id: "post-1", repostCount: 5, repostedByViewer: false }))],
+      errorMessage: null,
+    });
+    pending.get("POST /api/posts/post-1/repost")?.resolve(jsonResponse({ message: "Repost failed" }, 500));
+    await settle();
+    expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(false);
+    expect(getStoreSnapshot().errorMessage).toBeNull();
+  });
+
+  it('still applies a repost that lands in the same session (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({
+      viewer: aliceViewer,
+      route: "Home",
+      feedPosts: [decodedPost(postRaw({ id: "post-1", repostCount: 5, repostedByViewer: false }))],
+    });
+    const toggle = repostPost("post-1");
+    pending.get("POST /api/posts/post-1/repost")?.resolve(jsonResponse({ postId: "post-1", reposted: true, repostCount: 6 }));
+    await toggle;
+    expect(getStoreSnapshot().feedPosts[0]?.card.reposted).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.repostCount).toBe(6);
+  });
+});
