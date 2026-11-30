@@ -27,6 +27,12 @@ function parseJson(raw: string): unknown {
   return JSON.parse(raw) as unknown;
 }
 
+async function runJsonCommand(argv: readonly string[]): Promise<{ readonly exitCode: number; readonly output: string }> {
+  const recorded = createRecorder();
+  const exitCode = await runCli({ argv, commands, rootDir: templateRoot, cwd: templateRoot, io: recorded.io });
+  return { exitCode, output: recorded.out() };
+}
+
 describe("project CLI", () => {
   test("lists registered commands in human and JSON help output", async () => {
     const human = createRecorder();
@@ -197,34 +203,25 @@ describe("project CLI", () => {
   });
 
   test("deploy rejects conflicting --dry-run and --destroy flags", async () => {
-    const recorded = createRecorder();
-    expect(await runCli({
-      argv: ["deploy", "--dry-run", "--destroy", "--json"],
-      commands,
-      rootDir: templateRoot,
-      cwd: templateRoot,
-      io: recorded.io,
-    })).toBe(2);
-    expect(parseJson(recorded.out())).toMatchObject({
+    const { exitCode, output } = await runJsonCommand(["deploy", "--dry-run", "--destroy", "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toMatchObject({
       ok: false,
       command: "deploy",
     });
   });
 
   test("verify-live rejects an unknown --stage instead of probing the local server", async () => {
-    const recorded = createRecorder();
-    expect(await runCli({
-      argv: ["verify-live", "--stage", "produciton", "--json"],
-      commands,
-      rootDir: templateRoot,
-      cwd: templateRoot,
-      io: recorded.io,
-    })).toBe(2);
-    expect(parseJson(recorded.out())).toMatchObject({
-      ok: false,
-      command: "verify-live",
-      error: expect.stringContaining('Unknown stage "produciton"'),
-    });
+    const { exitCode, output } = await runJsonCommand(["verify-live", "--stage", "produciton", "--json"]);
+    expect(exitCode).toBe(2);
+    const payload = parseJson(output) as {
+      readonly ok: boolean;
+      readonly command: string;
+      readonly error: string;
+    };
+    expect(payload.ok).toBe(false);
+    expect(payload.command).toBe("verify-live");
+    expect(payload.error).toContain('Unknown stage "produciton"');
   });
 
   test("verify-live checks Feed endpoints against a fake fetch transport", async () => {
