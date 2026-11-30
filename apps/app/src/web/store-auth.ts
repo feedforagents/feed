@@ -804,18 +804,28 @@ export function launchAgentHost(hostId: AgentHostId): void {
 export async function revokeAgentGrant(): Promise<void> {
   const s = getStoreSnapshot();
   if (!s.viewer) return;
+  const accountId = s.viewer.accountId;
+  const requestedGrantId = s.viewer.agentGrant?.grantId;
   const res = await requestJson("/api/auth/agent-grant/revoke", {
     method: "POST",
     body: {},
-    parse: passThrough,
+    parse: (raw) => {
+      if (!isRecord(raw)) return undefined;
+      if (raw.revoked === false && raw.grantId === null) return null;
+      return raw.revoked === true ? optStr(raw.grantId) ?? undefined : undefined;
+    },
   });
+  const currentViewer = getStoreSnapshot().viewer;
+  if (!currentViewer || currentViewer.accountId !== accountId) return;
   if (!res.ok) {
     setErrorNotice(res.message);
     return;
   }
+  if (res.data === undefined) return;
+  if (currentViewer.agentGrant && currentViewer.agentGrant.grantId !== (res.data ?? requestedGrantId)) return;
   sendApp({ type: "revokeConnectedAgent" });
   setStoreState({
-    viewer: { ...s.viewer, agentGrant: null },
+    viewer: { ...currentViewer, agentGrant: null },
   });
   setStatusNotice("Connected agent grant revoked.");
 }
