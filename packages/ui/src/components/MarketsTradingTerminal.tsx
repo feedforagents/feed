@@ -964,12 +964,9 @@ function RebalancePerpForm({
     nextLiqPrice !== undefined ? calcLiquidationDistancePct(fillPriceCents / 100, nextLiqPrice, nextSide) : undefined;
 
   const applyPreset = (ratio: number) => {
-    if (mode === "reduce") {
-      setInputValue(floorCents(existingPosition.notionalPts * ratio).toFixed(2));
-      return;
-    }
-    const maxMargin = calcMaxMarginPts(availableForModePts, activeLeverage, feeBps);
-    setInputValue(floorCents(maxMargin * ratio).toFixed(2));
+    const basePts =
+      mode === "reduce" ? existingPosition.notionalPts : calcMaxMarginPts(availableForModePts, activeLeverage, feeBps);
+    setInputValue(floorCents(basePts * ratio).toFixed(2));
   };
 
   const execute = () => {
@@ -2193,6 +2190,17 @@ export function MarketsTradingTerminal({
 
   const totalPositions = perpPositions.length + predictionPositions.length;
 
+  const positionsSidebar = (
+    <PositionsSidebarList
+      perpPositions={perpPositions}
+      predictionPositions={predictionPositions}
+      perpMarket={market.kind === "perp" ? market.data : null}
+      onClosePerp={onClosePerp}
+      confirmBeforeSubmit={confirmBeforeSubmit}
+      submitting={submitting}
+    />
+  );
+
   return (
     <div
       className={cn(
@@ -2234,14 +2242,7 @@ export function MarketsTradingTerminal({
               {socialNode}
             </TabsContent>
             <TabsContent value="positions" className="mt-0 min-h-0 flex-1 overflow-auto p-4 pb-20">
-              <PositionsSidebarList
-                perpPositions={perpPositions}
-                predictionPositions={predictionPositions}
-                perpMarket={market.kind === "perp" ? market.data : null}
-                onClosePerp={onClosePerp}
-                confirmBeforeSubmit={confirmBeforeSubmit}
-                submitting={submitting}
-              />
+              {positionsSidebar}
             </TabsContent>
             <TabsContent value="trades" className="mt-0 min-h-0 flex-1 overflow-auto p-4 pb-20">
               <AssetTradesFeed trades={trades} loading={tradesLoading} />
@@ -2275,14 +2276,7 @@ export function MarketsTradingTerminal({
               <AssetTradesFeed trades={trades} loading={tradesLoading} />
             </TabsContent>
             <TabsContent value="positions" className="mt-0 min-h-0 flex-1 overflow-auto p-4">
-              <PositionsSidebarList
-                perpPositions={perpPositions}
-                predictionPositions={predictionPositions}
-                perpMarket={market.kind === "perp" ? market.data : null}
-                onClosePerp={onClosePerp}
-                confirmBeforeSubmit={confirmBeforeSubmit}
-                submitting={submitting}
-              />
+              {positionsSidebar}
             </TabsContent>
           </Tabs>
         </div>
@@ -2298,14 +2292,7 @@ export function MarketsTradingTerminal({
                 <h2 className="text-sm font-semibold text-foreground">Positions</h2>
                 <Badge variant="secondary" className="font-mono tabular-nums">{totalPositions}</Badge>
               </div>
-              <PositionsSidebarList
-                perpPositions={perpPositions}
-                predictionPositions={predictionPositions}
-                perpMarket={market.kind === "perp" ? market.data : null}
-                onClosePerp={onClosePerp}
-                confirmBeforeSubmit={confirmBeforeSubmit}
-                submitting={submitting}
-              />
+              {positionsSidebar}
             </div>
           </aside>
         ) : null}
