@@ -1730,7 +1730,7 @@ export function PredictionOrderPanel({
                   variant="outline"
                   size="sm"
                   disabled={submitting || ownedShares <= 0}
-                  onClick={() => setAmountText(floorCents(ownedShares).toFixed(2))}
+                  onClick={() => setAmountText((Math.round(ownedShares * 100) / 100).toFixed(2))}
                 >
                   Max
                 </Button>
