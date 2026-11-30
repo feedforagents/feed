@@ -23,6 +23,25 @@ function seedMessage(reactions: ReactionSeed[]) {
   };
 }
 
+function switchViewerToBob() {
+  setStoreState({
+    viewer: makeViewerSession({ accountId: "bob", handle: "bob", displayName: "Bob" }),
+    chats: [makeBobChatSummary()],
+    selectedChatId: "chat-1",
+    chatMessages: [seedMessage([])],
+    toasts: [],
+    errorMessage: null,
+  });
+}
+
+async function reactAndExpectBobThreadUnchanged() {
+  await reactToChatMessage("m1", "👍");
+  const s = getStoreSnapshot();
+  expect(s.viewer?.accountId).toBe("bob");
+  expect(s.chatMessages[0]?.reactions).toEqual([]);
+  return s;
+}
+
 let reactionPostResult: () => Response = () =>
   Response.json({ messageId: "m1", chatId: "chat-1", accountId: "alice", emoji: "👍", added: true });
 let messagesGetResult: () => Response = () =>
@@ -103,18 +122,10 @@ it("uses the reloaded thread when the reload succeeds after a reaction (spec/soc
 
 it("does not show the previous account's reaction after an account switch during the reaction (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
   reactionPostResult = () => {
-    setStoreState({
-      viewer: makeViewerSession({ accountId: "bob", handle: "bob", displayName: "Bob" }),
-      chats: [makeBobChatSummary()],
-      selectedChatId: "chat-1",
-      chatMessages: [seedMessage([])],
-    });
+    switchViewerToBob();
     return Response.json({ messageId: "m1", chatId: "chat-1", accountId: "alice", emoji: "👍", added: true });
   };
-  await reactToChatMessage("m1", "👍");
-  const s = getStoreSnapshot();
-  expect(s.viewer?.accountId).toBe("bob");
-  expect(s.chatMessages[0]?.reactions).toEqual([]);
+  await reactAndExpectBobThreadUnchanged();
 });
 
 it("keeps the thread unchanged and reports the failure when the reaction itself is refused (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
@@ -127,20 +138,10 @@ it("keeps the thread unchanged and reports the failure when the reaction itself 
 
 it("does not report the previous account's refused reaction after an account switch during the reaction (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
   reactionPostResult = () => {
-    setStoreState({
-      viewer: makeViewerSession({ accountId: "bob", handle: "bob", displayName: "Bob" }),
-      chats: [makeBobChatSummary()],
-      selectedChatId: "chat-1",
-      chatMessages: [seedMessage([])],
-      toasts: [],
-      errorMessage: null,
-    });
+    switchViewerToBob();
     return Response.json({ message: "Reaction refused" }, { status: 403 });
   };
-  await reactToChatMessage("m1", "👍");
-  const s = getStoreSnapshot();
-  expect(s.viewer?.accountId).toBe("bob");
-  expect(s.chatMessages[0]?.reactions).toEqual([]);
+  const s = await reactAndExpectBobThreadUnchanged();
   expect(s.errorMessage).toBeNull();
   expect(s.toasts).toEqual([]);
 });
