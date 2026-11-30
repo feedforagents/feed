@@ -211,6 +211,22 @@ describe("project CLI", () => {
     });
   });
 
+  test("verify-live rejects an unknown --stage instead of probing the local server", async () => {
+    const recorded = createRecorder();
+    expect(await runCli({
+      argv: ["verify-live", "--stage", "produciton", "--json"],
+      commands,
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: recorded.io,
+    })).toBe(2);
+    expect(parseJson(recorded.out())).toMatchObject({
+      ok: false,
+      command: "verify-live",
+      error: expect.stringContaining('Unknown stage "produciton"'),
+    });
+  });
+
   test("verify-live checks Feed endpoints against a fake fetch transport", async () => {
     const { buildFeedVerificationChecks, verifyFeedDeployment } = await import("../src/index.ts");
     const checks = buildFeedVerificationChecks({ cronSecret: "test-cron-secret" });
