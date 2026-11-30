@@ -463,6 +463,33 @@ function closeLegPnlPts(market: TerminalPerpMarket, position: ExistingPerpPositi
   return (pricePnlAt(exitMarkCents) - fundingPaidCents) / 100;
 }
 
+function closeExitEstimate(
+  market: TerminalPerpMarket,
+  position: ExistingPerpPosition,
+): { markPrice: number; unrealizedPnlPts: number; unrealizedPnlPct: number } {
+  const fallback = {
+    markPrice: position.markPrice,
+    unrealizedPnlPts: position.unrealizedPnlPts,
+    unrealizedPnlPct: position.unrealizedPnlPct,
+  };
+  const sizeCents = Math.round(position.notionalPts * 100);
+  const entryCents = Math.round(position.entryPrice * 100);
+  if (sizeCents <= 0 || entryCents <= 0) return fallback;
+  const exitMarkCents = postOrderMarkCents(
+    market,
+    position.side === "long" ? "short" : "long",
+    0,
+    sizeCents,
+  );
+  const pnlCents = Math.round(closeLegPnlPts(market, position) * 100);
+  const marginCents = Math.round(position.marginPts * 100);
+  return {
+    markPrice: exitMarkCents / 100,
+    unrealizedPnlPts: pnlCents / 100,
+    unrealizedPnlPct: marginCents > 0 ? (pnlCents / marginCents) * 100 : position.unrealizedPnlPct,
+  };
+}
+
 function blendEntryCents(
   prevSizeCents: number,
   prevEntryCents: number,
@@ -990,6 +1017,7 @@ function RebalancePerpForm({
     }
     setPendingPosition({ id: existingPosition.id, side: existingPosition.side, notionalPts: existingPosition.notionalPts });
     if (mode === "close" || reduceExceedsSize) {
+      const exitEstimate = closeExitEstimate(market, existingPosition);
       setPendingConfirm({
         kind: "close-perp",
         ticker: market.ticker,
@@ -997,10 +1025,10 @@ function RebalancePerpForm({
         notionalPts: existingPosition.notionalPts,
         leverage: existingPosition.leverage,
         entryPrice: existingPosition.entryPrice,
-        markPrice: market.currentPrice,
+        markPrice: exitEstimate.markPrice,
         estimatedFeePts: calcFeePts(existingPosition.notionalPts, feeBps),
-        unrealizedPnlPts: existingPosition.unrealizedPnlPts,
-        unrealizedPnlPct: existingPosition.unrealizedPnlPct,
+        unrealizedPnlPts: exitEstimate.unrealizedPnlPts,
+        unrealizedPnlPct: exitEstimate.unrealizedPnlPct,
       });
       return;
     }
@@ -1863,12 +1891,14 @@ export function PredictionOrderPanel({
 function PositionsSidebarList({
   perpPositions,
   predictionPositions,
+  perpMarket,
   onClosePerp,
   confirmBeforeSubmit,
   submitting,
 }: {
   perpPositions: readonly ExistingPerpPosition[];
   predictionPositions: readonly ExistingPredictionHolding[];
+  perpMarket?: TerminalPerpMarket | null;
   onClosePerp?: (id: string) => void;
   confirmBeforeSubmit: boolean;
   submitting: boolean;
@@ -1886,6 +1916,10 @@ function PositionsSidebarList({
       onClosePerp?.(pos.id);
       return;
     }
+    const exitEstimate =
+      perpMarket && perpMarket.ticker.toLowerCase() === pos.ticker.toLowerCase()
+        ? closeExitEstimate(perpMarket, pos)
+        : { markPrice: pos.markPrice, unrealizedPnlPts: pos.unrealizedPnlPts, unrealizedPnlPct: pos.unrealizedPnlPct };
     setPendingClose({
       positionId: pos.id,
       side: pos.side,
@@ -1898,10 +1932,10 @@ function PositionsSidebarList({
         notionalPts: pos.notionalPts,
         leverage: pos.leverage,
         entryPrice: pos.entryPrice,
-        markPrice: pos.markPrice,
+        markPrice: exitEstimate.markPrice,
         estimatedFeePts: calcFeePts(pos.notionalPts, 10),
-        unrealizedPnlPts: pos.unrealizedPnlPts,
-        unrealizedPnlPct: pos.unrealizedPnlPct,
+        unrealizedPnlPts: exitEstimate.unrealizedPnlPts,
+        unrealizedPnlPct: exitEstimate.unrealizedPnlPct,
       },
     });
   };
@@ -2211,6 +2245,7 @@ export function MarketsTradingTerminal({
               <PositionsSidebarList
                 perpPositions={perpPositions}
                 predictionPositions={predictionPositions}
+                perpMarket={market.kind === "perp" ? market.data : null}
                 onClosePerp={onClosePerp}
                 confirmBeforeSubmit={confirmBeforeSubmit}
                 submitting={submitting}
@@ -2251,6 +2286,7 @@ export function MarketsTradingTerminal({
               <PositionsSidebarList
                 perpPositions={perpPositions}
                 predictionPositions={predictionPositions}
+                perpMarket={market.kind === "perp" ? market.data : null}
                 onClosePerp={onClosePerp}
                 confirmBeforeSubmit={confirmBeforeSubmit}
                 submitting={submitting}
@@ -2273,6 +2309,7 @@ export function MarketsTradingTerminal({
               <PositionsSidebarList
                 perpPositions={perpPositions}
                 predictionPositions={predictionPositions}
+                perpMarket={market.kind === "perp" ? market.data : null}
                 onClosePerp={onClosePerp}
                 confirmBeforeSubmit={confirmBeforeSubmit}
                 submitting={submitting}
