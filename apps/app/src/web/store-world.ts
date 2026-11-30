@@ -1320,6 +1320,7 @@ export async function loadLeaderboard(options?: {
   const reqSeq = ++leaderboardRequestSeq;
   setStoreState({
     leaderboardLoading: true,
+    leaderboardLoadFailed: false,
     leaderboardAudience: audience,
     leaderboardTimeframe: timeframe,
     leaderboardScope: scope,
@@ -1359,11 +1360,13 @@ export async function loadLeaderboard(options?: {
       leaderboardTotalCount: res.data.totalCount,
       leaderboardCurrentUser: res.data.currentUser,
       leaderboardLoading: false,
+      leaderboardLoadFailed: false,
     });
     return;
   }
   setStoreState({
     leaderboardLoading: false,
+    leaderboardLoadFailed: getStoreSnapshot().leaderboard.length === 0,
     leaderboardAudience: leaderboardLoadedControls.audience,
     leaderboardTimeframe: leaderboardLoadedControls.timeframe,
     leaderboardScope: leaderboardLoadedControls.scope,
