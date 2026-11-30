@@ -92,6 +92,11 @@ it.effect(
       const aliceSelfWhileBlocking = try getProfile("pbc_alice", "pbc-alice", "game")
       const bobSelfWhileBlocked = try getProfile("pbc_bob", "pbc-bob", "game")
 
+      try blockAccount("pbc-bob", "pbc_alice")
+      const aliceViewsBobMutualBlock = try getProfile("pbc_bob", "pbc-alice", "game")
+      const bobViewsAliceMutualBlock = try getProfile("pbc_alice", "pbc-bob", "game")
+      try unblockAccount("pbc-bob", "pbc_alice")
+
       try unblockAccount("pbc-alice", "pbc_bob")
       const bobViewsAliceAfterUnblock = try getProfile("pbc_alice", "pbc-bob", "game")
 
@@ -121,6 +126,14 @@ it.effect(
                 aliceViewsBobWhileBlocking.viewerBlocks,
                 aliceViewsBobWhileBlocking.tradeCount,
                 aliceViewsBobWhileBlocking.openPositionCount,
+              ],
+              aliceViewsBobMutualBlock: [
+                aliceViewsBobMutualBlock.viewerBlocks,
+                aliceViewsBobMutualBlock.viewerBlockedBy,
+              ],
+              bobViewsAliceMutualBlock: [
+                bobViewsAliceMutualBlock.viewerBlocks,
+                bobViewsAliceMutualBlock.viewerBlockedBy,
               ],
               aliceSelfWhileBlocking: [aliceSelfWhileBlocking.tradeCount, aliceSelfWhileBlocking.openPositionCount],
               bobSelfWhileBlocked: [bobSelfWhileBlocked.tradeCount, bobSelfWhileBlocked.openPositionCount],
@@ -152,6 +165,8 @@ it.effect(
               socialModeViewsAlice: [null, null],
               bobViewsAliceWhileBlockedBy: [true, null, null],
               aliceViewsBobWhileBlocking: [true, null, null],
+              aliceViewsBobMutualBlock: [true, true],
+              bobViewsAliceMutualBlock: [true, true],
               aliceSelfWhileBlocking: [2, 2],
               bobSelfWhileBlocked: [1, 1],
               bobViewsAliceAfterUnblock: [2, 2],
