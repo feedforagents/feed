@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadExplore, loadMarkets, loadPositionsSilent, loadProfileTrades } from "../src/web/store-world.ts";
+import { loadExplore, loadFollowList, loadMarkets, loadPositionsSilent, loadProfileTrades } from "../src/web/store-world.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
-import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
+import { aliceViewer, erinAuthMeBody, makeProfileBundle } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
 
@@ -90,12 +90,7 @@ describe("loads in flight when the account session ends", () => {
     });
     const tradesLoad = loadProfileTrades("bob");
     const switching = hydrateAuth();
-    pending.get("GET /api/auth/me")?.resolve(jsonResponse({
-      authenticated: true,
-      viewer: { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" },
-      acceptedCountries: ["+1"],
-      publicAppUrl: "https://feed.fun",
-    }));
+    pending.get("GET /api/auth/me")?.resolve(jsonResponse(erinAuthMeBody()));
     await settle();
     expect(getStoreSnapshot().viewer?.accountId).toBe("erin");
     pending.get("GET /api/users/bob/trades?limit=50")?.resolve(jsonResponse({
@@ -122,5 +117,76 @@ describe("loads in flight when the account session ends", () => {
     expect(s.profileHandle).toBe("bob");
     expect(s.profileTrades).toEqual([]);
     expect(s.profileTradesLoading).toBe(false);
+  });
+
+  async function switchToErinWhileFollowListLoads(pending: Pending): Promise<{ switching: Promise<void> }> {
+    const switching = hydrateAuth();
+    pending.get("GET /api/auth/me")?.resolve(jsonResponse(erinAuthMeBody()));
+    await settle();
+    expect(getStoreSnapshot().viewer?.accountId).toBe("erin");
+    return { switching };
+  }
+
+  async function landStaleFollowList(pending: Pending, switching: Promise<void>, listLoad: Promise<void>, followers: Response): Promise<void> {
+    pending.get("GET /api/users/bob/followers")?.resolve(followers);
+    pending.delete("GET /api/users/bob/followers");
+    pending.get("GET /api/users/bob")?.resolve(jsonResponse({
+      profile: { id: "bob", handle: "bob", displayName: "Bob Trader", viewerBlockedBy: true },
+      posts: [],
+      nextCursor: null,
+    }));
+    pending.delete("GET /api/users/bob");
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([listLoad, switching]);
+  }
+
+  async function followListAcrossSwitch(followers: Response): Promise<void> {
+    const pending = installDeferredFetch();
+    openBobProfileAsAlice();
+    const listLoad = loadFollowList("bob", "followers");
+    const { switching } = await switchToErinWhileFollowListLoads(pending);
+    await landStaleFollowList(pending, switching, listLoad, followers);
+  }
+
+  function openBobProfileAsAlice(): void {
+    setStoreState({
+      viewer: aliceViewer,
+      route: "Profile",
+      profileHandle: "bob",
+      profileBundle: makeProfileBundle("bob", "Bob Trader", 0, 0, false),
+      errorMessage: null,
+      toasts: [],
+    });
+  }
+
+  it('a follow list load in flight at an account switch does not write the previous viewer list (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    await followListAcrossSwitch(jsonResponse({
+      items: [{ id: "carol", handle: "carol", displayName: "Carol Analyst", viewerFollows: true }],
+    }));
+    const s = getStoreSnapshot();
+    expect(s.followListItems).toEqual([]);
+    expect(s.followListKind).toBeNull();
+    expect(s.followListLoading).toBe(false);
+  });
+
+  it('a follow list failure in flight at an account switch shows no stale error (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    await followListAcrossSwitch(jsonResponse({ message: "Followers unavailable" }, 500));
+    const s = getStoreSnapshot();
+    expect(s.errorMessage).toBeNull();
+    expect(s.toasts.some((t) => t.message === "Followers unavailable")).toBe(false);
+    expect(s.followListError).toBeNull();
+  });
+
+  it('a follow list load in the same session still shows its items (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    const pending = installDeferredFetch();
+    openBobProfileAsAlice();
+    const listLoad = loadFollowList("bob", "followers");
+    pending.get("GET /api/users/bob/followers")?.resolve(jsonResponse({
+      items: [{ id: "carol", handle: "carol", displayName: "Carol Analyst", viewerFollows: true }],
+    }));
+    await listLoad;
+    const s = getStoreSnapshot();
+    expect(s.followListItems.map((e) => e.handle)).toEqual(["carol"]);
+    expect(s.followListLoading).toBe(false);
   });
 });
