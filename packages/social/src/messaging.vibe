@@ -964,6 +964,10 @@ effect function mutateMessageReaction(
         events
       }
     }
+    const msgSenderId = toText(msgRow.sender_id) ?? ""
+    if (kind !== "direct" && msgSenderId !== "" && msgSenderId !== account.id && (try isBlockedBetweenTx(tx, account.id, msgSenderId))) {
+      throw new SocialFailure({ code: "Blocked", message: "Cannot react to a message from a blocked account" })
+    }
     const specAccounts: SpecAccount[] = [{ id: account.id, role: account.kind === "npc" ? "NpcActor" : "HumanUser" }]
     const specChat: SpecChat = {
       id: 1,
