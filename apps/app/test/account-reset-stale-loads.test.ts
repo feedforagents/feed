@@ -34,6 +34,31 @@ async function signOutWhileLoading(route: "Home" | "Explore", start: () => Promi
   await Promise.all([load, signingOut]);
 }
 
+async function signOutDuringThreadLoad(): Promise<{ queue: ReturnType<typeof installDeferredFetchQueue>; load: ReturnType<typeof openThread> }> {
+  const queue = installDeferredFetchQueue();
+  setStoreState({
+    viewer: aliceViewer,
+    route: "PostDetail",
+    activeThread: null,
+    activePostId: null,
+    threadLoading: false,
+    threadLoadFailed: false,
+    errorMessage: null,
+    statusMessage: null,
+    toasts: [],
+  });
+  const load = openThread("post-1", "newest");
+  await settle();
+  const signingOut = logout();
+  queue.resolveOldest("POST /api/auth/logout", jsonResponse({}));
+  await settle();
+  queue.resolveOldest("GET /api/feed?tab=latest&mode=game", jsonResponse({ items: [], nextCursor: null }));
+  await signingOut;
+  await settle();
+  expect(getStoreSnapshot().viewer).toBeNull();
+  return { queue, load };
+}
+
 async function expectNoPositionsForSignedOutVisitor(): Promise<void> {
   expect(getStoreSnapshot().viewer).toBeNull();
   expect(getStoreSnapshot().positions).toEqual([]);
@@ -347,27 +372,7 @@ describe("loads in flight when the account session ends", () => {
   });
 
   it('a thread load in flight at sign-out does not install the signed-out account thread (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
-    const queue = installDeferredFetchQueue();
-    setStoreState({
-      viewer: aliceViewer,
-      route: "PostDetail",
-      activeThread: null,
-      activePostId: null,
-      threadLoading: false,
-      threadLoadFailed: false,
-      errorMessage: null,
-      statusMessage: null,
-      toasts: [],
-    });
-    const load = openThread("post-1", "newest");
-    await settle();
-    const signingOut = logout();
-    queue.resolveOldest("POST /api/auth/logout", jsonResponse({}));
-    await settle();
-    queue.resolveOldest("GET /api/feed?tab=latest&mode=game", jsonResponse({ items: [], nextCursor: null }));
-    await signingOut;
-    await settle();
-    expect(getStoreSnapshot().viewer).toBeNull();
+    const { queue, load } = await signOutDuringThreadLoad();
     queue.resolveOldest("GET /api/posts/post-1?sort=newest", jsonResponse({
       post: postRaw({ id: "post-1", likedByViewer: true }),
       parentPost: null,
@@ -385,27 +390,7 @@ describe("loads in flight when the account session ends", () => {
   });
 
   it('a thread load failure in flight at sign-out does not write the signed-out account error (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
-    const queue = installDeferredFetchQueue();
-    setStoreState({
-      viewer: aliceViewer,
-      route: "PostDetail",
-      activeThread: null,
-      activePostId: null,
-      threadLoading: false,
-      threadLoadFailed: false,
-      errorMessage: null,
-      statusMessage: null,
-      toasts: [],
-    });
-    const load = openThread("post-1", "newest");
-    await settle();
-    const signingOut = logout();
-    queue.resolveOldest("POST /api/auth/logout", jsonResponse({}));
-    await settle();
-    queue.resolveOldest("GET /api/feed?tab=latest&mode=game", jsonResponse({ items: [], nextCursor: null }));
-    await signingOut;
-    await settle();
-    expect(getStoreSnapshot().viewer).toBeNull();
+    const { queue, load } = await signOutDuringThreadLoad();
     queue.resolveOldest("GET /api/posts/post-1?sort=newest", jsonResponse({ message: "Thread unavailable" }, 500));
     await load;
     await settle();
