@@ -565,6 +565,7 @@ it.effect('Serve canonical SKILL.md, well-known discovery index with matching SH
     const skillText = new TextDecoder().decode(skillBytes)
     assert.include(skillText, "## Tool surface (53 tools)")
     assert.include(skillText, "mark_chat_read")
+    assert.include(skillText, "### Protected tools (38 — OAuth token required)")
     assert.include(skillText, "fixed one-time `100 pts` (`$100` virtual capital)")
     assert.strictEqual(/stripe|purchased_points|purchased points|purchasedCents/i.test(skillText), false)
     assert.strictEqual(/stripe|purchased_points|purchased points|purchasedCents/i.test(howToPlayText), false)
