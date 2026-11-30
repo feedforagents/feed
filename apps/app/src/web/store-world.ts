@@ -2199,7 +2199,7 @@ export async function renameGroupChat(chatId: string, title: string): Promise<bo
   await loadChats(false);
   if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   const s = getStoreSnapshot();
-  if (renamedTitle && s.viewer?.accountId === viewerId) {
+  if (renamedTitle) {
     const arrival = s.chats.find((c) => c.id === chatId);
     if (arrival && arrival.title === previousTitle && arrival.title !== renamedTitle) {
       setStoreState({
