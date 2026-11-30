@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { navigate } from "../src/web/store.ts";
 import { loadMarketDetails, setMarketTimeRange } from "../src/web/store-world.ts";
-import { jsonResponse } from "./deferred-fetch.ts";
+import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
 import { decodedPost, postRaw, resetWorldFeedStore, stubFetchUrl } from "./moderation-fixtures.ts";
 
 type PartStatuses = {
@@ -122,11 +122,22 @@ function seedLoadedMarketDetails() {
     marketsViewMode: "terminal",
     selectedMarketKind: "prediction",
     selectedMarketId: "mkt-1",
+    marketTimeRange: "1D",
     marketHistory: seededHistory,
     marketTrades: seededTrades,
     marketSocialPosts: [decodedPost(postRaw({ id: "post-1" }))],
   });
   setStoreState({ errorMessage: null, toasts: [] });
+}
+
+function expectClearedWeekChartWithLoadedMarketDetails() {
+  const s = getStoreSnapshot();
+  expect({
+    range: s.marketTimeRange,
+    history: s.marketHistory,
+    trades: s.marketTrades,
+    socialPosts: s.marketSocialPosts.map((p) => p.card.id),
+  }).toEqual({ range: "1W", history: [], trades: seededTrades, socialPosts: ["post-1"] });
 }
 
 describe("market details reload failure", () => {
@@ -167,9 +178,25 @@ describe("market details reload failure", () => {
     seedLoadedMarketDetails();
     stubMarketParts({ history: 500, trades: 500, social: 500 });
     await setMarketTimeRange("1W");
-    const s = getStoreSnapshot();
-    expect(s.marketHistory).toEqual([]);
-    expect(s.marketTrades).toEqual(seededTrades);
-    expect(s.marketSocialPosts.map((p) => p.card.id)).toEqual(["post-1"]);
+    expectClearedWeekChartWithLoadedMarketDetails();
+  });
+
+  it("keeps the new range clear when a background refresh supersedes its failed load", async () => {
+    seedLoadedMarketDetails();
+    const queue = installDeferredFetchQueue();
+    const paths = [
+      "GET /api/markets/predictions/mkt-1/history?range=1W&limit=200",
+      "GET /api/markets/predictions/mkt-1/trades?limit=40",
+      "GET /api/feed?marketId=mkt-1&limit=20",
+    ];
+
+    const changingRange = setMarketTimeRange("1W");
+    const refreshingMarket = loadMarketDetails("prediction", "mkt-1");
+    for (const path of paths) queue.resolveNewest(path, jsonResponse({ message: "market data unavailable" }, 503));
+    await refreshingMarket;
+    for (const path of paths) queue.resolveOldest(path, jsonResponse({ message: "market data unavailable" }, 503));
+    await changingRange;
+
+    expectClearedWeekChartWithLoadedMarketDetails();
   });
 });

@@ -1492,7 +1492,12 @@ export async function loadMarketDetails(
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
-  setStoreState({ marketHistoryLoading: true, marketTradesLoading: true, marketTimeRange: range });
+  setStoreState({
+    marketHistoryLoading: true,
+    marketTradesLoading: true,
+    marketTimeRange: range,
+    ...(range !== s.marketTimeRange ? { marketHistory: [] } : {}),
+  });
   const basePath = kind === "perp"
     ? `/api/markets/perp/${encodeURIComponent(id)}`
     : `/api/markets/predictions/${encodeURIComponent(id)}`;
@@ -1512,7 +1517,9 @@ export async function loadMarketDetails(
   if (latest.selectedMarketKind !== kind || latest.selectedMarketId !== id) return;
   const keepLoaded = s.selectedMarketKind === kind && s.selectedMarketId === id;
   setStoreState({
-    marketHistory: histRes.ok ? histRes.data : keepLoaded && range === s.marketTimeRange ? latest.marketHistory : [],
+    ...(range === latest.marketTimeRange
+      ? { marketHistory: histRes.ok ? histRes.data : keepLoaded ? latest.marketHistory : [] }
+      : {}),
     marketHistoryLoading: false,
     marketTrades: tradesRes.ok ? tradesRes.data : keepLoaded ? latest.marketTrades : [],
     marketTradesLoading: false,
@@ -1530,7 +1537,7 @@ export async function setMarketTimeRange(range: MarketTimeRange): Promise<void> 
     await loadMarketDetails(s.selectedMarketKind, s.selectedMarketId, range);
     return;
   }
-  setStoreState({ marketTimeRange: range });
+  if (range !== s.marketTimeRange) setStoreState({ marketTimeRange: range, marketHistory: [] });
 }
 
 export type PerpOrderMode = "open" | "add" | "reduce" | "flip";
