@@ -2271,7 +2271,6 @@ export function deleteGroupChat(chatId: string): Promise<boolean> {
 export async function sendChatMessage(chatId: string, content: string): Promise<boolean> {
   const accountId = getStoreSnapshot().viewer?.accountId;
   if (!accountId) return false;
-  const resetSeq = accountResetSeq;
   const sendSeq = ++chatSendSeq;
   setStoreState({ chatSending: true });
   const res = await requestJson(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
@@ -2279,7 +2278,7 @@ export async function sendChatMessage(chatId: string, content: string): Promise<
     body: { content },
     parse: passThrough,
   });
-  if (accountResetSeq !== resetSeq || getStoreSnapshot().viewer?.accountId !== accountId) {
+  if (getStoreSnapshot().viewer?.accountId !== accountId) {
     return res.ok;
   }
   if (sendSeq === chatSendSeq) {
@@ -2291,7 +2290,7 @@ export async function sendChatMessage(chatId: string, content: string): Promise<
   }
   const stillOpen = getStoreSnapshot().selectedChatId === chatId;
   const [reloaded] = await Promise.all([stillOpen ? loadChatMessages(chatId) : true, loadChats(false)]);
-  if (!reloaded && accountResetSeq === resetSeq && getStoreSnapshot().viewer?.accountId === accountId) {
+  if (!reloaded && getStoreSnapshot().viewer?.accountId === accountId) {
     setErrorNotice("Message sent, but the thread failed to refresh.");
   }
   return true;

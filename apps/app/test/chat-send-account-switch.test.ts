@@ -115,16 +115,36 @@ describe("chat message send after an account switch", () => {
     });
   });
 
-  it('still refreshes the active thread when the account did not switch (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
+async function settleSendWithReload(
+  pending: ReturnType<typeof installDeferredFetch>,
+  chatId: string,
+  msgId: string,
+  sending: Promise<boolean>,
+): Promise<boolean> {
+  pending.get(`POST /api/chats/${chatId}/messages`)?.resolve(jsonResponse({ id: msgId }));
+  await vi.waitFor(() => expect(pending.has(`GET /api/chats/${chatId}/messages`)).toBe(true));
+  pending.get(`GET /api/chats/${chatId}/messages`)?.resolve(jsonResponse({ messages: [] }));
+  pending.get("GET /api/chats")?.resolve(jsonResponse({ chats: [] }));
+  pending.get("GET /api/chats/invites")?.resolve(jsonResponse({ invites: [] }));
+  return sending;
+}
+
+  it('still refreshes the active thread after the same account signs out and back in (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
     const pending = seedAliceChat();
     const sending = sendChatMessage("chat-1", "hello bob");
-    pending.get("POST /api/chats/chat-1/messages")?.resolve(jsonResponse({ id: "msg-1" }));
-    await vi.waitFor(() => expect(pending.has("GET /api/chats/chat-1/messages")).toBe(true));
-    pending.get("GET /api/chats/chat-1/messages")?.resolve(jsonResponse({ messages: [] }));
-    pending.get("GET /api/chats")?.resolve(jsonResponse({ chats: [] }));
-    pending.get("GET /api/chats/invites")?.resolve(jsonResponse({ invites: [] }));
-    const ok = await sending;
+    await signOutToCarol(pending);
+    setStoreState({ viewer: aliceViewer, selectedChatId: "chat-1" });
+    const ok = await settleSendWithReload(pending, "chat-1", "msg-1", sending);
+    expect({ ok, chatSending: getStoreSnapshot().chatSending, error: getStoreSnapshot().errorMessage }).toEqual({
+      ok: true,
+      chatSending: false,
+      error: null,
+    });
+  });
 
+  it('still refreshes the active thread when the account did not switch (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
+    const pending = seedAliceChat();
+    const ok = await settleSendWithReload(pending, "chat-1", "msg-1", sendChatMessage("chat-1", "hello bob"));
     expect({ ok, chatSending: getStoreSnapshot().chatSending, error: getStoreSnapshot().errorMessage }).toEqual({
       ok: true,
       chatSending: false,
