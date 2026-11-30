@@ -1,0 +1,68 @@
+// spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only"
+import { assert, it } from "@effect/vitest"
+import { migrateFeedSchema } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { AuthFailure, isDisallowedRemoteHost, registerDynamicClient } from "../src/index.vibe"
+
+it.effect('isDisallowedRemoteHost and OAuth DCR reject NAT64, 6to4, Teredo, embedded-IPv4, site-local, and non-canonical IPv6 hosts while keeping global IPv6 and public domains allowed (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
+  const disallowed = [
+    "0:0:0:0:0:0:0:1",
+    "::0:1",
+    "0:0::1",
+    "0:0:0:0:0:0:0:0",
+    "::0",
+    "0:0::0",
+    "0::ffff:127.0.0.1",
+    "0:0::ffff:169.254.169.254",
+    "0::ffff:7f00:1",
+    "[::7f00:1]",
+    "[::127.0.0.1]",
+    "[::a9fe:a9fe]",
+    "[64:ff9b::169.254.169.254]",
+    "[64:ff9b::a9fe:a9fe]",
+    "[64:ff9b:1::10.0.0.1]",
+    "[2002:a9fe:a9fe::]",
+    "[2002:7f00:1::]",
+    "[2001:0::1]",
+    "[2001::1]",
+    "[2001:0db8::1]",
+    "[0100::1]",
+    "[fec0::1]",
+    "[fe80::1%eth0]",
+    ":::1"
+  ]
+
+  for (const host of disallowed) {
+    try Effect.try(() => assert.strictEqual(isDisallowedRemoteHost(host), true, `expected disallowed: ${host}`))
+  }
+
+  const allowed = [
+    "[2606:4700:4700::1111]",
+    "2001:4860:4860::8888",
+    "2001:db9::1",
+    "example.com"
+  ]
+  for (const host of allowed) {
+    try Effect.try(() => assert.strictEqual(isDisallowedRemoteHost(host), false, `expected allowed: ${host}`))
+  }
+
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    for (const redirectUri of [
+      "https://[64:ff9b::169.254.169.254]/cb",
+      "https://[2002:a9fe:a9fe::]/cb",
+      "https://[2001:0::1]/cb",
+      "https://[::127.0.0.1]/cb",
+      "https://[fec0::1]/cb"
+    ]) {
+      const code = effect {
+        try registerDynamicClient({
+          clientName: "BadClient",
+          redirectUris: [redirectUri]
+        })
+        return "allowed"
+      } catch (err) => err instanceof AuthFailure ? err.code : String(err)
+      try Effect.try(() => assert.strictEqual(code, "invalid_redirect_uri", `expected invalid_redirect_uri for ${redirectUri}`))
+    }
+  }
+}, 60_000)
