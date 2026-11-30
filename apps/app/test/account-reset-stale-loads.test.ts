@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadExplore, loadMarkets, loadPositionsSilent, loadProfileTrades } from "../src/web/store-world.ts";
+import { loadExplore, loadMarkets, loadPositionsSilent, loadProfileLikes, loadProfileReplies, loadProfileTrades } from "../src/web/store-world.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
-import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
+import { aliceViewer, erinAuthMeBody, makeProfileBundle, postRaw } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
 
@@ -90,12 +90,7 @@ describe("loads in flight when the account session ends", () => {
     });
     const tradesLoad = loadProfileTrades("bob");
     const switching = hydrateAuth();
-    pending.get("GET /api/auth/me")?.resolve(jsonResponse({
-      authenticated: true,
-      viewer: { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" },
-      acceptedCountries: ["+1"],
-      publicAppUrl: "https://feed.fun",
-    }));
+    pending.get("GET /api/auth/me")?.resolve(jsonResponse(erinAuthMeBody()));
     await settle();
     expect(getStoreSnapshot().viewer?.accountId).toBe("erin");
     pending.get("GET /api/users/bob/trades?limit=50")?.resolve(jsonResponse({
@@ -122,5 +117,96 @@ describe("loads in flight when the account session ends", () => {
     expect(s.profileHandle).toBe("bob");
     expect(s.profileTrades).toEqual([]);
     expect(s.profileTradesLoading).toBe(false);
+  });
+
+  async function switchToErinOnBobProfile(pending: Pending): Promise<{ switching: Promise<void> }> {
+    const switching = hydrateAuth();
+    pending.get("GET /api/auth/me")?.resolve(jsonResponse(erinAuthMeBody()));
+    await settle();
+    expect(getStoreSnapshot().viewer?.accountId).toBe("erin");
+    return { switching };
+  }
+
+  function resolveBobForErin(pending: Pending): void {
+    pending.get("GET /api/users/bob")?.resolve(jsonResponse({
+      profile: { id: "bob", handle: "bob", displayName: "Bob Trader", viewerBlockedBy: true },
+      posts: [],
+      nextCursor: null,
+    }));
+    pending.delete("GET /api/users/bob");
+  }
+
+  function openBobProfileAsAlice(): void {
+    setStoreState({
+      viewer: aliceViewer,
+      route: "Profile",
+      profileHandle: "bob",
+      profileBundle: makeProfileBundle("bob", "Bob Trader", 0, 0, false),
+      profileReplies: [],
+      profileLikes: [],
+      errorMessage: null,
+      toasts: [],
+    });
+  }
+
+  function bobRepliesResponse(): Response {
+    return jsonResponse({
+      items: [postRaw({ id: "bob-reply", authorId: "bob", authorHandle: "bob", authorDisplayName: "Bob Trader", replyToPostId: "post-x", likedByViewer: true, likeCount: 1 })],
+      nextCursor: null,
+    });
+  }
+
+  async function profileTabAcrossSwitch(start: () => Promise<void>, key: string, response: Response): Promise<void> {
+    const pending = installDeferredFetch();
+    openBobProfileAsAlice();
+    const load = start();
+    const { switching } = await switchToErinOnBobProfile(pending);
+    pending.get(key)?.resolve(response);
+    pending.delete(key);
+    resolveBobForErin(pending);
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([load, switching]);
+  }
+
+  it('a profile Replies load in flight at an account switch does not show the previous viewer replies (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    await profileTabAcrossSwitch(() => loadProfileReplies("bob"), "GET /api/posts?authorHandle=bob&filter=replies&limit=40", bobRepliesResponse());
+    const s = getStoreSnapshot();
+    expect(s.viewer?.accountId).toBe("erin");
+    expect(s.profileReplies).toEqual([]);
+    expect(s.profileRepliesLoading).toBe(false);
+  });
+
+  it('a profile Likes load in flight at an account switch does not show the previous viewer likes (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    await profileTabAcrossSwitch(() => loadProfileLikes("bob"), "GET /api/users/bob/likes?limit=40", jsonResponse({
+      items: [postRaw({ id: "bob-liked", authorId: "carol", authorHandle: "carol", authorDisplayName: "Carol Analyst", likedByViewer: true, likeCount: 1 })],
+      nextCursor: null,
+    }));
+    const s = getStoreSnapshot();
+    expect(s.viewer?.accountId).toBe("erin");
+    expect(s.profileLikes).toEqual([]);
+    expect(s.profileLikesLoading).toBe(false);
+  });
+
+  it('a profile Replies load failure landing after an account switch does not surface the previous account error (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    await profileTabAcrossSwitch(() => loadProfileReplies("bob"), "GET /api/posts?authorHandle=bob&filter=replies&limit=40", jsonResponse({ message: "Replies unavailable" }, 500));
+    const s = getStoreSnapshot();
+    expect(s.viewer?.accountId).toBe("erin");
+    expect(s.profileReplies).toEqual([]);
+    expect(s.profileRepliesLoading).toBe(false);
+    expect(s.profileRepliesLoadFailed).toBe(false);
+    expect(s.errorMessage).toBeNull();
+  });
+
+  it('a profile Replies load in the same session still shows the replies (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    const pending = installDeferredFetch();
+    openBobProfileAsAlice();
+    const repliesLoad = loadProfileReplies("bob");
+    await settle();
+    pending.get("GET /api/posts?authorHandle=bob&filter=replies&limit=40")?.resolve(bobRepliesResponse());
+    await repliesLoad;
+    const s = getStoreSnapshot();
+    expect(s.profileReplies.map((p) => p.card.id)).toEqual(["bob-reply"]);
+    expect(s.profileReplies[0]?.card.liked).toBe(true);
+    expect(s.profileRepliesLoading).toBe(false);
   });
 });

@@ -925,6 +925,8 @@ function clearAccountState(): void {
     pnlTimeRange: "ALL",
     pnlHistory: [],
     pnlHistoryLoading: false,
+    profileRepliesLoading: false,
+    profileLikesLoading: false,
     profileTradesLoading: false,
     perpPreview: null,
     leaderboardCurrentUser: null,
