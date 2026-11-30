@@ -1,0 +1,213 @@
+// spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"
+import {
+  MAX_PERP_USER_EXPOSURE_CENTS,
+  MAX_POSITIONS_PER_USER,
+  MarketFailure,
+  openPerpPosition,
+  previewPerpOrder,
+  type PreviewPerpOrderInput
+} from "../src/index.vibe"
+import { migrateFeedSchema, seedFeedWorld, Store, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { it, assert } from "@effect/vitest"
+
+effect function expectPreviewFailureCode(input: PreviewPerpOrderInput, expectedCode: string) {
+  const exit = try Effect.exit(previewPerpOrder(input))
+  try Effect.try(() => {
+    assert.isTrue(exit._tag === "Failure", `Expected preview to fail with ${expectedCode}, but it succeeded`)
+  })
+  if (exit._tag === "Failure") {
+    const err = Cause.squash(exit.cause)
+    try Effect.try(() => {
+      assert.isTrue(err instanceof MarketFailure, `Expected MarketFailure, got ${String(err)}`)
+      if (err instanceof MarketFailure) {
+        assert.strictEqual(err.code, expectedCode)
+      }
+    })
+  }
+}
+
+effect function setupWorldAndUser(userId: string) {
+  try migrateFeedSchema()
+  try seedFeedWorld()
+  const store = try Store
+  const now = try Clock.currentTimeMillis
+  const markets = try store.transaction((tx: Tx) => effect {
+    try tx.query(
+      "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $1, $1, '', 'game', 500000000, $2, $2)",
+      [userId, now]
+    )
+    return try tx.query("SELECT ticker, mark_price_cents FROM feed_perp_markets ORDER BY ticker ASC")
+  })
+  return { store, now, markets }
+}
+
+it.effect(
+  'previewPerpOrder refuses open, add, and flip previews that exceed the per-user exposure cap while allowing flips that fit after closing (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")',
+  () => effect {
+    try TestClock.setTime(1_760_600_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      const { store, now, markets } = try setupWorldAndUser("user-cap-exposure")
+      const primaryTicker = String(markets[0]!.ticker)
+      const secondaryTicker = String(markets[1]!.ticker)
+      const markPrice = Number(markets[0]!.mark_price_cents)
+      const existingExposure = MAX_PERP_USER_EXPOSURE_CENTS - 1_500
+
+      try store.transaction((tx: Tx) =>
+        tx.query(
+          `INSERT INTO feed_perp_positions
+           (id, ticker, holder_id, holder_kind, side, margin_cents, size_cents, entry_price_cents, leverage, accrued_funding_cents, last_funding_period, status, realized_pnl_cents, closed_at, created_at)
+           VALUES ('pos-exp-1', $1, 'user-cap-exposure', 'user', 'LONG', 10000000, $2, $3, 10, 0, 0, 'open', 0, NULL, $4)`,
+          [secondaryTicker, existingExposure, markPrice, now]
+        )
+      )
+
+      try expectPreviewFailureCode(
+        { ownerId: "user-cap-exposure", ticker: primaryTicker, side: "long", collateralCents: 200, leverage: 10 },
+        "EXPOSURE_LIMIT_EXCEEDED"
+      )
+      try expectPreviewFailureCode(
+        { ownerId: "user-cap-exposure", ticker: secondaryTicker, side: "long", collateralCents: 200, leverage: 10, mode: "add" },
+        "EXPOSURE_LIMIT_EXCEEDED"
+      )
+
+      const flipFitsAfterClose = try previewPerpOrder({
+        ownerId: "user-cap-exposure",
+        ticker: secondaryTicker,
+        side: "short",
+        collateralCents: 200,
+        leverage: 10,
+        mode: "flip"
+      })
+      try Effect.try(() => {
+        assert.strictEqual(flipFitsAfterClose.action, "flip")
+      })
+
+      try store.transaction((tx: Tx) => effect {
+        try tx.query("UPDATE feed_perp_positions SET size_cents = 2000 WHERE id = 'pos-exp-1'")
+        try tx.query(
+          `INSERT INTO feed_perp_positions
+           (id, ticker, holder_id, holder_kind, side, margin_cents, size_cents, entry_price_cents, leverage, accrued_funding_cents, last_funding_period, status, realized_pnl_cents, closed_at, created_at)
+           VALUES ('pos-exp-2', $1, 'user-cap-exposure', 'user', 'LONG', 10000000, $2, $3, 10, 0, 0, 'open', 0, NULL, $4)`,
+          [String(markets[2]!.ticker), MAX_PERP_USER_EXPOSURE_CENTS - 3_000, markPrice, now]
+        )
+      })
+
+      try expectPreviewFailureCode(
+        { ownerId: "user-cap-exposure", ticker: secondaryTicker, side: "short", collateralCents: 400, leverage: 10, mode: "flip" },
+        "EXPOSURE_LIMIT_EXCEEDED"
+      )
+      try expectPreviewFailureCode(
+        { ownerId: "user-cap-exposure", ticker: secondaryTicker, side: "short", collateralCents: 600, leverage: 10 },
+        "EXPOSURE_LIMIT_EXCEEDED"
+      )
+    }
+  }
+)
+
+it.effect(
+  'previewPerpOrder refuses fresh opens at MAX_POSITIONS_PER_USER while allowing flips and signed-out previews (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")',
+  () => effect {
+    try TestClock.setTime(1_760_600_100_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      const { store, now, markets } = try setupWorldAndUser("user-cap-positions")
+      const freshTicker = String(markets[0]!.ticker)
+      const markPrice = Number(markets[0]!.mark_price_cents)
+      const heldTickers = markets.slice(1, MAX_POSITIONS_PER_USER + 1).map((r) => String(r.ticker))
+
+      try store.transaction((tx: Tx) => effect {
+        for (let idx = heldTickers.length; idx < MAX_POSITIONS_PER_USER; idx += 1) {
+          const syntheticTicker = `CAP${idx}`
+          heldTickers.push(syntheticTicker)
+          try tx.query(
+            `INSERT INTO feed_perp_markets
+             (ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps, last_funding_period, updated_at)
+             VALUES ($1, 10000, 10000, 0, 0, 20, 0, 0, $2)`,
+            [syntheticTicker, now]
+          )
+        }
+        for (let idx = 0; idx < MAX_POSITIONS_PER_USER; idx += 1) {
+          try tx.query(
+            `INSERT INTO feed_perp_positions
+             (id, ticker, holder_id, holder_kind, side, margin_cents, size_cents, entry_price_cents, leverage, accrued_funding_cents, last_funding_period, status, realized_pnl_cents, closed_at, created_at)
+             VALUES ($1, $2, 'user-cap-positions', 'user', 'LONG', 1000, 1000, $3, 1, 0, 0, 'open', 0, NULL, $4)`,
+            [`pos-cap-${idx}`, heldTickers[idx]!, markPrice, now]
+          )
+        }
+      })
+
+      try expectPreviewFailureCode(
+        { ownerId: "user-cap-positions", ticker: freshTicker, side: "long", collateralCents: 200, leverage: 5 },
+        "MAX_POSITIONS_EXCEEDED"
+      )
+
+      const flipAtCap = try previewPerpOrder({
+        ownerId: "user-cap-positions",
+        ticker: heldTickers[0]!,
+        side: "short",
+        collateralCents: 200,
+        leverage: 5,
+        mode: "flip"
+      })
+      const signedOut = try previewPerpOrder({
+        ticker: freshTicker,
+        side: "long",
+        collateralCents: 200,
+        leverage: 5
+      })
+      try Effect.try(() => {
+        assert.strictEqual(flipAtCap.action, "flip")
+        assert.strictEqual(signedOut.action, "open")
+      })
+    }
+  }
+)
+
+it.effect(
+  'previewPerpOrder rejects partial reduces when remaining position margin would be zero, matching openPerpPosition (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")',
+  () => effect {
+    try TestClock.setTime(1_760_600_200_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      const { store, now, markets } = try setupWorldAndUser("user-tiny-margin")
+      const ticker = String(markets[0]!.ticker)
+      const markPrice = Number(markets[0]!.mark_price_cents)
+
+      try store.transaction((tx: Tx) =>
+        tx.query(
+          `INSERT INTO feed_perp_positions
+           (id, ticker, holder_id, holder_kind, side, margin_cents, size_cents, entry_price_cents, leverage, accrued_funding_cents, last_funding_period, status, realized_pnl_cents, closed_at, created_at)
+           VALUES ('pos-tiny-margin', $1, 'user-tiny-margin', 'user', 'LONG', 1, 2000, $2, 20, 0, 0, 'open', 0, NULL, $3)`,
+          [ticker, markPrice, now]
+        )
+      )
+
+      try expectPreviewFailureCode(
+        { ownerId: "user-tiny-margin", ticker, side: "short", collateralCents: 100, leverage: 10, mode: "reduce" },
+        "ORDER_TOO_SMALL"
+      )
+      const openExit = try Effect.exit(
+        openPerpPosition({
+          ownerId: "user-tiny-margin",
+          ownerKind: "user",
+          ticker,
+          side: "short",
+          collateralCents: 100,
+          leverage: 10,
+          mode: "reduce"
+        })
+      )
+      const fullClosePreview = try previewPerpOrder({
+        ownerId: "user-tiny-margin",
+        ticker,
+        side: "short",
+        collateralCents: 200,
+        leverage: 10,
+        mode: "reduce"
+      })
+      try Effect.try(() => {
+        assert.isTrue(openExit._tag === "Failure")
+        assert.strictEqual(fullClosePreview.action, "close")
+      })
+    }
+  }
+)
