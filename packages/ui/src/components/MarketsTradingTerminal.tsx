@@ -452,6 +452,17 @@ function rebalanceFillPriceCents(
   return Math.round(market.currentPrice * 100);
 }
 
+function closeLegPnlPts(market: TerminalPerpMarket, position: ExistingPerpPosition): number {
+  const sizeCents = Math.round(position.notionalPts * 100);
+  const entryCents = Math.round(position.entryPrice * 100);
+  if (sizeCents <= 0 || entryCents <= 0) return position.unrealizedPnlPts;
+  const exitMarkCents = postOrderMarkCents(market, position.side === "long" ? "short" : "long", 0, sizeCents);
+  const pricePnlAt = (markCents: number): number =>
+    floorDivCents(sizeCents * (position.side === "long" ? markCents - entryCents : entryCents - markCents), entryCents);
+  const fundingPaidCents = pricePnlAt(Math.round(position.markPrice * 100)) - Math.round(position.unrealizedPnlPts * 100);
+  return (pricePnlAt(exitMarkCents) - fundingPaidCents) / 100;
+}
+
 function blendEntryCents(
   prevSizeCents: number,
   prevEntryCents: number,
@@ -907,7 +918,7 @@ function RebalancePerpForm({
   const openFeePts = calcFeePts(deltaNotionalPts, feeBps);
   const estimatedFeePts = mode === "flip" ? closeFeePts + openFeePts : openFeePts;
 
-  const netCloseEquityPts = Math.max(0, existingPosition.marginPts + existingPosition.unrealizedPnlPts - closeFeePts);
+  const netCloseEquityPts = Math.max(0, existingPosition.marginPts + closeLegPnlPts(market, existingPosition) - closeFeePts);
   const availableForModePts = mode === "flip" ? balancePts + netCloseEquityPts : balancePts;
 
   const marginNeeded = mode === "add" || mode === "flip" ? Math.max(0, numericInput) : 0;
