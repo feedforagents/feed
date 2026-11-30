@@ -2070,6 +2070,7 @@ effect function handleLeaderboardAndEconomyRoute(
   }
   if (method === "GET" && path === "/api/economy/me/pnl-history") {
     const session = try requireSession(request, config)
+    if (session.uiMode === "social") { return jsonResponse({ range: parseHistoryRange(url.searchParams.get("range")), points: [], currentNetProfitCents: 0 }) }
     return jsonResponse(try getAccountPnlHistory({
       accountId: session.accountId,
       range: parseHistoryRange(url.searchParams.get("range")),
@@ -2078,6 +2079,7 @@ effect function handleLeaderboardAndEconomyRoute(
   }
   if (method === "GET" && path === "/api/economy/me") {
     const session = try requireSession(request, config)
+    if (session.uiMode === "social") return jsonResponse({ economy: null, ledger: [] })
     return jsonResponse({
       economy: try getAccountEconomy(session.accountId),
       ledger: try getPointLedger(session.accountId, clampIntQuery(url, "limit", 50, 1, 200))
