@@ -199,6 +199,7 @@ export interface StoreState {
   readonly leaderboardTotalCount: number;
   readonly leaderboardCurrentUser: AppLeaderboardEntry | null;
   readonly leaderboardLoading: boolean;
+  readonly leaderboardLoadFailed: boolean;
   readonly economy: AppAccountEconomy | null;
   readonly ledger: ReadonlyArray<AppLedgerEntry>;
   readonly economyLoading: boolean;
@@ -560,6 +561,7 @@ let currentState: StoreState = {
   leaderboardTotalCount: 0,
   leaderboardCurrentUser: null,
   leaderboardLoading: false,
+  leaderboardLoadFailed: false,
   economy: null,
   ledger: [],
   economyLoading: false,
