@@ -203,6 +203,7 @@ let pnlHistoryEverLoaded = false;
 let closedPositionsLoadCount = 0;
 let economyLoadCount = 0;
 let accountResetSeq = 0;
+let chatSendSeq = 0;
 
 function appendUniquePosts(
   existing: ReadonlyArray<AppPost>,
@@ -1435,6 +1436,7 @@ export function resetAccountLoads(): void {
   exploreRequestSeq += 1;
   profileTradesLoadCount += 1;
   pnlHistoryRequestSeq += 1;
+  chatSendSeq += 1;
   pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
@@ -2269,15 +2271,19 @@ export function deleteGroupChat(chatId: string): Promise<boolean> {
 export async function sendChatMessage(chatId: string, content: string): Promise<boolean> {
   const accountId = getStoreSnapshot().viewer?.accountId;
   if (!accountId) return false;
+  const resetSeq = accountResetSeq;
+  const sendSeq = ++chatSendSeq;
   setStoreState({ chatSending: true });
   const res = await requestJson(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
     method: "POST",
     body: { content },
     parse: passThrough,
   });
-  setStoreState({ chatSending: false });
-  if (getStoreSnapshot().viewer?.accountId !== accountId) {
+  if (accountResetSeq !== resetSeq || getStoreSnapshot().viewer?.accountId !== accountId) {
     return res.ok;
+  }
+  if (sendSeq === chatSendSeq) {
+    setStoreState({ chatSending: false });
   }
   if (!res.ok) {
     setErrorNotice(res.message);
@@ -2285,7 +2291,7 @@ export async function sendChatMessage(chatId: string, content: string): Promise<
   }
   const stillOpen = getStoreSnapshot().selectedChatId === chatId;
   const [reloaded] = await Promise.all([stillOpen ? loadChatMessages(chatId) : true, loadChats(false)]);
-  if (!reloaded && getStoreSnapshot().viewer?.accountId === accountId) {
+  if (!reloaded && accountResetSeq === resetSeq && getStoreSnapshot().viewer?.accountId === accountId) {
     setErrorNotice("Message sent, but the thread failed to refresh.");
   }
   return true;

@@ -915,6 +915,7 @@ function clearAccountState(): void {
     selectedChatId: null,
     chatThreadOpen: false,
     chatMessages: [],
+    chatSending: false,
     alphaInvites: [],
     notifications: [],
     unreadNotifications: 0,

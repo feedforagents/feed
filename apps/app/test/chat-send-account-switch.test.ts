@@ -1,5 +1,6 @@
 // spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { sendChatMessage } from "../src/web/store-world.ts";
 import { installDeferredFetch, jsonResponse } from "./deferred-fetch.ts";
@@ -22,16 +23,17 @@ function seedAliceChat() {
   return pending;
 }
 
-function switchToCarol(): void {
-  setStoreState({
-    viewer: carolViewer,
-    chats: [],
-    selectedChatId: null,
-    chatMessages: [],
-    statusMessage: null,
-    errorMessage: null,
-    toasts: [],
+async function signOutToCarol(pending: ReturnType<typeof installDeferredFetch>): Promise<void> {
+  const signingOut = logout();
+  pending.get("POST /api/auth/logout")?.resolve(jsonResponse({ ok: true }));
+  let feedKey: string | undefined;
+  await vi.waitFor(() => {
+    feedKey = [...pending.keys()].find((key) => key.startsWith("GET /api/feed?"));
+    expect(feedKey).toBeDefined();
   });
+  pending.get(feedKey!)?.resolve(jsonResponse({ posts: [], nextCursor: null }));
+  await signingOut;
+  setStoreState({ viewer: carolViewer, statusMessage: null, errorMessage: null, toasts: [] });
 }
 
 async function flushMicrotasks(): Promise<void> {
@@ -43,10 +45,13 @@ afterEach(() => {
 });
 
 describe("chat message send after an account switch", () => {
-  it('clears chatSending and skips chat reloads when the account switches before the send lands (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
+  it('resets chatSending on sign-out and skips chat reloads when the prior send lands later (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
     const pending = seedAliceChat();
     const sending = sendChatMessage("chat-1", "hello bob");
-    switchToCarol();
+    expect(getStoreSnapshot().chatSending).toBe(true);
+    await signOutToCarol(pending);
+    const chatSendingAfterSwitch = getStoreSnapshot().chatSending;
+
     pending.get("POST /api/chats/chat-1/messages")?.resolve(jsonResponse({ id: "msg-1" }));
     await flushMicrotasks();
     const triggeredChatsReload = pending.has("GET /api/chats");
@@ -58,36 +63,55 @@ describe("chat message send after an account switch", () => {
     expect({
       ok,
       viewer: s.viewer?.accountId,
+      chatSendingAfterSwitch,
       chatSending: s.chatSending,
       error: s.errorMessage,
       triggeredChatsReload,
     }).toEqual({
       ok: true,
       viewer: "carol",
+      chatSendingAfterSwitch: false,
       chatSending: false,
       error: null,
       triggeredChatsReload: false,
     });
   });
 
-  it('does not show the previous account send failure to the new account (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
+  it('does not clobber the new account active chatSending flag or show prior errors (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
     const pending = seedAliceChat();
-    const sending = sendChatMessage("chat-1", "hello bob");
-    switchToCarol();
-    pending.get("POST /api/chats/chat-1/messages")?.resolve(jsonResponse({ message: "Chat blocked" }, 403));
-    const ok = await sending;
+    const aliceSend = sendChatMessage("chat-1", "hello bob");
+    await signOutToCarol(pending);
+    setStoreState({ selectedChatId: "chat-2" });
 
-    const s = getStoreSnapshot();
+    const carolSend = sendChatMessage("chat-2", "hello from carol");
+    expect(getStoreSnapshot().chatSending).toBe(true);
+
+    pending.get("POST /api/chats/chat-1/messages")?.resolve(jsonResponse({ message: "Chat blocked" }, 403));
+    const aliceOk = await aliceSend;
+    const carolSendingAfterAliceSettled = getStoreSnapshot().chatSending;
+    const carolErrorAfterAliceSettled = getStoreSnapshot().errorMessage;
+
+    pending.get("POST /api/chats/chat-2/messages")?.resolve(jsonResponse({ id: "msg-2" }));
+    await vi.waitFor(() => expect(pending.has("GET /api/chats/chat-2/messages")).toBe(true));
+    pending.get("GET /api/chats/chat-2/messages")?.resolve(jsonResponse({ messages: [] }));
+    pending.get("GET /api/chats")?.resolve(jsonResponse({ chats: [] }));
+    pending.get("GET /api/chats/invites")?.resolve(jsonResponse({ invites: [] }));
+    const carolOk = await carolSend;
+
     expect({
-      ok,
-      viewer: s.viewer?.accountId,
-      chatSending: s.chatSending,
-      error: s.errorMessage,
+      aliceOk,
+      carolOk,
+      carolSendingAfterAliceSettled,
+      carolErrorAfterAliceSettled,
+      chatSendingAfterCarolSettled: getStoreSnapshot().chatSending,
+      viewer: getStoreSnapshot().viewer?.accountId,
     }).toEqual({
-      ok: false,
+      aliceOk: false,
+      carolOk: true,
+      carolSendingAfterAliceSettled: true,
+      carolErrorAfterAliceSettled: null,
+      chatSendingAfterCarolSettled: false,
       viewer: "carol",
-      chatSending: false,
-      error: null,
     });
   });
 
