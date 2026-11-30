@@ -964,19 +964,14 @@ function RebalancePerpForm({
   const insufficientBalance = (mode === "add" || mode === "flip") && totalRequiredPts > availableForModePts + 1e-9;
   const belowMinNotional = (mode === "add" || mode === "flip") && deltaNotionalPts > 0 && deltaNotionalPts < MIN_PERP_NOTIONAL_PTS;
   const orderLimitCents = perpOrderLimitCents(market);
-  const exceedsOrderLimit =
-    (mode === "add" || mode === "flip") && exceedsPerpOrderLimit(numericInput, activeLeverage, orderLimitCents);
+  const exceedsOrderLimit = (mode === "add" || mode === "flip") && exceedsPerpOrderLimit(numericInput, activeLeverage, orderLimitCents);
   const exceedsExposureCap = (mode === "add" || mode === "flip") && exceedsPerpExposureCap(calcRebalanceExposureAfterPts(mode, totalExposurePts, existingPosition.notionalPts, deltaNotionalPts), perpExposureCapCents(market));
   const reduceExceedsSize = mode === "reduce" && numericInput >= existingPosition.notionalPts;
 
   const nextSide = mode === "flip" ? oppositeSide : existingPosition.side;
   const fillPriceCents = rebalanceFillPriceCents(market, existingPosition, mode, deltaNotionalPts);
-  const nextLiqPrice =
-    mode === "close"
-      ? undefined
-      : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, fillPriceCents);
-  const nextLiqDist =
-    nextLiqPrice !== undefined ? calcLiquidationDistancePct(fillPriceCents / 100, nextLiqPrice, nextSide) : undefined;
+  const nextLiqPrice = mode === "close" ? undefined : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, fillPriceCents);
+  const nextLiqDist = nextLiqPrice !== undefined ? calcLiquidationDistancePct(fillPriceCents / 100, nextLiqPrice, nextSide) : undefined;
 
   const applyPreset = (ratio: number) => {
     if (mode === "reduce") {
@@ -1250,9 +1245,7 @@ export function PerpOrderPanel({
   const [pendingConfirm, setPendingConfirm] = useState<TradeConfirmationDetails | null>(null);
 
   const totalExposurePts = perpPositions.reduce((sum, pos) => sum + pos.notionalPts, 0);
-  const effectiveTotalExposurePts = existingPosition && !perpPositions.some((pos) => pos.id === existingPosition.id)
-    ? totalExposurePts + existingPosition.notionalPts
-    : totalExposurePts;
+  const effectiveTotalExposurePts = existingPosition && !perpPositions.some((pos) => pos.id === existingPosition.id) ? totalExposurePts + existingPosition.notionalPts : totalExposurePts;
 
   if (existingPosition) {
     return (
@@ -1286,8 +1279,7 @@ export function PerpOrderPanel({
     (serverQuote.marginPts === undefined || (validMargin && Math.abs(serverQuote.marginPts - marginPts) < 0.01))
       ? serverQuote
       : null;
-  const estimatedFeePts =
-    activeQuote?.feePts !== undefined ? activeQuote.feePts : calcFeePts(notionalPts, feeBps);
+  const estimatedFeePts = activeQuote?.feePts !== undefined ? activeQuote.feePts : calcFeePts(notionalPts, feeBps);
   const totalRequiredPts =
     activeQuote?.totalRequiredPts !== undefined
       ? activeQuote.totalRequiredPts
@@ -1297,8 +1289,7 @@ export function PerpOrderPanel({
   const openInterestBase = Math.max(market.openInterest ?? 50_000, 1_000);
   const clientImpactPct = validMargin ? Math.min(15, (notionalPts / openInterestBase) * 5) : 0;
   const impactPct = activeQuote ? activeQuote.impactPct : clientImpactPct;
-  const clientEstEntryPrice =
-    side === "long" ? market.currentPrice * (1 + clientImpactPct / 100) : market.currentPrice * (1 - clientImpactPct / 100);
+  const clientEstEntryPrice = side === "long" ? market.currentPrice * (1 + clientImpactPct / 100) : market.currentPrice * (1 - clientImpactPct / 100);
   const estEntryPrice = activeQuote ? activeQuote.fillPricePts : clientEstEntryPrice;
   const liqPrice =
     activeQuote?.liquidationPricePts !== undefined
