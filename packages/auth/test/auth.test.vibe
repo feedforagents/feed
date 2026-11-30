@@ -1810,21 +1810,21 @@ it.effect('Security hardening (handle hijack, reviewer lockout, RFC 8252 loopbac
   })
 }, 180_000)
 
-it.effect('Per-IP SMS limits count every host of one IPv6 /64 together, also when the address is written with :: (spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code")', () => effect {
+it.effect('Per-IP SMS limits count every host of one IPv6 /64 together, however the address is written (spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code")', () => effect {
   try TestClock.setTime(Date.now())
   try withFeedStore(effect {
     const results: string[] = []
     for (let i = 0; i < 11; i += 1) {
       results.push(try refusedCode(startPhoneVerification({
         phoneE164: `+141555506${String(i).padStart(2, "0")}`,
-        ipAddress: `2001:db8::${(i + 1).toString(16)}:1:2:3`,
+        ipAddress: [`2001:db8::${(i + 1).toString(16)}:1:2:3`, `2001:0DB8:0000:0000:${(i + 1).toString(16)}:0:0:1`, `2001:db8::${i + 1}:198.51.100.7`][i % 3] ?? "",
         config: localnetConfig
       })))
     }
     for (let i = 0; i < 11; i += 1) {
       results.push(try refusedCode(startPhoneVerification({
         phoneE164: `+141555507${String(i).padStart(2, "0")}`,
-        ipAddress: `::ffff:198.51.100.${i + 1}`,
+        ipAddress: i % 2 === 0 ? `::ffff:198.51.100.${i + 1}` : `0:0:0:0:0:ffff:c633:64${(i + 1).toString(16).padStart(2, "0")}`,
         config: localnetConfig
       })))
     }
