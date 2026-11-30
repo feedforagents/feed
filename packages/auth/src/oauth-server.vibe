@@ -269,7 +269,13 @@ export function redirectUriMatchesRegistered(registeredUris: ReadonlyArray<strin
   } catch {
     return false
   }
-  if (reqUrl.protocol !== "http:" || !isLoopbackHostname(reqUrl.hostname) || reqUrl.hash !== "") {
+  if (
+    reqUrl.protocol !== "http:" ||
+    !isLoopbackHostname(reqUrl.hostname) ||
+    reqUrl.hash !== "" ||
+    reqUrl.username !== "" ||
+    reqUrl.password !== ""
+  ) {
     return false
   }
   const reqHost = reqUrl.hostname.toLowerCase()
@@ -286,7 +292,9 @@ export function redirectUriMatchesRegistered(registeredUris: ReadonlyArray<strin
       regUrl.hostname.toLowerCase() === reqHost &&
       regUrl.pathname === reqUrl.pathname &&
       regUrl.search === reqUrl.search &&
-      regUrl.hash === ""
+      regUrl.hash === "" &&
+      regUrl.username === "" &&
+      regUrl.password === ""
     ) {
       return true
     }
@@ -532,13 +540,26 @@ export function oauthProtectedResourceMetadata(origin: string) {
   }
 }
 
+effect function normalizeClientUri(rawUri: string | null | undefined): (string | null)!AuthFailure {
+  const trimmed = rawUri?.trim() ?? ""
+  if (trimmed === "") return null
+  if (!redirectAllowed(classifyRedirectUri(trimmed))) {
+    throw new AuthFailure({
+      code: "invalid_client_metadata",
+      message: "client_uri must be a public HTTPS URL or RFC 8252 loopback HTTP URL.",
+      status: 400
+    })
+  }
+  return trimmed
+}
+
 effect function registerAndSaveOAuthClient(input: {
   readonly clientId: string
   readonly clientName: string
   readonly redirectUris: ReadonlyArray<string>
   readonly clientUri: string | null
   readonly isCimd: boolean
-}): number!(AuthFailure | StoreFailure)!Store {
+}): { readonly now: number; readonly clientUri: string | null }!(AuthFailure | StoreFailure)!Store {
   if (input.redirectUris.length === 0) {
     throw new AuthFailure({ code: "invalid_redirect_uri", message: "At least one redirect_uri is required.", status: 400 })
   }
@@ -546,6 +567,7 @@ effect function registerAndSaveOAuthClient(input: {
   if (redirectKinds.some((kind) => !redirectAllowed(kind))) {
     throw new AuthFailure({ code: "invalid_redirect_uri", message: "Redirect URIs must use HTTPS or RFC 8252 loopback HTTP.", status: 400 })
   }
+  const clientUri = try normalizeClientUri(input.clientUri)
   const clientKind = input.isCimd ? "ClientCimd" : "ClientDcr"
   if (!canRegisterClient(initial, input.clientId, input.clientName, clientKind, redirectKinds[0], "AuthMethodNone")) {
     throw new AuthFailure({ code: "invalid_client_metadata", message: "Client registration refused.", status: 400 })
@@ -563,10 +585,10 @@ effect function registerAndSaveOAuthClient(input: {
            redirect_uris = EXCLUDED.redirect_uris,
            client_uri = EXCLUDED.client_uri,
            is_cimd = EXCLUDED.is_cimd`,
-      [input.clientId, input.clientName, JSON.stringify(input.redirectUris), input.clientUri, input.isCimd, now]
+      [input.clientId, input.clientName, JSON.stringify(input.redirectUris), clientUri, input.isCimd, now]
     )
   )
-  return now
+  return { now, clientUri }
 }
 
 effect function enforceOAuthRateLimitIfConfigured(
@@ -615,24 +637,23 @@ export effect function registerDynamicClient(input: {
   }
   const { scopeString } = try parseAgentScopes(input.scope, true)
   const clientId = `feed_client_${randomHex(16)}`
-  const clientUri = input.clientUri?.trim() ?? null
-  const now = try registerAndSaveOAuthClient({
+  const saved = try registerAndSaveOAuthClient({
     clientId,
     clientName,
     redirectUris: input.redirectUris,
-    clientUri,
+    clientUri: input.clientUri ?? null,
     isCimd: false
   })
   return {
     client_id: clientId,
     client_name: clientName,
     redirect_uris: [...input.redirectUris],
-    client_uri: clientUri,
+    client_uri: saved.clientUri,
     token_endpoint_auth_method: "none",
     grant_types: [...(input.grantTypes ?? SUPPORTED_GRANTS)],
     response_types: [...(input.responseTypes ?? ["code"])],
     scope: scopeString,
-    client_id_issued_at: Math.floor(now / 1000)
+    client_id_issued_at: Math.floor(saved.now / 1000)
   }
 }
 
@@ -667,7 +688,7 @@ export effect function fetchClientMetadata(clientIdUrl: string): ClientMetadataD
   if (parsed.token_endpoint_auth_method !== undefined && parsed.token_endpoint_auth_method !== "none") {
     throw new AuthFailure({ code: "invalid_client_metadata", message: "Only public clients with token_endpoint_auth_method=none are supported.", status: 400 })
   }
-  try registerAndSaveOAuthClient({
+  const saved = try registerAndSaveOAuthClient({
     clientId: parsed.client_id,
     clientName,
     redirectUris: parsed.redirect_uris,
@@ -678,7 +699,7 @@ export effect function fetchClientMetadata(clientIdUrl: string): ClientMetadataD
     clientId: parsed.client_id,
     clientName,
     redirectUris: [...parsed.redirect_uris],
-    clientUri: parsed.client_uri ?? null,
+    clientUri: saved.clientUri,
     isCimd: true
   }
 }
