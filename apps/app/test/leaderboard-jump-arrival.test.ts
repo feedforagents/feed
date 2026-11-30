@@ -78,6 +78,20 @@ function resolveRest(pending: Map<string, Deferred>): void {
   pending.clear();
 }
 
+function switchToErin(pending: Map<string, Deferred>): Promise<void> {
+  const switching = hydrateAuth();
+  const erinViewer = { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" };
+  pending.get("GET /api/auth/me")?.resolve(jsonResponse({ authenticated: true, viewer: erinViewer, acceptedCountries: ["+1"], publicAppUrl: "https://feed.fun" }));
+  return switching;
+}
+
+async function landJump(pending: Map<string, Deferred>, jump: Promise<void>, pageKey: string, page: number): Promise<void> {
+  pending.get(ME_KEY)?.resolve(jsonResponse(positionBody("alice", page)));
+  await settle();
+  pending.get(pageKey)?.resolve(jsonResponse(pageBody("carol", page, "alice")));
+  await jump;
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -88,13 +102,7 @@ describe("leaderboard jump arrival", () => {
     const pending = installDeferredFetch();
     const jump = jumpToMyLeaderboardRank();
     await settle();
-    const switching = hydrateAuth();
-    pending.get("GET /api/auth/me")?.resolve(jsonResponse({
-      authenticated: true,
-      viewer: { ...aliceViewer, accountId: "erin", handle: "erin", displayName: "Erin Fox" },
-      acceptedCountries: ["+1"],
-      publicAppUrl: "https://feed.fun",
-    }));
+    const switching = switchToErin(pending);
     await waitForKey(pending, PAGE1_KEY);
     pending.get(PAGE1_KEY)?.resolve(jsonResponse(pageBody("bob", 1, "erin")));
     pending.delete(PAGE1_KEY);
@@ -122,10 +130,7 @@ describe("leaderboard jump arrival", () => {
     pending.get(WEEK_KEY)?.resolve(jsonResponse(pageBody("bob", 1)));
     await switching;
     expect(getStoreSnapshot().leaderboardTimeframe).toBe("7D");
-    pending.get(ME_KEY)?.resolve(jsonResponse(positionBody("alice", 3)));
-    await settle();
-    pending.get(PAGE3_KEY)?.resolve(jsonResponse(pageBody("carol", 3, "alice")));
-    await jump;
+    await landJump(pending, jump, PAGE3_KEY, 3);
     const s = getStoreSnapshot();
     expect(s.leaderboardTimeframe).toBe("7D");
     expect(s.leaderboardPage).toBe(1);
@@ -138,10 +143,7 @@ describe("leaderboard jump arrival", () => {
     const pending = installDeferredFetch();
     const jump = jumpToMyLeaderboardRank();
     await settle();
-    pending.get(ME_KEY)?.resolve(jsonResponse(positionBody("alice", 2)));
-    await settle();
-    pending.get(PAGE2_KEY)?.resolve(jsonResponse(pageBody("carol", 2, "alice")));
-    await jump;
+    await landJump(pending, jump, PAGE2_KEY, 2);
     const s = getStoreSnapshot();
     expect(s.leaderboardPage).toBe(2);
     expect(s.leaderboardCurrentUser?.handle).toBe("alice");
