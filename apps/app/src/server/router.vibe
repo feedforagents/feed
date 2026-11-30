@@ -19,11 +19,14 @@ import {
   getActiveAgentGrant,
   getLoopbackCode,
   getLoopbackMagicLink,
+  isAllowedResource,
   lookupDeviceCodeForUser,
   maskEmail,
   normalizeEmail,
+  normalizeResource,
   oauthAuthorizationServerMetadata,
   oauthProtectedResourceMetadata,
+  parseAgentScopes,
   redirectUriMatchesRegistered,
   registerDynamicClient,
   resolveEmailMode,
@@ -599,16 +602,18 @@ effect function inspectOAuthConsent(
   const codeChallenge = params.get("code_challenge")?.trim() ?? ""
   const codeChallengeMethod = params.get("code_challenge_method")?.trim() || ""
   const state = params.get("state") ?? ""
-  const resource = params.get("resource")?.trim() || `${origin}/mcp`
-  const scopeRaw = params.get("scope")?.trim() || "read social:write messages trade"
-  const scopes = scopeRaw.split(/\s+/).filter((token) => token !== "")
+  const resource = normalizeResource(params.get("resource")?.trim() || `${origin}/mcp`)
   const client = try resolveOAuthClientRow(clientId, request, config)
   if (!redirectUriMatchesRegistered(client.redirectUris, redirectUri)) {
     throw new AuthFailure({ code: "invalid_redirect_uri", message: "redirect_uri is not registered for this client.", status: 400 })
   }
-  if (responseType !== "code" || codeChallengeMethod !== "S256" || codeChallenge === "" || state === "") {
+  if (responseType !== "code" || codeChallengeMethod !== "S256" || codeChallenge === "" || state === "" || state.length > 4096) {
     throw new AuthFailure({ code: "invalid_request", message: "Invalid OAuth authorization parameters.", status: 400 })
   }
+  if (!isAllowedResource(resource, origin)) {
+    throw new AuthFailure({ code: "invalid_target", message: "Resource must match this MCP server.", status: 400 })
+  }
+  const { scopes } = try parseAgentScopes(params.get("scope") ?? undefined, true)
   const session = try optionalSession(request, config)
   const priorGrant = session !== null ? try getActiveAgentGrant(session.accountId) : null
   return jsonResponse({

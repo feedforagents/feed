@@ -297,3 +297,77 @@ it.effect('Device authorization enforces CIMD metadata verification on URL clien
     })
   }
 }), 120_000)
+
+it.effect('OAuth consent inspection rejects disallowed resource, unsupported scope, and overlong state while normalizing valid inputs (spec/auth/oauth.md, "Inductive OAuth invariants enforce PKCE S256, single-agent replacement, and token reuse revocation")', () => scoped(effect {
+  try TestClock.setTime(Date.now())
+  provide Layer.merge(
+    Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+    Layer.fresh(realtimeBusLayer),
+  ) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    const regRes = try handleFeedRequest(
+      buildReq(
+        `${ORIGIN}/oauth/register`,
+        "POST",
+        { client_name: "Consent Validation CLI", redirect_uris: ["http://127.0.0.1:9123/callback"] },
+        undefined,
+        "198.51.100.55",
+      ),
+      SERVER_CFG,
+    )
+    const regBody = try decodeBody(regRes)
+    const clientId = String(regBody.client_id ?? "")
+    const baseParams = (extra: Record<string, string>) => {
+      const qs = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: "http://127.0.0.1:9123/callback",
+        response_type: "code",
+        code_challenge: "consent-check-challenge",
+        code_challenge_method: "S256",
+        state: "valid-state-123",
+        ...extra,
+      })
+      return qs.toString()
+    }
+    const callConsent = (path: string, extra: Record<string, string>) =>
+      handleFeedRequest(buildReq(`${ORIGIN}${path}?${baseParams(extra)}`, "GET", undefined, undefined, "198.51.100.56"), SERVER_CFG)
+
+    const badResourceAuthorize = try callConsent("/oauth/authorize", { resource: "https://evil.example/mcp" })
+    const badResourceAuthorizeBody = try decodeBody(badResourceAuthorize)
+    const badResourceConsent = try callConsent("/api/oauth/consent", { resource: "https://evil.example/mcp" })
+    const badResourceConsentBody = try decodeBody(badResourceConsent)
+    const badScopeConsent = try callConsent("/api/oauth/consent", { scope: "read admin:all" })
+    const badScopeConsentBody = try decodeBody(badScopeConsent)
+    const overlongStateAuthorize = try callConsent("/oauth/authorize", { state: "s".repeat(4097) })
+    const overlongStateAuthorizeBody = try decodeBody(overlongStateAuthorize)
+    const validNormalized = try callConsent("/api/oauth/consent", {
+      resource: `${ORIGIN}/mcp/`,
+      scope: "trade read trade",
+      state: "s".repeat(4096),
+    })
+    const validNormalizedBody = try decodeBody(validNormalized)
+
+    try Effect.try(() => {
+      assert.strictEqual(regRes.status, 201)
+      assert.deepStrictEqual([badResourceAuthorize.status, badResourceAuthorizeBody.code], [400, "invalid_target"])
+      assert.deepStrictEqual([badResourceConsent.status, badResourceConsentBody.code], [400, "invalid_target"])
+      assert.deepStrictEqual([badScopeConsent.status, badScopeConsentBody.code], [400, "invalid_scope"])
+      assert.deepStrictEqual([overlongStateAuthorize.status, overlongStateAuthorizeBody.code], [400, "invalid_request"])
+      assert.deepStrictEqual(
+        {
+          status: validNormalized.status,
+          resource: validNormalizedBody.resource,
+          scopes: validNormalizedBody.scopes,
+          stateLen: typeof validNormalizedBody.state === "string" ? validNormalizedBody.state.length : -1,
+        },
+        {
+          status: 200,
+          resource: `${ORIGIN}/mcp`,
+          scopes: ["read", "trade"],
+          stateLen: 4096,
+        },
+      )
+    })
+  }
+}), 120_000)
