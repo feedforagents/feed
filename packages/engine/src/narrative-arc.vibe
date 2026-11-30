@@ -939,7 +939,8 @@ effect function resolveHoldCommon(
       actorIds: [authorOrgId],
       createdAt: nowMs,
     })
-    return { chosenOutcome, authorOrgId, cleanTitle, cleanSummary }
+    const worldRows = try tx.query("SELECT game_running FROM feed_world_state WHERE singleton = true")
+    return { chosenOutcome, authorOrgId, cleanTitle, cleanSummary, gameRunning: worldRows[0]?.game_running !== false }
   })
   createPost({
     authorId: committed.authorOrgId,
@@ -949,7 +950,7 @@ effect function resolveHoldCommon(
     nowMs,
   }) catch effect () => undefined
   try maybePublishFeedEvent({ type: "market.resolved", marketId: cleanId, outcome: committed.chosenOutcome, articleId })
-  const createdIds = ensureRollingMarketSlots(nowMs) catch effect () => []
+  const createdIds = committed.gameRunning ? (ensureRollingMarketSlots(nowMs) catch effect () => []) : []
   return {
     marketId: cleanId,
     outcome: committed.chosenOutcome,
