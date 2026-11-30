@@ -238,10 +238,10 @@ function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | und
   if (normalized === "staging") {
     return { ok: true, primaryUrl: "https://staging.feed.fun", secondaryUrls: [] };
   }
-  if (normalized) {
+  if (stage !== undefined) {
     return {
       ok: false,
-      message: `Unknown stage "${stage?.trim()}". Valid stages: staging, production. Omit --stage to probe the local dev server (http://127.0.0.1:8787).`,
+      message: `Unknown stage "${stage.trim()}". Valid stages: staging, production. Omit --stage to probe the local dev server (http://127.0.0.1:8787).`,
     };
   }
   return { ok: true, primaryUrl: "http://127.0.0.1:8787", secondaryUrls: [] };

@@ -211,17 +211,14 @@ describe("project CLI", () => {
     });
   });
 
-  test("verify-live rejects an unknown --stage instead of probing the local server", async () => {
-    const { exitCode, output } = await runJsonCommand(["verify-live", "--stage", "produciton", "--json"]);
+  test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
+    const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
-    const payload = parseJson(output) as {
-      readonly ok: boolean;
-      readonly command: string;
-      readonly error: string;
-    };
-    expect(payload.ok).toBe(false);
-    expect(payload.command).toBe("verify-live");
-    expect(payload.error).toContain('Unknown stage "produciton"');
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "verify-live",
+      error: `Unknown stage "${stage.trim()}". Valid stages: staging, production. Omit --stage to probe the local dev server (http://127.0.0.1:8787).`,
+    });
   });
 
   test("verify-live checks Feed endpoints against a fake fetch transport", async () => {
