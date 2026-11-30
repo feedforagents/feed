@@ -594,7 +594,8 @@ export async function verifySmsCode(code: string): Promise<boolean> {
     });
     return true;
   }
-  const pending = getStoreSnapshot().pendingAction;
+  const pending = getStoreSnapshot().pendingAction ?? readPersistedPendingAction();
+  clearPersistedPendingAction();
   setStoreState({ joinLoading: false, pendingAction: null, joinSheetOpen: false, joinPhoneStep: "entry" });
   await hydrateAuth();
   await runPendingAction(pending);
@@ -635,7 +636,8 @@ export async function completePhoneOnboard(payload: {
     age18Plus: payload.ageConfirmed,
     acceptedTerms: payload.acceptedTerms,
   });
-  const pending = getStoreSnapshot().pendingAction;
+  const pending = getStoreSnapshot().pendingAction ?? readPersistedPendingAction();
+  clearPersistedPendingAction();
   setStoreState({
     joinLoading: false,
     pendingOnboardingToken: "",
@@ -662,7 +664,8 @@ export async function submitReviewerLogin(payload: { readonly identifier: string
   }
   sendOnboarding({ type: "submitReviewerSignIn", isReviewerAccount: true, passwordValid: true });
   sendApp({ type: "completeReviewerSignIn", isReviewerAccount: true, passwordValid: true });
-  const pending = getStoreSnapshot().pendingAction;
+  const pending = getStoreSnapshot().pendingAction ?? readPersistedPendingAction();
+  clearPersistedPendingAction();
   setStoreState({ joinLoading: false, pendingAction: null, joinSheetOpen: false });
   await hydrateAuth();
   await runPendingAction(pending);
