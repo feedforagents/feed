@@ -681,9 +681,18 @@ it.effect('Clock mode honors DEPLOYMENT_ENV=production, game_running=false pause
       Effect.flip(fastForwardSimulatedHours(1)),
     )
 
-    try queryRows("UPDATE feed_world_state SET game_running = false WHERE singleton = true")
+    const lastRunningTickMs = Date.UTC(2026, 10, 23, 23, 50)
+    try queryRows(
+      "UPDATE feed_world_state SET game_running = false, current_day = 1, current_hour = 23, last_tick_at = $1, updated_at = $1 WHERE singleton = true",
+      [lastRunningTickMs],
+    )
     const pausedMinute = try runMinuteTick(startMs)
     const pausedGame = try runGameTick(startMs)
+    const pausedClock = try getEngineAdminStatus()
+    try check(() => assert.deepStrictEqual(
+      [pausedClock.currentDay, pausedClock.currentHour, pausedClock.lastTickAt],
+      [1, 23, lastRunningTickMs],
+    ))
     const pausedMarkets = try runMarketsTick(startMs)
     const pausedRecovery = try runMarketsRecovery(startMs)
     const pausedNpc = try runNpcTick(startMs)
@@ -700,6 +709,7 @@ it.effect('Clock mode honors DEPLOYMENT_ENV=production, game_running=false pause
     const firstFunding = try runPerpFundingTick(startMs)
     const cutoverRow = (try queryRows("SELECT funding_cutover_period FROM feed_world_state WHERE singleton = true"))[0] ?? {}
     const minuteRes = try runMinuteTick(startMs + 60_000)
+    const resumedClock = try getEngineAdminStatus()
     const leasesAfterMinute = try queryRows("SELECT job_name FROM feed_job_leases WHERE job_name = 'minute-tick'")
     const wallNow = try Clock.currentTimeMillis
     try queryRows(
@@ -752,6 +762,10 @@ it.effect('Clock mode honors DEPLOYMENT_ENV=production, game_running=false pause
       assert.strictEqual(failureCode(pausedFastForwardErr), "CLOCK_MODE_INVALID")
       assert.strictEqual(pausedMinute.skipped, true)
       assert.strictEqual(pausedGame.minute.skipped, true)
+      assert.deepStrictEqual(
+        [resumedClock.currentDay, resumedClock.currentHour, resumedClock.lastTickAt],
+        [2, 10, startMs + 60_000],
+      )
       assert.strictEqual(pausedMarkets.skipped, true)
       assert.strictEqual(pausedRecovery.processed, 0)
       assert.strictEqual(pausedNpc.actorsSelected, 0)
