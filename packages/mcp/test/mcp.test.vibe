@@ -632,6 +632,7 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
     const trendingRes = try callMcpTool(6, "get_trending", { limit: 10 }, authConfig)
     const marketsRes = try callMcpTool(7, "list_markets", { kind: "all", status: "open", limit: 10 }, authConfig)
     const unauthPostRes = try callMcpTool(8, "create_post", { content: "Unauthenticated post" }, authConfig)
+    const unauthInvalidPostRes = try callMcpTool(9, "create_post", {}, authConfig)
     try check(() => {
       assert.strictEqual(initRes.status, 200)
       const initResult = initRes.body.result as {
@@ -658,6 +659,7 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
       assert.isAbove((marketsPayload.perpMarkets as ReadonlyArray<unknown>).length, 0)
       assert.strictEqual(marketsPayload.currency, "Virtual points (pts) — no cash value")
       assertDual401(unauthPostRes, "missing_token")
+      assertDual401(unauthInvalidPostRes, "missing_token")
     })
 }))
 
@@ -705,6 +707,7 @@ it.effect('Enforce OAuth scopes, single-agent replacement, viaClientName attribu
       authConfig,
       token1.access_token
     )
+    const forbiddenInvalidTradeRes = try callMcpTool(12, "buy_prediction", {}, authConfig, token1.access_token)
     const startDeviceRes = try callMcpTool(
       13,
       "start_sign_in",
@@ -749,7 +752,7 @@ it.effect('Enforce OAuth scopes, single-agent replacement, viaClientName attribu
       assert.strictEqual(readOnlyPreviewPayload.ticker, readOnlyTicker)
       assert.isAbove(Number(readOnlyPreviewPayload.estimatedLiquidationPricePts), 0)
       assert.strictEqual(pendingDevicePayload.status, "pending")
-      assert.strictEqual(forbiddenTradeRes.status, 403)
+      assert.deepStrictEqual([forbiddenTradeRes.status, forbiddenInvalidTradeRes.status], [403, 403])
       assert.include(forbiddenTradeRes.headers.get("www-authenticate") ?? "", 'error="insufficient_scope"')
       assert.include(forbiddenTradeRes.headers.get("www-authenticate") ?? "", 'scope="trade"')
       const err403 = forbiddenTradeRes.body.error as {
