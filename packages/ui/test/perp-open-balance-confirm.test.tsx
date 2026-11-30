@@ -33,6 +33,17 @@ it("submits the confirmed perp open while the balance still covers the required 
   expect(submitted).toEqual([{ ticker: "SAMALT", side: "long", marginPts: 80, notionalPts: 400, leverage: 5 }]);
 });
 
+it("opens a perp when the balance exactly covers the margin and fee (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
+  const submitted: PerpOpenOrderInput[] = [];
+  renderPerpOpenPanel(harness, 0.57, submitted);
+  clickButton("20x");
+  setAmount(harness, "0.55");
+  clickButton("Open Long 20x");
+  clickButton("Confirm Trade");
+
+  expect(submitted).toEqual([{ ticker: "SAMALT", side: "long", marginPts: 0.55, notionalPts: 11, leverage: 20 }]);
+});
+
 it("does not submit a confirmed perp add after the balance drops below the required margin and fee while the confirmation is open (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
   const submitted: PerpRebalanceOrderInput[] = [];
   renderPerpRebalancePanel(harness, 100, submitted);

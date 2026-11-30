@@ -1256,7 +1256,7 @@ export function PerpOrderPanel({
   const orderLimitCents = perpOrderLimitCents(market);
   const orderLimitPts = orderLimitCents === undefined ? undefined : orderLimitCents / 100;
   const exceedsOrderLimit = validMargin && exceedsPerpOrderLimit(marginPts, leverage, orderLimitCents);
-  const insufficientBalance = validMargin && totalRequiredPts > balancePts;
+  const insufficientBalance = validMargin && totalRequiredPts > balancePts + 1e-9;
 
   const requestPreview = (nextSide: "long" | "short", nextMargin: number, nextLeverage: number) => {
     if (!onPreviewPerpOrder || !Number.isFinite(nextMargin) || nextMargin <= 0) return;
