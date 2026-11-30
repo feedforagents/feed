@@ -1,0 +1,65 @@
+// spec/auth/email.md, "Story: Request and consume a single-use email magic link safely"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { migrateFeedSchema } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import {
+  DEFAULT_ALLOWED_COUNTRIES,
+  requestEmailMagicLink,
+  verifyEmailMagicLink,
+  type AuthRuntimeConfig
+} from "../src/index.vibe"
+
+const emailConfig: AuthRuntimeConfig = {
+  digestKey: "dev-digest-key-change-in-production-32-bytes",
+  oauthSigningSecret: "dev-oauth-signing-secret-change-in-prod-32-bytes",
+  smsMode: "loopback",
+  emailMode: "loopback",
+  emailPublicOrigin: "http://localhost:5173",
+  turnstileSiteKey: "0x4AAAAAAA_localnet_site_key",
+  allowedCountries: DEFAULT_ALLOWED_COUNTRIES,
+  publicAppUrl: "http://localhost:5173"
+}
+
+it.effect('Email magic-link redirectTo rejects backslash and control-character open redirects while preserving safe relative paths (spec/auth/email.md, "Story: Request and consume a single-use email magic link safely")', () => effect {
+  try TestClock.setTime(Date.now())
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+
+    const unsafeCases: ReadonlyArray<readonly [string, string]> = [
+      ["backslash@example.com", "/\\evil.com"],
+      ["backslash-at@example.com", "/\\@evil.com"],
+      ["tab-slash@example.com", "/\t/evil.com"],
+      ["crlf-slash@example.com", "/\r\n/evil.com"],
+      ["header-split@example.com", "/markets\r\nLocation: https://evil.com"],
+      ["protocol-rel@example.com", "//evil.com"],
+      ["absolute@example.com", "https://evil.com/phish"]
+    ]
+
+    for (const [email, redirectTo] of unsafeCases) {
+      const started = try requestEmailMagicLink({
+        email,
+        redirectTo,
+        ipAddress: "203.0.113.40",
+        config: emailConfig
+      })
+      const verified = try verifyEmailMagicLink({
+        token: started.devToken ?? "",
+        config: emailConfig
+      })
+      try Effect.try(() => assert.strictEqual(verified.redirectTo, null, `expected null redirectTo for ${JSON.stringify(redirectTo)}`))
+    }
+
+    const safeStart = try requestEmailMagicLink({
+      email: "safe-path@example.com",
+      redirectTo: "/markets?tab=active#top",
+      ipAddress: "203.0.113.41",
+      config: emailConfig
+    })
+    const safeVerified = try verifyEmailMagicLink({
+      token: safeStart.devToken ?? "",
+      config: emailConfig
+    })
+    try Effect.try(() => assert.strictEqual(safeVerified.redirectTo, "/markets?tab=active#top"))
+  }
+}, 60_000)
