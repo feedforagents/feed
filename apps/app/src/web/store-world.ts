@@ -204,6 +204,7 @@ let pnlHistoryLoadedRange: MarketTimeRange = "ALL";
 let pnlHistoryEverLoaded = false;
 let closedPositionsLoadCount = 0;
 let economyLoadCount = 0;
+let perpPreviewRequestSeq = 0;
 let accountResetSeq = 0;
 
 function appendUniquePosts(
@@ -1434,6 +1435,7 @@ export function resetAccountLoads(): void {
   exploreRequestSeq += 1;
   profileTradesLoadCount += 1;
   pnlHistoryRequestSeq += 1;
+  perpPreviewRequestSeq += 1;
   pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
@@ -1539,6 +1541,7 @@ export async function previewPerpOrder(
   leverage: number,
   mode?: PerpOrderMode,
 ): Promise<void> {
+  const reqSeq = ++perpPreviewRequestSeq;
   if (!Number.isFinite(marginPts) || marginPts <= 0 || !Number.isFinite(leverage) || leverage < 1) {
     setStoreState({ perpPreview: null });
     return;
@@ -1556,6 +1559,7 @@ export async function previewPerpOrder(
     },
     parse: decodePerpPreview,
   });
+  if (reqSeq !== perpPreviewRequestSeq) return;
   const latest = getStoreSnapshot();
   if (latest.selectedMarketKind !== "perp" || latest.selectedMarketId?.toUpperCase() !== ticker.toUpperCase()) return;
   setStoreState({ perpPreview: res.ok ? res.data : null });
