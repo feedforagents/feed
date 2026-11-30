@@ -2106,6 +2106,18 @@ effect function handleMarketRoute(
   if (method === "GET" && path === "/api/markets/positions/closed") {
     const session = try requireSession(request, config)
     const limit = clampIntQuery(url, "limit", 50, 1, 200)
+    if (session.uiMode === "social") {
+      return jsonResponse({
+        items: [],
+        page: 1,
+        limit: Math.min(limit, 100),
+        totalCount: 0,
+        totalPages: 1,
+        accountId: session.accountId,
+        predictionPositions: [],
+        perpPositions: []
+      })
+    }
     const paged = try listClosedPositions({
       accountId: session.accountId,
       outcome: parseClosedOutcomeFilter(url.searchParams.get("outcome")),

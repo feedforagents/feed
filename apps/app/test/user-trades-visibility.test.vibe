@@ -5,7 +5,7 @@ import { parseAppServerConfig } from "../src/server/config.vibe"
 import { handleFeedRequest } from "../src/server/router.vibe"
 import { Store, migrateFeedSchema, seedFeedWorld, toText, type Tx } from "@repo/db"
 import { localStoreLayer } from "@repo/db/node"
-import { buyPredictionShares, openPerpPosition } from "@repo/markets"
+import { buyPredictionShares, closePerpPosition, openPerpPosition } from "@repo/markets"
 import { realtimeBusLayer } from "@repo/social"
 
 module httpHarness {
@@ -146,7 +146,7 @@ it.effect(
         side: "yes",
         amountCents: 300,
       })
-      try openPerpPosition({
+      const alicePerp = try openPerpPosition({
         ownerId: alice.accountId,
         ownerKind: "user",
         ticker: seedRefs.perpTicker,
@@ -208,6 +208,11 @@ it.effect(
       const bobRestoredGameReadsAlice = try sendJson(`/api/users/${alice.handle}/trades`, { cookie: bob.cookie })
       const bobGameLeaderboardRank = try sendJson("/api/leaderboard/me?metric=volume", { cookie: bob.cookie })
 
+      const alicePerpClose = try closePerpPosition({ ownerId: alice.accountId, positionId: alicePerp.positionId })
+      const aliceGameClosed = try sendJson("/api/markets/positions/closed", { cookie: alice.cookie })
+      const switchAliceSocial = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "social" } })
+      const aliceSocialClosed = try sendJson("/api/markets/positions/closed", { cookie: alice.cookie })
+      const switchAliceGame = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "game" } })
       try orDie(
         Effect.try(() => {
           assert.deepStrictEqual(
@@ -232,6 +237,11 @@ it.effect(
               switchBobSocialStatus: switchBobSocial.status,
               bobSocialReadsAliceWithGameQuery: [bobSocialReadsAliceWithGameQuery.status, tradeCountOf(bobSocialReadsAliceWithGameQuery.body)],
               aliceSelfInGameMode: [aliceSelfInGameMode.status, tradeCountOf(aliceSelfInGameMode.body)],
+              alicePerpCloseId: alicePerpClose.positionId,
+              aliceGameClosed: [(aliceGameClosed.body.items as Array<unknown>).length, (aliceGameClosed.body.perpPositions as Array<unknown>).length],
+              switchAliceSocialStatus: switchAliceSocial.status,
+              aliceSocialClosed: [aliceSocialClosed.body.items, aliceSocialClosed.body.totalCount, aliceSocialClosed.body.predictionPositions, aliceSocialClosed.body.perpPositions],
+              switchAliceGameStatus: switchAliceGame.status,
               switchBobGameStatus: switchBobGame.status,
               bobRestoredGameReadsAlice: [bobRestoredGameReadsAlice.status, tradeCountOf(bobRestoredGameReadsAlice.body)],
               bobPredTapeBefore: [bobPredTapeBefore.status, tapeHas(bobPredTapeBefore.body, alice.handle)],
@@ -278,6 +288,11 @@ it.effect(
               switchBobSocialStatus: 200,
               bobSocialReadsAliceWithGameQuery: [200, 0],
               aliceSelfInGameMode: [200, 3],
+              alicePerpCloseId: alicePerp.positionId,
+              aliceGameClosed: [1, 1],
+              switchAliceSocialStatus: 200,
+              aliceSocialClosed: [[], 0, [], []],
+              switchAliceGameStatus: 200,
               switchBobGameStatus: 200,
               bobRestoredGameReadsAlice: [200, 3],
               bobPredTapeBefore: [200, true],
