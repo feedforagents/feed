@@ -1438,6 +1438,8 @@ export function resetAccountLoads(): void {
   exploreRequestSeq += 1;
   profileTradesLoadCount += 1;
   moderationChangeSeq += 1;
+  economyLoadCount += 1;
+  closedPositionsLoadCount += 1;
   pnlHistoryRequestSeq += 1;
   pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
