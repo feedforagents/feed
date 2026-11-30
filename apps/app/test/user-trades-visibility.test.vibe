@@ -159,6 +159,12 @@ it.effect(
       const bobPredTapeBefore = try sendJson(PRED_TAPE, { cookie: bob.cookie })
       const bobPerpTapeBefore = try sendJson(PERP_TAPE, { cookie: bob.cookie })
       const bobGameEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
+      const bobGamePnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
+      const { economy: gameEconomy, ledger: gameLedger } = bobGameEconomy.body
+      const gameEconomyAccountId = typeof gameEconomy === "object" && gameEconomy !== null && "accountId" in gameEconomy
+        ? gameEconomy.accountId
+        : null
+      const gamePnlPoints = bobGamePnlHistory.body.points
       const anonSocialPredTape = try sendJson(`${PRED_TAPE}?mode=social`)
       const anonGameAlice = try sendJson(`/api/users/${alice.handle}/trades`)
       const anonLimitOneAlice = try sendJson(`/api/users/${alice.handle}/trades?limit=1`)
@@ -189,7 +195,7 @@ it.effect(
 
       const switchBobSocial = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "social" } })
       const bobSocialEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
-      const bobSocialPnlHistory = try sendJson("/api/economy/me/pnl-history", { cookie: bob.cookie })
+      const bobSocialPnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
       const bobSocialReadsAliceWithGameQuery = try sendJson(`/api/users/${alice.handle}/trades?mode=game`, { cookie: bob.cookie })
       const bobSocialPredTape = try sendJson(`${PRED_TAPE}?mode=game`, { cookie: bob.cookie })
       const bobSocialPerpTape = try sendJson(PERP_TAPE, { cookie: bob.cookie })
@@ -241,9 +247,15 @@ it.effect(
               bobSocialPerpTape: [bobSocialPerpTape.status, tradeCountOf(bobSocialPerpTape.body)],
               socialLeaderboards: [bobSocialLeaderboard, anonSocialLeaderboard, anonSocialFilteredLeaderboard].map((r) => [r.status, r.body.entries, r.body.currentUser]),
               leaderboardRanks: [bobSocialLeaderboardRank.body.rank, typeof bobGameLeaderboardRank.body.rank],
-              bobGameEconomy: bobGameEconomy.body.economy !== null,
-              bobSocialEconomy: [bobSocialEconomy.body.economy, bobSocialEconomy.body.ledger],
-              bobSocialPnlHistory: [bobSocialPnlHistory.body.points, bobSocialPnlHistory.body.currentNetProfitCents],
+              bobGameEconomy: [bobGameEconomy.status, gameEconomyAccountId, Array.isArray(gameLedger) && gameLedger.length > 0],
+              bobGamePnlHistory: [
+                bobGamePnlHistory.status,
+                bobGamePnlHistory.body.range,
+                Array.isArray(gamePnlPoints) && gamePnlPoints.length > 0,
+                typeof bobGamePnlHistory.body.currentNetProfitCents,
+              ],
+              bobSocialEconomy: [bobSocialEconomy.status, bobSocialEconomy.body.economy, bobSocialEconomy.body.ledger],
+              bobSocialPnlHistory: [bobSocialPnlHistory.status, bobSocialPnlHistory.body.range, bobSocialPnlHistory.body.points, bobSocialPnlHistory.body.currentNetProfitCents],
             },
             {
               anonGameAlice: [200, 3],
@@ -281,9 +293,10 @@ it.effect(
               bobSocialPerpTape: [200, 0],
               socialLeaderboards: [[200, [], null], [200, [], null], [200, [], null]],
               leaderboardRanks: [null, "number"],
-              bobGameEconomy: true,
-              bobSocialEconomy: [null, []],
-              bobSocialPnlHistory: [[], 0],
+              bobGameEconomy: [200, bob.accountId, true],
+              bobGamePnlHistory: [200, "1D", true, "number"],
+              bobSocialEconomy: [200, null, []],
+              bobSocialPnlHistory: [200, "1D", [], 0],
             },
           )
         }),
