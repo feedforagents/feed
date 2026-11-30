@@ -3052,6 +3052,7 @@ async function toggleModeration(
     method: active ? "DELETE" : "POST",
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
   if (!res.ok) {
     setErrorNotice(res.message);
     return;
@@ -3060,15 +3061,12 @@ async function toggleModeration(
   if (!active) {
     authorHideSeq += 1;
     authorHiddenAtSeq.set(lower, authorHideSeq);
-    const viewerStillCurrent = getStoreSnapshot().viewer?.accountId === viewerId;
-    if (isBlock && viewerStillCurrent) {
+    if (isBlock) {
       authorBlockSeq += 1;
       authorBlockedAtSeq.set(lower, authorBlockSeq);
     }
-    filterAuthorOutOfFeeds(handle, isBlock && viewerStillCurrent);
-    if (viewerStillCurrent) {
-      dropActorNotifications(handle);
-    }
+    filterAuthorOutOfFeeds(handle, isBlock);
+    dropActorNotifications(handle);
     if (getStoreSnapshot().feedTab === "following") {
       void loadFeed();
     }

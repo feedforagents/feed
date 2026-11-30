@@ -120,28 +120,49 @@ it('Muting in Settings while an earlier list load is in flight survives the stal
   expect(lists()).toEqual({ blocked: [], muted: ["dave"], loading: false });
 });
 
-it('A moderation list load in flight at sign-out does not restore the signed-out account lists for the next account (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
-  const stale = makeGate();
-  installModerationFetch((url) => {
-    if (url.startsWith("/api/moderation/blocks")) return stale.promise.then(() => Response.json({ items: [bobEntry] }));
-    if (url.startsWith("/api/moderation/mutes")) return stale.promise.then(() => Response.json({ items: [carolEntry] }));
+it('A new account loads its own moderation lists while the signed-out account has pending moderation requests (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+  const staleLists = makeGate();
+  const staleUnblock = makeGate();
+  const currentLists = makeGate();
+  let switchedAccount = false;
+  installModerationFetch((url, method) => {
+    const gate = switchedAccount ? currentLists : staleLists;
+    if (url.startsWith("/api/moderation/blocks")) {
+      const items = switchedAccount ? [daveEntry] : [bobEntry];
+      return gate.promise.then(() => Response.json({ items }));
+    }
+    if (url.startsWith("/api/moderation/mutes")) {
+      const items = switchedAccount ? [] : [carolEntry];
+      return gate.promise.then(() => Response.json({ items }));
+    }
+    if (url.includes("/api/users/bob/block") && method === "DELETE") {
+      return staleUnblock.promise.then(() => Response.json({ blocked: false }));
+    }
     return null;
   });
-  seedSettings([], []);
+  seedSettings([bobEntry], [carolEntry]);
 
   const staleLoad = loadModerationLists();
+  const unblocking = toggleBlock("bob", true);
   resetAccountLoads();
+  switchedAccount = true;
   setStoreState({
     viewer: { ...aliceViewer, accountId: "erin", handle: "erin" },
     blockedAccounts: [],
     mutedAccounts: [],
     moderationLoading: false,
   });
-  stale.release();
+  staleLists.release();
   await staleLoad;
-  await settle();
-
   expect(lists()).toEqual({ blocked: [], muted: [], loading: false });
+
+  const currentLoad = loadModerationLists();
+  staleUnblock.release();
+  await unblocking;
+  currentLists.release();
+  await currentLoad;
+
+  expect(lists()).toEqual({ blocked: ["dave"], muted: [], loading: false });
 });
 
 it('A failed unblock during a blocked list reload does not drop the reload result (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
