@@ -107,7 +107,10 @@ describe("revokeAgentGrant replies that land after session changes", () => {
     expect(snap.viewer?.agentGrant?.grantId).toBe("grant-bob-1");
   });
 
-  it('a revoke reply clears the grant on the current viewer without reverting fresher fields (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', async () => {
+  it.each([
+    { revoked: true, grantId: aliceGrant.grantId },
+    { revoked: false, grantId: null },
+  ])('a revoke reply clears the original grant without reverting fresher fields (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', async (receipt) => {
     const net = installRevokeControlFetch();
     seedAliceSettingsState({ ...aliceViewer, displayName: "Alice Old" });
 
@@ -117,12 +120,26 @@ describe("revokeAgentGrant replies that land after session changes", () => {
       viewer: { ...aliceViewer, displayName: "Alice Fresh", agentGrant: aliceGrant },
     });
 
-    net.resolveOldest("POST /api/auth/agent-grant/revoke", jsonResponse({}));
+    net.resolveOldest("POST /api/auth/agent-grant/revoke", jsonResponse(receipt));
     await revoking;
     const snap = getStoreSnapshot();
     expect(snap.viewer?.accountId).toBe(aliceViewer.accountId);
     expect(snap.viewer?.displayName).toBe("Alice Fresh");
     expect(snap.viewer?.agentGrant).toBeNull();
+  });
+
+  it('a revoke receipt for the original grant preserves a newer grant on the same account (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', async () => {
+    const net = installRevokeControlFetch();
+    seedAliceSettingsState();
+    const { revoking } = await startRevoke();
+    const newerGrant = { ...aliceGrant, grantId: "grant-claude-2" };
+    setStoreState({ viewer: { ...aliceViewer, agentGrant: newerGrant } });
+
+    net.resolveOldest("POST /api/auth/agent-grant/revoke", jsonResponse({ revoked: true, grantId: aliceGrant.grantId }));
+    await revoking;
+
+    const snap = getStoreSnapshot();
+    expect({ grant: snap.viewer?.agentGrant, notice: snap.statusMessage }).toEqual({ grant: newerGrant, notice: null });
   });
 
   it('a failed revoke reply that lands after sign-out does not set a stale error notice (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', async () => {

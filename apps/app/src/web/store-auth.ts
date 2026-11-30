@@ -805,10 +805,15 @@ export async function revokeAgentGrant(): Promise<void> {
   const s = getStoreSnapshot();
   if (!s.viewer) return;
   const accountId = s.viewer.accountId;
+  const requestedGrantId = s.viewer.agentGrant?.grantId;
   const res = await requestJson("/api/auth/agent-grant/revoke", {
     method: "POST",
     body: {},
-    parse: passThrough,
+    parse: (raw) => {
+      if (!isRecord(raw)) return undefined;
+      if (raw.revoked === false && raw.grantId === null) return null;
+      return raw.revoked === true ? optStr(raw.grantId) ?? undefined : undefined;
+    },
   });
   const currentViewer = getStoreSnapshot().viewer;
   if (!currentViewer || currentViewer.accountId !== accountId) return;
@@ -816,6 +821,8 @@ export async function revokeAgentGrant(): Promise<void> {
     setErrorNotice(res.message);
     return;
   }
+  if (res.data === undefined) return;
+  if (currentViewer.agentGrant && currentViewer.agentGrant.grantId !== (res.data ?? requestedGrantId)) return;
   sendApp({ type: "revokeConnectedAgent" });
   setStoreState({
     viewer: { ...currentViewer, agentGrant: null },
