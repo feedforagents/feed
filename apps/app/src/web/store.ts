@@ -324,6 +324,9 @@ function applyParsedLocation(parsed: ReturnType<typeof parseLocation>, exploreNe
       : parsed.queryTicker
         ? { selectedMarketKind: "perp" as const, selectedMarketId: parsed.queryTicker }
         : {}),
+    ...(enteringTerminal && !sameMarketSelection
+      ? { marketHistory: [], marketTrades: [], marketSocialPosts: [] }
+      : {}),
   });
 }
 
