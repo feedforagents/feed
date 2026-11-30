@@ -223,33 +223,39 @@ describe("loads in flight when the account session ends", () => {
     expect(s.notificationsLoading).toBe(false);
   });
 
-  it('a stale notifications response after an account switch does not clear the new account load in flight (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  it.each([
+    { account: "the same account", viewer: aliceViewer },
+    { account: "a different account", viewer: { ...aliceViewer, accountId: "bob", handle: "bob", displayName: "Bob" } },
+  ])('a stale notifications response after signing back into $account leaves the new load in flight (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async ({ viewer }) => {
     const queue = installDeferredFetchQueue();
-    const bobViewer = { ...aliceViewer, accountId: "bob", handle: "bob", displayName: "Bob" };
     seedAliceNotifications();
-    const aliceLoad = loadNotifications();
+    const previousLoad = loadNotifications();
+    const signingOut = logout();
+    queue.resolveOldest("POST /api/auth/logout", jsonResponse({}));
     await settle();
-    setStoreState({ viewer: bobViewer, notifications: [], unreadNotifications: 0, notificationsLoading: false });
-    resetAccountLoads();
-    const bobLoad = loadNotifications();
-    await settle();
+    queue.resolveOldest("GET /api/feed?tab=latest&mode=game", jsonResponse({ items: [], nextCursor: null }));
+    await signingOut;
+    expect(getStoreSnapshot().viewer).toBeNull();
+
+    const signingIn = hydrateAuth();
+    queue.resolveOldest("GET /api/auth/me", jsonResponse({ authenticated: true, viewer }));
+    await signingIn;
+    const currentLoad = loadNotifications();
     expect(getStoreSnapshot().notificationsLoading).toBe(true);
+
     queue.resolveOldest("GET /api/notifications", jsonResponse(aliceNotificationsPayload()));
-    await settle();
+    await previousLoad;
     const mid = getStoreSnapshot();
-    expect(mid.viewer?.accountId).toBe("bob");
+    expect(mid.viewer?.accountId).toBe(viewer.accountId);
     expect(mid.notifications).toEqual([]);
     expect(mid.unreadNotifications).toBe(0);
     expect(mid.notificationsLoading).toBe(true);
-    queue.resolveOldest("GET /api/notifications", jsonResponse({
-      notifications: [
-        { id: "bob-notif-1", kind: "follow", actorHandle: "carol", actorName: "Carol", title: "Carol followed you", read: false, createdAt: Date.now() - 60_000 },
-      ],
-      unreadCount: 1,
-    }));
-    await Promise.all([aliceLoad, bobLoad]);
+
+    const currentNotification = { ...aliceNotification, id: "current-session-notification" };
+    queue.resolveOldest("GET /api/notifications", jsonResponse({ notifications: [currentNotification], unreadCount: 1 }));
+    await currentLoad;
     const s = getStoreSnapshot();
-    expect(s.notifications.map((n) => n.item.id)).toEqual(["bob-notif-1"]);
+    expect(s.notifications.map((n) => n.item.id)).toEqual([currentNotification.id]);
     expect(s.unreadNotifications).toBe(1);
     expect(s.notificationsLoading).toBe(false);
   });

@@ -2443,8 +2443,10 @@ export async function loadNotifications(): Promise<void> {
   if (!viewerId) return;
   const loadId = ++notificationsLoadCount;
   const mutationCount = notificationsMutationCount;
+  const resetsAtStart = accountResetSeq;
   setStoreState({ notificationsLoading: true });
   const res = await requestJson("/api/notifications", { parse: decodeNotifications });
+  if (resetsAtStart !== accountResetSeq) return;
   if (loadId !== notificationsLoadCount) {
     if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
     setStoreState({ notificationsLoading: false });
