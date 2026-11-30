@@ -2299,6 +2299,7 @@ export async function reactToChatMessage(messageId: string, emoji: string): Prom
       parse: passThrough,
     },
   );
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
   if (!res.ok) {
     setErrorNotice(res.message);
     return;

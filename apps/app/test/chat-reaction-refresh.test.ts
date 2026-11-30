@@ -124,3 +124,23 @@ it("keeps the thread unchanged and reports the failure when the reaction itself 
   expect(s.chatMessages[0]?.reactions).toEqual([]);
   expect(s.errorMessage).toBe("Reaction refused");
 });
+
+it("does not report the previous account's refused reaction after an account switch during the reaction (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  reactionPostResult = () => {
+    setStoreState({
+      viewer: makeViewerSession({ accountId: "bob", handle: "bob", displayName: "Bob" }),
+      chats: [makeBobChatSummary()],
+      selectedChatId: "chat-1",
+      chatMessages: [seedMessage([])],
+      toasts: [],
+      errorMessage: null,
+    });
+    return Response.json({ message: "Reaction refused" }, { status: 403 });
+  };
+  await reactToChatMessage("m1", "👍");
+  const s = getStoreSnapshot();
+  expect(s.viewer?.accountId).toBe("bob");
+  expect(s.chatMessages[0]?.reactions).toEqual([]);
+  expect(s.errorMessage).toBeNull();
+  expect(s.toasts).toEqual([]);
+});
