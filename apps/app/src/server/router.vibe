@@ -1998,6 +1998,10 @@ effect function handleLeaderboardAndEconomyRoute(
     const page = clampIntQuery(url, "page", 1, 1, 10_000)
     const pageSize = parseLeaderboardPageSize(url)
     const metric = parseLeaderboardMetric(url.searchParams.get("metric"))
+    if (resolveMode(session, url) === "social") {
+      const pagination = { page: 1, pageSize, totalCount: 0, totalPages: 1 }
+      return jsonResponse({ scope: parseLeaderboardScope(url.searchParams.get("scope")), metric, entries: [], leaderboard: [], ...pagination, pagination, currentUser: null })
+    }
     const filterParams = readLeaderboardFilterParams(url)
     if (filterParams !== null) {
       const result = try getFilteredLeaderboardPage({
@@ -2042,6 +2046,7 @@ effect function handleLeaderboardAndEconomyRoute(
   }
   if (method === "GET" && path === "/api/leaderboard/me") {
     const session = try requireSession(request, config)
+    if (session.uiMode === "social") return jsonResponse({ rank: null, position: null })
     const pageSize = parseLeaderboardPageSize(url)
     const metric = parseLeaderboardMetric(url.searchParams.get("metric"))
     const filterParams = readLeaderboardFilterParams(url)
