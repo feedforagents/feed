@@ -1107,11 +1107,13 @@ export async function repostPost(postId: string): Promise<void> {
   }));
   recordEngagementFields(postId, { reposted: optimisticReposted, repostCount: optimisticCount });
   const optimisticSeq = engagementChangeSeq;
+  const viewerAtStart = currentViewerId();
   try {
     const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}/repost`, {
       method: currentlyReposted ? "DELETE" : "POST",
       parse: passThrough,
     });
+    if (currentViewerId() !== viewerAtStart) return;
     if (!res.ok) {
       const serverCountLanded = repostServerCountLanded.has(postId);
       patchPostCardAcrossStore(postId, (card) => card.reposted === currentlyReposted ? card : ({
