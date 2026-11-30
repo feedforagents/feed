@@ -1,9 +1,10 @@
 // spec/markets/prediction.md, "Story: Open and trade a prediction market"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadMarketDetails } from "../src/web/store-world.ts";
-import { jsonResponse } from "./deferred-fetch.ts";
-import { resetWorldFeedStore, stubFetchUrl } from "./moderation-fixtures.ts";
+import { navigate } from "../src/web/store.ts";
+import { loadMarketDetails, setMarketTimeRange } from "../src/web/store-world.ts";
+import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
+import { decodedPost, postRaw, resetWorldFeedStore, stubFetchUrl } from "./moderation-fixtures.ts";
 
 type PartStatuses = {
   readonly history: number;
@@ -14,6 +15,16 @@ type PartStatuses = {
 function stubMarketParts(statuses: PartStatuses) {
   stubFetchUrl((url) => {
     const path = new URL(url, "https://feed.fun").pathname;
+    if (path === "/api/markets") {
+      return Promise.resolve(
+        jsonResponse({
+          predictions: [{ id: "mkt-2", question: "Will mkt-2 happen?", yesPriceBps: 5000, noPriceBps: 5000, status: "open" }],
+          perps: [],
+          positions: [],
+        }),
+      );
+    }
+    if (path === "/api/world/status") return Promise.resolve(jsonResponse({}));
     if (path.endsWith("/history")) {
       return Promise.resolve(
         statuses.history === 200
@@ -86,5 +97,106 @@ describe("market details load failure", () => {
     expect(s.marketHistory).toEqual([]);
     expect(s.marketTrades).toEqual([]);
     expect(s.errorMessage).toBeNull();
+  });
+});
+
+const seededHistory = [
+  { id: "pt-1", recordedAt: 1_700_000_000_000, priceCents: 57, yesPriceBps: 5700, markPriceCents: null, volumeCents: 100 },
+];
+const seededTrades = [
+  {
+    id: "trade-1",
+    displayName: "Ada",
+    handle: "ada",
+    actionLabel: "BUY YES",
+    tone: "ok" as const,
+    amountPts: 10,
+    priceLabel: "57%",
+    timeAgoLabel: "1m",
+  },
+];
+
+function seedLoadedMarketDetails() {
+  resetWorldFeedStore({
+    route: "Markets",
+    marketsViewMode: "terminal",
+    selectedMarketKind: "prediction",
+    selectedMarketId: "mkt-1",
+    marketTimeRange: "1D",
+    marketHistory: seededHistory,
+    marketTrades: seededTrades,
+    marketSocialPosts: [decodedPost(postRaw({ id: "post-1" }))],
+  });
+  setStoreState({ errorMessage: null, toasts: [] });
+}
+
+function expectClearedWeekChartWithLoadedMarketDetails() {
+  const s = getStoreSnapshot();
+  expect({
+    range: s.marketTimeRange,
+    history: s.marketHistory,
+    trades: s.marketTrades,
+    socialPosts: s.marketSocialPosts.map((p) => p.card.id),
+  }).toEqual({ range: "1W", history: [], trades: seededTrades, socialPosts: ["post-1"] });
+}
+
+describe("market details reload failure", () => {
+  it("keeps the trades and discussion already on screen when a reload fails to refetch them", async () => {
+    seedLoadedMarketDetails();
+    stubMarketParts({ history: 200, trades: 500, social: 500 });
+    await loadMarketDetails("prediction", "mkt-1");
+    const s = getStoreSnapshot();
+    expect(s.marketTrades).toEqual(seededTrades);
+    expect(s.marketSocialPosts.map((p) => p.card.id)).toEqual(["post-1"]);
+    expect(s.errorMessage).toBe("market trades unavailable");
+  });
+
+  it("keeps the chart history already on screen when a same-range reload fails", async () => {
+    seedLoadedMarketDetails();
+    stubMarketParts({ history: 500, trades: 200, social: 200 });
+    await loadMarketDetails("prediction", "mkt-1");
+    expect(getStoreSnapshot().marketHistory).toEqual(seededHistory);
+  });
+
+  it("does not show the previous market's details when a market opened by URL fails to load", async () => {
+    seedLoadedMarketDetails();
+    stubMarketParts({ history: 500, trades: 500, social: 500 });
+    await navigate("/markets/predictions/mkt-2");
+    await vi.waitFor(() => {
+      expect(getStoreSnapshot().marketHistoryLoading).toBe(false);
+      expect(getStoreSnapshot().marketTradesLoading).toBe(false);
+    });
+    const s = getStoreSnapshot();
+    expect(s.selectedMarketId).toBe("mkt-2");
+    expect(s.marketHistory).toEqual([]);
+    expect(s.marketTrades).toEqual([]);
+    expect(s.marketSocialPosts).toEqual([]);
+    expect(s.errorMessage).toBe("market history unavailable");
+  });
+
+  it("clears only the chart history when the range changes and its refetch fails", async () => {
+    seedLoadedMarketDetails();
+    stubMarketParts({ history: 500, trades: 500, social: 500 });
+    await setMarketTimeRange("1W");
+    expectClearedWeekChartWithLoadedMarketDetails();
+  });
+
+  it("keeps the new range clear when a background refresh supersedes its failed load", async () => {
+    seedLoadedMarketDetails();
+    const queue = installDeferredFetchQueue();
+    const paths = [
+      "GET /api/markets/predictions/mkt-1/history?range=1W&limit=200",
+      "GET /api/markets/predictions/mkt-1/trades?limit=40",
+      "GET /api/feed?marketId=mkt-1&limit=20",
+    ];
+
+    const changingRange = setMarketTimeRange("1W");
+    const refreshingMarket = loadMarketDetails("prediction", "mkt-1");
+    for (const path of paths) queue.resolveNewest(path, jsonResponse({ message: "market data unavailable" }, 503));
+    await refreshingMarket;
+    for (const path of paths) queue.resolveOldest(path, jsonResponse({ message: "market data unavailable" }, 503));
+    await changingRange;
+
+    expectClearedWeekChartWithLoadedMarketDetails();
   });
 });

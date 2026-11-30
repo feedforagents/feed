@@ -1498,7 +1498,12 @@ export async function loadMarketDetails(
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
-  setStoreState({ marketHistoryLoading: true, marketTradesLoading: true, marketTimeRange: range });
+  setStoreState({
+    marketHistoryLoading: true,
+    marketTradesLoading: true,
+    marketTimeRange: range,
+    ...(range !== s.marketTimeRange ? { marketHistory: [] } : {}),
+  });
   const basePath = kind === "perp"
     ? `/api/markets/perp/${encodeURIComponent(id)}`
     : `/api/markets/predictions/${encodeURIComponent(id)}`;
@@ -1516,12 +1521,15 @@ export async function loadMarketDetails(
   if (reqSeq !== marketDetailsRequestSeq) return;
   const latest = getStoreSnapshot();
   if (latest.selectedMarketKind !== kind || latest.selectedMarketId !== id) return;
+  const keepLoaded = s.selectedMarketKind === kind && s.selectedMarketId === id;
   setStoreState({
-    marketHistory: histRes.ok ? histRes.data : [],
+    ...(range === latest.marketTimeRange
+      ? { marketHistory: histRes.ok ? histRes.data : keepLoaded ? latest.marketHistory : [] }
+      : {}),
     marketHistoryLoading: false,
-    marketTrades: tradesRes.ok ? tradesRes.data : [],
+    marketTrades: tradesRes.ok ? tradesRes.data : keepLoaded ? latest.marketTrades : [],
     marketTradesLoading: false,
-    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : [],
+    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : keepLoaded ? latest.marketSocialPosts : [],
   });
   const failed = !histRes.ok ? histRes : !tradesRes.ok ? tradesRes : !socialRes.ok ? socialRes : null;
   if (failed) {
@@ -1531,10 +1539,11 @@ export async function loadMarketDetails(
 
 export async function setMarketTimeRange(range: MarketTimeRange): Promise<void> {
   const s = getStoreSnapshot();
-  setStoreState({ marketTimeRange: range });
   if (s.marketsViewMode === "terminal" && s.selectedMarketId) {
     await loadMarketDetails(s.selectedMarketKind, s.selectedMarketId, range);
+    return;
   }
+  if (range !== s.marketTimeRange) setStoreState({ marketTimeRange: range, marketHistory: [] });
 }
 
 export type PerpOrderMode = "open" | "add" | "reduce" | "flip";
@@ -1638,6 +1647,9 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
     positions,
     selectedMarketKind,
     selectedMarketId,
+    ...(selectedMarketKind !== s.selectedMarketKind || selectedMarketId !== s.selectedMarketId
+      ? { marketHistory: [], marketTrades: [], marketSocialPosts: [] }
+      : {}),
   });
   if (s.route === "Markets" && !s.walletView && marketsViewMode === "terminal" && selectedMarketId) {
     const exists =
