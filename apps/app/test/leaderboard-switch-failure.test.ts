@@ -41,6 +41,7 @@ function resetLeaderboard() {
     leaderboardTotalCount: 0,
     leaderboardCurrentUser: null,
     leaderboardLoading: false,
+    leaderboardLoadFailed: false,
     errorMessage: null,
   });
 }
@@ -113,5 +114,42 @@ describe("leaderboard switch failure", () => {
       ?.resolve(jsonResponse(pageBody("bob", 1)));
     await switching;
     expect(controlsSummary()).toBe("audience=traders timeframe=7D metric=net_profit page=1 rows=bob");
+  });
+
+  it('marks the first leaderboard load as failed when it fails (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    resetLeaderboard();
+    const pending = installDeferredFetch();
+    const failing = loadLeaderboard();
+    pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse({ message: "boom" }, 500));
+    await failing;
+    expect(getStoreSnapshot().leaderboardLoading).toBe(false);
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(true);
+    expect(getStoreSnapshot().leaderboard).toEqual([]);
+  });
+
+  it('clears the failed flag when a retry succeeds (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    resetLeaderboard();
+    const pending = installDeferredFetch();
+    const failing = loadLeaderboard();
+    pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse({ message: "boom" }, 500));
+    await failing;
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(true);
+    const retry = loadLeaderboard();
+    pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse(pageBody("alice", 1)));
+    await retry;
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(false);
+    expect(getStoreSnapshot().leaderboard.map((row) => row.handle)).toEqual(["alice"]);
+  });
+
+  it('does not mark the load as failed when a refresh fails over loaded rows (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    resetLeaderboard();
+    const pending = installDeferredFetch();
+    await seedLoadedLeaderboard(pending);
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(false);
+    const failing = loadLeaderboard({ page: 1 });
+    pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse({ message: "boom" }, 500));
+    await failing;
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(false);
+    expect(getStoreSnapshot().leaderboard.map((row) => row.handle)).toEqual(["alice"]);
   });
 });
