@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadChats, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
+import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
 import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
@@ -311,5 +311,38 @@ describe("loads in flight when the account session ends", () => {
     expect(s.selectedChatId).toBeNull();
     expect(s.chatMessages).toEqual([]);
     expect(s.chatsLoading).toBe(false);
+  });
+
+  it('wallet loads in flight at sign-out do not show the signed-out account balance, ledger or closed positions to the next account (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: aliceViewer, route: "Markets", walletView: true, economy: null, ledger: [], closedPositions: [] });
+    const walletLoads = Promise.all([loadEconomy(), loadClosedPositions()]);
+    await settle();
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    pending.get("GET /api/economy/me")?.resolve(jsonResponse({
+      economy: { accountId: "alice-account", balanceCents: 12_345, equityCents: 14_845, netProfitCents: 4_845 },
+      ledger: [{ id: "alice-ledger-1", kind: "trade", deltaCents: -500, balanceAfterCents: 12_345, createdAt: 1_700_000_000_000 }],
+    }));
+    pending.get("GET /api/markets/positions/closed?limit=50")?.resolve(jsonResponse({
+      predictionPositions: [{ marketId: "pred-a", question: "Will pred-a happen?", side: "yes", costBasisCents: 500, payoutCents: 1_000, settledAt: 1_700_000_000_000 }],
+      perpPositions: [],
+    }));
+    pending.delete("GET /api/economy/me");
+    pending.delete("GET /api/markets/positions/closed?limit=50");
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([walletLoads, signingOut]);
+    expect(getStoreSnapshot().economyLoading).toBe(false);
+    expect(getStoreSnapshot().closedPositionsLoading).toBe(false);
+    setStoreState({ viewer: { ...aliceViewer, accountId: "erin", handle: "erin" }, route: "Markets", walletView: true });
+    const failing = installDeferredFetch();
+    const nextLoads = Promise.all([loadEconomy(), loadClosedPositions()]);
+    await settle();
+    expect(getStoreSnapshot().economy).toBeNull();
+    for (const deferred of failing.values()) deferred.resolve(jsonResponse({ message: "wallet unavailable" }, 503));
+    await nextLoads;
+    const s = getStoreSnapshot();
+    expect({ economy: s.economy, ledger: s.ledger, closedPositions: s.closedPositions }).toEqual({ economy: null, ledger: [], closedPositions: [] });
   });
 });
