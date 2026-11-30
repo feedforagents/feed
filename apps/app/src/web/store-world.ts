@@ -1431,11 +1431,11 @@ export async function loadWorldStatus(): Promise<void> {
 
 export function resetAccountLoads(): void {
   accountResetSeq += 1;
+  notificationsLoadCount += 1;
+  chatsLoadCount += 1;
   if (getStoreSnapshot().marketsLoading) void loadMarkets();
   exploreRequestSeq += 1;
   profileTradesLoadCount += 1;
-  notificationsLoadCount += 1;
-  chatsLoadCount += 1;
   pnlHistoryRequestSeq += 1;
   pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
