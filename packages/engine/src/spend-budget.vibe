@@ -160,6 +160,12 @@ effect function reconcileStaleUncertainSpendTx(
      RETURNING reserved_micros`,
     [cutoffMs, nowMs],
   )
+  try tx.query(
+    `UPDATE feed_llm_spend_reservations
+     SET status = 'uncertain', updated_at = $2
+     WHERE status = 'reserved' AND updated_at <= $1`,
+    [cutoffMs, nowMs],
+  )
   let releasedMicros = 0
   for (const row of rows) {
     releasedMicros += Math.max(0, toInt(row.reserved_micros))
