@@ -1,5 +1,5 @@
 // spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
-import { SocialFailure, createPost, getPostThread, realtimeBusLayer } from "../src/index.vibe"
+import { SocialFailure, createPost, deletePost, getPostThread, realtimeBusLayer } from "../src/index.vibe"
 import { Duration } from "effect"
 import { TestClock } from "effect/testing"
 import { localStoreLayer } from "@repo/db/node"
@@ -102,6 +102,23 @@ it.effect(
       const childGame = try orDie(getPostThread(userChildUnderMarket.id, "ptsm-author", "game"))
       const grandchildSocial = try orDie(getPostThread(userGrandchild.id, "ptsm-viewer"))
 
+      try TestClock.adjust(Duration.seconds(1))
+      const viewerReply = try orDie(createPost({
+        authorId: "ptsm-viewer",
+        authorKind: "user",
+        content: "Love the light in these",
+        replyToPostId: plainRoot.id
+      }))
+      try TestClock.adjust(Duration.seconds(1))
+      const authorReply = try orDie(createPost({
+        authorId: "ptsm-author",
+        authorKind: "user",
+        content: "Adding one more frame later",
+        replyToPostId: plainRoot.id
+      }))
+      const viewerDelete = try orDie(deletePost("ptsm-viewer", viewerReply.id))
+      const authorDelete = try orDie(deletePost("ptsm-author", authorReply.id))
+
       try orDie(db.transaction((tx) =>
         tx.query("UPDATE feed_accounts SET ui_mode = 'game' WHERE account_id = 'ptsm-viewer'")
       ))
@@ -116,6 +133,7 @@ it.effect(
             orgTickerInSocial,
             plainRootSocialReplies: [plainRootSocial.post.replyCount, plainRootSocial.replies.map((r) => r.id)],
             plainRootGameReplies: [plainRootGame.post.replyCount, plainRootGame.replies.map((r) => r.id)],
+            deleteParentReplyCounts: [viewerDelete.parentReplyCount, authorDelete.parentReplyCount],
             childSocialParentAndAncestors: [childSocial.parentPost, childSocial.ancestors.map((a) => a.id)],
             childGameParentAndAncestors: [childGame.parentPost?.id ?? null, childGame.ancestors.map((a) => a.id)],
             grandchildSocialParentAndAncestors: [grandchildSocial.parentPost?.id ?? null, grandchildSocial.ancestors.map((a) => a.id)],
@@ -128,6 +146,7 @@ it.effect(
             orgTickerInSocial: "NotFound",
             plainRootSocialReplies: [1, [plainReply.id]],
             plainRootGameReplies: [2, [plainReply.id, settlementReply.id]],
+            deleteParentReplyCounts: [2, 2],
             childSocialParentAndAncestors: [null, []],
             childGameParentAndAncestors: [newMarketRoot.id, [newMarketRoot.id]],
             grandchildSocialParentAndAncestors: [userChildUnderMarket.id, [userChildUnderMarket.id]],
