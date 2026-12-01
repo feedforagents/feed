@@ -86,6 +86,39 @@ describe("setPlayMode replies that land after session or navigation changes", ()
     expect(snap.errorMessage).toBeNull();
   });
 
+  it.each([
+    { result: "successful", reply: () => jsonResponse({ mode: "social" }) },
+    { result: "failed", reply: () => jsonResponse({ message: "Previous mode update failed" }, 503) },
+  ])('a $result mode reply from an ended session leaves the current switch pending after signing into the same account (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async ({ reply }) => {
+    const { net, switching: previousSwitch } = await startSocialSwitchThenSignOut();
+    const signingIn = hydrateAuth();
+    net.resolveOldest("GET /api/auth/me", jsonResponse({ authenticated: true, viewer: aliceViewer }));
+    await signingIn;
+
+    const currentSwitch = setPlayMode("social");
+    net.resolveOldest("POST /api/auth/mode", reply());
+    const appliedPrevious = await previousSwitch;
+    const waiting = getStoreSnapshot();
+
+    net.resolveOldest("POST /api/auth/mode", jsonResponse({ mode: "social" }));
+    const appliedCurrent = await currentSwitch;
+    expect({
+      appliedPrevious,
+      account: waiting.viewer?.accountId,
+      modeWhileWaiting: waiting.viewer?.uiMode,
+      errorWhileWaiting: waiting.errorMessage,
+      appliedCurrent,
+      finalMode: getStoreSnapshot().viewer?.uiMode,
+    }).toEqual({
+      appliedPrevious: false,
+      account: aliceViewer.accountId,
+      modeWhileWaiting: "game",
+      errorWhileWaiting: null,
+      appliedCurrent: true,
+      finalMode: "social",
+    });
+  });
+
   it('a mode switch reply that lands after an account switch does not overwrite the new viewer (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async () => {
     const net = installModeControlFetch();
     setStoreState({

@@ -702,7 +702,7 @@ export async function refreshViewerSurfaces(): Promise<void> {
 }
 
 let playModeRequestSeq = 0;
-let lastCommittedPlayModeSeq = 0;
+let playModeReplyFloor = 0;
 
 export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean> {
   const s = getStoreSnapshot();
@@ -710,7 +710,7 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
   if (prevMode === nextMode) return true;
   const reqSeq = ++playModeRequestSeq;
   if (!s.viewer) {
-    lastCommittedPlayModeSeq = reqSeq;
+    playModeReplyFloor = reqSeq;
     const leavingGameRoute = nextMode === "social" && (s.route === "Markets" || s.route === "Leaderboard" || s.walletView);
     syncMachineUiMode(nextMode);
     persistUiMode(nextMode);
@@ -732,14 +732,14 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
     parse: passThrough,
   });
   const current = getStoreSnapshot();
-  if (current.viewer?.accountId !== accountId || reqSeq < lastCommittedPlayModeSeq) {
+  if (current.viewer?.accountId !== accountId || reqSeq < playModeReplyFloor) {
     return false;
   }
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
   }
-  lastCommittedPlayModeSeq = reqSeq;
+  playModeReplyFloor = reqSeq;
   const leavingGameRoute = nextMode === "social" && (current.route === "Markets" || current.route === "Leaderboard" || current.walletView);
   syncMachineUiMode(nextMode);
   if (leavingGameRoute) {
@@ -911,6 +911,7 @@ function clearAccountStateKeepingRoute(): void {
 }
 
 function clearAccountState(): void {
+  playModeReplyFloor = ++playModeRequestSeq;
   clearPersistedPendingAction();
   sendNav({ type: "signOutNav" });
   sendOnboarding({ type: "signOutOnboarding" });
