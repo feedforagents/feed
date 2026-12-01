@@ -6,17 +6,17 @@ import { type Deferred, installFetch, jsonResponse } from "./deferred-fetch.ts";
 import { aliceViewer } from "./moderation-fixtures.ts";
 
 function installModeControlFetch() {
-  const held = new Map<string, Array<Deferred>>();
+  const held = new Map<string, Deferred[]>([
+    ["POST /api/auth/mode", []],
+    ["POST /api/auth/logout", []],
+    ["GET /api/auth/me", []],
+  ]);
   installFetch((url, method) => {
-    const key = `${method} ${url.pathname}`;
-    if (key === "POST /api/auth/mode" || key === "POST /api/auth/logout" || key === "GET /api/auth/me") {
-      return new Promise<Response>((resolve) => {
-        const list = held.get(key) ?? [];
-        list.push({ resolve });
-        held.set(key, list);
-      });
-    }
-    return Promise.resolve(jsonResponse({ items: [], nextCursor: null, notifications: [], chats: [], predictions: [], perps: [] }));
+    const queue = held.get(`${method} ${url.pathname}`);
+    if (!queue) return Promise.resolve(jsonResponse({ items: [], nextCursor: null, notifications: [], chats: [], predictions: [], perps: [] }));
+    const response = Promise.withResolvers<Response>();
+    queue.push(response);
+    return response.promise;
   });
   return {
     resolveAt(key: string, index: number, res: Response): void {
