@@ -164,6 +164,7 @@ export interface StoreState {
   readonly postedReplyClear: PostedReplyClear | null;
   readonly exploreQuery: string;
   readonly exploreLoading: boolean;
+  readonly exploreLoadFailed: boolean;
   readonly trendingLoading: boolean;
   readonly explore: ExploreData;
   readonly rightRailTrending: ReadonlyArray<TrendingItem>;
@@ -525,6 +526,7 @@ let currentState: StoreState = {
   postedReplyClear: null,
   exploreQuery: initialLocation.exploreQuery ?? "",
   exploreLoading: false,
+  exploreLoadFailed: false,
   trendingLoading: true,
   explore: { trending: [], articles: [], posts: [], accounts: [], actors: [], organizations: [], tags: [] },
   rightRailTrending: [],
