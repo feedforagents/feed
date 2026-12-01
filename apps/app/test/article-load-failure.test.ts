@@ -24,6 +24,7 @@ function setArticleStoreState(articles: AppArticle[]): void {
     activeArticle: null,
     activeArticleId: null,
     articleLoading: false,
+articleLoadFailed: false,
     errorMessage: null,
     toasts: [],
   });
@@ -53,6 +54,41 @@ function freshArticleResponse(id: string, title: string, summary: string, body: 
 afterEach(() => {
   vi.unstubAllGlobals();
   setArticleStoreState([]);
+});
+
+it('A failed article load with no cached copy marks the load as failed (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  setStoreState({ errorMessage: null, toasts: [] });
+  await loadArticleFailingWith(500, "Article unavailable");
+
+  expect(getStoreSnapshot().activeArticle).toBeNull();
+  expect(getStoreSnapshot().articleLoadFailed).toBe(true);
+});
+
+it('A not-found article load does not mark the load as failed (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  await loadArticleFailingWith(404, "Article not found");
+
+  expect(getStoreSnapshot().activeArticle).toBeNull();
+  expect(getStoreSnapshot().articleLoadFailed).toBe(false);
+});
+
+it('A retry after a failed article load clears the failed flag (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  setStoreState({ errorMessage: null, toasts: [] });
+  await loadArticleFailingWith(500, "Article unavailable");
+  expect(getStoreSnapshot().articleLoadFailed).toBe(true);
+
+  stubFetchUrl(() => freshArticleResponse("article-a", "Fresh headline", "Fresh summary", "Fresh body"));
+  await loadArticle("article-a");
+
+  expect(getStoreSnapshot().articleLoadFailed).toBe(false);
+  expect(getStoreSnapshot().activeArticle?.title).toBe("Fresh headline");
+});
+
+it('A failed article refresh over a cached copy does not mark the load as failed (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  seedCachedArticle();
+  await loadArticleFailingWith(500, "Article unavailable");
+
+  expect(getStoreSnapshot().activeArticle?.id).toBe("article-a");
+  expect(getStoreSnapshot().articleLoadFailed).toBe(false);
 });
 
 it('Opening an article that is not found reports not found (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
