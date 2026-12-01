@@ -1953,3 +1953,31 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('listClosedPositions shows the net execution price as the prediction entry price (spec/markets/prediction.md, "Story: Open and trade a prediction market")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    const store = try Store
+    try createVerifiedAccount("user-alice", "alice", INITIAL_GRANT_CENTS)
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query(
+        "UPDATE feed_prediction_markets SET status = 'resolved', resolved_outcome = 'yes' WHERE id = 'seed-market-1'"
+      )
+      try tx.query(
+        `INSERT INTO feed_prediction_positions (market_id, holder_id, holder_kind, side, shares, cost_basis_cents, settled_at, payout_cents)
+         VALUES ('seed-market-1', 'user-alice', 'user', 'YES', 1998, 990, $1, 1998)`,
+        [now]
+      )
+      try tx.query(
+        `INSERT INTO feed_trades (id, trader_id, trader_kind, market_kind, market_ref, side, notional_cents, fee_cents, shares_or_size, price_cents, created_at)
+         VALUES ('trade-seed-1', 'user-alice', 'user', 'prediction', 'seed-market-1', 'buy_yes', 990, 1, 1998, 49, $1)`,
+        [now]
+      )
+    })
+    const closed = try listClosedPositions({ accountId: "user-alice" })
+    const item = closed.items[0]
+    try check(() => assert.deepStrictEqual(
+      { kind: item?.kind, entryPriceCents: item?.entryPriceCents, outcome: item?.outcome },
+      { kind: "prediction", entryPriceCents: 49, outcome: "won" }
+    ))
+  }),
+)
