@@ -1934,6 +1934,7 @@ effect function handlePredictionMarketRoute(
   const predTradeMatch = /^\/api\/markets\/predictions?\/([^/]+)\/(buy|sell)$/.exec(path)
   if (method === "POST" && predTradeMatch !== null) {
     const session = try requireSession(request, config)
+  if (session.uiMode === "social") return try badRequest("social_mode_trading_disabled", "Trading is disabled in Social mode. Switch to Game mode first.", 403)
     const marketId = decodeSegment(predTradeMatch[1] ?? "")
     const action = predTradeMatch[2]
     const { data } = try readParsedBody(request)
@@ -2186,6 +2187,7 @@ effect function handleMarketRoute(
   const perpOpenMatch = /^\/api\/markets\/perp\/([^/]+)\/open$/.exec(path)
   if (method === "POST" && perpOpenMatch !== null) {
     const session = try requireSession(request, config)
+  if (session.uiMode === "social") return try badRequest("social_mode_trading_disabled", "Trading is disabled in Social mode. Switch to Game mode first.", 403)
     const ticker = decodeSegment(perpOpenMatch[1] ?? "")
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
@@ -2216,6 +2218,7 @@ effect function handleMarketRoute(
   const perpCloseMatch = /^\/api\/markets\/perp\/positions\/([^/]+)\/close$/.exec(path)
   if (method === "POST" && perpCloseMatch !== null) {
     const session = try requireSession(request, config)
+  if (session.uiMode === "social") return try badRequest("social_mode_trading_disabled", "Trading is disabled in Social mode. Switch to Game mode first.", 403)
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const rawSizePts = numField(data, "sizePts", "size_pts")
