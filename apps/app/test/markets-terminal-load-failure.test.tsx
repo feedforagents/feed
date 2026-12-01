@@ -74,7 +74,7 @@ it('shows the load-failure retry state when a market link arrival cannot load ma
 });
 
 it('still reports a missing market when markets loaded without the linked market (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
-  installMockNetwork();
+  installMockNetwork(() => undefined);
     seedTerminalArrival(false);
   const container = await mountMarketsScreen();
   const text = container.textContent ?? "";
