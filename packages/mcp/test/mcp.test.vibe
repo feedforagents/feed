@@ -1685,3 +1685,28 @@ it.effect('MCP close_perp rejects sizeCents together with closePct (spec/markets
     })
   })
 )
+
+it.effect(
+  'MCP update_profile trims a padded bio and display name and clears a whitespace-only bio (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
+  () => withSeededWorld(effect (authConfig) => {
+    const alice = try onboardPhoneUser("+14155550931", "alice_profile_trim", "Alice Trim", authConfig)
+    const aliceToken = (try connectOAuthGrant({
+      accountId: alice.account.accountId,
+      clientName: "Profile Trim Agent",
+      redirectUri: "http://127.0.0.1:4931/callback",
+      scope: "read social:write",
+      state: "state_profile_trim",
+      verifier: "pkce_verifier_profile_trim_agent_0123456789abcdef0123456789",
+      authConfig
+    })).access_token
+    const paddedBio = unwrapToolPayload(try callMcpTool(931, "update_profile", { bio: "  Short bio  " }, authConfig, aliceToken))
+    const clearedBio = unwrapToolPayload(try callMcpTool(932, "update_profile", { bio: "   " }, authConfig, aliceToken))
+    const paddedName = unwrapToolPayload(try callMcpTool(933, "update_profile", { displayName: "  Alice Prime  " }, authConfig, aliceToken))
+    try check(() => {
+      assert.strictEqual(paddedBio.bio, "Short bio")
+      assert.strictEqual(clearedBio.bio, "")
+      assert.strictEqual(paddedName.displayName, "Alice Prime")
+      assert.strictEqual(paddedName.bio, "")
+    })
+  })
+)

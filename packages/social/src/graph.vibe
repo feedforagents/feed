@@ -456,18 +456,11 @@ export effect function updateProfile(
   let nextDisplayName = patch.displayName
   if (nextDisplayName !== undefined) {
     const trimmed = nextDisplayName.trim()
-    if (trimmed === "" || trimmed.length > 60) {
-      throw new SocialFailure({ code: "InvalidInput", message: "Display name must be between 1 and 60 characters" })
-    }
-    nextDisplayName = trimmed
+    nextDisplayName = trimmed === "" ? undefined : trimmed
   }
   let nextBio = patch.bio
   if (nextBio !== undefined) {
-    const trimmed = nextBio.trim()
-    if (trimmed.length > 280) {
-      throw new SocialFailure({ code: "InvalidInput", message: "Bio must be at most 280 characters" })
-    }
-    nextBio = trimmed
+    nextBio = nextBio.trim()
   }
   const hasAvatarUrl = patch.avatarUrl !== undefined
   const hasBannerUrl = patch.bannerUrl !== undefined
