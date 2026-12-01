@@ -114,6 +114,7 @@ export interface StoreState {
   readonly activeArticleId: string | null;
   readonly activeArticle: AppArticle | null;
   readonly articleLoading: boolean;
+readonly articleLoadFailed: boolean;
   readonly activeTrendingTag: string | null;
   readonly exploreNewsRequest: number | null;
   readonly exploreBrowseTab: ExploreBrowseTab;
@@ -475,6 +476,7 @@ let currentState: StoreState = {
   activeArticleId: initialLocation.articleId,
   activeArticle: null,
   articleLoading: false,
+articleLoadFailed: false,
   activeTrendingTag: initialLocation.trendingTag,
   exploreNewsRequest: null,
   exploreBrowseTab: "trending",
