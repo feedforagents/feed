@@ -36,6 +36,7 @@ function seed() {
     viewer: aliceViewer,
     closedPositions: [],
     closedPositionsLoading: false,
+    closedPositionsLoadFailed: false,
     errorMessage: null,
     toasts: [],
   });
@@ -75,5 +76,39 @@ describe("closed positions load failure", () => {
     const s = getStoreSnapshot();
     expect(s.closedPositions).toHaveLength(1);
     expect(s.errorMessage).toBeNull();
+  });
+
+  it("marks a failed first load so the wallet can offer a retry", async () => {
+    seed();
+    installFetch(500);
+    await loadClosedPositions();
+    const s = getStoreSnapshot();
+    expect(s.closedPositionsLoading).toBe(false);
+    expect(s.closedPositionsLoadFailed).toBe(true);
+    expect(s.closedPositions).toHaveLength(0);
+  });
+
+  it("clears the flag when a retry succeeds after a failed first load", async () => {
+    seed();
+    installFetch(500);
+    await loadClosedPositions();
+    expect(getStoreSnapshot().closedPositionsLoadFailed).toBe(true);
+    installFetch(200);
+    await loadClosedPositions();
+    const s = getStoreSnapshot();
+    expect(s.closedPositionsLoadFailed).toBe(false);
+    expect(s.closedPositions).toHaveLength(1);
+  });
+
+  it("leaves the flag unset when a refresh fails over loaded positions", async () => {
+    seed();
+    installFetch(200);
+    await loadClosedPositions();
+    expect(getStoreSnapshot().closedPositions).toHaveLength(1);
+    installFetch(500);
+    await loadClosedPositions();
+    const s = getStoreSnapshot();
+    expect(s.closedPositionsLoadFailed).toBe(false);
+    expect(s.closedPositions).toHaveLength(1);
   });
 });
