@@ -1,6 +1,6 @@
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
 import { Store, toInt, toText, type Tx } from "@repo/db"
-import { viewerAuthorVisibilitySql, viewerBlockVisibilitySql } from "./visibility.vibe"
+import { socialModeMarketExclusionSql, viewerAuthorVisibilitySql, viewerBlockVisibilitySql } from "./visibility.vibe"
 
 export type FeedRealtimeEvent =
   | {
@@ -325,7 +325,7 @@ effect function visibleParentReplyCountForViewer(
           [parentPostId]
         )
       : try tx.query(
-          `SELECT count(*)::int AS visible_count FROM feed_posts r WHERE r.reply_to_post_id = $1 AND r.deleted_at IS NULL AND ${viewerAuthorVisibilitySql("$2", "r.author_id")}`,
+          `SELECT count(*)::int AS visible_count FROM feed_posts r WHERE r.reply_to_post_id = $1 AND r.deleted_at IS NULL AND ${viewerAuthorVisibilitySql("$2", "r.author_id")} AND (${socialModeMarketExclusionSql("r")} OR NOT EXISTS (SELECT 1 FROM feed_accounts va WHERE va.account_id = $2 AND va.ui_mode = 'social'))`,
           [parentPostId, viewerId]
         )
     const row = rows[0]

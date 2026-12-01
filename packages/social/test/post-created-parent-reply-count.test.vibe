@@ -1,4 +1,4 @@
-// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
 import { assert, it } from "@effect/vitest"
 import { Store } from "@repo/db"
 import { TestClock } from "effect/testing"
@@ -11,7 +11,7 @@ import {
 import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 
 it.effect(
-  'personalizePostDeletedEvent attaches a viewer-visible parentReplyCount to post.created replies (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  'personalizePostDeletedEvent attaches a viewer-visible parentReplyCount to post.created replies (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
   () => effect {
     try TestClock.setTime(1_760_000_700_000)
     provide socialTestLayer() {
@@ -19,6 +19,7 @@ it.effect(
         ["alice", "Alice Player"],
         ["bob", "Bob Trader"],
         ["carol", "Carol Analyst"],
+        ["dave", "Dave Social"],
       ])
 
       const root = try createPost({
@@ -41,6 +42,13 @@ it.effect(
         replyToPostId: root.id,
         nowMs: 1_760_000_700_200
       })
+      try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "Settlement Wire: HUND settled YES",
+        replyToPostId: root.id,
+        nowMs: 1_760_000_700_300
+      })
       try muteAccount("alice", "carol")
 
       const created: FeedRealtimeEvent = {
@@ -53,20 +61,28 @@ it.effect(
         createdAt: 1_760_000_700_100
       }
       const store = try Store
+      try store.transaction((tx) => tx.query("UPDATE feed_accounts SET ui_mode = 'social' WHERE account_id = 'dave'"))
       const forAlice = try personalizePostDeletedEvent(store, created, "alice")
       const forBob = try personalizePostDeletedEvent(store, created, "bob")
       const forAnon = try personalizePostDeletedEvent(store, created, null)
+      const forDave = try personalizePostDeletedEvent(store, created, "dave")
+      const deletedForDave = try personalizePostDeletedEvent(store, { type: "post.deleted", postId: "gone-reply", authorId: "bob", replyToPostId: root.id }, "dave")
 
       assert.deepStrictEqual(
         {
           alice: forAlice.type === "post.created" ? forAlice.parentReplyCount : null,
           bob: forBob.type === "post.created" ? forBob.parentReplyCount : null,
           anon: forAnon.type === "post.created" ? forAnon.parentReplyCount : null,
+          socialDave: [
+            forDave.type === "post.created" ? forDave.parentReplyCount : null,
+            deletedForDave.type === "post.deleted" ? deletedForDave.parentReplyCount : null,
+          ],
         },
         {
-          alice: 1,
-          bob: 2,
-          anon: 2,
+          alice: 2,
+          bob: 3,
+          anon: 3,
+          socialDave: [2, 2],
         },
       )
     }
