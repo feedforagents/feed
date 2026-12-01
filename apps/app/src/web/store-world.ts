@@ -898,6 +898,7 @@ export async function loadArticle(articleId: string): Promise<void> {
     activeArticleId: articleId,
     activeArticle: cached,
     articleLoading: true,
+articleLoadFailed: false,
   });
   recordPublicView("Explore");
   const res = await requestJson(appendAnonymousModeParam(`/api/articles/${encodeURIComponent(articleId)}`, s), {
@@ -905,10 +906,13 @@ export async function loadArticle(articleId: string): Promise<void> {
   });
   if (getStoreSnapshot().activeArticleId !== articleId) return;
   if (res.ok && res.data) {
-    setStoreState({ activeArticle: res.data, articleLoading: false });
+    setStoreState({ activeArticle: res.data, articleLoading: false, articleLoadFailed: false });
     return;
   }
-  setStoreState({ articleLoading: false });
+  setStoreState({
+      articleLoading: false,
+      articleLoadFailed: !res.ok && res.status !== 404 && getStoreSnapshot().activeArticle === null,
+    });
   setErrorNotice(res.ok ? "Article not found" : res.message);
 }
 
