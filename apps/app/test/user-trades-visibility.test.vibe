@@ -320,3 +320,147 @@ it.effect(
   },
   60_000,
 )
+
+
+it.effect(
+  "POST REST trades refuse Social mode and allow Game mode again",
+  effect () => {
+    const testLayer = Layer.merge(
+      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+      Layer.fresh(realtimeBusLayer),
+    )
+    provide testLayer {
+      try TestClock.setTime(Date.now())
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      const store = try Store
+      const seedRefs = try store.transaction(effect (tx: Tx) => {
+        const perpRows = try tx.query("SELECT ticker FROM feed_perp_markets ORDER BY ticker ASC LIMIT 1")
+        return {
+          perpTicker: toText(perpRows[0]?.ticker) ?? "",
+        }
+      })
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      const alice = try createVerifiedSession("+14155550313", "trades_social")
+      const opened = try openPerpPosition({
+        ownerId: alice.accountId,
+        ownerKind: "user",
+        ticker: seedRefs.perpTicker,
+        side: "long",
+        collateralCents: 500,
+        leverage: 2,
+      })
+      const switchSocial = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "social" } })
+      const buy = try sendJson("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        payload: { side: "yes", amountCents: 500 },
+      })
+      const open = try sendJson(`/api/markets/perp/${seedRefs.perpTicker}/open`, {
+        cookie: alice.cookie,
+        payload: { side: "long", collateralCents: 1000, leverage: 2 },
+      })
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+      const close = try sendJson(`/api/markets/perp/positions/${opened.positionId}/close`, { cookie: alice.cookie, payload: {} })
+      const switchGame = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "game" } })
+      const buyAgain = try sendJson("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        payload: { side: "yes", amountCents: 500 },
+      })
+      const closeAgain = try sendJson(`/api/markets/perp/positions/${opened.positionId}/close`, { cookie: alice.cookie, payload: {} })
+      try orDie(
+        Effect.try(() => {
+          assert.deepStrictEqual(
+            {
+              switchSocialStatus: switchSocial.status,
+              buy: [buy.status, buy.body.code],
+              open: [open.status, open.body.code],
+              close: [close.status, close.body.code],
+              switchGameStatus: switchGame.status,
+              buyAgainStatus: buyAgain.status,
+              closeAgainStatus: closeAgain.status,
+            },
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+            {
+              switchSocialStatus: 200,
+              buy: [403, "social_mode_trading_disabled"],
+              open: [403, "social_mode_trading_disabled"],
+              close: [403, "social_mode_trading_disabled"],
+              switchGameStatus: 200,
+              buyAgainStatus: 200,
+              closeAgainStatus: 200,
+            },
+          )
+        }),
+      )
+    }
+  },
+  60_000,
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
