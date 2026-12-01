@@ -2028,10 +2028,11 @@ export async function loadChatMessages(chatId: string): Promise<boolean> {
   const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
   if (!viewerId) return false;
   const loadId = ++chatMessagesLoadCount;
+  const resetsAtStart = accountResetSeq;
   const res = await requestJson(`/api/chats/${encodeURIComponent(chatId)}/messages`, {
     parse: (raw) => decodeChatMessages(raw, viewerId),
   });
-  if (loadId !== chatMessagesLoadCount) return true;
+  if (resetsAtStart !== accountResetSeq || loadId !== chatMessagesLoadCount) return true;
   if (!res.ok) return false;
   if (getStoreSnapshot().selectedChatId === chatId) {
     setStoreState({ chatMessages: res.data });
@@ -2350,6 +2351,7 @@ export async function respondGroupInvite(inviteId: string, accept: boolean): Pro
   const accountId = getStoreSnapshot().viewer?.accountId;
   if (!accountId) return;
   if (respondingInviteIds.has(inviteId)) return;
+  const resetsAtStart = accountResetSeq;
   respondingInviteIds.add(inviteId);
   try {
     const res = await requestJson(`/api/chats/invites/${encodeURIComponent(inviteId)}/respond`, {
@@ -2357,7 +2359,7 @@ export async function respondGroupInvite(inviteId: string, accept: boolean): Pro
       body: { accept },
       parse: passThrough,
     });
-    if (getStoreSnapshot().viewer?.accountId !== accountId) return;
+    if (resetsAtStart !== accountResetSeq || getStoreSnapshot().viewer?.accountId !== accountId) return;
     if (!res.ok) {
       setErrorNotice(res.message);
       return;
@@ -2371,7 +2373,7 @@ export async function respondGroupInvite(inviteId: string, accept: boolean): Pro
       ),
     });
     const [refreshed] = await Promise.all([loadChats(cur.route === "Chats"), loadNotifications()]);
-    if (accept && !refreshed && getStoreSnapshot().viewer?.accountId === accountId) {
+    if (accept && !refreshed && resetsAtStart === accountResetSeq && getStoreSnapshot().viewer?.accountId === accountId) {
       setErrorNotice("Joined group, but the chat list failed to refresh.");
     }
   } finally {
