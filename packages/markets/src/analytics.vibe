@@ -596,7 +596,14 @@ export effect function listClosedPositions(input: {
           [input.accountId]
         )
       : []
-    const combined: Array<ClosedPositionView> = []
+    const predBuyTrades = try tx.query(
+  `SELECT t.market_ref AS market_id, t.side, t.shares_or_size, t.price_cents 
+       FROM feed_trades t
+       WHERE t.trader_id = $1 AND t.trader_kind = 'user' AND t.market_kind = 'prediction'
+         AND t.side IN ('buy_yes', 'buy_no')`,
+      [input.accountId]
+    )
+const combined: Array<ClosedPositionView> = []
     for (const row of predRows) {
       const marketId = requiredText(row.market_id)
       const sideRaw = requiredText(row.side).toLowerCase()
@@ -611,8 +618,13 @@ export effect function listClosedPositions(input: {
           ? "won"
           : "lost"
       const shares = toInt(row.shares)
-      const entryPriceCents = shares > 0
-        ? Math.max(0, Math.min(100, Math.round((costBasisCents * CENT_SHARES_PER_SHARE) / shares)))
+      const buyTrades = predBuyTrades.filter((trade) => requiredText(trade.market_id) === marketId && requiredText(trade.side) === `buy_${sideRaw}`)
+      const buyShares = buyTrades.reduce((total, trade) => total + toInt(trade.shares_or_size), 0)
+      const buyWeightedPrice = buyShares > 0
+        ? Math.round(buyTrades.reduce((total, trade) => total + toInt(trade.price_cents) * toInt(trade.shares_or_size), 0) / buyShares)
+        : null
+const entryPriceCents = shares > 0
+        ? Math.max(0, Math.min(100, buyWeightedPrice ?? Math.round((costBasisCents * CENT_SHARES_PER_SHARE) / shares)))
         : null
       combined.push({
         id: `pred:${marketId}:${sideRaw}`,
