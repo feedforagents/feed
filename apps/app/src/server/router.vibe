@@ -2100,7 +2100,9 @@ effect function handleMarketRoute(
     const predictions = try listPredictionMarkets()
     const perps = try listPerpMarkets()
     if (session === null) return jsonResponse({ predictions, perps })
-    const positions = try getUserPositions(session.accountId)
+    const positions = session.uiMode === "game"
+      ? try getUserPositions(session.accountId)
+      : { accountId: session.accountId, predictionPositions: [], perpPositions: [] }
     return jsonResponse({ predictions, perps, positions })
   }
   if (method === "GET" && path === "/api/markets/positions/closed") {

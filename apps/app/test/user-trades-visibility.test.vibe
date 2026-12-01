@@ -88,6 +88,17 @@ function tapeHas(body: Record<string, unknown>, handle: string): boolean {
   return Array.isArray(list) && list.some((t) => (t as Record<string, unknown>).traderHandle === handle)
 }
 
+function marketsPositionsSummary(body: Record<string, unknown>): [string, number, number] {
+  const positions = body.positions as Record<string, unknown>
+  const prediction = positions.predictionPositions
+  const perp = positions.perpPositions
+  return [
+    String(positions.accountId ?? ""),
+    Array.isArray(prediction) ? prediction.length : -1,
+    Array.isArray(perp) ? perp.length : -1,
+  ]
+}
+
 const PRED_TAPE = "/api/markets/predictions/seed-market-1/trades"
 
 it.effect(
@@ -160,6 +171,7 @@ it.effect(
       const bobPerpTapeBefore = try sendJson(PERP_TAPE, { cookie: bob.cookie })
       const bobGameEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
       const bobGamePnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
+      const bobGameMarkets = try sendJson("/api/markets", { cookie: bob.cookie })
       const { economy: gameEconomy, ledger: gameLedger } = bobGameEconomy.body
       const gameEconomyAccountId = typeof gameEconomy === "object" && gameEconomy !== null && "accountId" in gameEconomy
         ? gameEconomy.accountId
@@ -196,6 +208,7 @@ it.effect(
       const switchBobSocial = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "social" } })
       const bobSocialEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
       const bobSocialPnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
+      const bobSocialMarkets = try sendJson("/api/markets", { cookie: bob.cookie })
       const bobSocialReadsAliceWithGameQuery = try sendJson(`/api/users/${alice.handle}/trades?mode=game`, { cookie: bob.cookie })
       const bobSocialPredTape = try sendJson(`${PRED_TAPE}?mode=game`, { cookie: bob.cookie })
       const bobSocialPerpTape = try sendJson(PERP_TAPE, { cookie: bob.cookie })
@@ -206,6 +219,7 @@ it.effect(
       const aliceSelfInGameMode = try sendJson(`/api/users/${alice.handle}/trades`, { cookie: alice.cookie })
       const switchBobGame = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "game" } })
       const bobRestoredGameReadsAlice = try sendJson(`/api/users/${alice.handle}/trades`, { cookie: bob.cookie })
+      const bobRestoredGameMarkets = try sendJson("/api/markets", { cookie: bob.cookie })
       const bobGameLeaderboardRank = try sendJson("/api/leaderboard/me?metric=volume", { cookie: bob.cookie })
 
       const alicePerpClose = try closePerpPosition({ ownerId: alice.accountId, positionId: alicePerp.positionId })
@@ -266,6 +280,9 @@ it.effect(
               ],
               bobSocialEconomy: [bobSocialEconomy.status, bobSocialEconomy.body.economy, bobSocialEconomy.body.ledger],
               bobSocialPnlHistory: [bobSocialPnlHistory.status, bobSocialPnlHistory.body.range, bobSocialPnlHistory.body.points, bobSocialPnlHistory.body.currentNetProfitCents],
+              bobGameMarkets: [bobGameMarkets.status, marketsPositionsSummary(bobGameMarkets.body)],
+              bobSocialMarkets: [bobSocialMarkets.status, marketsPositionsSummary(bobSocialMarkets.body)],
+              bobRestoredGameMarkets: [bobRestoredGameMarkets.status, marketsPositionsSummary(bobRestoredGameMarkets.body)],
             },
             {
               anonGameAlice: [200, 3],
@@ -312,6 +329,9 @@ it.effect(
               bobGamePnlHistory: [200, "1D", true, "number"],
               bobSocialEconomy: [200, null, []],
               bobSocialPnlHistory: [200, "1D", [], 0],
+              bobGameMarkets: [200, [bob.accountId, 1, 0]],
+              bobSocialMarkets: [200, [bob.accountId, 0, 0]],
+              bobRestoredGameMarkets: [200, [bob.accountId, 1, 0]],
             },
           )
         }),
