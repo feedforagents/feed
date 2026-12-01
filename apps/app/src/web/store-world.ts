@@ -1997,7 +1997,7 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
   const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
   if (!viewerId) return false;
   const loadId = ++chatsLoadCount;
-  if (loadMessages) setStoreState({ chatsLoading: true });
+  if (loadMessages) setStoreState({ chatsLoading: true, chatsLoadFailed: false });
   const [chatsRes, invitesRes] = await Promise.all([
     requestJson("/api/chats", { parse: (raw) => decodeChats(raw, viewerId) }),
     requestJson("/api/chats/invites", { parse: decodeAlphaInvites }),
@@ -2013,6 +2013,7 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
   setStoreState({
     chatsLoading: false,
     chats: nextChats,
+    chatsLoadFailed: !chatsRes.ok && nextChats.length === 0,
     selectedChatId: selectedId,
     ...(selectedId !== s.selectedChatId ? { chatMessages: [] } : {}),
     alphaInvites: invitesRes.ok ? invitesRes.data : s.alphaInvites,
