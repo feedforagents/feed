@@ -182,14 +182,11 @@ function OpenPositionsSection({
   positions,
   onClosePosition,
   onSelectPosition,
-  onRetryClosedPositions,
   submitting,
 }: {
   positions: readonly WalletOpenPosition[];
   onClosePosition?: (id: string, kind: "perp" | "prediction") => void;
   onSelectPosition?: (id: string, kind: "perp" | "prediction") => void;
-  /** Invoked when the user retries loading closed positions after a failed first load. */
-  onRetryClosedPositions?: () => void;
   submitting: boolean;
 }) {
   return (
