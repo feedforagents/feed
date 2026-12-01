@@ -333,6 +333,8 @@ function ModerationAccountListSection({
   emptyTitle,
   loading,
   accounts,
+  loadFailed,
+onRetry,
   actionLabel,
   onAction,
 }: {
@@ -341,6 +343,8 @@ function ModerationAccountListSection({
   readonly emptyTitle: string;
   readonly loading: boolean;
   readonly accounts: ReadonlyArray<AppModerationEntry>;
+  readonly loadFailed: boolean;
+  readonly onRetry: () => void;
   readonly actionLabel: string;
   readonly onAction: (handle: string) => void;
 }) {
@@ -352,6 +356,12 @@ function ModerationAccountListSection({
       </div>
       {loading && accounts.length === 0 ? (
         <Skeleton className="h-16" />
+      ) : loadFailed && accounts.length === 0 ? (
+        <EmptyState title="Couldn't load accounts">
+          <Button variant="outline" onClick={onRetry}>
+            Retry
+          </Button>
+        </EmptyState>
       ) : accounts.length === 0 ? (
         <EmptyState title={emptyTitle} />
       ) : (
@@ -390,6 +400,8 @@ function SettingsPrivacyTab() {
         emptyTitle="No blocked accounts"
         loading={s.moderationLoading}
         accounts={s.blockedAccounts}
+      loadFailed={s.blockedAccountsLoadFailed}
+      onRetry={() => { void storeActions.loadModerationLists(); }}
         actionLabel="Unblock"
         onAction={(handle) => { void storeActions.toggleBlock(handle, true); }}
       />
@@ -399,6 +411,8 @@ function SettingsPrivacyTab() {
         emptyTitle="No muted accounts"
         loading={s.moderationLoading}
         accounts={s.mutedAccounts}
+      loadFailed={s.mutedAccountsLoadFailed}
+      onRetry={() => { void storeActions.loadModerationLists(); }}
         actionLabel="Unmute"
         onAction={(handle) => { void storeActions.toggleMute(handle, true); }}
       />
