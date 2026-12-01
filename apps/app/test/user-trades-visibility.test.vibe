@@ -340,24 +340,6 @@ it.effect(
           perpTicker: toText(perpRows[0]?.ticker) ?? "",
         }
       })
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       const alice = try createVerifiedSession("+14155550313", "trades_social")
       const opened = try openPerpPosition({
         ownerId: alice.accountId,
@@ -376,24 +358,6 @@ it.effect(
         cookie: alice.cookie,
         payload: { side: "long", collateralCents: 1000, leverage: 2 },
       })
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
       const close = try sendJson(`/api/markets/perp/positions/${opened.positionId}/close`, { cookie: alice.cookie, payload: {} })
       const switchGame = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "game" } })
       const buyAgain = try sendJson("/api/markets/prediction/seed-market-1/buy", {
@@ -414,26 +378,7 @@ it.effect(
               closeAgainStatus: closeAgain.status,
             },
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            {
-              switchSocialStatus: 200,
+switchSocialStatus: 200,
               buy: [403, "social_mode_trading_disabled"],
               open: [403, "social_mode_trading_disabled"],
               close: [403, "social_mode_trading_disabled"],
