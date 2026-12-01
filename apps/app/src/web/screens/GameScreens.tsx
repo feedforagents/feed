@@ -113,6 +113,15 @@ export function LeaderboardScreen() {
         </Button>
       </header>
 
+      {s.leaderboardLoadFailed && !s.leaderboardLoading && s.leaderboard.length === 0 ? (
+        <div className="p-6">
+          <EmptyState title="Couldn't load leaderboard">
+            <Button variant="outline" onClick={() => { void storeActions.loadLeaderboard(); }}>
+              Retry
+            </Button>
+          </EmptyState>
+        </div>
+      ) : (
       <LeaderboardPanel
         rows={[...s.leaderboard]}
         audience={s.leaderboardAudience}
@@ -147,6 +156,7 @@ export function LeaderboardScreen() {
         }}
         loading={s.leaderboardLoading && s.leaderboard.length === 0}
       />
+      )}
     </div>
   );
 }

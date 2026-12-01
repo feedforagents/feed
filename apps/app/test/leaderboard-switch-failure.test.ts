@@ -41,15 +41,37 @@ function resetLeaderboard() {
     leaderboardTotalCount: 0,
     leaderboardCurrentUser: null,
     leaderboardLoading: false,
+    leaderboardLoadFailed: false,
     errorMessage: null,
   });
 }
 
 async function seedLoadedLeaderboard(pending: Map<string, Deferred>) {
   const load = loadLeaderboard();
-  pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse(pageBody("alice", 1)));
+  resolveLeaderboardRequest(pending, jsonResponse(pageBody("alice", 1)));
   await load;
   expect(getStoreSnapshot().leaderboard.map((row) => row.handle)).toEqual(["alice"]);
+}
+
+function resolveLeaderboardRequest(pending: Map<string, Deferred>, response: Response): void {
+  const keys = [...pending.keys()].filter((key) => key.startsWith("GET /api/leaderboard"));
+  const key = keys[keys.length - 1];
+  if (!key) {
+    throw new Error("Expected a pending GET /api/leaderboard request, but none was sent");
+  }
+  const deferred = pending.get(key);
+  if (!deferred) {
+    throw new Error(`Expected pending leaderboard request ${key} to be resolvable, but it was not found`);
+  }
+  pending.delete(key);
+  deferred.resolve(response);
+}
+
+async function failFirstLoad(pending: Map<string, Deferred>): Promise<void> {
+  const failing = loadLeaderboard();
+  resolveLeaderboardRequest(pending, jsonResponse({ message: "boom" }, 500));
+  await failing;
+  expect(getStoreSnapshot().leaderboardLoadFailed).toBe(true);
 }
 
 function controlsSummary(): string {
@@ -113,5 +135,37 @@ describe("leaderboard switch failure", () => {
       ?.resolve(jsonResponse(pageBody("bob", 1)));
     await switching;
     expect(controlsSummary()).toBe("audience=traders timeframe=7D metric=net_profit page=1 rows=bob");
+  });
+
+  it('marks the first leaderboard load as failed when it fails (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    resetLeaderboard();
+    const pending = installDeferredFetch();
+    await failFirstLoad(pending);
+    expect(getStoreSnapshot().leaderboardLoading).toBe(false);
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(true);
+    expect(getStoreSnapshot().leaderboard).toEqual([]);
+  });
+
+  it('clears the failed flag when a retry succeeds (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    resetLeaderboard();
+    const pending = installDeferredFetch();
+    await failFirstLoad(pending);
+    const retry = loadLeaderboard();
+    resolveLeaderboardRequest(pending, jsonResponse(pageBody("alice", 1)));
+    await retry;
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(false);
+    expect(getStoreSnapshot().leaderboard.map((row) => row.handle)).toEqual(["alice"]);
+  });
+
+  it('does not mark the load as failed when a refresh fails over loaded rows (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    resetLeaderboard();
+    const pending = installDeferredFetch();
+    await seedLoadedLeaderboard(pending);
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(false);
+    const failing = loadLeaderboard({ page: 1 });
+    pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse({ message: "boom" }, 500));
+    await failing;
+    expect(getStoreSnapshot().leaderboardLoadFailed).toBe(false);
+    expect(getStoreSnapshot().leaderboard.map((row) => row.handle)).toEqual(["alice"]);
   });
 });
