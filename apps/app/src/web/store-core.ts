@@ -238,6 +238,8 @@ export interface StoreState {
   readonly blockedAccounts: ReadonlyArray<AppModerationEntry>;
   readonly mutedAccounts: ReadonlyArray<AppModerationEntry>;
   readonly moderationLoading: boolean;
+  readonly blockedAccountsLoadFailed: boolean;
+readonly mutedAccountsLoadFailed: boolean;
   readonly skills: AppSkillsPayload;
   readonly hostActionNote: string | null;
   readonly oauthConsent: OAuthConsentInfo | null;
@@ -599,6 +601,8 @@ let currentState: StoreState = {
   blockedAccounts: [],
   mutedAccounts: [],
   moderationLoading: false,
+  blockedAccountsLoadFailed: false,
+mutedAccountsLoadFailed: false,
   skills: decodeSkillHosts(null),
   hostActionNote: null,
   oauthConsent: null,
