@@ -69,6 +69,8 @@ export type ChatThreadProps = Omit<ComponentProps<"section">, "children"> & {
   unreadCount?: number;
   /** Ordered chat messages. */
   messages: ChatMessageItem[];
+  /** True when the first messages load failed and there is nothing to show. */
+  messagesLoadFailed?: boolean;
   /** Whether the signed-in viewer owns this user group (enables rename, remove member, and delete controls). */
   isGroupOwner?: boolean;
   /** Optional member roster used for owner member removal. */
@@ -79,6 +81,8 @@ export type ChatThreadProps = Omit<ComponentProps<"section">, "children"> & {
   onReact?: (messageId: string, emoji: string) => void;
   /** Marks the thread read. */
   onMarkRead?: () => void;
+  /** Retries loading the thread messages. */
+  onRetryMessages?: () => void;
   /** Opens member invitation flow for a user group chat. */
   onInvite?: () => void;
   /** Renames a user group chat when the owner submits a new title. */
@@ -300,11 +304,13 @@ export function ChatThread({
   memberCount,
   unreadCount = 0,
   messages,
+messagesLoadFailed = false,
   isGroupOwner = false,
   members,
   onSendMessage,
   onReact,
   onMarkRead,
+onRetryMessages,
   onInvite,
   onRenameGroup,
   onRemoveMember,
@@ -508,7 +514,15 @@ export function ChatThread({
       ) : null}
 
       <div className="flex min-h-48 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-        {messages.length === 0 ? (
+        {messagesLoadFailed && messages.length === 0 ? (
+          <EmptyState title="Couldn't load messages">
+            {onRetryMessages ? (
+              <Button variant="outline" onClick={onRetryMessages}>
+                Retry
+              </Button>
+            ) : null}
+          </EmptyState>
+) : messages.length === 0 ? (
           <EmptyState title="No messages yet" />
         ) : (
           messages.map((message) => <ChatMessageRow key={message.id} message={message} blocked={blocked} onReact={onReact} />)
