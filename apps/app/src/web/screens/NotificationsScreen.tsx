@@ -140,6 +140,14 @@ export function NotificationsScreen({ mode }: { readonly mode: UiMode }) {
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
         </div>
+      ) : s.notificationsLoadFailed && !s.notificationsLoading && s.notifications.length === 0 ? (
+        <div className="p-6">
+          <EmptyState title="Couldn't load notifications">
+            <Button variant="outline" onClick={() => { void storeActions.loadNotifications(); }}>
+              Retry
+            </Button>
+          </EmptyState>
+        </div>
       ) : visible.length === 0 ? (
         <EmptyState title={isSocial ? "No social notifications yet" : "No notifications yet"} />
       ) : (
