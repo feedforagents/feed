@@ -1,5 +1,6 @@
 // spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { clearNotifications, loadNotifications, markAllNotificationsRead, markNotificationRead } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
@@ -38,7 +39,7 @@ afterEach(() => {
 function seedUnreadNotifications() {
   const pending = installDeferredFetch();
   const seeded = decodeNotifications(unreadPayload);
-  setStoreState({ viewer, notifications: seeded.items, unreadNotifications: 1 });
+  setStoreState({ viewer, notifications: seeded.items, unreadNotifications: 1, errorMessage: null });
   return pending;
 }
 
@@ -256,6 +257,37 @@ describe("notifications mark-read race", () => {
     await marking;
     expect(notificationsSummary()).toBe("notif-2:u unread=2");
     expect(getStoreSnapshot().errorMessage).toBeNull();
+  });
+
+  it.each([
+    { outcome: "successful", status: 200, body: { unreadCount: 7 } },
+    { outcome: "failed", status: 500, body: { message: "read failed" } },
+  ])('a $outcome single mark-read reply from before sign-out leaves the next sign-in untouched (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async ({ status, body }) => {
+    const pending = seedUnreadNotifications();
+    const marking = markNotificationRead("notif-1");
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await flushMicrotasks();
+    for (const [request, response] of pending) {
+      if (request.startsWith("GET /api/feed")) response.resolve(jsonResponse({ items: [], nextCursor: null }));
+    }
+    await signingOut;
+    expect(getStoreSnapshot().viewer).toBeNull();
+
+    const signingIn = hydrateAuth();
+    pending.get("GET /api/auth/me")?.resolve(jsonResponse({ authenticated: true, viewer }));
+    await signingIn;
+    expect(getStoreSnapshot().viewer?.accountId).toBe(viewer.accountId);
+    const loading = loadNotifications();
+    pending.get("GET /api/notifications")?.resolve(jsonResponse(newItemOnlyPayload));
+    await loading;
+
+    pending.get("POST /api/notifications/read")?.resolve(jsonResponse(body, status));
+    await marking;
+    expect({ notifications: notificationsSummary(), error: getStoreSnapshot().errorMessage }).toEqual({
+      notifications: "notif-2:u unread=1",
+      error: null,
+    });
   });
 });
 

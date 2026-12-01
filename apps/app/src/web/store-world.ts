@@ -2467,6 +2467,7 @@ export async function markNotificationRead(notificationId: string): Promise<void
   if (!accountId) return;
   const target = cur.notifications.find((n) => n.item.id === notificationId);
   if (!target || target.item.read) return;
+  const resetsAtStart = accountResetSeq;
   captureNotificationIdsBeforeMutation();
   setStoreState({
     notifications: cur.notifications.map((n) =>
@@ -2479,7 +2480,7 @@ export async function markNotificationRead(notificationId: string): Promise<void
     body: { notificationIds: [notificationId] },
     parse: passThrough,
   });
-  if (getStoreSnapshot().viewer?.accountId !== accountId) return;
+  if (resetsAtStart !== accountResetSeq || getStoreSnapshot().viewer?.accountId !== accountId) return;
   if (!res.ok) {
     const latest = getStoreSnapshot();
     const current = latest.notifications.find((n) => n.item.id === notificationId);
