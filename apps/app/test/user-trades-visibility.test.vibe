@@ -377,7 +377,7 @@ it.effect(
               buyAgainStatus: buyAgain.status,
               closeAgainStatus: closeAgain.status,
             },
-
+          {
 switchSocialStatus: 200,
               buy: [403, "social_mode_trading_disabled"],
               open: [403, "social_mode_trading_disabled"],
