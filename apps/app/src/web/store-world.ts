@@ -640,7 +640,7 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
-  setStoreState({ feedLoading: true, feedLoadingMore: false });
+  setStoreState({ feedLoading: true, feedLoadingMore: false, feedLoadFailed: false });
   const url = appendAnonymousModeParam(`/api/feed?tab=${encodeURIComponent(tab)}`, s);
   const res = await requestJson(url, {
     parse: (raw) => decodeFeedPage(raw, viewerId),
@@ -657,7 +657,8 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
       ),
       feedNextCursor: res.data.nextCursor,
       feedLoading: false,
-      pendingNewPostCount: 0,
+      feedLoadFailed: false,
+pendingNewPostCount: 0,
     });
     return;
   }
@@ -687,7 +688,8 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
         : {}),
     });
   }
-  setErrorNotice(res.message);
+  setStoreState({ feedLoadFailed: getStoreSnapshot().feedPosts.length === 0 });
+setErrorNotice(res.message);
 }
 
 export async function flushPendingNewPosts(): Promise<void> {
