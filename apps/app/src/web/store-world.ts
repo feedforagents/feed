@@ -1473,7 +1473,7 @@ export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<v
 export async function loadClosedPositions(): Promise<void> {
   if (!getStoreSnapshot().viewer) return;
   const loadId = ++closedPositionsLoadCount;
-  setStoreState({ closedPositionsLoading: true });
+  setStoreState({ closedPositionsLoading: true, closedPositionsLoadFailed: false });
   const res = await requestJson("/api/markets/positions/closed?limit=50", {
     parse: decodeClosedPositions,
   });
@@ -1482,7 +1482,7 @@ export async function loadClosedPositions(): Promise<void> {
     setStoreState({ closedPositions: res.data, closedPositionsLoading: false });
     return;
   }
-  setStoreState({ closedPositionsLoading: false });
+  setStoreState({ closedPositionsLoading: false, closedPositionsLoadFailed: getStoreSnapshot().closedPositions.length === 0 });
   setErrorNotice(res.message);
 }
 

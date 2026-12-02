@@ -176,6 +176,7 @@ export interface StoreState {
   readonly positions: ReadonlyArray<AppPosition>;
   readonly closedPositions: ReadonlyArray<WalletClosedPosition>;
   readonly closedPositionsLoading: boolean;
+  readonly closedPositionsLoadFailed: boolean;
   readonly selectedMarketKind: "prediction" | "perp";
   readonly selectedMarketId: string | null;
   readonly selectedMarketSide: "YES" | "NO";
@@ -537,6 +538,7 @@ let currentState: StoreState = {
   positions: [],
   closedPositions: [],
   closedPositionsLoading: false,
+  closedPositionsLoadFailed: false,
   selectedMarketKind: initialLocation.marketKind ?? (initialLocation.queryTicker ? "perp" : "prediction"),
   selectedMarketId: initialLocation.marketId ?? initialLocation.queryTicker,
   selectedMarketSide: initialLocation.marketSide ?? "YES",
