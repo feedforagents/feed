@@ -215,6 +215,7 @@ export interface StoreState {
   readonly alphaInvites: ReadonlyArray<AppAlphaInvite>;
   readonly chatSending: boolean;
   readonly notificationsLoading: boolean;
+  readonly notificationsLoadFailed: boolean;
   readonly notifications: ReadonlyArray<AppNotification>;
   readonly unreadNotifications: number;
   readonly profileLoading: boolean;
@@ -576,6 +577,7 @@ let currentState: StoreState = {
   alphaInvites: [],
   chatSending: false,
   notificationsLoading: false,
+  notificationsLoadFailed: false,
   notifications: [],
   unreadNotifications: 0,
   profileLoading: false,
