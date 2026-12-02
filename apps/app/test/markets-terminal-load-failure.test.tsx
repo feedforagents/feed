@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { expect, it } from "vitest";
 import { setStoreState } from "../src/web/store-core.ts";
 import { MarketsScreen } from "../src/web/screens/MarketsScreen.tsx";
-import { flush, installAppTestLifecycle } from "./app-test-helpers.tsx";
+import { flush, installAppTestLifecycle, installMockNetwork } from "./app-test-helpers.tsx";
 
 const opened: Root[] = [];
 
@@ -52,6 +52,7 @@ function seedTerminalArrival(marketsLoadFailed: boolean): void {
 }
 
 it('shows the load-failure retry state when a market link arrival cannot load markets (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+  installMockNetwork((path) => (path === "/api/markets" ? new Response("error", { status: 500 }) : undefined));
   seedTerminalArrival(true);
   const container = await mountMarketsScreen();
   const text = container.textContent ?? "";
@@ -62,6 +63,7 @@ it('shows the load-failure retry state when a market link arrival cannot load ma
 });
 
 it('still reports a missing market when markets loaded without the linked market (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
+  installMockNetwork(() => undefined);
   seedTerminalArrival(false);
   const container = await mountMarketsScreen();
   const text = container.textContent ?? "";

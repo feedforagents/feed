@@ -25,6 +25,7 @@ place of the `.ts` module: `"../gen/index.effect.vibe"`.
 | It exports | Which is |
 |---|---|
 | every type of `gen/<name>.ts` | the same types |
+| `Schemas` | an Effect Schema for each of those types and for `Event`, by the type's name (`Schemas.Order`), typed by it: what the generated parsers accept of such a value, for decoding, encoding and generating one |
 | its constants and functions, under their own names: `initial`, `step`, `enabled`, `parseEvent`, your guards, helpers and rules | the same, declared to throw nothing, so effect code calls them bare: `canPay(order, 5)`. The compiler refuses that call (EK0403) when the function is imported from `gen/<name>.ts` |
 
 and for a state machine, with `[, by]`, `NotASender` and `decodeSender` only
@@ -35,14 +36,28 @@ when the spec has a sender:
 | `error Rejected { event, state[, by] }` | the rules do not allow this event in this state |
 | `error NotAnEvent { input }`, `NotAState { input }`, `NotASender { input }` | an untrusted value that is not one |
 | `decodeEvent(input)`, `decodeState(input)`, `decodeSender(input)` | `parseEvent`, `parseState` and `parseSender`, failing where they return `undefined` |
-| `apply(current, event[, by])` | `step`, failing with `Rejected` where `enabled` refuses instead of leaving the state unchanged |
-| `service Machine` | the state and the one way to change it: `get()`, the state as it is kept now; `send(event[, by])`, which applies the event to the state as it is kept when it is sent, so a `Rejected` carries that state; `receive(input[, by])` for an untrusted event (`decodeEvent`, then `send`); and `changes`, a `Stream` of the state the Machine was made with or last led to, then of each one an event sent to it leads to |
+| `apply(current, event[, by])` | `step`, failing with `Rejected` where `enabled` refuses instead of leaving the state unchanged. What it returns is the new state and the proof that the event was accepted, `Accepted<"<name>", typeof event>` |
+| `service Machine` | the state and the one way to change it: `get()`, the state as it is kept now; `send(event[, by])`, which applies the event to the state as it is kept when it is sent, so a `Rejected` carries that state, and returns what `apply` does; `receive(input[, by])` for an untrusted event (`decodeEvent`, then `send`); and `changes`, a `Stream` of the state the Machine was made with or last led to, then of each one an event sent to it leads to |
 | `machine(start = initial)` | a `Layer` that provides `Machine` in memory, applying one event at a time; `start` may be a state `decodeState` returned |
 | `machineOver(load, keep)` | an effect that makes a `Machine` over a state kept elsewhere: each event is applied to what `load` reads when it is sent, never to a copy, and the state it leads to goes to `keep` before `send` returns. It fails as the first `load` does; where a later `load` fails or `keep` dies, `send` dies and the state stays. A shell that keeps the state elsewhere, such as a file, supplies only how to `load` and `keep` it |
 | `stored(key, start = initial)` | a `Layer` that provides `Machine` kept as JSON under `key` in Effect's `KeyValueStore` (`effect/persistence/KeyValueStore`): each event is applied to what is stored when it is sent, through `decodeState`, or to `start` where nothing is, so a page, tab or program over the same store steps from what another stored and never writes over it; what is stored and is not a state fails the layer with `NotAState`, or makes a later `send` die, and is never written over; each new state is stored before `send` returns, and `send` dies where the store refuses it |
 
 Where transitions return `{ state, out }`, `apply`, `send` and `receive`
 return that record; `get` and `changes` give the state.
+
+`by` is a `Sender<…>` from the package's `gen/_machine.ts`, which only
+`authenticated` returns. Call it in one module of the package, named
+`*.auth.vibe` or `*.auth.ts`, that says how the program knows who is asking:
+a session, a token, the service an event came through. A sender never comes
+from what the caller sent, and `decodeSender` returns no `Sender`: it reads
+the one a stored log recorded. Import `Sender`, `authenticated`,
+`fileReceipt` and `fileDebt` from the package's own `gen/_machine.ts` by
+relative path (`../gen/_machine.ts`), never from another package's.
+`examples/order/src/sign-in.auth.vibe` in the vibestack
+repository is the smallest such module. What `send` returns files a receipt:
+`fileReceipt("<name>", "notice", sent)`, or `fileDebt("<name>", "email")` for
+an effect the spec does not model
+([SPEC.md, "Proofs, receipts and senders"](../../../SPEC.md#proofs-receipts-and-senders)).
 
 A shell, `src/app.vibe`, and its test, `test/app.test.vibe`, on the order
 example's spec. `answer` needs a `Machine`, which the caller provides;
@@ -86,7 +101,8 @@ it.effect("Check out", effect () => {
   second tab or the page a step back restores, shows its last state until its
   next event, which is applied to what is stored; nothing locks the store
   between a send's read and its write, so two that send at the same instant
-  can still lose one event. Never restate the state as an Effect Schema. A shell that keeps it any other way, on
+  can still lose one event. Never restate the state, or any type of the spec, as an Effect Schema: the adapter exports
+  each as `Schemas.<Type>`. A shell that keeps the state any other way, on
   `machineOver` or on `apply` and the decoders, needs a driver that `check`
   compares with the spec ([SPEC.md, "Conformance"](../../../SPEC.md#conformance)):
   `check` writes one to fill in when `src/` imports `apply`.
@@ -131,12 +147,63 @@ not the studio, which prints the `http://localhost` address it serves at:
 must hold in every state the page reaches goes in `test/bombadil.ts`
 ([SPEC.md, "Exploring the page"](../../../SPEC.md#exploring-the-page)).
 
+`pnpm dev` serves on `localhost` only. Apps include `...vibestackVite()` from
+`vibestack/vite` in `vite.config.ts` (`vibelangHmrGuard` to preserve React Fast
+Refresh on `.tsx`/`.ts`/`.json` edits outside `.vibe` imports, `designTokens`
+to rebuild `generated/{tokens,theme}.css` live when `tokens.json` changes, and
+`mobileHmr` for `.local` host/Capacitor CORS defaults, safe-area-padded
+`<vite-error-overlay>`, wake-epoch reconnect checks, and dep pre-bundling).
+Keep `viewport-fit=cover` in `index.html` and use `--safe-top` /
+`--safe-bottom` / `--safe-left` / `--safe-right` (or Tailwind `*-safe-*`
+spacing utilities) from `@repo/design-system`.
+
+A module that exports a component exports nothing else, or Fast Refresh reloads
+the whole page: the lint's `react-refresh/only-export-components` enforces it.
+In `src/main.tsx`, preserve `createRoot` on `import.meta.hot.data` and call
+`runtime.dispose()` inside `import.meta.hot.dispose` so HMR never duplicates
+roots or leaks Effect fibers, SSE streams, or locks. For native Capacitor
+bridges: wrap `plugin.addListener(...)` + `Scope.addFinalizer(() => handle.remove())`
+inside `uninterruptible`, and cache `registerPlugin` proxies on `globalThis`
+(keyed with `Symbol.for(...)`) so HMR never double-registers plugins or drops
+native listeners.
+
+To run on a phone, a simulator or an emulator with hot reload, use a scaffolded
+project's `pnpm cli device`:
+- It reuses a server of the same app that already answers and builds nothing;
+  otherwise it runs `//#gen` and `^build`, starts Vite, and regenerates `gen/`
+  when a spec in the project's spec directory is saved.
+- It prints the app's address and a QR code for a phone on the same Wi-Fi, and
+  on macOS the Bonjour `.local` address. With no network address it serves
+  `127.0.0.1` alone, and `--host 127.0.0.1` keeps it off the network.
+- It runs `adb reverse` on each attached Android device, and on each one
+  attached later, for the app's port and the local ports `server.proxy`
+  targets, and removes those forwards when it stops.
+- `--ios` opens it in an iOS Simulator, and `--android` in an Android emulator
+  or a phone over USB, booting one when none runs; `--target` names the device
+  when several fit.
+- `--https` serves it with a self-signed certificate, for what a browser allows
+  only on a secure page.
+- For Capacitor apps, use a **Dev Shell APK/IPA** in local dev: hash native
+  inputs (`android/`/`ios/`, manifests, native deps) and rebuild native binaries
+  only when those change; point debug-only `server.url` at
+  `http://localhost:<port>` (Android `adb reverse` / iOS Simulator) or
+  `https://<mac>.local:<port>` (physical iOS), keeping cleartext localhost
+  exemptions strictly in `src/debug/res/xml/network_security_config.xml` so
+  release builds stay HTTPS-only. When native code does change, keep Gradle's
+  daemon, parallel execution, build/configuration cache, single active ABI
+  (`-Pandroid.injected.build.abi=<abi>`), and `adb install -r -d --fastdeploy`
+  enabled on Android; on iOS pass `-derivedDataPath`, `ONLY_ACTIVE_ARCH=YES`,
+  `DEBUG_INFORMATION_FORMAT=dwarf`, `SWIFT_COMPILATION_MODE=incremental`,
+  `COMPILER_INDEX_STORE_ENABLE=NO`, and install/launch via `xcrun devicectl`.
+
 ## Building, running and testing
 
 | | Command | Does |
 |---|---|---|
+| develop | `pnpm dev` | writes `gen/`, then serves the app with Vite beside Studio; a saved spec change rewrites only the `gen/` files whose text changed, which Vite serves without a rebuild, while the check runs again behind it; a spec that is not valid keeps its last good modules (`spec watch` does the same without Studio) |
 | check | `pnpm check` | `types` checks `src/`, `test/` and `gen/` with `vibelang --noEmit -p .` |
 | build | `pnpm build` (`vibelang`) | checks, and writes JavaScript to `dist/`, as `dist/src/…` and `dist/gen/…` |
+| develop | `node --watch --import vibelang/register src/main.vibe` | runs `src/main.vibe` from source, no build, and restarts it when a module it imports changes; a path it resolves against its own file then starts from `src/`, not `dist/src/` |
 | run | `pnpm build && node dist/src/main.js` | runs the built `src/main.vibe` |
 | explore | `pnpm check` | the `explore` stage serves the page and checks `test/bombadil.ts` with Bombadil in Chromium |
 | test | `pnpm test` (`vitest run`) | `test/**/*.test.vibe`, written with `@effect/vitest`, and the property tests of `src/**/*.schema.*` and `*.contract.*`; compiled as they load, no build first ([AGENTS.md, "Tests"](../../../AGENTS.md#tests)) |

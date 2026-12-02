@@ -1,0 +1,122 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { defaultProvision, jobKey, type Invocation } from "../client.ts";
+import { boxHomeFiles, loadMachine, packRemote } from "../machine.ts";
+import { boxRequirements, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
+import { writeFiles } from "./files.ts";
+
+const GB = 1024 ** 3;
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-client-"));
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+const project = (name: string, files: Record<string, string>): string => writeFiles(path.join(root, name), files);
+
+describe("box sizing", () => {
+  it("sizes the box for the largest remote command, ignoring local ones", () => {
+    expect(boxRequirements([])).toEqual({ memoryBytes: 6 * GB, cpus: 4 });
+    const layers = [{ memoryGb: 4 }, parseRemoteProject({ commands: { check: { memoryGb: 12, cpus: 8 }, deploy: { memoryGb: 64, local: true }, test: { cpus: 2 } } }, "x", "strict")];
+    expect(boxRequirements(layers)).toEqual({ memoryBytes: 12 * GB, cpus: 8 });
+    expect(boxRequirements([{ memoryGb: 2, commands: { "*": { memoryGb: 3 } } }])).toEqual({ memoryBytes: 3 * GB, cpus: 4 });
+  });
+
+  it("reserves a named limit in full and at most 2 GB of a default one", () => {
+    const layers = [{ commands: { check: { memoryGb: 12 }, lint: { cpus: 2 } } }];
+    expect(requirementsFor(layers, "check")).toMatchObject({ memoryBytes: 12 * GB, reserveBytes: 12 * GB });
+    expect(requirementsFor(layers, "lint")).toMatchObject({ memoryBytes: 6 * GB, reserveBytes: 2 * GB });
+    expect(requirementsFor([{ memoryGb: 1 }], null)).toMatchObject({ memoryBytes: GB, reserveBytes: GB });
+    expect(requirementsFor([{ commands: { "*": { memoryGb: 5 } } }], "anything").reserveBytes).toBe(5 * GB);
+  });
+});
+
+describe("outputs", () => {
+  it("parses relative globs, defaults to gen/, and keeps them out of include", () => {
+    expect(requirementsFor([], null).outputs).toEqual(["gen/**", "**/gen/**"]);
+    expect(requirementsFor([], null).include).not.toContain("gen/**");
+    expect(requirementsFor([parseRemoteProject({ outputs: ["dist/**"] }, "x", "strict")], null).outputs).toEqual(["dist/**"]);
+    expect(() => parseRemoteProject({ outputs: ["../up"] }, "x", "strict")).toThrow(/outputs/);
+    expect(() => parseRemoteProject({ outputs: "gen/**" }, "x", "strict")).toThrow(/outputs/);
+  });
+});
+
+describe("command names", () => {
+  it("looks overrides up by the tool pnpm exec, pnpm dlx and vsr run", () => {
+    expect(scriptOf("pnpm", ["exec", "vitest", "run"])).toBe("vitest");
+    expect(scriptOf("pnpm", ["--filter", "web", "exec", "tsc", "--noEmit"])).toBe("tsc");
+    expect(scriptOf("pnpm", ["dlx", "cowsay", "hi"])).toBe("cowsay");
+    expect(scriptOf("vsr", ["/usr/local/bin/dafny", "verify"])).toBe("dafny");
+    expect(scriptOf("vsr", ["node", "vibestack/spec.ts", "check"])).toBe("node");
+    const needs = (script: string | null): Requirements => requirementsFor([{ commands: { dafny: { memoryGb: 16 } } }], script);
+    expect(needs(scriptOf("vsr", ["dafny", "verify"]))).toMatchObject({ memoryBytes: 16 * GB });
+    expect(route("pnpm", ["exec", "vitest"], needs)).toEqual({ where: "remote", argv: ["pnpm", "exec", "vitest"], script: "vitest" });
+  });
+
+  it("treats a dev-server name in any colon segment as a watch run", () => {
+    const watch = (script: string) => requirementsFor([], script).watch;
+    expect(["dev", "dev:web", "web:dev", "test:watch", "app:storybook:serve"].map(watch)).toEqual([true, true, true, true, true]);
+    expect(["devtools", "build", "test", "prestart", "watcher"].map(watch)).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe("job key", () => {
+  it("is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs", () => {
+    const worktree = { path: "/w", gitDir: "/w/.git", commonDir: "/w/.git", repoKey: "r", key: "k", origin: null };
+    const inv: Invocation = { argv: ["pnpm", "check"], script: "check", worktree, cwd: "/w/apps/web", env: {} };
+    const snap = { tree: "a".repeat(40) };
+    const key = jobKey(inv, snap, { CI: "1", TERM: "xterm" });
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+    expect(jobKey({ ...inv, env: { UNRELATED: "x" } }, { ...snap }, { TERM: "xterm", CI: "1" })).toBe(key);
+    const others = [
+      jobKey({ ...inv, worktree: { ...worktree, key: "other" } }, snap, { CI: "1", TERM: "xterm" }),
+      jobKey({ ...inv, cwd: "/w" }, snap, { CI: "1", TERM: "xterm" }),
+      jobKey({ ...inv, argv: ["pnpm", "check", "--fast"] }, snap, { CI: "1", TERM: "xterm" }),
+      jobKey({ ...inv, script: null }, snap, { CI: "1", TERM: "xterm" }),
+      jobKey(inv, { tree: "b".repeat(40) }, { CI: "1", TERM: "xterm" }),
+      jobKey(inv, snap, { CI: "1", TERM: "dumb" }),
+    ];
+    expect(new Set([key, ...others]).size).toBe(7);
+  });
+});
+
+describe("default provision", () => {
+  it("installs Dafny for vibestack projects, Chromium where Playwright is locked and Quint's evaluator where Quint is", () => {
+    expect(defaultProvision(project("plain", { "package.json": "{}" }))).toEqual([]);
+    expect(defaultProvision(project("tools", { "vibestack/spec.ts": "", "pnpm-lock.yaml": "  '@playwright/test':\n  '@informalsystems/quint':\n" })))
+      .toEqual(["node vibestack/spec.ts doctor --install-dafny", "pnpm exec playwright install --with-deps chromium", expect.stringContaining("quint_evaluator-$(uname -m)-unknown-linux-gnu")]);
+    expect(defaultProvision(project("app", { "package.json": JSON.stringify({ devDependencies: { vibestack: "^1.0.0" } }) })))
+      .toEqual(["pnpm exec vibestack doctor --install-dafny"]);
+  });
+});
+
+describe("shared spec results", () => {
+  it("are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token", () => {
+    const home = project("home", { ".npmrc": "registry=https://registry.example\n" });
+    const cache = (value: unknown) => writeFiles(home, { ".config/vibestack/turbo-cache.json": JSON.stringify(value) });
+    const apiUrl = "https://cache.example", writeToken = "w".repeat(64), boxToken = "b".repeat(64);
+    const sent = () => Object.fromEntries(boxHomeFiles({ homeFiles: [".config/vibestack/turbo-cache.json", ".npmrc", ".absent"] }, home).map(([file, bytes]) => [file, bytes.toString()]));
+    expect(packRemote({}, home)).toBeNull();
+    expect(sent()).toEqual({ ".npmrc": "registry=https://registry.example\n" });
+    cache({ apiUrl, writeToken });
+    expect([{}, { sharedCache: { spec: "rw" as const } }].map((machine) => packRemote(machine, home))).toEqual([null, null]);
+    expect(sent()).toEqual({ ".config/vibestack/turbo-cache.json": JSON.stringify({ apiUrl, writeToken }), ".npmrc": "registry=https://registry.example\n" });
+    writeFiles(home, { ".config/vibestack/turbo-cache.json": `{"apiUrl":"${apiUrl}","writeToken":"${writeToken}","boxToken":` });
+    expect(Object.keys(sent())).toEqual([".npmrc"]);
+    cache({ apiUrl, writeToken, boxToken, note: "kept on this machine" });
+    expect(JSON.parse(sent()[".config/vibestack/turbo-cache.json"]!)).toEqual({ apiUrl, boxToken });
+    expect((["rw", "r", "off", undefined] as const).map((spec) => packRemote(spec ? { sharedCache: { spec } } : {}, home)))
+      .toEqual([{ apiUrl, token: boxToken, mode: "rw" }, { apiUrl, token: boxToken, mode: "r" }, null, { apiUrl, token: boxToken, mode: "rw" }]);
+
+    const config = project("config", {});
+    const before = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = config;
+    try {
+      const machine = (body: unknown) => { writeFiles(config, { "vibestack/remote.json": JSON.stringify(body) }); return loadMachine().sharedCache; };
+      expect([machine({ sharedCache: { spec: "r" } }), machine({ sharedCache: { spec: "everything" } }), machine({ sharedCache: "rw" }), machine({})])
+        .toEqual([{ spec: "r" }, undefined, undefined, undefined]);
+    } finally {
+      if (before === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = before;
+    }
+  });
+});

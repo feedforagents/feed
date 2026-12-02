@@ -21,9 +21,18 @@ export default {
         "vibestack/design/cli.ts",
         "vibestack/stories/cli.ts",
         "vibestack/remote-cache.ts",
+        "vibestack/remote/box.ts",
         "vibestack/chromium.ts",
+        "vibestack/vite.ts",
+        "vibestack/machine.ts",
         "vibestack/*/test/*.test.ts",
         "vibestack/testing/test/fixture/*/src/*.{schema,contract}.{ts,vibe}"
+      ],
+      "ignoreBinaries": [
+        "alchemy",
+        "boat",
+        "systemd-run",
+        "xz"
       ],
       "project": [
         "alchemy.run.ts",
