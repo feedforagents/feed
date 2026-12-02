@@ -102,6 +102,7 @@ export type ComposeSession = { readonly quotePost: AppPost | null };
 export interface StoreState {
   readonly authLoaded: boolean;
   readonly viewer: ViewerSession | null;
+  readonly viewerBalanceKnown: boolean;
   readonly acceptedCountries: ReadonlyArray<string>;
   readonly publicAppUrl: string;
   readonly turnstileSiteKey: string | null;
@@ -463,6 +464,7 @@ const initialUiMode = readStoredUiMode();
 let currentState: StoreState = {
   authLoaded: false,
   viewer: null,
+  viewerBalanceKnown: false,
   acceptedCountries: ["+1", "+44", "+353", "+61", "+64"],
   publicAppUrl: typeof window !== "undefined" ? window.location.origin : "https://feed.fun",
   turnstileSiteKey: null,

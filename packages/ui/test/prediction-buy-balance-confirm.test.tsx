@@ -37,3 +37,13 @@ it("does not submit a confirmed buy after the balance drops below the amount whi
   expect(submitted).toEqual([]);
   expect(container()?.textContent).toContain("Insufficient balance");
 });
+
+it("blocks a buy while the balance is unknown without claiming insufficiency (spec/markets/prediction.md, \"Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact\")", () => {
+  const submitted: PredictionOrderInput[] = [];
+  renderPanel({ balancePts: null }, submitted);
+  setAmount("150");
+
+  expect(container()?.textContent).not.toContain("Insufficient balance");
+  expect(buttonByText("Buy YES")?.disabled).toBe(true);
+  expect(submitted).toEqual([]);
+});

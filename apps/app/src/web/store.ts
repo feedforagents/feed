@@ -611,7 +611,9 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
       void runDomainRefresh("profile", () => loadProfile());
     }
     if (s.viewer) {
-      void runDomainRefresh("auth", () => hydrateAuth());
+      void runDomainRefresh("auth", async () => {
+        await hydrateAuth();
+      });
     }
     return;
   }

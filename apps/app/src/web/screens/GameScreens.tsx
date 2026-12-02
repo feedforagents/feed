@@ -160,6 +160,7 @@ export function WalletScreen() {
 
   const econ = s.economy;
   const startingGrantCents = econ?.startingGrantCents ?? s.viewer?.startingGrantCents ?? 10000;
+  const grantKnown = s.viewer === null || s.economy !== null || s.viewerBalanceKnown;
   const cashCents = econ?.balanceCents ?? s.viewer?.balanceCents ?? 0;
   const positionCents = econ?.positionValueCents ?? 0;
   const equityCents = econ?.equityCents ?? cashCents + positionCents;
@@ -264,7 +265,7 @@ export function WalletScreen() {
         <div className="flex min-w-0 items-center gap-3">
           <h1 className="text-base font-bold text-foreground">Wallet</h1>
           <span className="truncate text-xs text-muted-foreground">
-            Starting capital: {formatPts(startingGrantCents / 100)} — trade to climb the leaderboard
+            Starting capital: {grantKnown ? formatPts(startingGrantCents / 100) : "—"} — trade to climb the leaderboard
           </span>
         </div>
         <Button size="sm" onClick={() => { void storeActions.navigate("/markets"); }}>
@@ -289,7 +290,7 @@ export function WalletScreen() {
         <div className="flex flex-col gap-3 p-4">
           <div className="flex items-center justify-between gap-3 md:hidden">
             <span className="truncate text-xs text-muted-foreground">
-              Starting capital: {formatPts(startingGrantCents / 100)}
+              Starting capital: {grantKnown ? formatPts(startingGrantCents / 100) : "—"}
             </span>
             <Button size="sm" variant="outline" onClick={() => { void storeActions.navigate("/markets"); }}>
               Markets
@@ -303,7 +304,7 @@ export function WalletScreen() {
             openPositions={walletOpenPositions}
             closedPositions={s.closedPositions}
             ledgerEntries={ledgerEntries}
-            loading={s.economyLoading && s.economy === null}
+            loading={s.economy === null && (s.economyLoading || !s.viewerBalanceKnown)}
             submitting={s.tradeLoading}
             onSelectPosition={(id, kind) => {
               const found = openPositions.find((pos) => pos.row.id === id);

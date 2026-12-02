@@ -11,7 +11,7 @@ type Harness = ReturnType<typeof reactRootHarness>;
 
 export function renderPerpOpenPanel(
   harness: Harness,
-  balancePts: number,
+  balancePts: number | null,
   submitted: PerpOpenOrderInput[],
   market: TerminalPerpMarket = samaltPerpMarket,
 ): void {
@@ -28,7 +28,7 @@ export function renderPerpOpenPanel(
 
 export function renderPerpRebalancePanel(
   harness: Harness,
-  balancePts: number,
+  balancePts: number | null,
   submitted: PerpRebalanceOrderInput[],
   closed: string[] = [],
   market: TerminalPerpMarket = samaltPerpMarket,

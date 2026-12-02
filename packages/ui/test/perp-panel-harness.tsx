@@ -35,7 +35,7 @@ export const longPerpPosition: ExistingPerpPosition = {
 
 export function createPerpPanelHarness(): {
   harness: ReturnType<typeof reactRootHarness>;
-  renderPanel: (panelMarket?: TerminalPerpMarket, position?: ExistingPerpPosition, balancePts?: number) => void;
+  renderPanel: (panelMarket?: TerminalPerpMarket, position?: ExistingPerpPosition, balancePts?: number | null) => void;
 } {
   const harness = reactRootHarness();
   return {

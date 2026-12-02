@@ -314,6 +314,8 @@ function installMockNetwork(
   let viewerBalanceCents = 10500;
   let viewerIsReviewer = true;
   let feedFails = false;
+  let socialPlaceholder = false;
+  let meFails = false;
   const json = (body: unknown) => Promise.resolve(Response.json(body));
   const fetchMock: typeof fetch = (input, init) => {
     const url = requestUrl(input);
@@ -388,6 +390,7 @@ function installMockNetwork(
       return json({ ok: true, uiMode });
     }
     if (path === "/api/auth/me") {
+      if (meFails) return Promise.resolve(Response.json({ message: "Auth lookup failed" }, { status: 500 }));
       return json({
         authenticated: signedIn,
         emailAuthEnabled: true,
@@ -405,7 +408,7 @@ function installMockNetwork(
               emailMasked: viewerEmailMasked,
               emailVerifiedAt: viewerEmailMasked ? Date.now() - 60_000 : null,
               uiMode,
-              balanceCents: viewerBalanceCents,
+              balanceCents: socialPlaceholder && uiMode === "social" ? 0 : viewerBalanceCents,
               startingGrantCents: 10000,
               isAdmin: false,
               isReviewer: viewerIsReviewer,
@@ -714,6 +717,12 @@ function installMockNetwork(
     },
     setFeedFails: (fails: boolean) => {
       feedFails = fails;
+    },
+    setSocialPlaceholder: (enabled: boolean) => {
+      socialPlaceholder = enabled;
+    },
+    setMeFails: (fails: boolean) => {
+      meFails = fails;
     },
     expireSession: () => {
       signedIn = false;
@@ -2302,6 +2311,37 @@ it('Social-mode Back lands on Home with a matching URL (spec/app/navigation.md, 
   expect(getStoreSnapshot().route).toBe("Home");
   pushState.mockRestore();
   replaceState.mockRestore();
+});
+
+it('switching to Game mode after a Social sign-in shows the balance error and no placeholder balance (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async () => {
+  const network = await mountSignedInApp();
+  network.setSocialPlaceholder(true);
+  await act(() => userEvent.click(page.getByRole("switch", { name: "Social mode" }).first()));
+  await vi.waitFor(() => {
+    expect(getStoreSnapshot().viewer?.uiMode).toBe("social");
+  });
+  expect(getStoreSnapshot().viewer?.balanceCents).toBe(10500);
+  expect(getStoreSnapshot().viewerBalanceKnown).toBe(true);
+  await act(() => storeActions.logout());
+  const signInBtn = page.getByRole("button", { name: "Sign in" }).first();
+  await act(() => userEvent.click(signInBtn));
+  await signInAsReviewer();
+  await act(() => hydrateAuth());
+  const socialBoot = getStoreSnapshot();
+  expect(socialBoot.viewer?.uiMode).toBe("social");
+  expect(socialBoot.viewer?.balanceCents).toBe(0);
+  expect(socialBoot.viewerBalanceKnown).toBe(false);
+  network.setMeFails(true);
+  await act(() => userEvent.click(page.getByRole("switch", { name: "Social mode" }).first()));
+  await expect.element(page.getByText("Couldn't refresh your balance.")).toBeInTheDocument();
+  await page.getByRole("alert").screenshot({ path: "./__traces__/n1-social-boot-game-switch-failed-resync.png" });
+  await vi.waitFor(() => {
+    expect(getStoreSnapshot().viewer?.uiMode).toBe("game");
+    expect(getStoreSnapshot().viewerBalanceKnown).toBe(false);
+  });
+  const headerText = document.querySelector("header")?.textContent ?? "";
+  expect(headerText).not.toContain("0 pts");
+  expect(headerText).not.toContain("105 pts");
 });
 
 const SAMPLE_THREAD = {
