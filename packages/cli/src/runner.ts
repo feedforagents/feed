@@ -203,6 +203,48 @@ function extractGlobalFlags(argv: readonly string[]): { readonly json: boolean; 
   return { json, help, rest };
 }
 
+function hasClusteredHelp(argv: readonly string[], flags: FlagSpecs): boolean {
+  const shortKinds = new Map<string, FlagKind>();
+  for (const spec of Object.values(flags)) {
+    if (spec.short) {
+      shortKinds.set(spec.short, spec.kind);
+    }
+  }
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === "--") {
+      break;
+    }
+    if (token.startsWith("--")) {
+      const [name, ...rest] = token.slice(2).split("=");
+      if (rest.length === 0 && flags[name]?.kind === "string") {
+        i += 1;
+      }
+      continue;
+    }
+    if (token.startsWith("-") && token.length > 1) {
+      const cluster = token.slice(1);
+      for (let j = 0; j < cluster.length; j += 1) {
+        const char = cluster[j];
+        if (char === "h") {
+          return true;
+        }
+        const kind = shortKinds.get(char);
+        if (kind === undefined) {
+          break;
+        }
+        if (kind === "string") {
+          if (j === cluster.length - 1) {
+            i += 1;
+          }
+          break;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 function emitJson(io: CliIo, payload: unknown): void {
   io.writeOut(`${JSON.stringify(payload, null, 2)}\n`);
 }
@@ -255,7 +297,7 @@ export async function runCli(options: RunCliOptions): Promise<number> {
     return 2;
   }
 
-  if (help) {
+  if (help || hasClusteredHelp(tail, command.flags)) {
     if (json) {
       emitJson(options.io, { ok: true, command: "help", data: commandManifest(command) });
     } else {
