@@ -16,12 +16,13 @@ export const agents = {
   invalidState: agent("State writer", "const fs = require('node:fs'); fs.rmSync('.studio', { recursive: true }); fs.writeFileSync('.studio', 'invalid')"),
 }
 
-/** A scratch project holding the given files, removed with the scope. */
+/** A scratch project holding the given files, removed with the scope; one without a configuration of its own signs off with `accept`. */
 export effect function scratch(files: Record<string, string>) {
   const fs = try FileSystem.FileSystem
   const path = try Path.Path
   const root = try fs.realPath(try fs.makeTempDirectoryScoped({ prefix: "studio-test-" }))
-  for (const [file, text] of Object.entries(files)) {
+  const configured = "vibestack.json" in files || "package.json" in files ? files : { "vibestack.json": JSON.stringify({ signOff: true }), ...files }
+  for (const [file, text] of Object.entries(configured)) {
     try fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })
     try fs.writeFileString(path.join(root, file), text)
   }

@@ -2,13 +2,12 @@
 // spec/markets/prediction.md, "Story: Open and trade a prediction market"
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { expect, it, vi } from "vitest";
-import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
+import { expect, it } from "vitest";
+import { setStoreState } from "../src/web/store-core.ts";
 import { MarketsScreen } from "../src/web/screens/MarketsScreen.tsx";
-import { flush, installAppTestLifecycle } from "./app-test-helpers.tsx";
+import { flush, installAppTestLifecycle, installMockNetwork } from "./app-test-helpers.tsx";
 
 const opened: Root[] = [];
-let bootSettled = false;
 
 installAppTestLifecycle(opened, () => {
   setStoreState({
@@ -23,16 +22,11 @@ installAppTestLifecycle(opened, () => {
 });
 
 async function mountMarketsScreen(): Promise<HTMLElement> {
-  vi.stubGlobal("fetch", () => Promise.reject(new Error("network unavailable")));
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   opened.push(root);
   await act(() => Promise.resolve(root.render(<MarketsScreen />)));
   await flush();
-  if (!bootSettled) {
-    await vi.waitFor(() => expect(getStoreSnapshot().marketsLoadFailed).toBe(true));
-    bootSettled = true;
-  }
   return container;
 }
 
@@ -58,9 +52,9 @@ function seedTerminalArrival(marketsLoadFailed: boolean): void {
 }
 
 it('shows the load-failure retry state when a market link arrival cannot load markets (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
-  const container = await mountMarketsScreen();
+  installMockNetwork((path) => (path === "/api/markets" ? new Response("error", { status: 500 }) : undefined));
   seedTerminalArrival(true);
-  await flush();
+  const container = await mountMarketsScreen();
   const text = container.textContent ?? "";
   expect(text).toContain("Couldn't load markets");
   expect(text).not.toContain("Market not found");
@@ -69,9 +63,9 @@ it('shows the load-failure retry state when a market link arrival cannot load ma
 });
 
 it('still reports a missing market when markets loaded without the linked market (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async () => {
-  const container = await mountMarketsScreen();
+  installMockNetwork(() => undefined);
   seedTerminalArrival(false);
-  await flush();
+  const container = await mountMarketsScreen();
   const text = container.textContent ?? "";
   expect(text).toContain("Market not found");
   expect(text).not.toContain("Couldn't load markets");
