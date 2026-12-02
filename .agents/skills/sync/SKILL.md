@@ -13,15 +13,22 @@ Read AGENTS.md in full first, once per session.
    stages skipped because of a `✗` above, or that this platform cannot run.
    Under `review` it prints a changed rule's prose and Quint, a story's text
    and rules, and a contract's `//@` lines; for a **new** rule, read it in the
-   spec. The last line, `next:`, names what to do first.
+   spec. Without sign-off (the project's `signOff` setting is off, the
+   default) a check that passes everything else records those items and
+   prints them as `✓ review … recorded as reconciled`; read them the same way.
+   Commit the `spec/lock.json` it writes: a CI that runs `pnpm check
+   --frozen` fails on each item the branch's ledger does not record.
+   The last line, `next:`, names what to do first.
 2. Resolve what `next:` names, using the table below, by editing `spec/**/*.md`
    (and `src/`, the tests or a driver only when `types`, `tests` or `traces`
    asks for it, or when a story you formalized leaves the verified core: then
    search the tests for its citation and extend the journey that has it,
    AGENTS.md "Tests").
-3. Run `pnpm check` again. Repeat until the only `✗` lines are `review`
-   items other than **story has no rules** and **not formalized**, and `proof`
-   obligations you could not prove (see below).
+3. Run `pnpm check` again. Repeat until the only `✗` lines are `proof`
+   obligations you could not prove (see below), the `review` items they keep
+   from being recorded (**nothing was recorded: fix the stages above first**),
+   and, with `"signOff": true`, `review` items other than **story has no
+   rules** and **not formalized**.
 4. Stop and report (see "When you stop").
 
 Give up and report after five rounds on the same failure.
@@ -41,10 +48,13 @@ Give up and report after five rounds on the same failure.
 | `review` … **new** | Read the rule's prose and Quint in the spec and make sure they say the same. |
 | `review` … **removed or renamed** | A rule: check that no story still depends on it. A story: check that its rules moved with it or went too. |
 | `review` … **new contract** or **contract changed** | Read the `//@` lines printed under `src/`. Check they say what the code must do, and no less than the rules it serves. |
-| `review` … **obsolete simulated-only proof exception** | List the exception in your report. The obligation now proves or is gone, and the user's next `pnpm accept` clears the exception. |
+| `review` … **obsolete simulated-only proof exception** | List the exception in your report. The obligation now proves or is gone, and the next recording of the review clears the exception: a green check, or the user's `pnpm accept` with `"signOff": true`. |
+| `review` ✓ … **recorded as reconciled** | Not a failure: without sign-off the check recorded what moved, printed under it. Do for each item what its status asks in this table, as if it had failed, and list what you changed in your report; the user reads the record in the diff. |
+| `review` … **which a check with --frozen does not record**, or **a check would rewrite it** | A `pnpm check --frozen` found what the branch's `spec/lock.json` does not hold. Run `pnpm check` where you work, do for each item what its status asks, and commit the `spec/lock.json` it writes. |
+| `review` … **sources changed while the check ran** | A file the check read was edited during the run, by a test, a watcher or you, so nothing was recorded. Run `pnpm check` again once nothing is editing. |
 | `review` … **cited by** `file:line` | The rule's meaning moved, and that test or shell line cites it. Read each again against the rule as it is now; change an assertion only where the rule now asks for something else, and name it in your report. |
 | `review` … **contract removed** | A `src/` file lost its last `//@` or was deleted. Check that nothing still relies on what it proved. |
-| `model` | Fix at the reported `spec/…:line:col`. AGENTS.md lists what Quint is supported and which names are refused. |
+| `model` | Fix at the reported `spec/…:line:col`. SPEC.md lists what Quint is supported and which names are refused. |
 | `always` with a trace | Model → rule. The trace reaches a state that breaks the named rule; its last lines name the event and its guard. Decide whether the user would want that trace forbidden. If so, write the **reason** as a new rule and guard, such as "a payment may not exceed the balance". Only if you cannot find the reason, use the fallback the report offers: refuse the event when its result would break the rule. If the trace is fine and the `always` rule is wrong, fix the rule and say so. |
 | `always` … **calls it, so it may be a helper taken for an event** | The event the trace ends with is a definition other transitions call, which the tools took for an event because it takes the state first and returns it. If nothing outside the model sends it, give it the state as its second parameter, or return something smaller ([SPEC.md](../../../SPEC.md)), and drop it from any driver; if it is a real event, guard it as above. |
 | `always` in a nightly check | The fixed nightly profile found it. Treat it as any other trace; the printed command repeats it. |
@@ -57,12 +67,15 @@ Give up and report after five rounds on the same failure.
 | `replay` | Generated TypeScript and Quint disagree. That is a bug in the tools, not in the spec. Stop and report it. |
 | `types` | Update `src/` and the tests to the new generated contract. The compiler is `vibelang` (the `shell` skill): `.vibe`, `.ts` and `.tsx` are checked together, and an `EK…` error ends with its repair. |
 | `proof` … "only .ts files under src/ are proved" | A `//@` in a `.vibe` file or another script. Move what it specifies into a `.ts` file, or remove the annotation. |
+| `types` … not assignable to parameter of type **`Sender<…>`** | The shell passes `send`, `receive` or `apply` a sender nothing signed in: a literal, or what `parseSender` or `decodeSender` returned. Take it from the package's `*.auth.vibe` module, the one place that calls `authenticated` from `vibestack/machine`; write that module if there is none, from how the program knows who is asking, never from what the caller sent (SPEC.md, "Proofs, receipts and senders"). |
+| `types` … not assignable to **`Accepted<…>`** or **`Receipt<…>`** | A proof or a receipt written by hand, or the proof of another step or machine. Pass what `send` or `apply` returned for the event the receipt is for, unchanged, to `fileReceipt`; for an effect the spec does not model, `fileDebt`. |
 | `types` … no tsconfig.json | Run `vibestack init` to add one. A spec-only package passes without one (✓). |
 | `proof` … "not proved" | It holds in simulation; it is yours to prove. First decide whether it is true for every state that satisfies all the rules. If it is not (you can name such a state), no proof can help: the missing fact about reachable states becomes a new `always` rule, a discovered rule. If it is, prove it in the unit's proof file, `spec/<path>.proof.dfy` or `src/<path>.proof.dfy`: copy the obligation's `lemma …_ensures` header from `gen/proof/<unit>/<unit>.dfy` and write its body, calling `ProofLib` lemmas and your own helper lemmas (the `prove` skill, "Proof files"). Only what you cannot prove goes in your report, with what you tried; recording it as simulated only is the user's last resort, not yours. |
 | `proof` … "Dafny could not check it" | The generated or hand-written code is not something Dafny accepts (an unguarded lookup, index or division, or a wrong annotation), or the proof file is refused or does not verify: a stale header, a forbidden construct, a helper lemma that fails. The lines under it say which, with the file and line. |
 | `proof` … "belongs to no proof unit" | A stray proof file. Rename it to `spec/<path>.proof.dfy` for `spec/<path>.md`, or `src/<path>.proof.dfy` for a `src/<path>.ts` that contains `//@`; or delete it. |
 | `proof` … "has nothing to prove" | A proof file beside a spec that defines no type or value of its own (prose only, or only imports), which has no proof unit. Delete it; or, if the spec's stories are meant to have rules, write them and their Quint, then prove what is left in that file. |
 | `proof` … "the proof stage needs Dafny 4.11 on the PATH" | Dafny is missing or not 4.11.x. Run `pnpm exec vibestack doctor --install-dafny` or tell the user; do not work around it. |
+| `proof` … "needs a Z3 solver", or "did not say its version" | No Z3 is bundled with Dafny, beside it or on the PATH, or Dafny or its solver did not answer, as a busy machine can make it. Check again; if it persists, run `pnpm exec vibestack doctor --install-dafny`, whose Dafny brings the Z3 CI proves with. |
 | `proof`, a `src-…` unit | Fix the hand-written code, its `//@` annotation, or its proof file. The full output is in `gen/proof/<unit>.log`. |
 | `tests` … citations name no story or rule | Cite the story or rule by its heading as the spec now has it. If it was removed, the test that cites it is yours to review: does any rule still ask for what it checks? |
 | `tests` … **cite no story or rule** | Cite the story or rule each listed test serves: on the test, on the `describe` or layer around it, or in the file's header. If it serves none, fold what it checks into the journey that does, or propose deleting it. |
@@ -121,4 +134,6 @@ Tell the user, in this order:
    with why you could not prove it.
 7. **Could not formalize**: anything in a story you left out, and why.
 
-Then ask them to read the diff of `spec/`, `src/` and the tests and run `pnpm accept`.
+Then ask them to read the diff of `spec/`, `src/` and the tests, where
+`spec/lock.json` shows what the check recorded; where the project sets
+`"signOff": true`, ask them to read it and run `pnpm accept`.

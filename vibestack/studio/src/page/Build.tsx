@@ -6,9 +6,9 @@ import { headingsAreSound } from "../../gen/outline.ts";
 import { SIGN, edits, nodesOfOutline } from "../markdown.ts";
 import type { JobView } from "../project.ts";
 import {
-  S, can, dirtySpecs, discard, failing, graphOf, isDarkTheme, locate, openComponent, openStateFocus, publish,
-  publishedText, reveal, select, setCmdOpen, setDensity, setDrawer, setView, specLabel, stagesOf, start, toast,
-  toggleRail, toggleTheme, type StageMark, type StudioView,
+  S, can, dirtySpecs, discard, failing, graphOf, isDarkTheme, locate, openComponent, openPrototype, openStateFocus,
+  publish, publishedText, reveal, select, setCmdOpen, setDensity, setDrawer, setView, specLabel, stagesOf, start,
+  studioVersion, toast, toggleRail, toggleTheme, type StageMark, type StudioView,
 } from "./studio.ts";
 import { Code, Dot, Icon, IconButton, Markdown, Quint, Tooltip, type IconName } from "./text.tsx";
 
@@ -67,15 +67,15 @@ function diff(a: string, b: string) {
 
 /** A question before acting: what will happen, a way out, and the one action. `wide` for what needs reading. */
 export function Ask({ open, onOpenChange, title, action, disabled = false, wide = false, onConfirm, children }:
-  { open: boolean; onOpenChange: (open: boolean) => void; title: string; action: ReactNode; disabled?: boolean; wide?: boolean; onConfirm: () => void; children?: ReactNode }) {
+  { open: boolean; onOpenChange: (open: boolean) => void; title: string; action?: ReactNode; disabled?: boolean; wide?: boolean; onConfirm: () => void; children?: ReactNode }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={cn("max-h-[86vh] gap-0 p-0", wide && "max-w-230")}>
         <DialogTitle className="px-6 py-4 pr-12 leading-normal">{title}</DialogTitle>
         {children ? <div className="flex flex-col gap-4 overflow-auto border-t border-border px-6 py-4">{children}</div> : null}
         <div className="flex justify-end gap-2 border-t border-border px-6 py-3">
-          <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-          <Button disabled={disabled} onClick={() => { onOpenChange(false); onConfirm(); }}>{action}</Button>
+          <DialogClose asChild><Button variant="outline">{action ? "Cancel" : "Close"}</Button></DialogClose>
+          {action ? <Button disabled={disabled} onClick={() => { onOpenChange(false); onConfirm(); }}>{action}</Button> : null}
         </div>
       </DialogContent>
     </Dialog>
@@ -100,12 +100,13 @@ export function PublishDialog({ open, onOpenChange }: { open: boolean; onOpenCha
   );
 }
 
-/** Everything a sign-off records, to read before it does (spec/index.md, "Story: Sign off"). */
+/** Everything a sign-off records, to read before it does, or that the next check records where the project needs no sign-off (spec/index.md, "Story: Sign off"). */
 function ReviewDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const review = S.snap?.review ?? [];
+  const signOff = S.snap?.signOff;
   return (
-    <Ask wide open={open} onOpenChange={onOpenChange} title={`Sign off ${review.length}`}
-      action={<><Icon name="check" />Sign off</>} disabled={!can({ type: "signOff" })} onConfirm={() => start("accept")}>
+    <Ask wide open={open} onOpenChange={onOpenChange} title={`${signOff ? "Sign off" : "Review"} ${review.length}`}
+      action={signOff ? <><Icon name="check" />Sign off</> : undefined} disabled={!can({ type: "signOff" })} onConfirm={() => start("accept")}>
       {review.map((r) => (
         <section key={r.where} aria-label={r.where} className="flex flex-col gap-2">
           <h3 className="font-semibold">{r.where.replace(/^.*  (## )?/, "")} <span className="font-normal text-warn">{r.status}</span></h3>
@@ -136,7 +137,7 @@ function pipelineSteps(): PipelineStep[] {
       count: blocking,
       label: { Unknown: "not checked since the specs changed", Failing: `${blocking} failing`, Reviewable: "only review left", Green: "all green" }[verdict],
     },
-    { name: "Sign off", state: running === "SigningOff" ? "running" : review ? "todo" : verdict === "Green" ? "ok" : "idle", count: review, label: review ? `${review} to review` : "nothing to review" },
+    ...(snap.signOff ? [{ name: "Sign off", state: running === "SigningOff" ? "running" : review ? "todo" : verdict === "Green" ? "ok" : "idle", count: review, label: review ? `${review} to review` : "nothing to review" } satisfies PipelineStep] : []),
   ];
 }
 
@@ -145,6 +146,7 @@ const MODES: { id: StudioView; label: string; icon: IconName; needsComponents?: 
   { id: "states", label: "States", icon: "graph" },
   { id: "components", label: "Layout", icon: "layout", needsComponents: true },
   { id: "split", label: "Split", icon: "split", needsComponents: true },
+  { id: "prototypes", label: "Prototypes", icon: "prototype" },
 ];
 
 function pipelineHeadline(steps: PipelineStep[]): { text: string; state: StageState } {
@@ -161,7 +163,7 @@ function pipelineHeadline(steps: PipelineStep[]): { text: string; state: StageSt
   return { text: "In step", state: "idle" };
 }
 
-/** The 48px Top Bar: sidebar toggle, project switcher, active lens switcher, compact 5-dot status stepper, and icon actions. */
+/** The 48px Top Bar: sidebar toggle, project switcher, active lens switcher, compact status stepper, and icon actions. */
 export function TopBar({ onPublish }: { onPublish: () => void }) {
   const snap = S.snap;
   const [asking, setAsking] = useState<"discard" | "review">();
@@ -174,6 +176,7 @@ export function TopBar({ onPublish }: { onPublish: () => void }) {
   const activeProject = S.projects.find((p) => p.id === S.project)?.name ?? snap?.project.name ?? "Vibestack Studio";
   const blocking = failing(snap?.check?.results).length;
   const visibleModes = MODES.filter((m) => !m.needsComponents || hasComponents);
+  const openProtoNotes = S.prototypes?.notes.length ?? 0;
   const headline = steps.length ? pipelineHeadline(steps) : undefined;
   const statusMark = blocking ? "bad" : snap?.session.waiting ? "review" : snap?.session.previewing ? "ok" : "";
 
@@ -211,6 +214,9 @@ export function TopBar({ onPublish }: { onPublish: () => void }) {
                   active ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
                 <Icon name={m.icon} className="size-3.5" />
                 <span>{m.label}</span>
+                {m.id === "prototypes" && openProtoNotes > 0 && (
+                  <span className="text-muted-foreground tabular-nums">{openProtoNotes}</span>
+                )}
               </button>
             );
           })}
@@ -289,8 +295,15 @@ export function BuildDrawer() {
   const logRef = useRef<HTMLPreElement>(null);
   const snap = S.snap;
   const [reviewOpen, setReviewOpen] = useState(false);
-  useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; });
-  if (!S.drawer) return null;
+  const job = snap
+    ? [snap.jobs.agent, snap.jobs.accept, snap.jobs.build].filter((j): j is JobView => !!j).sort((a, b) => b.started - a.started)[0]
+    : undefined;
+  const drawer = S.drawer;
+  const logLength = job?.log.length ?? 0;
+  useEffect(() => {
+    if (drawer && logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [drawer, logLength, job?.started]);
+  if (!drawer) return null;
   if (!snap) {
     return (
       <aside aria-label="Build" className="fixed top-12 right-0 bottom-0 z-30 flex w-90 max-w-[92vw] flex-col gap-4 border-l border-border bg-card p-4 shadow-lg">
@@ -300,7 +313,6 @@ export function BuildDrawer() {
   }
   const { job: running } = snap.session;
   const { jobs, check, manifest } = snap;
-  const job = [jobs.agent, jobs.accept, jobs.build].filter((j): j is JobView => !!j).sort((a, b) => b.started - a.started)[0];
   const blocking = failing(check?.results);
   const review = snap.review.length;
   const steps = pipelineSteps();
@@ -453,7 +465,34 @@ function paletteItems(): PaletteItem[] {
   for (const c of S.components?.components ?? []) {
     out.push({ id: `comp:${c.id}`, kind: "Component", title: c.name, detail: c.model?.spec ?? c.package, run: () => openComponent(c.id) });
   }
+  for (const proto of S.prototypes?.files ?? []) {
+    out.push({
+      id: `proto:${proto.file}`,
+      kind: "Prototype",
+      title: proto.title || proto.file,
+      detail: proto.file,
+      run: () => openPrototype(proto.file),
+    });
+  }
+  for (const note of S.prototypes?.notes ?? []) {
+    out.push({
+      id: `protonote:${note.id}`,
+      kind: "Note",
+      title: note.note,
+      detail: note.file,
+      run: () => openPrototype(note.file, note.id),
+    });
+  }
   return out;
+}
+
+let paletteCache: { ver: number; items: PaletteItem[] } | undefined;
+
+function memoPaletteItems(ver: number): PaletteItem[] {
+  if (paletteCache?.ver === ver) return paletteCache.items;
+  const items = paletteItems();
+  paletteCache = { ver, items };
+  return items;
 }
 
 /** ⌘K Jump Palette across specs, stories, rules, states, transitions, and components. */
@@ -462,7 +501,8 @@ export function CommandPalette() {
   const [cursor, setCursor] = useState(0);
   if (!S.cmdOpen) return null;
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const items = paletteItems().filter((item) => words.every((w) => `${item.kind} ${item.title} ${item.detail}`.toLowerCase().includes(w))).slice(0, 30);
+  const allItems = memoPaletteItems(studioVersion());
+  const items = allItems.filter((item) => words.every((w) => `${item.kind} ${item.title} ${item.detail}`.toLowerCase().includes(w))).slice(0, 30);
   const active = Math.min(cursor, Math.max(0, items.length - 1));
   const close = () => { setQuery(""); setCursor(0); setCmdOpen(false); };
   const pick = (item: PaletteItem | undefined) => { if (!item) return; close(); item.run(); };
@@ -473,7 +513,7 @@ export function CommandPalette() {
         <DialogTitle className="sr-only">Jump to</DialogTitle>
         <div className="flex items-center gap-2 border-b border-border px-3 py-2.5">
           <Icon name="search" className="text-muted-foreground" />
-          <Input autoFocus value={query} aria-label="Jump to spec, story, rule, state, or component" placeholder="Jump to spec, story, rule, state, or component…"
+          <Input autoFocus value={query} aria-label="Jump to spec, story, rule, state, component, or prototype" placeholder="Jump to spec, story, rule, state, component, or prototype…"
             className="h-8 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
             onChange={(e) => { setQuery(e.target.value); setCursor(0); }}
             onKeyDown={(e) => {

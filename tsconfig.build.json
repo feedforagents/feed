@@ -24,19 +24,28 @@
   "include": [
     "vibestack/spec.ts",
     "vibestack/formal.ts",
+    "vibestack/simulator.ts",
+    "vibestack/skill-links.ts",
     "vibestack/studio/src/main.vibe",
     "vibestack/studio/gen/*.vibe",
     "vibestack/testing/index.ts",
     "vibestack/testing/vitest.ts",
+    "vibestack/testing/generate.ts",
     "vibestack/stories/meta.ts",
     "vibestack/stories/storybook.ts",
+    "vibestack/stories/cli.ts",
     "vibestack/design/eslint.ts",
     "vibestack/design/tokens.ts",
     "vibestack/design/project.ts",
+    "vibestack/design/cli.ts",
     "vibestack/eslint.ts",
     "vibestack/alchemy.ts",
     "vibestack/chromium.ts",
-    "vibestack/config.ts"
+    "vibestack/config.ts",
+    "vibestack/doctor.ts",
+    "vibestack/upgrade.ts",
+    "vibestack/vite.ts",
+    "vibestack/machine.ts"
   ],
   "vibe": {
     "sidecarDir": ".vibe/build"

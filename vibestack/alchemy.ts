@@ -60,6 +60,15 @@ export interface EndpointCheck {
   readonly expectedCommitSha?: string;
 }
 
+export interface HyperdriveRefOptions<TDev, TResult> {
+  readonly id: string;
+  readonly hyperdriveId: string;
+  readonly accountId?: string;
+  readonly dev?: TDev;
+  readonly asOutput: <T>(value: T) => unknown;
+  readonly isConnectionLookup: (value: unknown) => value is TResult;
+}
+
 export interface VerifyDeploymentOptions {
   readonly maxAttempts?: number;
   readonly initialDelayMs?: number;
@@ -466,8 +475,7 @@ export async function verifyDeploymentEndpoints(
   const maxDelayMs = Math.max(initialDelayMs, options.maxDelayMs ?? 8_000);
   const timeoutMs = Math.max(100, options.timeoutMs ?? 10_000);
 
-  const probes: EndpointProbeResult[] = [];
-  for (const check of endpoints) {
+  const probes = await Promise.all(endpoints.map(async (check): Promise<EndpointProbeResult> => {
     const url = resolveProbeUrl(baseUrl, check.path);
     const method = check.method ?? "GET";
     const started = performance.now();
@@ -491,7 +499,7 @@ export async function verifyDeploymentEndpoints(
       if (delay > 0) await sleepFn(delay);
     }
 
-    probes.push({
+    return {
       url,
       method,
       ok: passed,
@@ -499,8 +507,8 @@ export async function verifyDeploymentEndpoints(
       attempts,
       durationMs: Math.round(performance.now() - started),
       ...(lastError !== undefined ? { error: lastError } : {}),
-    });
-  }
+    };
+  }));
 
   const receipt: DeploymentReceipt = {
     ok: probes.every((probe) => probe.ok),
@@ -553,10 +561,29 @@ function decodeXmlEntities(raw: string): string {
     .replaceAll("&amp;", "&");
 }
 
+const xmlTagPatternCache = new Map<string, RegExp>();
+function xmlTagPattern(tag: string): RegExp {
+  let pattern = xmlTagPatternCache.get(tag);
+  if (!pattern) {
+    pattern = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g");
+    xmlTagPatternCache.set(tag, pattern);
+  }
+  pattern.lastIndex = 0;
+  return pattern;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
 function extractXmlTagValues(xml: string, tag: string): string[] {
   const matches: string[] = [];
-  const pattern = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g");
-  for (const match of xml.matchAll(pattern)) {
+  for (const match of xml.matchAll(xmlTagPattern(tag))) {
     if (match[1] !== undefined) matches.push(decodeXmlEntities(match[1]));
   }
   return matches;
@@ -564,11 +591,27 @@ function extractXmlTagValues(xml: string, tag: string): string[] {
 
 function extractXmlBlocks(xml: string, tag: string): string[] {
   const blocks: string[] = [];
-  const pattern = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g");
-  for (const match of xml.matchAll(pattern)) {
+  for (const match of xml.matchAll(xmlTagPattern(tag))) {
     if (match[1] !== undefined) blocks.push(match[1]);
   }
   return blocks;
+}
+
+const sigV4KeyCache = new Map<string, Buffer>();
+function sigV4SigningKey(secretAccessKey: string, dateStamp: string, region: string, service: string): Buffer {
+  const cacheKey = `${dateStamp}\0${region}\0${service}\0${secretAccessKey}`;
+  const cached = sigV4KeyCache.get(cacheKey);
+  if (cached) return cached;
+  const kDate = hmacSha256(`AWS4${secretAccessKey}`, dateStamp);
+  const kRegion = hmacSha256(kDate, region);
+  const kService = hmacSha256(kRegion, service);
+  const kSigning = hmacSha256(kService, "aws4_request");
+  if (sigV4KeyCache.size >= 32) {
+    const oldest = sigV4KeyCache.keys().next().value;
+    if (oldest !== undefined) sigV4KeyCache.delete(oldest);
+  }
+  sigV4KeyCache.set(cacheKey, kSigning);
+  return kSigning;
 }
 
 function formatAmzDate(now: Date): { readonly amzDate: string; readonly dateStamp: string } {
@@ -611,10 +654,7 @@ function signS3Request(options: {
   ].join("\n");
   const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
   const stringToSign = ["AWS4-HMAC-SHA256", amzDate, credentialScope, sha256Hex(canonicalRequest)].join("\n");
-  const kDate = hmacSha256(`AWS4${options.secretAccessKey}`, dateStamp);
-  const kRegion = hmacSha256(kDate, region);
-  const kService = hmacSha256(kRegion, service);
-  const kSigning = hmacSha256(kService, "aws4_request");
+  const kSigning = sigV4SigningKey(options.secretAccessKey, dateStamp, region, service);
   const signature = createHmac("sha256", kSigning).update(stringToSign).digest("hex");
   return {
     ...allHeaders,
@@ -631,6 +671,26 @@ interface R2Transport {
     readonly body?: string;
     readonly headers?: Readonly<Record<string, string>>;
   }) => Promise<Response>;
+  readonly deleteBatch?: (keys: readonly string[]) => Promise<boolean>;
+}
+
+async function cancelBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    return;
+  }
+}
+
+async function runWithConcurrency<T>(items: readonly T[], limit: number, work: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      await work(items[index]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
 
 function buildR2BucketClient(transport: R2Transport): R2BucketClient {
@@ -645,8 +705,12 @@ function buildR2BucketClient(transport: R2Transport): R2BucketClient {
     },
     async read(key) {
       const response = await transport.sendObject({ method: "GET", key });
-      if (response.status === 404) return undefined;
+      if (response.status === 404) {
+        await cancelBody(response);
+        return undefined;
+      }
       if (!response.ok) {
+        await cancelBody(response);
         throw new R2RequestError(`${transport.label} read "${key}" failed (HTTP ${String(response.status)})`, response.status);
       }
       const text = await response.text();
@@ -657,23 +721,45 @@ function buildR2BucketClient(transport: R2Transport): R2BucketClient {
       if (condition && "ifAbsent" in condition) headers["if-none-match"] = "*";
       else if (condition && "ifVersion" in condition) headers["if-match"] = condition.ifVersion;
       const response = await transport.sendObject({ method: "PUT", key, body, headers });
-      if (condition && (response.status === 412 || response.status === 409)) return undefined;
+      if (condition && (response.status === 412 || response.status === 409)) {
+        await cancelBody(response);
+        return undefined;
+      }
       if (!response.ok) {
+        await cancelBody(response);
         throw new R2RequestError(`${transport.label} write "${key}" failed (HTTP ${String(response.status)})`, response.status);
       }
+      await cancelBody(response);
       return response.headers.get("etag") ?? sha256Hex(body);
     },
     async delete(key, ifVersion) {
       const headers = ifVersion ? { "if-match": ifVersion } : undefined;
       const response = await transport.sendObject({ method: "DELETE", key, headers });
-      if (response.status === 404 || (ifVersion && (response.status === 412 || response.status === 409))) return;
+      if (response.status === 404 || (ifVersion && (response.status === 412 || response.status === 409))) {
+        await cancelBody(response);
+        return;
+      }
       if (!response.ok) {
+        await cancelBody(response);
         throw new R2RequestError(`${transport.label} delete "${key}" failed (HTTP ${String(response.status)})`, response.status);
       }
+      await cancelBody(response);
     },
     async deleteMany(keys) {
-      for (let i = 0; i < keys.length; i += 10) {
-        await Promise.all(keys.slice(i, i + 10).map((key) => this.delete(key)));
+      if (!keys.length) return;
+      if (transport.deleteBatch) {
+        let supported = true;
+        for (let i = 0; i < keys.length; i += 1000) {
+          const handled = await transport.deleteBatch(keys.slice(i, i + 1000));
+          if (!handled) {
+            supported = false;
+            await runWithConcurrency(keys.slice(i), 10, (key) => this.delete(key));
+            break;
+          }
+        }
+        if (supported) return;
+      } else {
+        await runWithConcurrency(keys, 10, (key) => this.delete(key));
       }
     },
   };
@@ -737,6 +823,31 @@ function createS3R2Client(config: Extract<R2BucketConfig, { readonly kind: "s3" 
       return { keys, children };
     },
     sendObject: (options) => request(options),
+    async deleteBatch(keys) {
+      const body = `<?xml version="1.0" encoding="UTF-8"?><Delete><Quiet>true</Quiet>${keys.map((key) => `<Object><Key>${escapeXml(key)}</Key></Object>`).join("")}</Delete>`;
+      const contentMd5 = createHash("md5").update(body).digest("base64");
+      const response = await request({
+        method: "POST",
+        query: [["delete", ""]],
+        body,
+        headers: { "content-type": "application/xml", "content-md5": contentMd5 },
+      });
+      if (response.status === 405 || response.status === 501) {
+        await cancelBody(response);
+        return false;
+      }
+      const xml = await response.text();
+      if (!response.ok) {
+        throw new R2RequestError(`R2 S3 batch delete failed (HTTP ${String(response.status)})`, response.status);
+      }
+      const errors = extractXmlBlocks(xml, "Error");
+      if (errors.length > 0) {
+        const failedKey = extractXmlTagValues(errors[0]!, "Key")[0] ?? "unknown";
+        const message = extractXmlTagValues(errors[0]!, "Message")[0] ?? "delete error";
+        throw new R2RequestError(`R2 S3 batch delete failed for "${failedKey}": ${message}`, response.status);
+      }
+      return true;
+    },
   });
 }
 
@@ -761,6 +872,7 @@ function createApiR2Client(config: Extract<R2BucketConfig, { readonly kind: "api
         if (cursor) url.searchParams.set("cursor", cursor);
         const response = await fetchFn(url, { method: "GET", headers: authHeader, signal: AbortSignal.timeout(timeoutMs) });
         if (!response.ok) {
+          await cancelBody(response);
           throw new R2RequestError(`Cloudflare R2 API list failed (HTTP ${String(response.status)})`, response.status);
         }
         const payload = (await response.json()) as {
@@ -828,4 +940,28 @@ export function makeR2BucketObjects<E>(
     delete: (key, ifVersion) => adapter.tryPromise({ try: () => client.delete(key, ifVersion), catch: (cause) => toError("delete", cause) }),
     deleteMany: (keys) => adapter.tryPromise({ try: () => client.deleteMany(keys), catch: (cause) => toError("deleteMany", cause) }),
   };
+}
+
+export const HYPERDRIVE_LOOKUP_TYPE_ID = Symbol.for("alchemy/Cloudflare/Hyperdrive/ConnectionLookup");
+
+export function createHyperdriveRef<TDev, TResult>(
+  options: HyperdriveRefOptions<TDev, TResult>,
+): TResult {
+  const id = options.id.trim();
+  if (!id) throw new Error("Hyperdrive reference requires a non-empty id");
+  const hyperdriveId = options.hyperdriveId.trim();
+  if (!hyperdriveId) throw new Error(`Hyperdrive reference "${id}" requires a non-empty hyperdriveId`);
+  const ref: unknown = {
+    [HYPERDRIVE_LOOKUP_TYPE_ID]: true,
+    Type: "Cloudflare.Hyperdrive",
+    LogicalId: id,
+    hyperdriveId: options.asOutput(hyperdriveId),
+    name: options.asOutput(id),
+    accountId: options.asOutput(options.accountId?.trim() ?? ""),
+    dev: options.asOutput<TDev | undefined>(options.dev),
+  };
+  if (!options.isConnectionLookup(ref)) {
+    throw new Error(`Invalid Hyperdrive lookup reference for "${id}"`);
+  }
+  return ref;
 }

@@ -23,6 +23,8 @@ export interface VibestackConfig {
   spec?: VibestackSpecConfig;
   cacheDir?: string;
   stages?: VibestackStagesConfig;
+  /** Whether a person signs off each review with `accept`; when false, a check that passes everything else records it. */
+  signOff?: boolean;
 }
 
 export interface ResolvedVibestackConfig {
@@ -38,6 +40,7 @@ export interface ResolvedVibestackConfig {
     tests: TestsStageMode;
     explore: ExploreStageMode;
   };
+  signOff: boolean;
 }
 
 const MODES = new Set<string>(["vibelang", "typescript", "specs-only"]);
@@ -49,7 +52,7 @@ export function defineConfig(config: VibestackConfig): VibestackConfig {
   return config;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -72,15 +75,23 @@ function readJsonFile(file: string): unknown {
   }
 }
 
+const SPEC_AREA = /^[a-z][A-Za-z0-9]*$/;
+const OWNER_DIR = /^(?:apps|packages)\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
 function parseOwnersRecord(value: unknown, field: string, source: string): Record<string, string> {
   if (!isRecord(value)) {
-    throw new Error(`${source}: ${field} must be an object mapping spec areas to workspace directories`);
+    throw new Error(`${source}: ${field} must map spec areas to workspace directories`);
   }
   const owners: Record<string, string> = {};
+  const claimed = new Set<string>();
   for (const [area, dir] of Object.entries(value)) {
-    if (typeof dir !== "string") {
-      throw new Error(`${source}: ${field}.${area} must be a string path`);
+    if (!SPEC_AREA.test(area) || typeof dir !== "string" || !OWNER_DIR.test(dir)) {
+      throw new Error(`${source}: ${field}.${area} must map a spec area to a workspace directory under apps/ or packages/`);
     }
+    if (claimed.has(dir)) {
+      throw new Error(`${source}: ${field} assigns ${dir} to more than one spec area`);
+    }
+    claimed.add(dir);
     owners[area] = dir;
   }
   return owners;
@@ -113,6 +124,10 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
     }
     parsed.spec = spec;
   }
+  if (raw.signOff !== undefined) {
+    if (typeof raw.signOff !== "boolean") throw new Error(`${source}: signOff must be true or false`);
+    parsed.signOff = raw.signOff;
+  }
   if (raw.stages !== undefined) {
     if (!isRecord(raw.stages)) throw new Error(`${source}: stages must be an object`);
     const stages: VibestackStagesConfig = {};
@@ -139,20 +154,39 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
   return parsed;
 }
 
-export function loadConfig(root: string): ResolvedVibestackConfig {
+const CONFIG_CACHE_LIMIT = 64;
+const configCache = new Map<string, { stamp: string; config: ResolvedVibestackConfig }>();
+
+function statStamp(file: string): string {
+  const s = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+  return s ? `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}` : "";
+}
+
+/** The project's configuration as written, in vibestack.json or else under "vibestack" in package.json, before defaults. */
+function readProjectConfig(root: string): { pkgRecord: Record<string, unknown>; rawConfig: VibestackConfig; configSource: string } {
   const configFile = path.join(root, "vibestack.json");
   const packageFile = path.join(root, "package.json");
   const pkg = fs.existsSync(packageFile) ? readJsonFile(packageFile) : undefined;
   const pkgRecord = isRecord(pkg) ? pkg : {};
+  if (fs.existsSync(configFile)) return { pkgRecord, rawConfig: parseRawConfig(readJsonFile(configFile), "vibestack.json"), configSource: "vibestack.json" };
+  const configSource = "package.json#vibestack";
+  return { pkgRecord, rawConfig: pkgRecord.vibestack === undefined ? {} : parseRawConfig(pkgRecord.vibestack, configSource), configSource };
+}
 
-  let rawConfig: VibestackConfig = {};
-  if (fs.existsSync(configFile)) {
-    rawConfig = parseRawConfig(readJsonFile(configFile), "vibestack.json");
-  } else if (pkgRecord.vibestack !== undefined) {
-    rawConfig = parseRawConfig(pkgRecord.vibestack, "package.json#vibestack");
-  }
+/** Whether the project chose `signOff` itself, rather than taking the default. */
+export const choosesSignOff = (root: string): boolean => readProjectConfig(path.resolve(root)).rawConfig.signOff !== undefined;
 
-  const pkgOwners = pkgRecord.specOwners !== undefined && isRecord(pkgRecord.specOwners)
+export function loadConfig(root: string): ResolvedVibestackConfig {
+  const resolvedRoot = path.resolve(root);
+  const configFile = path.join(resolvedRoot, "vibestack.json");
+  const packageFile = path.join(resolvedRoot, "package.json");
+  const stamp = `${statStamp(configFile)}|${statStamp(packageFile)}`;
+  const cached = configCache.get(resolvedRoot);
+  if (cached && cached.stamp === stamp) return cached.config;
+
+  const { pkgRecord, rawConfig, configSource } = readProjectConfig(resolvedRoot);
+
+  const pkgOwners = pkgRecord.specOwners !== undefined
     ? parseOwnersRecord(pkgRecord.specOwners, "specOwners", "package.json")
     : {};
 
@@ -160,13 +194,21 @@ export function loadConfig(root: string): ResolvedVibestackConfig {
   const specDir = rawConfig.spec?.dir ?? "spec";
   const exclude = rawConfig.spec?.exclude ?? [];
   const owners = { ...pkgOwners, ...(rawConfig.spec?.owners ?? {}) };
+  const claimed = new Set<string>();
+  for (const [area, dir] of Object.entries(owners)) {
+    if (claimed.has(dir)) {
+      const fromConfig = rawConfig.spec?.owners && Object.hasOwn(rawConfig.spec.owners, area);
+      throw new Error(`${fromConfig ? `${configSource}: spec.owners` : "package.json: specOwners"} assigns ${dir} to more than one spec area`);
+    }
+    claimed.add(dir);
+  }
   const cacheDir = rawConfig.cacheDir ?? ".spec-cache";
 
   const defaultTypes: TypesStageMode = mode === "specs-only" ? "skip" : mode === "typescript" ? "tsc" : "vibelang";
   const defaultTests: TestsStageMode = mode === "specs-only" ? "skip" : mode === "typescript" ? "custom" : "vitest";
   const defaultExplore: ExploreStageMode = mode === "specs-only" ? "skip" : "auto";
 
-  return {
+  const resolved: ResolvedVibestackConfig = {
     mode,
     spec: { dir: specDir, exclude, owners },
     cacheDir,
@@ -175,7 +217,13 @@ export function loadConfig(root: string): ResolvedVibestackConfig {
       tests: rawConfig.stages?.tests ?? defaultTests,
       explore: rawConfig.stages?.explore ?? defaultExplore,
     },
+    signOff: rawConfig.signOff ?? false,
   };
+  if (!configCache.has(resolvedRoot) && configCache.size >= CONFIG_CACHE_LIMIT) {
+    configCache.delete(configCache.keys().next().value!);
+  }
+  configCache.set(resolvedRoot, { stamp, config: resolved });
+  return resolved;
 }
 
 export function isExcludedSpecPath(relPosixPath: string, specConfig: Pick<ResolvedVibestackConfig["spec"], "dir" | "exclude">): boolean {
