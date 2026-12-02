@@ -494,6 +494,14 @@ export function ChatsScreen() {
               <Skeleton className="h-14" />
               <Skeleton className="h-14" />
             </div>
+          ) : s.chatsLoadFailed && !s.chatsLoading && s.chats.length === 0 ? (
+            <div className="p-6">
+              <EmptyState title="Couldn't load conversations">
+                <Button variant="outline" onClick={() => { void storeActions.loadChats(); }}>
+                  Retry
+                </Button>
+              </EmptyState>
+            </div>
           ) : filteredChats.length === 0 ? (
             <EmptyState title="No conversations" />
           ) : (
