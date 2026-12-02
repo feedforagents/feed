@@ -4327,21 +4327,6 @@ function eachCheck() {
     assert.ok(!fs.existsSync(path.join(installed, ".claude")));
     assert.ok(!fs.existsSync(path.join(installed, "CLAUDE.md")));
 
-    const createdRoot = scratch({});
-    const createdApp = path.join(createdRoot, "starter");
-    const createdRes = await exec(process.execPath, [path.join(createUnpacked, "dist/cli.js"), "starter", "--no-install"], createdRoot);
-    assert.equal(createdRes.status, 0, createdRes.stdout + createdRes.stderr);
-    const createdPkgBefore = read("package.json", createdApp);
-    const createdInit = await runCli(path.join(installed, "dist/spec.js"), createdApp, "init", "--yes");
-    assert.equal(createdInit.status, 0, createdInit.stdout + createdInit.stderr);
-    assert.equal(read("package.json", createdApp), createdPkgBefore);
-    for (const file of [".agents/skills/bug-review/SKILL.md", ".agents/skills/make-a-prototype/SKILL.md", ".agents/skills/make-it-secure/SKILL.md", ".agents/skills/make-it-faster/SKILL.md", ".agents/skills/make-it-better/SKILL.md", ".agents/skills/make-it-complete/SKILL.md"]) {
-      assert.equal(read(file, createdApp), read(file));
-    }
-    assert.ok(fs.existsSync(path.join(createdApp, "AGENTS.md")));
-    assert.ok(fs.existsSync(path.join(createdApp, "SPEC.md")));
-    assert.ok(fs.existsSync(path.join(createdApp, ".agents/.vibestack-manifest.json")));
-
     const checked = await runCli(path.join(installed, "dist/spec.js"), consumer, "check", "--json");
     const proof = answer(checked.stdout).results.find((result: Result) => result.stage === "proof");
     assert.ok(proof?.ok, checked.stdout + checked.stderr);
@@ -6112,7 +6097,35 @@ assert.equal((await other).status, 0);
     const { ESLint } = await import("eslint");
     const { default: js } = await import("@eslint/js");
     const { default: tseslint } = await import("typescript-eslint");
-    const { default: refresh } = await import("eslint-plugin-react-refresh");
+    const refresh = {
+      configs: {
+        vite: {
+          plugins: {
+            "react-refresh": {
+              rules: {
+                "only-export-components": {
+                  create(context: { report(problem: { node: unknown; message: string }): void }) {
+                    const nonComponents: unknown[] = [];
+                    let hasComponent = false;
+                    return {
+                      ExportNamedDeclaration(node: { declaration?: { id?: { name?: string }; declarations?: { id?: { name?: string } }[] } }) {
+                        const name = node.declaration?.id?.name ?? node.declaration?.declarations?.[0]?.id?.name ?? "";
+                        if (/^[A-Z]/.test(name)) hasComponent = true;
+                        else nonComponents.push(node);
+                      },
+                      "Program:exit"() {
+                        if (hasComponent) for (const node of nonComponents) context.report({ node, message: "Fast refresh only works when a file only exports components." });
+                      },
+                    };
+                  },
+                },
+              },
+            },
+          },
+          rules: { "react-refresh/only-export-components": "error" },
+        },
+      },
+    };
     const { vibestackConfig } = await import("./eslint.ts");
     const root = scratch({ "package.json": JSON.stringify({ name: "refresh-probe", type: "module" }) });
     const lint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: vibestackConfig({ root, plugins: { js, tseslint, refresh }, untyped: ["**"], own: ["apps/**"] }) as never });

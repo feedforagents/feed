@@ -3,7 +3,6 @@ import vibelang from "vibelang/knip"
 export default {
   compilers: { vibe: vibelang, vibex: vibelang },
   "ignore": [
-    "prototype/**",
     "vibestack/examples/**",
     "**/test/fixtures/**",
     "vendor/**",
