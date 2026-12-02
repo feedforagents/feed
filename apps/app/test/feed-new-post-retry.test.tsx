@@ -1,31 +1,59 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { reconnectRealtime } from "../src/web/store.ts";
 import { eventSources, findButtonByText, flush, installAppTestLifecycle, installMockNetwork, makeRawPost, mountApp } from "./app-test-helpers.tsx";
 
 const opened: Root[] = [];
 installAppTestLifecycle(opened);
+afterEach(() => vi.restoreAllMocks());
 
 it('Keeps new Feed posts reachable after a failed refresh (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
-  const stale = makeRawPost(Date.now() - 1000, { id: "seed-old", content: "First neighborhood update" });
+  const createdAt = Date.UTC(2026, 8, 30, 15, 5);
+  const now = createdAt + 86_400_000;
+  const localDate = new Intl.DateTimeFormat("sv-SE", {
+    year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(createdAt);
+  const recent = "Posted 23 hours and 59 minutes ago";
+  const boundary = "Posted exactly 24 hours ago";
+  const older = "Posted 24 hours and one minute ago";
+  const undated = "Post with no timestamp";
+  const missing = makeRawPost(0, { id: "undated", content: undated });
+  delete missing.createdAt;
+  vi.spyOn(Date, "now").mockReturnValue(now);
+  const stale = makeRawPost(now - 1000, { id: "seed-old", content: "First neighborhood update" });
   const fresh = makeRawPost(Date.now(), { id: "seed-new", content: "New neighborhood update" });
   const label = "Show 1 new post";
   let requests = 0;
   let phase: "initial" | "offline" | "recovered" = "initial";
 
+  const ageFixtures = [
+    makeRawPost(createdAt + 60_000, { id: "recent", content: recent }),
+    makeRawPost(createdAt, { id: "boundary", content: boundary }),
+    makeRawPost(createdAt - 60_000, { id: "older", content: older }),
+    missing,
+  ];
   installMockNetwork(path => {
     if (path === "/api/auth/me") return { authenticated: false, viewer: null };
     if (path !== "/api/feed") return undefined;
     requests += 1;
     if (phase === "offline") return Response.json({ message: "Temporary refresh failure" }, { status: 503 });
-    return { items: phase === "recovered" ? [fresh, stale] : [stale], nextCursor: null };
+    return { items: phase === "recovered" ? [fresh, stale, ...ageFixtures] : [stale, ...ageFixtures], nextCursor: null };
   });
 
-  await mountApp(opened);
+  const { container } = await mountApp(opened);
   await flush();
   expect(document.body.textContent).toContain("First neighborhood update");
+  const timestamp = (content: string) => {
+    const card = [...container.querySelectorAll("article")].find(article => article.textContent?.includes(content));
+    expect(card, `Feed card for ${content}`).toBeDefined();
+    const stamp = [...(card?.querySelectorAll("span") ?? [])].find(span => /^· (\d+h|\d{4}-\d{2}-\d{2}|just now)$/.test(span.textContent ?? ""));
+    return stamp?.textContent?.slice(2);
+  };
+  expect([timestamp(recent), timestamp(boundary), timestamp(older), timestamp(undated)]).toEqual([
+    "23h", localDate, localDate, "just now",
+  ]);
 
   act(() => reconnectRealtime());
   await flush();
