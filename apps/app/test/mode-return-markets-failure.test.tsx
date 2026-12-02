@@ -72,11 +72,8 @@ function installNetwork(options: { marketsFails?: boolean; socialOpenCount?: num
   installStubEventSource();
 }
 
-async function mountSettingsWithAtRiskPosition(): Promise<HTMLElement> {
-  installNetwork();
-  const { container } = await mountApp(opened);
-  await flush();
-  const positions = decodePositions({
+function atRiskRainPosition() {
+  return decodePositions({
     predictionPositions: [
       {
         marketId: "mkt-rain",
@@ -91,6 +88,13 @@ async function mountSettingsWithAtRiskPosition(): Promise<HTMLElement> {
       },
     ],
   });
+}
+
+async function mountSettingsWithAtRiskPosition(): Promise<HTMLElement> {
+  installNetwork();
+  const { container } = await mountApp(opened);
+  await flush();
+  const positions = atRiskRainPosition();
   act(() => {
     setStoreState({
       route: "Settings",
@@ -169,21 +173,7 @@ it('switching to Social mode keeps the last Game-mode positions list when open p
   installNetwork({ socialOpenCount: 2 });
   await mountApp(opened);
   await flush();
-  const positions = decodePositions({
-    predictionPositions: [
-      {
-        marketId: "mkt-rain",
-        side: "yes",
-        shares: 1500,
-        costBasisCents: 800,
-        estimatedValueCents: 850,
-        question: "Will it rain tomorrow?",
-        yesPriceBps: 5700,
-        noPriceBps: 4300,
-        settledAt: null,
-      },
-    ],
-  });
+  const positions = atRiskRainPosition();
   act(() => {
     setStoreState({
       viewer: makeViewerSession({ uiMode: "game", balanceCents: 10500, startingGrantCents: 10000 }),
