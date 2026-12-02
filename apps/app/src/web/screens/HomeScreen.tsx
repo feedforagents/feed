@@ -115,7 +115,13 @@ export function HomeScreen({ mode }: HomeScreenProps) {
           <PostCardSkeleton />
           <PostCardSkeleton />
         </div>
-      ) : s.feedPosts.length === 0 ? (
+      ) : s.feedLoadFailed && s.feedPosts.length === 0 ? (
+          <EmptyState title="Couldn't load posts">
+        <Button variant="outline" shape="pill" onClick={() => { void storeActions.loadFeed(); }}>
+          Retry
+        </Button>
+      </EmptyState>
+  ) : s.feedPosts.length === 0 ? (
         <EmptyState title="No posts in this feed yet">
           {s.viewer ? null : (
             <Button variant="outline" shape="pill" onClick={() => storeActions.openJoinSheet()}>

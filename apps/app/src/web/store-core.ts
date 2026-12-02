@@ -154,6 +154,7 @@ export interface StoreState {
   readonly deletePostTargetId: string | null;
   readonly feedLoading: boolean;
   readonly feedLoadingMore: boolean;
+readonly feedLoadFailed: boolean;
   readonly feedPosts: ReadonlyArray<AppPost>;
   readonly feedNextCursor: string | null;
   readonly pendingNewPostCount: number;
@@ -515,6 +516,7 @@ let currentState: StoreState = {
   deletePostTargetId: null,
   feedLoading: true,
   feedLoadingMore: false,
+feedLoadFailed: false,
   feedPosts: [],
   feedNextCursor: null,
   pendingNewPostCount: 0,
