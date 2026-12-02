@@ -603,11 +603,22 @@ lemma QuotientMonotonic(a1: int, d1: int, a2: int, d2: int)
   }
 }
 
+lemma QuotientByOne(a: int)
+  ensures quotient_markets__spotPerp(a, 1) == a
+{
+  hide *;
+  reveal quotient_markets__spotPerp, JSFloorDiv, MathAbs;
+}
+
 lemma BoundedPremiumBounds(l: int, s: int)
   requires l >= 0 && s >= 0
   ensures -MAX_PREMIUM_BPS <= boundedPremiumBps(l, s) <= MAX_PREMIUM_BPS
 {
+  hide *;
+  reveal boundedPremiumBps, MAX_PREMIUM_BPS;
   if l + s > 0 {
+    QuotientByOne(-MAX_PREMIUM_BPS);
+    QuotientByOne(MAX_PREMIUM_BPS);
     QuotientMonotonic(-MAX_PREMIUM_BPS, 1, (l - s) * MAX_PREMIUM_BPS, l + s);
     QuotientMonotonic((l - s) * MAX_PREMIUM_BPS, l + s, MAX_PREMIUM_BPS, 1);
   }
@@ -617,14 +628,25 @@ lemma BoundedPremiumMonotonicLong(l0: int, l1: int, s: int)
   requires 0 <= l0 <= l1 && s >= 0
   ensures boundedPremiumBps(l0, s) <= boundedPremiumBps(l1, s)
 {
+  hide *;
+  reveal boundedPremiumBps, MAX_PREMIUM_BPS;
   if l0 + s == 0 {
     assert l0 == 0 && s == 0;
     assert boundedPremiumBps(l0, s) == 0;
     if l1 > 0 {
+      QuotientByOne(0);
       QuotientMonotonic(0, 1, l1 * MAX_PREMIUM_BPS, l1);
     }
   } else {
-    assert ((l0 - s) * MAX_PREMIUM_BPS) * (l1 + s) <= ((l1 - s) * MAX_PREMIUM_BPS) * (l0 + s);
+    MulLe(0, l1 - l0, s);
+    assert (l1 - s) * (l0 + s) == l1 * l0 + l1 * s - s * l0 - s * s;
+    assert (l0 - s) * (l1 + s) == l0 * l1 + l0 * s - s * l1 - s * s;
+    assert l1 * l0 == l0 * l1 && s * l0 == l0 * s && s * l1 == l1 * s;
+    assert (l1 - s) * (l0 + s) - (l0 - s) * (l1 + s) == 2 * ((l1 - l0) * s);
+    assert (l0 - s) * (l1 + s) <= (l1 - s) * (l0 + s);
+    MulLe((l0 - s) * (l1 + s), (l1 - s) * (l0 + s), MAX_PREMIUM_BPS);
+    assert ((l0 - s) * MAX_PREMIUM_BPS) * (l1 + s) == ((l0 - s) * (l1 + s)) * MAX_PREMIUM_BPS;
+    assert ((l1 - s) * MAX_PREMIUM_BPS) * (l0 + s) == ((l1 - s) * (l0 + s)) * MAX_PREMIUM_BPS;
     QuotientMonotonic((l0 - s) * MAX_PREMIUM_BPS, l0 + s, (l1 - s) * MAX_PREMIUM_BPS, l1 + s);
   }
 }
@@ -633,14 +655,25 @@ lemma BoundedPremiumMonotonicShort(l: int, s0: int, s1: int)
   requires l >= 0 && 0 <= s0 <= s1
   ensures boundedPremiumBps(l, s1) <= boundedPremiumBps(l, s0)
 {
+  hide *;
+  reveal boundedPremiumBps, MAX_PREMIUM_BPS;
   if l + s0 == 0 {
     assert l == 0 && s0 == 0;
     assert boundedPremiumBps(l, s0) == 0;
     if s1 > 0 {
+      QuotientByOne(0);
       QuotientMonotonic((-s1) * MAX_PREMIUM_BPS, s1, 0, 1);
     }
   } else {
-    assert ((l - s1) * MAX_PREMIUM_BPS) * (l + s0) <= ((l - s0) * MAX_PREMIUM_BPS) * (l + s1);
+    MulLe(0, s1 - s0, l);
+    assert (l - s0) * (l + s1) == l * l + l * s1 - s0 * l - s0 * s1;
+    assert (l - s1) * (l + s0) == l * l + l * s0 - s1 * l - s1 * s0;
+    assert s0 * l == l * s0 && s1 * l == l * s1 && s0 * s1 == s1 * s0;
+    assert (l - s0) * (l + s1) - (l - s1) * (l + s0) == 2 * ((s1 - s0) * l);
+    assert (l - s1) * (l + s0) <= (l - s0) * (l + s1);
+    MulLe((l - s1) * (l + s0), (l - s0) * (l + s1), MAX_PREMIUM_BPS);
+    assert ((l - s1) * MAX_PREMIUM_BPS) * (l + s0) == ((l - s1) * (l + s0)) * MAX_PREMIUM_BPS;
+    assert ((l - s0) * MAX_PREMIUM_BPS) * (l + s1) == ((l - s0) * (l + s1)) * MAX_PREMIUM_BPS;
     QuotientMonotonic((l - s1) * MAX_PREMIUM_BPS, l + s1, (l - s0) * MAX_PREMIUM_BPS, l + s0);
   }
 }
