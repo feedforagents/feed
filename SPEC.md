@@ -549,7 +549,11 @@ line.
 ### Proofs, receipts and senders
 
 The Effect adapter of a state machine says three things `step` cannot, in
-types that `vibestack/machine` declares and no other module can write down:
+types that `gen/_machine.ts` declares and no other module can write down.
+Generation copies vibestack's `machine.ts` into each package's `gen/` as
+`_machine.ts`; the adapters import it as `./_machine.ts`, and the package's
+own code from its own `gen/` by relative path (`../gen/_machine.ts`), so a
+package imports no other package for it and publishes it with its `gen/`:
 
 | Type | Says | Made only by |
 |---|---|---|

@@ -25,7 +25,7 @@
     "selftest:tools:rest": "node --test --test-skip-pattern=\"^the tools each check catches its own kind of mistake in shard [ab] \" vibestack/selftest.ts",
     "selftest:docs": "node --test --test-name-pattern=\"^the documents name what exists \" vibestack/selftests/docs.ts",
     "selftest:examples": "node --test --test-name-pattern=\"^the standalone examples \" vibestack/selftests/examples.ts",
-    "build": "node vibestack/spec.ts tasks vibestack-studio#build && node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && vibelang -p tsconfig.build.json && node -e \"fs.chmodSync('dist/spec.js', 0o755); fs.mkdirSync('dist/proof', { recursive: true }); fs.copyFileSync('vibestack/proof/lib.dfy', 'dist/proof/lib.dfy'); fs.cpSync('vibestack/std', 'dist/std', { recursive: true }); fs.copyFileSync('vibestack/conformance.ts', 'dist/conformance.ts'); fs.mkdirSync('dist/remote', { recursive: true }); fs.copyFileSync('vibestack/remote/bootstrap.sh', 'dist/remote/bootstrap.sh'); fs.copyFileSync('vibestack/remote/shim.sh', 'dist/remote/shim.sh')\" && node vibestack/studio/pack-page.ts",
+    "build": "node vibestack/spec.ts tasks vibestack-studio#build && node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && vibelang -p tsconfig.build.json && node -e \"fs.chmodSync('dist/spec.js', 0o755); fs.mkdirSync('dist/proof', { recursive: true }); fs.copyFileSync('vibestack/proof/lib.dfy', 'dist/proof/lib.dfy'); fs.cpSync('vibestack/std', 'dist/std', { recursive: true }); fs.copyFileSync('vibestack/conformance.ts', 'dist/conformance.ts'); fs.copyFileSync('vibestack/machine.ts', 'dist/machine.ts'); fs.mkdirSync('dist/remote', { recursive: true }); fs.copyFileSync('vibestack/remote/bootstrap.sh', 'dist/remote/bootstrap.sh'); fs.copyFileSync('vibestack/remote/shim.sh', 'dist/remote/shim.sh')\" && node vibestack/studio/pack-page.ts",
     "build:all": "node vibestack/spec.ts tasks build --filter='!@elizaos/*'",
     "pnpm:devPreinstall": "node vibestack/skill-links.ts",
     "prepare": "node vibestack/spec.ts gen --install --skip-gen-on-pack //#build",
@@ -131,7 +131,6 @@
     "./chromium": "./vibestack/chromium.ts",
     "./config": "./vibestack/config.ts",
     "./vite": "./vibestack/vite.ts",
-    "./machine": "./vibestack/machine.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -150,7 +149,6 @@
       "./chromium": "./dist/chromium.js",
       "./config": "./dist/config.js",
       "./vite": "./dist/vite.js",
-      "./machine": "./dist/machine.js",
       "./package.json": "./package.json"
     }
   }

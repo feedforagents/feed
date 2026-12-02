@@ -45,12 +45,15 @@ when the spec has a sender:
 Where transitions return `{ state, out }`, `apply`, `send` and `receive`
 return that record; `get` and `changes` give the state.
 
-`by` is a `Sender<…>` from `vibestack/machine`, which only `authenticated`
-returns. Call it in one module of the package, named `*.auth.vibe` or
-`*.auth.ts`, that says how the program knows who is asking: a session, a
-token, the service an event came through. A sender never comes from what the
-caller sent, and `decodeSender` returns no `Sender`: it reads the one a stored
-log recorded. `examples/order/src/sign-in.auth.vibe` in the vibestack
+`by` is a `Sender<…>` from the package's `gen/_machine.ts`, which only
+`authenticated` returns. Call it in one module of the package, named
+`*.auth.vibe` or `*.auth.ts`, that says how the program knows who is asking:
+a session, a token, the service an event came through. A sender never comes
+from what the caller sent, and `decodeSender` returns no `Sender`: it reads
+the one a stored log recorded. Import `Sender`, `authenticated`,
+`fileReceipt` and `fileDebt` from the package's own `gen/_machine.ts` by
+relative path (`../gen/_machine.ts`), never from another package's.
+`examples/order/src/sign-in.auth.vibe` in the vibestack
 repository is the smallest such module. What `send` returns files a receipt:
 `fileReceipt("<name>", "notice", sent)`, or `fileDebt("<name>", "email")` for
 an effect the spec does not model

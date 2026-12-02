@@ -55,7 +55,7 @@ project routing and the submission signature.
 |---|---|
 | `apps/` | deployable applications; `apps/app` is the Feed application |
 | `packages/` | what applications share: `@repo/ui` (components), `@repo/design-system` (tokens), `@repo/cli` (project CLI) |
-| `vibestack/` | the tools: the `spec` / `vibestack` command, Studio (`vibestack/studio/`), and what any project uses (`vibestack/testing`, `vibestack/design`, `vibestack/stories`, `vibestack/vite`, `vibestack/machine`, `vibestack/alchemy`) |
+| `vibestack/` | the tools: the `spec` / `vibestack` command, Studio (`vibestack/studio/`), and what any project uses (`vibestack/testing`, `vibestack/design`, `vibestack/stories`, `vibestack/vite`, `vibestack/alchemy`) |
 | `vibestack/examples/` | standalone projects, each with its own install; never part of the workspace |
 
 The specs of every package are in the one tree at the root ([SPEC.md, "One spec tree"](SPEC.md#one-spec-tree));
@@ -115,7 +115,7 @@ that run the workflow.
 | `vibestack/util.ts` | source discovery, package fingerprints and citations |
 | `vibestack/testing/check.ts` | the `tests` stage and the rules it holds tests to |
 | `vibestack/gen/vibe.ts` | `gen/<name>.effect.vibe`, read off the generated TypeScript |
-| `vibestack/machine.ts` | `vibestack/machine`: what generated machines share when the program runs, the proof of an accepted event (`Accepted`, made by `prove`), receipts (`fileReceipt`, `fileDebt`) and senders (`Sender`, made by `authenticated`) |
+| `vibestack/machine.ts` | `gen/_machine.ts`, a copy in each package's `gen/`: what its generated machines share when the program runs, the proof of an accepted event (`Accepted`, made by `prove`), receipts (`fileReceipt`, `fileDebt`) and senders (`Sender`, made by `authenticated`) |
 | `vibestack/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |
 | `vibestack/scan.ts` | how a spec's lines are read; imports nothing, so Studio's page uses it too |
 | `vibestack/studio/` | Studio, a workspace package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `spec/`, then its shell in `src/`. Under `pnpm dev`, its `dev` script waits for what its build does, Studio's `gen` and the packages it builds on, then rebuilds the page it serves on each save of the page's sources, and builds afresh when the Vite config, `vibestack/design` or the tokens change: reload the browser, no restart |

@@ -44,8 +44,7 @@
     "vibestack/config.ts",
     "vibestack/doctor.ts",
     "vibestack/upgrade.ts",
-    "vibestack/vite.ts",
-    "vibestack/machine.ts"
+    "vibestack/vite.ts"
   ],
   "vibe": {
     "sidecarDir": ".vibe/build"
