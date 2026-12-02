@@ -77,6 +77,7 @@ beforeEach(() => {
     chats: [seedChat(0)],
     selectedChatId: "chat-1",
     chatMessages: [],
+chatMessagesLoadFailed: false,
   });
 });
 
@@ -543,6 +544,53 @@ it("surfaces a failed thread refresh after a successful send instead of silently
   expect(s.chatMessages.map((m) => m.content)).toEqual(["hello"]);
   expect(s.toasts.map((t) => t.message)).toEqual(["Message sent, but the thread failed to refresh."]);
   expect(s.errorMessage).toBe("Message sent, but the thread failed to refresh.");
+});
+
+it('marks the first messages load as failed when it fails with no messages loaded (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
+  stubFetchByUrl((url, init) => {
+    if (url.pathname === "/api/chats/chat-1/messages" && (init?.method ?? "GET") === "GET") {
+      return Promise.resolve(Response.json({ message: "Messages unavailable" }, { status: 500 }));
+    }
+    return fallbackReadOrNotFound(url, init?.method ?? "GET", readPosts);
+  }, "http://localhost");
+  await selectChat("chat-1");
+  expect(getStoreSnapshot().chatMessages).toEqual([]);
+  expect(getStoreSnapshot().chatMessagesLoadFailed).toBe(true);
+});
+
+it('clears the failed flag when a messages retry succeeds (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
+  stubFetchByUrl((url, init) => {
+    if (url.pathname === "/api/chats/chat-1/messages" && (init?.method ?? "GET") === "GET") {
+      return Promise.resolve(Response.json({ message: "Messages unavailable" }, { status: 500 }));
+    }
+    return fallbackReadOrNotFound(url, init?.method ?? "GET", readPosts);
+  }, "http://localhost");
+  await selectChat("chat-1");
+  expect(getStoreSnapshot().chatMessagesLoadFailed).toBe(true);
+
+  stubFetchByUrl((url, init) => {
+    if (url.pathname === "/api/chats/chat-1/messages" && (init?.method ?? "GET") === "GET") {
+      return Promise.resolve(Response.json({ messages: roomMessages }));
+    }
+    return fallbackReadOrNotFound(url, init?.method ?? "GET", readPosts);
+  }, "http://localhost");
+  await selectChat("chat-1");
+  expect(getStoreSnapshot().chatMessagesLoadFailed).toBe(false);
+  expect(getStoreSnapshot().chatMessages.map((m) => m.content)).toEqual(["hello"]);
+});
+
+it('does not mark the load as failed when a refresh fails over loaded messages (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
+  await loadChatMessages("chat-1");
+  expect(getStoreSnapshot().chatMessages).toHaveLength(1);
+  stubFetchByUrl((url, init) => {
+    if (url.pathname === "/api/chats/chat-1/messages" && (init?.method ?? "GET") === "GET") {
+      return Promise.resolve(Response.json({ message: "Messages unavailable" }, { status: 500 }));
+    }
+    return fallbackReadOrNotFound(url, init?.method ?? "GET", readPosts);
+  }, "http://localhost");
+  await loadChatMessages("chat-1");
+  expect(getStoreSnapshot().chatMessagesLoadFailed).toBe(false);
+  expect(getStoreSnapshot().chatMessages.map((m) => m.content)).toEqual(["hello"]);
 });
 
 it("surfaces a failed message load when a conversation is opened instead of showing an empty thread (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
