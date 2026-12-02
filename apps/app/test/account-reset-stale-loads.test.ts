@@ -1,7 +1,7 @@
 // spec/app/navigation.md, "Story: Browse public world content without a login wall"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth, logout } from "../src/web/store-auth.ts";
-import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
+import { getStoreSnapshot, hasAtRiskOpenPositions, setStoreState } from "../src/web/store-core.ts";
 import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
@@ -311,6 +311,21 @@ describe("loads in flight when the account session ends", () => {
     expect(s.selectedChatId).toBeNull();
     expect(s.chatMessages).toEqual([]);
     expect(s.chatsLoading).toBe(false);
+  });
+
+  it('signing out clears the Social-mode open-positions count so the next visitor sees no notice (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: { ...aliceViewer, uiMode: "social" }, route: "Home", positions: [], socialOpenPositionCount: 2 });
+    expect(hasAtRiskOpenPositions(getStoreSnapshot())).toBe(true);
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    resolveRest(pending, { items: [], nextCursor: null });
+    await signingOut;
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.socialOpenPositionCount).toBeNull();
+    expect(hasAtRiskOpenPositions(s)).toBe(false);
   });
 
   it('wallet loads in flight at sign-out do not show the signed-out account balance, ledger or closed positions to the next account (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {

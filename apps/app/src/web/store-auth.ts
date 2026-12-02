@@ -739,10 +739,16 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
     viewer: { ...s.viewer, uiMode: nextMode },
     route: leavingGameRoute ? "Home" : s.route,
     walletView: leavingGameRoute ? false : s.walletView,
-    socialOpenPositionCount: null,
+    socialOpenPositionCount: nextMode === "social" ? null : s.socialOpenPositionCount,
   });
   setStatusNotice(nextMode === "social" ? "Social mode enabled." : "Game mode enabled.");
   await refreshViewerSurfaces();
+  if (nextMode === "game" && s.route !== "Markets") {
+    const after = getStoreSnapshot();
+    if ((after.socialOpenPositionCount ?? 0) > 0 && after.positions.length === 0) {
+      setErrorNotice("Couldn't load your open positions.");
+    }
+  }
   return true;
 }
 
@@ -933,6 +939,7 @@ function clearAccountState(): void {
     unreadNotifications: 0,
     notificationsLoading: false,
     positions: [],
+    socialOpenPositionCount: null,
     closedPositions: [],
     economy: null,
     ledger: [],
