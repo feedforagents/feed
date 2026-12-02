@@ -18,13 +18,17 @@ import {
 
 const opened: Root[] = [];
 const mockState = { modeSaveFails: true };
+let marketsCalls = 0;
+const heldMarkets: { resolve: ((response: Response) => void) | null } = { resolve: null };
 
 installAppTestLifecycle(opened, () => {
   mockState.modeSaveFails = true;
+  marketsCalls = 0;
+  heldMarkets.resolve = null;
   setStoreState({ viewer: null, positions: [], route: "Home", settingsTab: "profile", toasts: [] });
 });
 
-function installNetwork(options: { marketsFails?: boolean; socialOpenCount?: number } = {}): void {
+function installNetwork(options: { marketsFails?: boolean; socialOpenCount?: number; holdFirstMarkets?: boolean } = {}): void {
   stubFetchByUrl((url) => {
     const path = url.pathname;
     if (path === "/api/auth/me") {
@@ -54,6 +58,12 @@ function installNetwork(options: { marketsFails?: boolean; socialOpenCount?: num
       return Promise.resolve(Response.json({ skillUrl: `${window.location.origin}/SKILL.md`, mcpUrl: `${window.location.origin}/mcp`, hosts: [] }));
     }
     if (path === "/api/markets") {
+      marketsCalls += 1;
+      if (options.holdFirstMarkets && marketsCalls === 1) {
+        return new Promise<Response>((resolve) => {
+          heldMarkets.resolve = resolve;
+        });
+      }
       if (options.marketsFails) return Promise.resolve(Response.json({ message: "Markets unavailable" }, { status: 500 }));
       return Promise.resolve(Response.json({
         predictions: [],
@@ -213,4 +223,47 @@ it('switching to Game mode after a Social boot surfaces a failed positions reloa
   expect(s.socialOpenPositionCount).toBe(2);
   expect(hasAtRiskOpenPositions(s)).toBe(true);
   expect(s.toasts.map((t) => t.message)).toContain("Couldn't load your open positions.");
+});
+
+it('a Social-mode silent positions reply that lands after switching to Game mode keeps the open positions (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async () => {
+  mockState.modeSaveFails = false;
+  installNetwork({ marketsFails: true, socialOpenCount: 2, holdFirstMarkets: true });
+  await mountApp(opened);
+  await flush();
+  const positions = atRiskRainPosition();
+  act(() => {
+    setStoreState({
+      viewer: makeViewerSession({ uiMode: "social", balanceCents: 10500, startingGrantCents: 10000 }),
+      positions,
+      socialOpenPositionCount: 2,
+      toasts: [],
+    });
+  });
+  await flush();
+  const silent = loadPositionsSilent();
+  await flush();
+  expect(marketsCalls).toBe(1);
+  expect(heldMarkets.resolve).not.toBeNull();
+  await act(() => setPlayMode("game"));
+  await flush();
+  const switched = getStoreSnapshot();
+  expect(switched.viewer?.uiMode).toBe("game");
+  expect(switched.positions).toEqual(positions);
+  expect(switched.socialOpenPositionCount).toBe(2);
+  await act(async () => {
+    heldMarkets.resolve?.(
+      Response.json({
+        predictions: [],
+        perps: [],
+        positions: { predictionPositions: [], perpPositions: [], openPositionCount: 2 },
+      }),
+    );
+    await silent;
+  });
+  await flush();
+  const s = getStoreSnapshot();
+  expect(s.positions).toEqual(positions);
+  expect(s.socialOpenPositionCount).toBe(2);
+  expect(hasAtRiskOpenPositions(s)).toBe(true);
+  expect(s.toasts.map((t) => t.message)).not.toContain("Couldn't load your open positions.");
 });

@@ -1302,6 +1302,7 @@ export async function searchAccounts(query: string): Promise<{
 export async function loadPositionsSilent(): Promise<void> {
   const resetsAtStart = accountResetSeq;
   if (!getStoreSnapshot().viewer) return;
+  const socialAtStart = currentUiMode(getStoreSnapshot()) === "SocialMode";
   const marketsSeq = ++marketsSnapshotSeq;
   const res = await requestJson("/api/markets", { parse: passThrough });
   if (!res.ok || !isRecord(res.data) || marketsSeq < appliedMarketsSnapshotSeq) return;
@@ -1312,7 +1313,7 @@ export async function loadPositionsSilent(): Promise<void> {
   const perps = rawPerps.map(decodePerpMarket).filter((m): m is AppPerpMarket => m !== null);
   const snapshot = getStoreSnapshot();
   const resolved = res.data.positions !== undefined
-    ? resolveMarketsPositions(res.data.positions, snapshot.positions, currentUiMode(snapshot) === "SocialMode")
+    ? resolveMarketsPositions(res.data.positions, snapshot.positions, socialAtStart)
     : { positions: snapshot.positions, socialOpenPositionCount: snapshot.socialOpenPositionCount };
   if (resetsAtStart !== accountResetSeq) return;
   syncAtRiskPositions(resolved.positions);
