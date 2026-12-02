@@ -847,7 +847,6 @@
       "</div>" +
       '<div class="flex items-center gap-2">' +
       '<button type="button" class="btn btn-ghost btn-icon" aria-label="Tutorial" data-act="open-tutorial">' + C.iconSvg("help", 17) + "</button>" +
-      '<button type="button" class="btn btn-primary btn-sm" style="display:none" id="mobile-order-trigger" data-act="open-mobile-order">Trade</button>' +
       "</div></div>";
 
     var gate = renderStateGate(state, "Trading terminal");

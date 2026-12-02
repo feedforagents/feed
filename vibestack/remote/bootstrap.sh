@@ -126,4 +126,3 @@ case "${1:-}" in
   node) install_node "${2:-}" "${3:-}" ;;
   *) cmd_bootstrap "$@" ;;
 esac
-

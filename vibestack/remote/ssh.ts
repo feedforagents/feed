@@ -102,4 +102,3 @@ export function sshControl(target: SshTarget, operation: string, extra: string[]
     execFile("ssh", [...sshOptions(target), "-O", operation, ...extra, destination(target)], { timeout: 10_000 }, (error) => resolve(!error));
   });
 }
-
