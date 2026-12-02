@@ -716,6 +716,7 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
       localUiMode: nextMode,
       route: leavingGameRoute ? "Home" : s.route,
       walletView: leavingGameRoute ? false : s.walletView,
+      socialOpenPositionCount: null,
     });
     await refreshViewerSurfaces();
     return true;
@@ -738,6 +739,7 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
     viewer: { ...s.viewer, uiMode: nextMode },
     route: leavingGameRoute ? "Home" : s.route,
     walletView: leavingGameRoute ? false : s.walletView,
+    socialOpenPositionCount: null,
   });
   setStatusNotice(nextMode === "social" ? "Social mode enabled." : "Game mode enabled.");
   await refreshViewerSurfaces();

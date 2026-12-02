@@ -174,6 +174,7 @@ export interface StoreState {
   readonly predictions: ReadonlyArray<AppPredictionMarket>;
   readonly perps: ReadonlyArray<AppPerpMarket>;
   readonly positions: ReadonlyArray<AppPosition>;
+  readonly socialOpenPositionCount: number | null;
   readonly closedPositions: ReadonlyArray<WalletClosedPosition>;
   readonly closedPositionsLoading: boolean;
   readonly selectedMarketKind: "prediction" | "perp";
@@ -535,6 +536,7 @@ let currentState: StoreState = {
   predictions: [],
   perps: [],
   positions: [],
+  socialOpenPositionCount: null,
   closedPositions: [],
   closedPositionsLoading: false,
   selectedMarketKind: initialLocation.marketKind ?? (initialLocation.queryTicker ? "perp" : "prediction"),
@@ -707,6 +709,7 @@ export function clearNotices(): void {
 }
 
 export function hasAtRiskOpenPositions(s: StoreState = currentState): boolean {
+  if (s.socialOpenPositionCount !== null) return s.socialOpenPositionCount > 0;
   return s.positions.some((p) => !p.isClosed);
 }
 

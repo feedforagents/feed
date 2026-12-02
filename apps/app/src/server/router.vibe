@@ -2100,9 +2100,11 @@ effect function handleMarketRoute(
     const predictions = try listPredictionMarkets()
     const perps = try listPerpMarkets()
     if (session === null) return jsonResponse({ predictions, perps })
+    const userPositions = try getUserPositions(session.accountId)
+    const openPositionCount = userPositions.predictionPositions.length + userPositions.perpPositions.length
     const positions = session.uiMode === "game"
-      ? try getUserPositions(session.accountId)
-      : { accountId: session.accountId, predictionPositions: [], perpPositions: [] }
+      ? { accountId: userPositions.accountId, predictionPositions: userPositions.predictionPositions, perpPositions: userPositions.perpPositions, openPositionCount, hasOpenPositions: openPositionCount > 0 }
+      : { accountId: session.accountId, predictionPositions: [], perpPositions: [], openPositionCount, hasOpenPositions: openPositionCount > 0 }
     return jsonResponse({ predictions, perps, positions })
   }
   if (method === "GET" && path === "/api/markets/positions/closed") {

@@ -99,6 +99,11 @@ function marketsPositionsSummary(body: Record<string, unknown>): [string, number
   ]
 }
 
+function marketsPositionsNotice(body: Record<string, unknown>): [unknown, unknown] {
+  const positions = body.positions as Record<string, unknown>
+  return [positions.openPositionCount, positions.hasOpenPositions]
+}
+
 const PRED_TAPE = "/api/markets/predictions/seed-market-1/trades"
 
 it.effect(
@@ -162,6 +167,14 @@ it.effect(
         ownerKind: "user",
         ticker: seedRefs.perpTicker,
         side: "long",
+        collateralCents: 500,
+        leverage: 2,
+      })
+      const bobPerp = try openPerpPosition({
+        ownerId: bob.accountId,
+        ownerKind: "user",
+        ticker: seedRefs.perpTicker,
+        side: "short",
         collateralCents: 500,
         leverage: 2,
       })
@@ -243,6 +256,7 @@ it.effect(
               aliceReadsBobWhileBlocking: [aliceReadsBobWhileBlocking.status, tradeCountOf(aliceReadsBobWhileBlocking.body)],
               aliceSelfWhileBlocking: [aliceSelfWhileBlocking.status, tradeCountOf(aliceSelfWhileBlocking.body)],
               bobSelfWhileBlocked: [bobSelfWhileBlocked.status, tradeCountOf(bobSelfWhileBlocked.body)],
+              bobPerpId: bobPerp.positionId,
               unblockBobStatus: unblockBobRes.status,
               bobReadsAliceAfterUnblock: [bobReadsAliceAfterUnblock.status, tradeCountOf(bobReadsAliceAfterUnblock.body)],
               aliceReadsBobAfterUnblock: [aliceReadsBobAfterUnblock.status, tradeCountOf(aliceReadsBobAfterUnblock.body)],
@@ -283,6 +297,9 @@ it.effect(
               bobGameMarkets: [bobGameMarkets.status, marketsPositionsSummary(bobGameMarkets.body)],
               bobSocialMarkets: [bobSocialMarkets.status, marketsPositionsSummary(bobSocialMarkets.body)],
               bobRestoredGameMarkets: [bobRestoredGameMarkets.status, marketsPositionsSummary(bobRestoredGameMarkets.body)],
+              bobGameMarketsNotice: marketsPositionsNotice(bobGameMarkets.body),
+              bobSocialMarketsNotice: marketsPositionsNotice(bobSocialMarkets.body),
+              bobRestoredGameMarketsNotice: marketsPositionsNotice(bobRestoredGameMarkets.body),
             },
             {
               anonGameAlice: [200, 3],
@@ -296,10 +313,11 @@ it.effect(
               bobReadsAliceWhileBlockedBy: [200, 0],
               aliceReadsBobWhileBlocking: [200, 0],
               aliceSelfWhileBlocking: [200, 3],
-              bobSelfWhileBlocked: [200, 1],
+              bobSelfWhileBlocked: [200, 2],
+              bobPerpId: bobPerp.positionId,
               unblockBobStatus: 200,
               bobReadsAliceAfterUnblock: [200, 3],
-              aliceReadsBobAfterUnblock: [200, 1],
+              aliceReadsBobAfterUnblock: [200, 2],
               blockNpcStatus: 200,
               bobReadsNpcWhileBlocking: [200, 0],
               switchBobSocialStatus: 200,
@@ -329,9 +347,12 @@ it.effect(
               bobGamePnlHistory: [200, "1D", true, "number"],
               bobSocialEconomy: [200, null, []],
               bobSocialPnlHistory: [200, "1D", [], 0],
-              bobGameMarkets: [200, [bob.accountId, 1, 0]],
+              bobGameMarkets: [200, [bob.accountId, 1, 1]],
               bobSocialMarkets: [200, [bob.accountId, 0, 0]],
-              bobRestoredGameMarkets: [200, [bob.accountId, 1, 0]],
+              bobRestoredGameMarkets: [200, [bob.accountId, 1, 1]],
+              bobGameMarketsNotice: [2, true],
+              bobSocialMarketsNotice: [2, true],
+              bobRestoredGameMarketsNotice: [2, true],
             },
           )
         }),
