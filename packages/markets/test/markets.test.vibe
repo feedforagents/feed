@@ -1954,7 +1954,7 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
   })
 )
 
-  it.effect('listClosedPositions uses pro-rata average cost for the prediction entry price (spec/markets/prediction.md, "Story: Open and trade a prediction market")', () =>) =>
+  it.effect('listClosedPositions uses pro-rata average cost for the prediction entry price (spec/markets/prediction.md, "Story: Open and trade a prediction market")', () =>
     runWithSeededMarketDay(effect (now) => {
       const store = try Store
       try createVerifiedAccount("user-erin", "erin", INITIAL_GRANT_CENTS)
