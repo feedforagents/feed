@@ -1954,7 +1954,7 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
   })
 )
 
-it.effect('listClosedPositions marks a breakeven perp close as won (spec/markets/spotPerp.md, "Story: Close on schedule, review, resolve, or cancel")', () =>
+it.effect('listClosedPositions marks a breakeven perp close as won (spec/markets/prediction.md, "Story: Close on schedule, review, resolve, or cancel")', () =>
   runWithSeededMarketDay(effect (now) => {
     const store = try Store
     try createVerifiedAccount("user-alice", "alice", INITIAL_GRANT_CENTS)
