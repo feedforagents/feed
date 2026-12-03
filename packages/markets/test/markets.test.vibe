@@ -1960,7 +1960,7 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
       try createVerifiedAccount("user-erin", "erin", INITIAL_GRANT_CENTS)
       try createVerifiedAccount("user-frank", "frank", INITIAL_GRANT_CENTS)
       try createVerifiedAccount("user-carol", "carol", INITIAL_GRANT_CENTS)
-    try createVerifiedAccount("user-bob-1", "bob1", INITIAL_GRANT_CENTS)
+      try createVerifiedAccount("user-bob-1", "bob1", INITIAL_GRANT_CENTS)
       try createVerifiedAccount("user-bob-2", "bob2", INITIAL_GRANT_CENTS)
       try createVerifiedAccount("user-kim", "kim", INITIAL_GRANT_CENTS)
       const erinBuy = try buyPredictionShares({
@@ -2009,7 +2009,7 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
         amountCents: 4_000,
       })
       try TestClock.adjust(Duration.millis(1))
-            const carolSellShares = 1_000 + (carolBuy1.shares % 100)
+const carolSellShares = 1_000 + (carolBuy1.shares % 100)
       try sellPredictionShares({
         actorId: "user-carol",
         actorKind: "user",
