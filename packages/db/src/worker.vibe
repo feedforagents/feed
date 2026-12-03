@@ -326,8 +326,8 @@ export effect function seedFeedWorld(): void!StoreFailure!Store {
       "ON CONFLICT (ticker) DO NOTHING"
     ))
     try tx.query(
-      "UPDATE feed_spot_pools SET base_reserve = $1, quote_reserve_cents = $2 * index_price_cents, updated_at = $3 WHERE index_price_cents >= 100 AND quote_reserve_cents >= (base_reserve * index_price_cents) / 2",
-      [INITIAL_SPOT_BASE_RESERVE, INITIAL_SPOT_BASE_RESERVE / SPOT_BASE_SCALE, now]
+      "UPDATE feed_spot_pools SET base_reserve = $1, quote_reserve_cents = $2 * index_price_cents, updated_at = $3 WHERE index_price_cents >= 100 AND quote_reserve_cents >= (base_reserve * index_price_cents) / (2 * $4)",
+      [INITIAL_SPOT_BASE_RESERVE, INITIAL_SPOT_BASE_RESERVE / SPOT_BASE_SCALE, now, SPOT_BASE_SCALE]
     )
     try runBatches(tx, buildInsertBatches(
       "feed_perp_markets",
