@@ -1954,7 +1954,7 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
   })
 )
 
-  it.effect('listClosedPositions uses FIFO lot accounting for the prediction entry price (spec/markets/prediction.md, "Story: Open and trade a prediction market")', (
+  it.effect('listClosedPositions uses pro-rata average cost for the prediction entry price (spec/markets/prediction.md, "Story: Open and trade a prediction market")', () =>) =>
     runWithSeededMarketDay(effect (now) => {
       const store = try Store
       try createVerifiedAccount("user-erin", "erin", INITIAL_GRANT_CENTS)
@@ -1962,6 +1962,7 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
       try createVerifiedAccount("user-carol", "carol", INITIAL_GRANT_CENTS)
     try createVerifiedAccount("user-bob-1", "bob1", INITIAL_GRANT_CENTS)
       try createVerifiedAccount("user-bob-2", "bob2", INITIAL_GRANT_CENTS)
+      try createVerifiedAccount("user-kim", "kim", INITIAL_GRANT_CENTS)
       const erinBuy = try buyPredictionShares({
         actorId: "user-erin",
         actorKind: "user",
@@ -2031,6 +2032,29 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
         side: "yes",
         amountCents: 1_000,
       })
+      const kimBuy1 = try buyPredictionShares({
+        actorId: "user-kim",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 6_000,
+      })
+      try TestClock.adjust(Duration.millis(1))
+      const kimBuy2 = try buyPredictionShares({
+        actorId: "user-kim",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 1_000,
+      })
+      try TestClock.adjust(Duration.millis(1))
+      try sellPredictionShares({
+        actorId: "user-kim",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        shares: kimBuy1.shares,
+      })
       try buyPredictionShares({
         actorId: "user-carol",
         actorKind: "user",
@@ -2057,14 +2081,18 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
           authorOrgId: "the-new-york-taimes",
         },
       })
-      try check(() => assert.deepStrictEqual(resolved.positionsSettled, 6))
+      try check(() => assert.deepStrictEqual(resolved.positionsSettled, 7))
       const carolRemaining = carolBuy1.shares - carolSellShares
       const carolWeighted = (carolRemaining * carolBuy1.priceCents + carolBuy2.shares * carolBuy2.priceCents) / (carolRemaining + carolBuy2.shares)
       const carolPlainMean = (carolBuy1.priceCents + carolBuy2.priceCents) / 2
       const carolExpected = Math.round(carolWeighted)
+      const kimWeighted = (kimBuy1.shares * kimBuy1.priceCents + kimBuy2.shares * kimBuy2.priceCents) / (kimBuy1.shares + kimBuy2.shares)
+      const kimExpected = Math.round(kimWeighted)
       try check(() => assert.deepStrictEqual(frankBuy2.priceCents > frankBuy1.priceCents, true))
       try check(() => assert.deepStrictEqual(carolBuy2.priceCents > carolBuy1.priceCents, true))
       try check(() => assert.deepStrictEqual(Math.abs(carolWeighted - carolPlainMean) > 0.5, true))
+      try check(() => assert.deepStrictEqual(kimBuy2.priceCents > kimBuy1.priceCents, true))
+      try check(() => assert.deepStrictEqual(Math.abs(kimExpected - kimBuy2.priceCents) > 0.5, true))
       const erinClosed = try listClosedPositions({ accountId: "user-erin" })
       try check(() => assert.deepStrictEqual(
         { kind: erinClosed.items[0]?.kind, entryPriceCents: erinClosed.items[0]?.entryPriceCents, outcome: erinClosed.items[0]?.outcome },
@@ -2080,6 +2108,12 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
       try check(() => assert.deepStrictEqual(
         { kind: carolYes?.kind, sharesOrSize: carolYes?.sharesOrSize, entryPriceCents: carolYes?.entryPriceCents, outcome: carolYes?.outcome },
         { kind: "prediction", sharesOrSize: carolRemaining + carolBuy2.shares, entryPriceCents: carolExpected, outcome: "won" }
+      ))
+      const kimClosed = try listClosedPositions({ accountId: "user-kim" })
+      const kimYes = kimClosed.items.find((item) => item.marketId === "seed-market-1" && item.side === "yes")
+      try check(() => assert.deepStrictEqual(
+        { kind: kimYes?.kind, sharesOrSize: kimYes?.sharesOrSize, entryPriceCents: kimYes?.entryPriceCents, outcome: kimYes?.outcome },
+        { kind: "prediction", sharesOrSize: kimBuy2.shares, entryPriceCents: kimExpected, outcome: "won" }
       ))
     })
   )
