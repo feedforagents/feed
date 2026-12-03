@@ -1954,30 +1954,132 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
   })
 )
 
-it.effect('listClosedPositions shows the net execution price as the prediction entry price (spec/markets/prediction.md, "Story: Open and trade a prediction market")', () =>
-  runWithSeededMarketDay(effect (now) => {
-    const store = try Store
-    try createVerifiedAccount("user-alice", "alice", INITIAL_GRANT_CENTS)
-    try store.transaction(effect (tx: Tx) => {
-      try tx.query(
-        "UPDATE feed_prediction_markets SET status = 'resolved', resolved_outcome = 'yes' WHERE id = 'seed-market-1'"
-      )
-      try tx.query(
-        `INSERT INTO feed_prediction_positions (market_id, holder_id, holder_kind, side, shares, cost_basis_cents, settled_at, payout_cents)
-         VALUES ('seed-market-1', 'user-alice', 'user', 'YES', 1998, 990, $1, 1998)`,
-        [now]
-      )
-      try tx.query(
-        `INSERT INTO feed_trades (id, trader_id, trader_kind, market_kind, market_ref, side, notional_cents, fee_cents, shares_or_size, price_cents, created_at)
-         VALUES ('trade-seed-1', 'user-alice', 'user', 'prediction', 'seed-market-1', 'buy_yes', 990, 1, 1998, 49, $1)`,
-        [now]
-      )
+  it.effect('listClosedPositions uses FIFO lot accounting for the prediction entry price (spec/markets/prediction.md, "Story: Open and trade a prediction market")', (
+    runWithSeededMarketDay(effect (now) => {
+      const store = try Store
+      try createVerifiedAccount("user-erin", "erin", INITIAL_GRANT_CENTS)
+      try createVerifiedAccount("user-frank", "frank", INITIAL_GRANT_CENTS)
+      try createVerifiedAccount("user-carol", "carol", INITIAL_GRANT_CENTS)
+    try createVerifiedAccount("user-bob-1", "bob1", INITIAL_GRANT_CENTS)
+      try createVerifiedAccount("user-bob-2", "bob2", INITIAL_GRANT_CENTS)
+      const erinBuy = try buyPredictionShares({
+        actorId: "user-erin",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 2_000,
+      })
+      try TestClock.adjust(Duration.millis(1))
+      const frankBuy1 = try buyPredictionShares({
+        actorId: "user-frank",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 2_000,
+      })
+      try TestClock.adjust(Duration.millis(1))
+      try sellPredictionShares({
+        actorId: "user-frank",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        shares: frankBuy1.shares,
+      })
+      try buyPredictionShares({
+        actorId: "user-bob-1",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 9_000,
+      })
+      try TestClock.adjust(Duration.millis(1))
+      const frankBuy2 = try buyPredictionShares({
+        actorId: "user-frank",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 2_000,
+      })
+      const carolBuy1 = try buyPredictionShares({
+        actorId: "user-carol",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 4_000,
+      })
+      try TestClock.adjust(Duration.millis(1))
+            const carolSellShares = 1_000 + (carolBuy1.shares % 100)
+      try sellPredictionShares({
+        actorId: "user-carol",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        shares: carolSellShares,
+      })
+      try buyPredictionShares({
+        actorId: "user-bob-2",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 9_000,
+      })
+      try TestClock.adjust(Duration.millis(1))
+      const carolBuy2 = try buyPredictionShares({
+        actorId: "user-carol",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "yes",
+        amountCents: 1_000,
+      })
+      try buyPredictionShares({
+        actorId: "user-carol",
+        actorKind: "user",
+        marketId: "seed-market-1",
+        side: "no",
+        amountCents: 2_000,
+      })
+      try buyPredictionShares({
+        actorId: "user-carol",
+        actorKind: "user",
+        marketId: "seed-market-2",
+        side: "yes",
+        amountCents: 2_000,
+      })
+      try TestClock.adjust(Duration.seconds(4 * 86_400))
+      const resolved = try resolvePredictionMarket({
+        marketId: "seed-market-1",
+        clearResolutionWork: true,
+        proofArticle: {
+          id: "art-proof-seed-1",
+          title: "OpenAGI publishes frontier compute pricing",
+          summary: "OpenAGI published frontier compute pricing.",
+          body: "Official rate card published before expiry.",
+          authorOrgId: "the-new-york-taimes",
+        },
+      })
+      try check(() => assert.deepStrictEqual(resolved.positionsSettled, 6))
+      const carolRemaining = carolBuy1.shares - carolSellShares
+      const carolWeighted = (carolRemaining * carolBuy1.priceCents + carolBuy2.shares * carolBuy2.priceCents) / (carolRemaining + carolBuy2.shares)
+      const carolPlainMean = (carolBuy1.priceCents + carolBuy2.priceCents) / 2
+      const carolExpected = Math.round(carolWeighted)
+      try check(() => assert.deepStrictEqual(frankBuy2.priceCents > frankBuy1.priceCents, true))
+      try check(() => assert.deepStrictEqual(carolBuy2.priceCents > carolBuy1.priceCents, true))
+      try check(() => assert.deepStrictEqual(Math.abs(carolWeighted - carolPlainMean) > 0.5, true))
+      const erinClosed = try listClosedPositions({ accountId: "user-erin" })
+      try check(() => assert.deepStrictEqual(
+        { kind: erinClosed.items[0]?.kind, entryPriceCents: erinClosed.items[0]?.entryPriceCents, outcome: erinClosed.items[0]?.outcome },
+        { kind: "prediction", entryPriceCents: erinBuy.priceCents, outcome: "won" }
+      ))
+      const frankClosed = try listClosedPositions({ accountId: "user-frank" })
+      try check(() => assert.deepStrictEqual(
+        { kind: frankClosed.items[0]?.kind, entryPriceCents: frankClosed.items[0]?.entryPriceCents, outcome: frankClosed.items[0]?.outcome },
+        { kind: "prediction", entryPriceCents: frankBuy2.priceCents, outcome: "won" }
+      ))
+      const carolClosed = try listClosedPositions({ accountId: "user-carol" })
+      const carolYes = carolClosed.items.find((item) => item.marketId === "seed-market-1" && item.side === "yes")
+      try check(() => assert.deepStrictEqual(
+        { kind: carolYes?.kind, sharesOrSize: carolYes?.sharesOrSize, entryPriceCents: carolYes?.entryPriceCents, outcome: carolYes?.outcome },
+        { kind: "prediction", sharesOrSize: carolRemaining + carolBuy2.shares, entryPriceCents: carolExpected, outcome: "won" }
+      ))
     })
-    const closed = try listClosedPositions({ accountId: "user-alice" })
-    const item = closed.items[0]
-    try check(() => assert.deepStrictEqual(
-      { kind: item?.kind, entryPriceCents: item?.entryPriceCents, outcome: item?.outcome },
-      { kind: "prediction", entryPriceCents: 49, outcome: "won" }
-    ))
-  }),
-)
+  )
