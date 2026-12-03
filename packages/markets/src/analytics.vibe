@@ -618,14 +618,16 @@ const combined: Array<ClosedPositionView> = []
           ? "won"
           : "lost"
       const shares = toInt(row.shares)
-      const soldShares = predTrades.filter((trade) => requiredText(trade.market_id) === marketId && requiredText(trade.side) === `sell_${sideRaw}`).reduce((total, trade) => total + toInt(trade.shares_or_size), 0)
-    const buyTrades = predTrades.filter((trade) => requiredText(trade.market_id) === marketId && requiredText(trade.side) === `buy_${sideRaw}`)
-    const fifo = buyTrades.reduce((state, trade) => {
-      const tradeShares = toInt(trade.shares_or_size)
-      const kept = Math.max(0, tradeShares - state.skip)
-      return { skip: Math.max(0, state.skip - tradeShares), weighted: state.weighted + kept * toInt(trade.price_cents), shares: state.shares + kept }
-    }, { skip: soldShares, weighted: 0, shares: 0 })
-    const buyWeightedPrice = fifo.shares > 0 ? Math.round(fifo.weighted / fifo.shares) : null
+      const sideTrades = predTrades.filter((trade) => requiredText(trade.market_id) === marketId && (requiredText(trade.side) === `buy_${sideRaw}` || requiredText(trade.side) === `sell_${sideRaw}`))
+      const avgCost = sideTrades.reduce((state: { cost: number, shares: number }, trade) => {
+        const tradeShares = toInt(trade.shares_or_size)
+        if (requiredText(trade.side) === `buy_${sideRaw}`) {
+          return { cost: state.cost + tradeShares * toInt(trade.price_cents), shares: state.shares + tradeShares }
+        }
+        const remaining = Math.max(0, state.shares - tradeShares)
+        return { cost: state.shares > 0 ? Math.floor((state.cost * remaining) / state.shares) : 0, shares: remaining }
+      }, { cost: 0, shares: 0 })
+      const buyWeightedPrice = avgCost.shares > 0 ? Math.round(avgCost.cost / avgCost.shares) : null
 const entryPriceCents = shares > 0
         ? Math.max(0, Math.min(100, buyWeightedPrice ?? Math.round((costBasisCents * CENT_SHARES_PER_SHARE) / shares)))
         : null
