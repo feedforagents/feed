@@ -14,7 +14,7 @@ export function HowToPlayScreen({ mode = "GameMode" }: { readonly mode?: UiMode 
 
   return (
     <div className="flex flex-col">
-      <header className="sticky top-[53px] z-20 hidden h-[53px] items-center border-b border-border bg-background/85 px-4 backdrop-blur-md md:top-0 md:flex ">
+      <header className="sticky top-[53px] z-20 hidden h-[53px] items-center border-b border-border bg-background/85 px-4 backdrop-blur-md md:top-0 md:flex">
         <h1 className="text-base font-bold text-foreground">How to Play</h1>
       </header>
 
