@@ -1,4 +1,4 @@
-// spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"; spec/app/gameplayJourney.md, "Story: Walk the full Feed feed gameplay loop from visitor to settlement"
+﻿// spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"; spec/app/gameplayJourney.md, "Story: Walk the full Feed feed gameplay loop from visitor to settlement"
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { localStoreLayer } from "@repo/db/node"
@@ -62,6 +62,7 @@ module node {
       cleanPath.startsWith("/assets/")
     )
   }
+
   function tryServeStaticAsset(serverDir: string, method: string, pathname: string): Response | undefined {
     if (method !== "GET" && method !== "HEAD") return undefined
     const distWebRoot = path.resolve(serverDir, "../../dist/web")
@@ -111,7 +112,6 @@ module node {
       }
     })
   }
-
 
   const MAX_REQUEST_BODY_BYTES = 1_048_576
 
