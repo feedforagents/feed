@@ -3,17 +3,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot } from "../src/web/store-core.ts";
 import { startDirectChat } from "../src/web/store-world.ts";
-import { makeRawDirectChat, makeViewerSession, seedChatSessionState, stubFetchByUrl } from "./app-test-helpers.tsx";
+import { makeGate, makeRawDirectChat, makeViewerSession, seedChatSessionState, stubFetchByUrl } from "./app-test-helpers.tsx";
 
 const alice = makeViewerSession({ displayName: "Alice" });
 const carol = makeViewerSession({ accountId: "carol", handle: "carol", displayName: "Carol" });
 const directChat = makeRawDirectChat("chat-2", "bob", "Bob");
-
-function makeGate(): { promise: Promise<void>; release: () => void } {
-  let release: () => void = () => {};
-  const promise = new Promise<void>((resolve) => { release = resolve; });
-  return { promise, release };
-}
 
 function chatTailResponse(url: URL): Response {
   if (url.pathname === "/api/chats/invites") return Response.json({ invites: [] });
