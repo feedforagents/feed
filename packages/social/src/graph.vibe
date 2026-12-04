@@ -1016,9 +1016,10 @@ export effect function clearNotifications(
       return { clearedCount: 0, unreadCount: try countUnreadNotificationsTx(tx, accountId, mode) }
     }
     const idFilter = notificationIds !== undefined ? " AND n.id = ANY($2)" : ""
+    const visibilityIdFilter = notificationIds !== undefined ? " AND n2.id = ANY($2)" : ""
     const params: unknown[] = notificationIds !== undefined ? [accountId, [...notificationIds]] : [accountId]
     const deleted = try tx.query(
-      `DELETE FROM feed_notifications n WHERE n.id IN (SELECT n2.id FROM feed_notifications n2 LEFT JOIN feed_posts p ON p.id = n2.post_id WHERE ${notificationVisibilityWhereSql(mode).replace(/\bn\./g, "n2.")})${idFilter} RETURNING n.id`,
+      `DELETE FROM feed_notifications n WHERE n.id IN (SELECT n2.id FROM feed_notifications n2 LEFT JOIN feed_posts p ON p.id = n2.post_id WHERE ${notificationVisibilityWhereSql(mode).replace(/\bn\./g, "n2.")}${visibilityIdFilter})${idFilter} RETURNING n.id`,
       params
     )
     return {
