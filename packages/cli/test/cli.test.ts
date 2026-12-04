@@ -211,6 +211,16 @@ describe("project CLI", () => {
     });
   });
 
+  test.each(["", "   ", "not-a-url", "ftp://example.com"])("deploy --verify rejects --url %j instead of deploying", async (url) => {
+    const { exitCode, output } = await runJsonCommand(["deploy", "--verify", `--url=${url}`, "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "deploy",
+      error: `Invalid --url "${url.trim()}". Pass an http(s) base URL to verify, or omit --url to run the deploy.`,
+    });
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
