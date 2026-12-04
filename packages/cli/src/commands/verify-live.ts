@@ -227,7 +227,7 @@ type ResolvedVerifyLiveUrls =
   | { readonly ok: true; readonly primaryUrl: string; readonly secondaryUrls: readonly string[] }
   | { readonly ok: false; readonly message: string };
 
-function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | undefined): ResolvedVerifyLiveUrls {
+export function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | undefined): ResolvedVerifyLiveUrls {
   if (explicitUrl !== undefined) {
     const trimmed = explicitUrl.trim();
     let parsed: URL | undefined;
