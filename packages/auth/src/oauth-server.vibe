@@ -658,6 +658,14 @@ effect function enforceOAuthRateLimitIfConfigured(
   }
 }
 
+effect function normalizeClientName(rawName: string): string!AuthFailure {
+  const clientName = rawName.trim()
+  if (clientName.length === 0 || clientName.length > 128) {
+    throw new AuthFailure({ code: "invalid_client_metadata", message: "client_name must be 1-128 characters.", status: 400 })
+  }
+  return clientName
+}
+
 export effect function registerDynamicClient(input: {
   readonly clientName: string
   readonly redirectUris: ReadonlyArray<string>
@@ -670,10 +678,7 @@ export effect function registerDynamicClient(input: {
   readonly digestKey?: string | undefined
 }): RegisteredOAuthClient!(AuthFailure | StoreFailure)!Store {
   try enforceOAuthRateLimitIfConfigured("register", input.ipAddress, input.digestKey)
-  const clientName = input.clientName.trim()
-  if (clientName.length === 0 || clientName.length > 128) {
-    throw new AuthFailure({ code: "invalid_client_metadata", message: "client_name must be 1-128 characters.", status: 400 })
-  }
+  const clientName = try normalizeClientName(input.clientName)
   if ((input.tokenEndpointAuthMethod ?? "none") !== "none") {
     throw new AuthFailure({ code: "invalid_client_metadata", message: "Only public clients with token_endpoint_auth_method=none are supported.", status: 400 })
   }
@@ -730,10 +735,7 @@ export effect function fetchClientMetadata(clientIdUrl: string): ClientMetadataD
   if (parsed === undefined || parsed.client_id !== url.href) {
     throw new AuthFailure({ code: "invalid_client_metadata", message: "Client metadata document client_id mismatch.", status: 400 })
   }
-  const clientName = parsed.client_name.trim()
-  if (clientName === "") {
-    throw new AuthFailure({ code: "invalid_client_metadata", message: "Client metadata requires client_name.", status: 400 })
-  }
+  const clientName = try normalizeClientName(parsed.client_name)
   if (parsed.token_endpoint_auth_method !== undefined && parsed.token_endpoint_auth_method !== "none") {
     throw new AuthFailure({ code: "invalid_client_metadata", message: "Only public clients with token_endpoint_auth_method=none are supported.", status: 400 })
   }

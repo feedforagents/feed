@@ -1,5 +1,6 @@
 // spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping"; spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown"; spec/auth/phone.md, "Story: Admit directory reviewer password sign-in only for `isReviewer` accounts"; spec/auth/email.md, "Story: Request and consume a single-use email magic link safely"; spec/auth/email.md, "Story: Onboard once, link or change email, sign out everywhere, or delete after cooldown"; spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution"; spec/auth/oauth.md, "Story: Authorize one MCP client over OAuth 2.1 or Device Flow and rotate tokens safely"; spec/auth/oauth.md, "Story: Authorize headless agents through RFC 8628 device flow at `/link`"; spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP"
 import { assert, it } from "@effect/vitest"
+import { FetchHttpClient } from "effect/http"
 import { TestClock } from "effect/testing"
 import { Store, StoreFailure, migrateFeedSchema, seedFeedWorld, toInt, toText, type Tx } from "@repo/db"
 import { localStoreLayer } from "@repo/db/node"
@@ -113,8 +114,18 @@ module node {
       close: () => new Promise<void>((resolve) => server.close(() => resolve()))
     }
   }
+
+  /** @throws {never} */
+  export function clientMetadataFetch(documents: ReadonlyMap<string, unknown>): typeof fetch {
+    return (async (input: Parameters<typeof fetch>[0]) => {
+      const document = documents.get(input instanceof Request ? input.url : String(input))
+      return document === undefined
+        ? new Response("not found", { status: 404 })
+        : new Response(JSON.stringify(document), { status: 200, headers: { "content-type": "application/json" } })
+    }) as typeof fetch
+  }
 }
-import { hmacSha256Hex, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
+import { clientMetadataFetch, hmacSha256Hex, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
 
 const localnetConfig: AuthRuntimeConfig = {
   digestKey: "dev-digest-key-change-in-production-32-bytes",
@@ -123,6 +134,12 @@ const localnetConfig: AuthRuntimeConfig = {
   turnstileSiteKey: "0x4AAAAAAA_localnet_site_key",
   allowedCountries: DEFAULT_ALLOWED_COUNTRIES,
   publicAppUrl: "http://localhost:5173"
+}
+
+effect function withClientMetadataFetch<A, E, R>(documents: ReadonlyMap<string, unknown>, body: A!E!R) {
+  provide FetchHttpClient.Fetch = clientMetadataFetch(documents) {
+    return try body
+  }
 }
 
 const NINETY_DAYS_MS = 90 * 86_400_000
@@ -759,6 +776,16 @@ it.effect('OAuth 2.1 DCR, PKCE S256, 420-char state, normalized audience, RFC 86
       redirectUris: [redirectUriA],
       scope: "read social:write messages trade"
     })
+    const cimdNameDocuments = new Map([128, 129].map((length) => {
+      const clientId = `https://client.example/name-${length}.json`
+      return [clientId, { client_id: clientId, client_name: "N".repeat(length), redirect_uris: ["https://client.example/cb"] }] as const
+    }))
+    const cimdName128 = try withClientMetadataFetch(cimdNameDocuments, refusedStatusAndCode(fetchClientMetadata("https://client.example/name-128.json")))
+    const cimdName129 = try withClientMetadataFetch(cimdNameDocuments, refusedStatusAndCode(fetchClientMetadata("https://client.example/name-129.json")))
+    const dcrName129 = try refusedStatusAndCode(registerDynamicClient({ clientName: "N".repeat(129), redirectUris: [redirectUriA] }))
+    const cimdNameRows = try sqlQuery(
+      "SELECT client_id, length(client_name) AS name_length FROM feed_oauth_clients WHERE client_id LIKE 'https://client.example/name-%' ORDER BY client_id"
+    )
     const verifierA = `verifier-claude-${"v".repeat(32)}`
     const challengeA = pkceChallengeS256(verifierA)
     const state420 = "s".repeat(420)
@@ -915,6 +942,12 @@ it.effect('OAuth 2.1 DCR, PKCE S256, 420-char state, normalized audience, RFC 86
       {
         badRedirect,
         clientAAuthMethod: clientA.token_endpoint_auth_method,
+        clientNameRule: {
+          cimdName128: cimdName128.startsWith("unexpected_success:"),
+          cimdName129,
+          dcrName129,
+          storedCimdNames: cimdNameRows.map((row) => [toText(row.client_id), toInt(row.name_length)])
+        },
         enforced: [plainRefused, badResource, wrongVerifier],
         authCode: [authCode.state.length === 420, authCode.state === state420, authCode.resource],
         tokenA: [
@@ -945,6 +978,12 @@ it.effect('OAuth 2.1 DCR, PKCE S256, 420-char state, normalized audience, RFC 86
       {
         badRedirect: "invalid_redirect_uri",
         clientAAuthMethod: "none",
+        clientNameRule: {
+          cimdName128: true,
+          cimdName129: "400:invalid_client_metadata",
+          dcrName129: "400:invalid_client_metadata",
+          storedCimdNames: [["https://client.example/name-128.json", 128]]
+        },
         enforced: ["invalid_request", "invalid_target", "invalid_grant"],
         authCode: [true, true, "https://feed.fun/mcp"],
         tokenA: ["Bearer", 900, "https://feed.fun/mcp", "https://feed.fun/mcp", true, ["access", "refresh"], NINETY_DAYS_MS - FIFTEEN_MINUTES_MS],
