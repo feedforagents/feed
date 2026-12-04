@@ -399,3 +399,4 @@ describe("loads in flight when the account session ends", () => {
     expect(s.viewer).toBeNull();
     expect(s.leaderboardCurrentUser).toBeNull();
   });
+});
