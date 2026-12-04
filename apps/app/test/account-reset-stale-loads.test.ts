@@ -1,10 +1,11 @@
 // spec/app/navigation.md, "Story: Browse public world content without a login wall"
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hydrateAuth, logout } from "../src/web/store-auth.ts";
+import { hydrateAuth, loadAdminStatus, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
+import { adminViewer } from "./admin-fixtures.ts";
 import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
@@ -344,5 +345,23 @@ describe("loads in flight when the account session ends", () => {
     await nextLoads;
     const s = getStoreSnapshot();
     expect({ economy: s.economy, ledger: s.ledger, closedPositions: s.closedPositions }).toEqual({ economy: null, ledger: [], closedPositions: [] });
+  });
+
+  it('an admin load in flight at sign-out does not repopulate admin state for the signed-out visitor (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: adminViewer, adminStatus: null, adminLoading: false });
+    const load = loadAdminStatus();
+    await settle();
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    pending.get("GET /api/admin/status")?.resolve(jsonResponse({ manualHolds: [{ id: "market-1", question: "Will it rain?" }] }));
+    pending.delete("GET /api/admin/status");
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([load, signingOut]);
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.adminStatus).toBeNull();
+    expect(s.adminLoading).toBe(false);
   });
 });
