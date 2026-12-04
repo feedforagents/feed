@@ -74,6 +74,19 @@ async function likeAgainWhileStaleReplyLands(pending: Pending, viewer: typeof al
   expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
 }
 
+async function expectCommittedLikeSurvivesRelikeFailure(status: number, message: string): Promise<void> {
+  const pending = await likeThenSignOut();
+  const staleLike = pending.get("POST /api/posts/post-1/like");
+  showPostForViewer(aliceViewer, 5, false);
+  const relike = toggleLike("post-1");
+  staleLike?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+  await settle();
+  pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ message }, status));
+  await relike;
+  expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+  expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(6);
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -150,6 +163,14 @@ describe("a like reply that lands after the session ends", () => {
     await settle();
     expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
     expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(6);
+  });
+
+  it('keeps the committed like when the re-like fails after the pre-sign-out like lands (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    await expectCommittedLikeSurvivesRelikeFailure(400, "Rate limited");
+  });
+
+  it('keeps the committed like when the re-like times out after the pre-sign-out like lands (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    await expectCommittedLikeSurvivesRelikeFailure(504, "Network request failed");
   });
 
   it('still applies a like that lands in the same session (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
