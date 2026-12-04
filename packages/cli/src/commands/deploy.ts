@@ -79,6 +79,23 @@ export const deployCommand = defineCommand({
     },
   },
   run: async ({ flags }, ctx) => {
+    const explicitUrl = flags.url?.trim();
+    if (flags.url !== undefined) {
+      let parsed: URL | undefined;
+      try {
+        parsed = new URL(explicitUrl ?? "");
+      } catch {
+        parsed = undefined;
+      }
+      if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+        return {
+          ok: false,
+          message: `Invalid --url "${explicitUrl ?? ""}". Pass an http(s) base URL to verify, or omit --url to run the deploy.`,
+          exitCode: 2,
+        };
+      }
+    }
+
     const { resolveStage } = await import("vibestack/alchemy");
     const configPath = path.join(ctx.rootDir, "alchemy.run.ts");
     const target = resolveStage({ stage: flags.stage, cwd: ctx.rootDir });
@@ -87,9 +104,9 @@ export const deployCommand = defineCommand({
       return { ok: false, message: "Cannot combine --dry-run and --destroy.", exitCode: 2 };
     }
 
-    if (flags.verify && flags.url && !flags.destroy && !flags["dry-run"]) {
+    if (flags.verify && explicitUrl && !flags.destroy && !flags["dry-run"]) {
       const verification = await verifyFeedDeployment({
-        baseUrl: flags.url,
+        baseUrl: explicitUrl,
         ...(flags.commit ? { commitSha: flags.commit } : {}),
         throwOnFailure: false,
       });
@@ -99,12 +116,12 @@ export const deployCommand = defineCommand({
         stageKind: target.kind,
         config: path.relative(ctx.rootDir, configPath),
         exitCode: verification.ok ? 0 : 1,
-        url: flags.url,
+        url: explicitUrl,
         verification,
       };
       return verification.ok
-        ? { ok: true, data, lines: [`verified ${flags.url} (${String(verification.primary.probes.length)} probe(s) ok)`] }
-        : { ok: false, message: `Verification failed for ${flags.url}.`, exitCode: 1, data };
+        ? { ok: true, data, lines: [`verified ${explicitUrl} (${String(verification.primary.probes.length)} probe(s) ok)`] }
+        : { ok: false, message: `Verification failed for ${explicitUrl}.`, exitCode: 1, data };
     }
 
     if (!fs.existsSync(configPath)) {
@@ -124,7 +141,7 @@ export const deployCommand = defineCommand({
     if (action !== "plan") args.push("--yes", "--no-input");
     if (ctx.json) args.push("--log-format", "json");
 
-    const captureOutput = ctx.json || (flags.verify && !flags.url && action === "deploy");
+    const captureOutput = ctx.json || (flags.verify && !explicitUrl && action === "deploy");
     const result = spawnSync(alchemyBin, args, {
       cwd: ctx.rootDir,
       encoding: "utf8",
@@ -143,7 +160,7 @@ export const deployCommand = defineCommand({
 
     const exitCode = result.status ?? 1;
     const combinedOutput = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
-    const detectedUrl = flags.url ?? defaultStageUrl(target) ?? extractDeployedUrl(combinedOutput);
+    const detectedUrl = explicitUrl ?? defaultStageUrl(target) ?? extractDeployedUrl(combinedOutput);
 
     if (exitCode !== 0) {
       const data: DeploySummary = {
