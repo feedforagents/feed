@@ -1047,6 +1047,7 @@ export async function toggleLike(postId: string): Promise<void> {
   recordEngagementFields(postId, { liked: optimisticLiked, likeCount: optimisticCount });
   const optimisticSeq = engagementChangeSeq;
   const viewerAtStart = currentViewerId();
+  const resetsAtStart = accountResetSeq;
   try {
     const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}/like`, {
       method: currentlyLiked ? "DELETE" : "POST",
@@ -1082,7 +1083,7 @@ export async function toggleLike(postId: string): Promise<void> {
       ...(ownEngagementLanded ? {} : { likeCount: Math.max(0, serverCount) }),
     });
   } finally {
-    if (currentViewerId() === viewerAtStart) {
+    if (currentViewerId() === viewerAtStart && resetsAtStart === accountResetSeq) {
       likeInFlight.delete(postId);
       likeInFlightKind.delete(postId);
       likeServerCountLanded.delete(postId);

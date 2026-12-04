@@ -99,6 +99,27 @@ describe("a like reply that lands after the session ends", () => {
     expect(getStoreSnapshot().errorMessage).toBeNull();
   });
 
+  it('keeps a same-account re-like in flight when the pre-sign-out like lands (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await likeThenSignOut();
+    const staleLike = pending.get("POST /api/posts/post-1/like");
+    setStoreState({
+      viewer: aliceViewer,
+      feedPosts: [decodedPost(postRaw({ id: "post-1", likeCount: 6, likedByViewer: false }))],
+    });
+    const relike = toggleLike("post-1");
+    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+    staleLike?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+    await settle();
+    void toggleLike("post-1");
+    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(6);
+    pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 7 }));
+    await relike;
+    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+  });
+
   it('applies a like that lands after the same account signs in again (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
     const pending = await likeThenSignOut();
     setStoreState({
