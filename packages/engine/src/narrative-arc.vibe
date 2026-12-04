@@ -141,13 +141,23 @@ function describeClueSignalGuidance(signal: ClueSignal, phaseSlug: string): stri
   }
 }
 
-function findMatchedOrgIds(text: string): ReadonlySet<string> {
-  const lower = text.toLowerCase()
+function escapeRegExpToken(value: string): string {
+  return value.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&")
+}
+
+function phraseMatchesWholeWords(normalizedText: string, phrase: string): boolean {
+  const normalized = phrase.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+  if (normalized.length < 3) return false
+  return new RegExp(`\\b${escapeRegExpToken(normalized)}\\b`).test(normalizedText)
+}
+
+export function findMatchedOrgIds(text: string): ReadonlySet<string> {
+  const normalizedText = text.toLowerCase().replace(/[^a-z0-9]+/g, " ")
   const matched = new Set<string>()
   for (const org of organizations) {
-    const idMatch = org.id.length >= 3 && lower.includes(org.id.toLowerCase())
-    const nameMatch = org.name.length >= 3 && lower.includes(org.name.toLowerCase())
-    const tickerMatch = Boolean(org.ticker && new RegExp(`\\b${org.ticker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text))
+    const idMatch = phraseMatchesWholeWords(normalizedText, org.id)
+    const nameMatch = phraseMatchesWholeWords(normalizedText, org.name)
+    const tickerMatch = Boolean(org.ticker && new RegExp(`\\b${escapeRegExpToken(org.ticker)}\\b`, "i").test(text))
     if (idMatch || nameMatch || tickerMatch) {
       matched.add(org.id)
     }
