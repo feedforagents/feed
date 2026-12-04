@@ -2,7 +2,7 @@
 import { assert, it } from "@effect/vitest"
 import { migrateFeedSchema } from "@repo/db"
 import { localStoreLayer } from "@repo/db/node"
-import { EngineFailure, confirmLlmSpend, getDailySpendStatus, markLlmSpendUncertain, reconcileStaleUncertainSpend, reserveLlmBudget } from "../src/index.vibe"
+import { EngineFailure, UNCERTAIN_RESERVATION_TTL_MS, confirmLlmSpend, getDailySpendStatus, markLlmSpendUncertain, reconcileStaleUncertainSpend, reserveLlmBudget } from "../src/index.vibe"
 
 module probeBudgetEnv {
   import process from "node:process"
@@ -120,5 +120,27 @@ it.effect('A refused over-bound confirm consumes the daily budget, so the provid
     const thirdRefusal = try Effect.flip(reserveLlmBudget({ attemptId: "probe-3", estimatedMicros: 10_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs + 4 }))
     assert.strictEqual(failureCode(thirdRefusal), "BUDGET_EXCEEDED")
     restoreDailyBudgetUsd(previousBudget)
+  }
+}))
+
+it.effect('A reservation its worker never settled turns uncertain after the TTL and is then released, so it stops holding budget (spec/engine/spendBudget.md, "Timeouts and worker restarts mark open reservations uncertain without releasing funds"; spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs, day31Ms } = spendDays()
+    try reserveLlmBudget({ attemptId: "orphan", estimatedMicros: 10_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs })
+    const firstPassMs = dayMs + UNCERTAIN_RESERVATION_TTL_MS + 60_000
+    const firstPass = try reconcileStaleUncertainSpend(firstPassMs)
+    const afterFirst = try getDailySpendStatus(firstPassMs)
+    const secondPassMs = firstPassMs + UNCERTAIN_RESERVATION_TTL_MS + 60_000
+    const secondPass = try reconcileStaleUncertainSpend(secondPassMs)
+    const day31 = try getDailySpendStatus(day31Ms)
+    assert.deepStrictEqual(
+      {
+        firstPass: [firstPass.reconciledCount, afterFirst.uncertainReservations, afterFirst.reservedCents],
+        secondPass: [secondPass.reconciledCount, secondPass.releasedMicros],
+        day31: [day31.carryoverReservedCents, day31.activeReservations],
+      },
+      { firstPass: [0, 1, 1_000], secondPass: [1, 10_000_000], day31: [0, 0] },
+    )
   }
 }))

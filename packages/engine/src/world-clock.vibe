@@ -241,10 +241,12 @@ effect function advanceWorldClockTx(tx: Tx, nowMs: number): {
   const row = rows[0] ?? {}
   const prevTickAt = safeNonNegInt(row.last_tick_at, 0)
   const monotonicNow = Math.max(nowMs, prevTickAt)
+  const gameRunning = row.game_running !== false
+  const previousCutoverPeriod = safeNonNegInt(row.funding_cutover_period, 0)
+  if (!gameRunning) return { nowMs: monotonicNow, gameRunning, fundingCutoverPeriod: previousCutoverPeriod }
   const prevDay = Math.max(1, safeNonNegInt(row.current_day, 1))
   const { nextDay, nextHour } = advanceDayHour(prevDay, prevTickAt, monotonicNow)
-  const gameRunning = row.game_running !== false
-  const fundingCutoverPeriod = try armFundingCutoverTx(tx, gameRunning, safeNonNegInt(row.funding_cutover_period, 0), monotonicNow)
+  const fundingCutoverPeriod = try armFundingCutoverTx(tx, gameRunning, previousCutoverPeriod, monotonicNow)
   try tx.query(
     `UPDATE feed_world_state
      SET current_day = $1, current_hour = $2, last_tick_at = $3, updated_at = $3

@@ -20,6 +20,10 @@ _apalache-out/
 /.t3/skills
 .turbo/
 .cache/
+.alchemy/
+.wrangler/
+.worktrees/
+/.worktrees.json*
 generated/
 storybook-static/
 .vibe/

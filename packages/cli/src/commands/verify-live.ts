@@ -223,21 +223,28 @@ export async function verifyFeedDeployment(options: FeedVerificationOptions): Pr
   };
 }
 
-function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | undefined): {
-  readonly primaryUrl: string;
-  readonly secondaryUrls: readonly string[];
-} {
+type ResolvedVerifyLiveUrls =
+  | { readonly ok: true; readonly primaryUrl: string; readonly secondaryUrls: readonly string[] }
+  | { readonly ok: false; readonly message: string };
+
+function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | undefined): ResolvedVerifyLiveUrls {
   if (explicitUrl) {
-    return { primaryUrl: explicitUrl, secondaryUrls: [] };
+    return { ok: true, primaryUrl: explicitUrl, secondaryUrls: [] };
   }
   const normalized = stage?.trim().toLowerCase();
   if (normalized === "production" || normalized === "prod") {
-    return { primaryUrl: "https://feed.fun", secondaryUrls: ["https://www.feed.fun"] };
+    return { ok: true, primaryUrl: "https://feed.fun", secondaryUrls: ["https://www.feed.fun"] };
   }
   if (normalized === "staging") {
-    return { primaryUrl: "https://staging.feed.fun", secondaryUrls: [] };
+    return { ok: true, primaryUrl: "https://staging.feed.fun", secondaryUrls: [] };
   }
-  return { primaryUrl: "http://127.0.0.1:8787", secondaryUrls: [] };
+  if (stage !== undefined) {
+    return {
+      ok: false,
+      message: `Unknown stage "${stage.trim()}". Valid stages: staging, production. Omit --stage to probe the local dev server (http://127.0.0.1:8787).`,
+    };
+  }
+  return { ok: true, primaryUrl: "http://127.0.0.1:8787", secondaryUrls: [] };
 }
 
 function resolveCronSecretFromEnv(env: Readonly<Record<string, string | undefined>>): string | undefined {
@@ -278,7 +285,11 @@ export const verifyLiveCommand = defineCommand({
     },
   },
   run: async ({ flags }) => {
-    const { primaryUrl, secondaryUrls } = resolveDefaultUrls(flags.stage, flags.url);
+    const resolved = resolveDefaultUrls(flags.stage, flags.url);
+    if (!resolved.ok) {
+      return { ok: false, message: resolved.message, exitCode: 2 };
+    }
+    const { primaryUrl, secondaryUrls } = resolved;
     const commitSha = flags.commit?.trim() || process.env.COMMIT_SHA?.trim() || process.env.GITHUB_SHA?.trim() || undefined;
     const cronSecret = flags["skip-cron"] ? undefined : resolveCronSecretFromEnv(process.env);
     const report = await verifyFeedDeployment({

@@ -1,35 +1,177 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type * as TS from "typescript";
+import { loadConfig } from "../config.ts";
 import { InstallationChanged } from "../installed.ts";
-import { isStd, type Spec } from "../parse.ts";
-import { exec } from "../run.ts";
-import { fileCitations, HAS_CITATION, indent, isTestFile, manifest, missingCitations, owner, packageCode, packageManager, packageScripts, testInputs, testReceipt, tokenize, tsApi, type Citation, type Remember, type Reported } from "../util.ts";
+import { heading, isStd, type Spec } from "../parse.ts";
+import { escapeRegex, exec, relativeTo } from "../run.ts";
+import { fileCitations, fileDigest, fileDigestIfExists, indent, invalidateCheckInputs, isTestFile, manifest, missingCitations, owner, packageCode, packageManager, packageScripts, testInputs, testReceipt, tokenize, tsApi, type Citation, type Remember, type Reported } from "../util.ts";
 import type { TestProfile } from "./profile.ts";
 
 /** The configuration every package shares (vibestack/testing/vitest.ts): `spec init` writes it, and `check` where test/ has nothing to run it. */
 export const VITEST_CONFIG = `import { project } from "vibestack/testing/vitest";\n\nexport default project({ root: import.meta.dirname });\n`;
 
+export interface TestsOptions {
+  maxWorkers?: number;
+  onCitations?: (citations: readonly Citation[]) => void;
+}
+
+function resolveTsconfigExtends(fromFile: string, specifier: string): string | undefined {
+  if (specifier.includes("${configDir}")) return undefined;
+  const pickFile = (candidate: string) => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile() ? candidate : undefined;
+  if (specifier.startsWith(".") || path.isAbsolute(specifier)) {
+    const base = path.resolve(path.dirname(fromFile), specifier);
+    return pickFile(base) ?? pickFile(`${base}.json`) ?? pickFile(path.join(base, "tsconfig.json"));
+  }
+  const req = createRequire(fromFile);
+  for (const candidate of [specifier, `${specifier}.json`, `${specifier}/tsconfig.json`]) {
+    try {
+      const resolved = req.resolve(candidate);
+      if (pickFile(resolved)) return resolved;
+    } catch { /* try next form */ }
+  }
+  return undefined;
+}
+
+function tsconfigChain(root: string): [string, string][] {
+  let cfg: string | undefined;
+  for (let at = path.resolve(root); ; at = path.dirname(at)) {
+    const candidate = path.join(at, "tsconfig.json");
+    if (fs.existsSync(candidate)) { cfg = candidate; break; }
+    if (at === path.dirname(at)) break;
+  }
+  if (!cfg) return [];
+  const fastFiles: string[] = [];
+  const visited = new Set<string>();
+  const walk = (file: string): boolean => {
+    const resolved = path.resolve(file);
+    if (visited.has(resolved)) return true;
+    visited.add(resolved);
+    fastFiles.push(resolved);
+    let parsed: unknown;
+    try { parsed = JSON.parse(fs.readFileSync(resolved, "utf8")); } catch { return false; }
+    if (!parsed || typeof parsed !== "object" || !("extends" in parsed)) return true;
+    const rawExtends = (parsed as { extends?: unknown }).extends;
+    const list = typeof rawExtends === "string" ? [rawExtends]
+      : Array.isArray(rawExtends) && rawExtends.every((item): item is string => typeof item === "string") ? rawExtends
+        : undefined;
+    if (!list) return false;
+    for (const spec of list) {
+      const next = resolveTsconfigExtends(resolved, spec);
+      if (!next || !walk(next)) return false;
+    }
+    return true;
+  };
+  if (walk(cfg)) return fastFiles.map((file) => [file, fileDigestIfExists(file)]);
+  const ts = tsApi();
+  const seen = new Set<string>([path.resolve(cfg)]);
+  ts.getParsedCommandLineOfConfigFile(cfg, {}, {
+    ...ts.sys,
+    readDirectory: () => [],
+    readFile: (file) => { seen.add(path.resolve(file)); return ts.sys.readFile(file); },
+    onUnRecoverableConfigFileDiagnostic() {},
+  });
+  return [...seen].sort().map((file) => [file, fileDigestIfExists(file)]);
+}
+
+const isVitestScript = (script: string) =>
+  /^(?:[A-Za-z_]\w*=\S+\s+)*(?:(?:pnpm\s+exec|npx|pnpx)\s+)?(?:(?:[^\s;&|]*\/)?vitest)(?:\s|$)/.test(script.trim())
+  && !/[;&|]/.test(script)
+  && !/(?:^|\s)--max-?[Ww]orkers(?:=|\s|$)/.test(script);
+
+function specBelongsTo(checking: string, dir: string, specDir: string): (file: string) => boolean {
+  const areaPattern = new RegExp(`^${escapeRegex(specDir)}/[^/]*/`);
+  const owned = new Map<string, boolean>();
+  const target = dir.slice(0, -1);
+  return (file: string) => {
+    const area = file.match(areaPattern)?.[0] ?? "";
+    if (!owned.has(area)) owned.set(area, (owner(checking, file) ?? "") === target);
+    return owned.get(area)!;
+  };
+}
+
+function staticAnalysisKey(checking: string, dir: string, root: string, specs: Spec[], codeFiles: readonly string[], scripts: Record<string, string>): string {
+  const specDir = loadConfig(checking).spec.dir;
+  const hash = createHash("sha256").update(JSON.stringify(["static-tests-v1", dir, specDir]));
+  let hasDrivers = false;
+  for (const file of codeFiles) {
+    if (file.startsWith("test/drivers/")) hasDrivers = true;
+    hash.update(`${file}\0${fileDigest(path.join(root, file))}\0`);
+  }
+  if (hasDrivers) {
+    for (const [cfgFile, cfgDigest] of tsconfigChain(root)) {
+      hash.update(`tsconfig:${cfgFile}\0${cfgDigest}\0`);
+    }
+    hash.update(`pkg\0${fileDigestIfExists(path.join(root, "package.json"))}\0`);
+  }
+  const hasSrc = fs.existsSync(path.join(root, "src"));
+  hash.update(`src:${hasSrc ? 1 : 0}\0`);
+  if (hasSrc) {
+    const driverScripts = Object.keys(scripts).filter((k) => k.startsWith("driver:")).sort();
+    hash.update(JSON.stringify(driverScripts));
+  }
+  const belongs = specBelongsTo(checking, dir, specDir);
+  for (const s of specs) {
+    const specBelongs = hasSrc && s.stories.length > 0 && !isStd(s.file) && belongs(s.file);
+    const hasDriverFile = specBelongs && fs.existsSync(path.join(root, "test/drivers", `${s.name}.ts`));
+    const hasTraceFile = specBelongs && fs.existsSync(path.join(root, "test/traces", `${s.name}.jsonl`));
+    hash.update(JSON.stringify([
+      s.file,
+      s.name,
+      specBelongs,
+      hasDriverFile,
+      hasTraceFile,
+      s.stories.map((t) => t.title),
+      s.rules.map((r) => heading(r)),
+    ]));
+  }
+  return `static-v1:${hash.digest("hex")}`;
+}
+
 /**
  * The tests stage of one of `codeDirs`: the rules its tests are held to, then its own `test` script, run in its
- * directory. A pass is remembered until something the tests read changes; in a `check` that Turborepo runs, which
+ * directory. A pass is remembered until something the tests read changes, and not at all when it changed while they ran,
+ * as a test that writes the code does; in a `check` that Turborepo runs, which
  * waits for the package's `test`, the script has just run and is not run again.
  */
-export async function tests(checking: string, dir: string, specs: Spec[], remember: Remember, mode: TestProfile = "normal", fresh = false, autoVitest = true): Promise<Reported<"tests">[]> {
+export async function tests(
+  checking: string,
+  dir: string,
+  specs: Spec[],
+  remember: Remember,
+  mode: TestProfile = "normal",
+  fresh = false,
+  autoVitest = true,
+  options?: TestsOptions,
+): Promise<Reported<"tests">[]> {
   const said: Reported<"tests">[] = [];
   const root = path.join(checking, dir);
   try {
-    const codeEntries = packageCode(root).map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")] as const);
-    const dirCitations = codeEntries.flatMap(([file, text]) => fileCitations(dir + file, text));
-    const dangling = missingCitations(specs, dirCitations);
-    if (dangling.length) said.push([false, "tests", `${dangling.length} citations name no story or rule of the spec`, indent(dangling.join("\n"))]);
-    const oracle = driverImports(root, codeEntries.filter(([file]) => file.startsWith("test/drivers/"))).map((problem) => dir + problem);
-    if (oracle.length) said.push([false, "tests", "a driver imports gen/ as types only: it reaches the application, and the spec is the oracle the traces stage compares it with", indent(oracle.join("\n"))]);
-    said.push(...testRules(checking, dir, specs, codeEntries.filter(([file]) => isTestFile(file)), dirCitations));
+    const scripts = packageScripts(root);
+    const codeFiles = packageCode(root);
+    const specDir = loadConfig(checking).spec.dir;
+    const computeStatic = (): { said: Reported<"tests">[]; citations: Citation[] } => {
+      const staticSaid: Reported<"tests">[] = [];
+      const codeEntries = codeFiles.map((file) => [file, fs.readFileSync(path.join(root, file), "utf8")] as const);
+      const dirCitations = codeEntries.flatMap(([file, text]) => fileCitations(dir + file, text, specDir));
+      const dangling = missingCitations(specs, dirCitations);
+      if (dangling.length) staticSaid.push([false, "tests", `${dangling.length} citations name no story or rule of the spec`, indent(dangling.join("\n"))]);
+      const oracle = driverImports(root, codeEntries.filter(([file]) => file.startsWith("test/drivers/"))).map((problem) => dir + problem);
+      if (oracle.length) staticSaid.push([false, "tests", "a driver imports gen/ as types only: it reaches the application, and the spec is the oracle the traces stage compares it with", indent(oracle.join("\n"))]);
+      staticSaid.push(...testRules(checking, dir, specs, codeEntries.filter(([file]) => isTestFile(file)), dirCitations, specDir));
+      return { said: staticSaid, citations: dirCitations };
+    };
+    const staticKey = staticAnalysisKey(checking, dir, root, specs, codeFiles, scripts);
+    const staticResult = fresh
+      ? computeStatic()
+      : await remember(staticKey, () => Promise.resolve(computeStatic()), () => true);
+    options?.onCitations?.(staticResult.citations);
+    said.push(...staticResult.said);
     // The package's own tests, in whatever runner it chose (AGENTS.md, "Tests"). test/ with nothing to run it gets
     // Vitest, as `spec init` sets it up; the placeholder `npm init` writes is no script.
-    const scripts = packageScripts(root);
     let script = /no test specified/.test(scripts.test ?? "") ? undefined : scripts.test;
     if (!script && autoVitest && fs.existsSync(path.join(root, "test"))) {
       said.push([true, "tests", addVitest(root)]);
@@ -48,18 +190,24 @@ export async function tests(checking: string, dir: string, specs: Spec[], rememb
     }
     const runTests = async (): Promise<Reported<"tests">> => {
       const { NODE_TEST_CONTEXT: _, ...env } = process.env;
-      // The root that is checking: spec.ts refuses a check of it, or of a package below it, started from these tests.
-      const t = await exec(manager.name, ["run", "test", ...(mode === "nightly" ? ["--mode", "nightly"] : [])], root, { ...env, SPEC_TESTS: fs.realpathSync(checking) });
+      const extraArgs: string[] = [];
+      if (mode === "nightly") extraArgs.push("--mode", "nightly");
+      if (options?.maxWorkers && options.maxWorkers > 0 && isVitestScript(script)) {
+        extraArgs.push("--maxWorkers", String(options.maxWorkers));
+      }
+      const forwardArgs = extraArgs.length && manager.name === "npm" ? ["--", ...extraArgs] : extraArgs;
+      const t = await exec(manager.name, ["run", "test", ...forwardArgs], root, { ...env, SPEC_TESTS: fs.realpathSync(checking) });
+      invalidateCheckInputs();
       const ok = t.status === 0 && !t.stopped;
       // From the runner's list of failures, Vitest's or Node's, at most 200 lines of it; else the end of what it said.
-      const stdout = stripVTControlCharacters(t.stdout), stderr = stripVTControlCharacters(t.stderr);
+      const stdout = relativeTo(checking, stripVTControlCharacters(t.stdout)), stderr = relativeTo(checking, stripVTControlCharacters(t.stderr));
       const lines = `${stdout}${stderr}`.split("\n");
       const first = lines.findIndex((l) => /✖ failing tests:|⎯.*Failed (?:Suites|Tests) \d+/.test(l));
       const shown = first < 0 ? stdout.split("\n").slice(-80).join("\n") + stderr
         : [...lines.slice(first, first + 200), ...lines.length > first + 200 ? [`… ${lines.length - first - 200} more lines`] : []].join("\n");
       return [ok, "tests", ok ? "pass" : "fail", indent((shown + (t.stopped ? `\n${t.stopped}` : "")).trim()), `${manager.name} run test`];
     };
-    said.push(await (fingerprint === undefined ? runTests() : remember(fingerprint, runTests, ([ok]) => ok)));
+    said.push(await (fingerprint === undefined ? runTests() : remember(fingerprint, runTests, ([ok]) => ok && testInputs(root, mode, "tests", { fresh: true }) === fingerprint)));
   } catch (e) {
     if (e instanceof InstallationChanged) throw e;
     said.push([false, "tests", (e as Error).message]);
@@ -88,7 +236,36 @@ const reaches = (quoted: string) => {
  * it calls in the same file; it is covered by a citation in it, on the `describe` or layer around it, or in the
  * file's header. Nothing, if the file cannot be read as tokens.
  */
-function readTests(text: string, file?: string): { generated: boolean; tests: { line: number; generatedOnly: boolean; cited: boolean }[] } | undefined {
+const QUOTED_HEADING = '(?:[^"]|"(?=[^\\s"\';),`])[^"]*")+';
+const citationSpanRegexes = new Map<string, RegExp>();
+function citationSpansIn(text: string, specDir: string): [start: number, end: number][] {
+  if (!text.includes(`${specDir}/`)) return [];
+  let pattern = citationSpanRegexes.get(specDir);
+  if (!pattern) {
+    pattern = new RegExp(`(?<![\\w/.-])(${escapeRegex(specDir)}\\/(?:[A-Za-z0-9]+\\/)*[A-Za-z0-9]+\\.md), "(${QUOTED_HEADING})"`, "g");
+    citationSpanRegexes.set(specDir, pattern);
+  }
+  const spans: [number, number][] = [];
+  pattern.lastIndex = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index !== undefined) spans.push([match.index, match.index + match[0].length]);
+  }
+  return spans;
+}
+
+function hasCitationInSpan(spans: readonly [number, number][], start: number, end: number): boolean {
+  if (!spans.length || start >= end) return false;
+  let lo = 0;
+  let hi = spans.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (spans[mid][0] < start) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo < spans.length && spans[lo][1] <= end;
+}
+
+function readTests(text: string, file?: string, specDir = "spec"): { generated: boolean; tests: { line: number; generatedOnly: boolean; cited: boolean }[] } | undefined {
   const tokens = tokenize(text, file);
   if (!tokens) return undefined;
   const word = (i: number) => /^[A-Za-z_$][\w$]*$/.test(tokens[i]?.text ?? "");
@@ -122,27 +299,32 @@ function readTests(text: string, file?: string): { generated: boolean; tests: { 
   for (const s of statements) {
     let i = s.from;
     if (tokens[i].text === "import" && tokens[i + 1]?.text !== "(") {
-      if (tokens[i + 1].text === "type") continue;
+      if (tokens[i + 1]?.text === "type") continue;
       let fromAt = -1;
       for (let j = i + 1; j <= s.to; j++) if (tokens[j].text === "from") { fromAt = j; break; }
-      const module = tokens[fromAt < 0 ? i + 1 : fromAt + 1].text;
+      const module = tokens[fromAt < 0 ? i + 1 : fromAt + 1]?.text;
+      if (!module) continue;
       if (/^["'](?:vitest|@effect\/vitest|node:test)["']$/.test(module)) {
-        if (tokens[i + 1]?.text === "*" && tokens[i + 2]?.text === "as") runnerNamespaces.add(tokens[i + 3].text);
+        if (tokens[i + 1]?.text === "*" && tokens[i + 2]?.text === "as" && tokens[i + 3]) runnerNamespaces.add(tokens[i + 3].text);
         else if (word(i + 1)) runners.add(tokens[i + 1].text);
-        for (let j = i + 1; j < fromAt; j++) if (["it", "test"].includes(tokens[j].text) && tokens[j - 1]?.text !== "type")
-          runners.add(tokens[j + 1]?.text === "as" ? tokens[j + 2].text : tokens[j].text);
+        for (let j = i + 1; j < fromAt; j++) if (["it", "test"].includes(tokens[j].text) && tokens[j - 1]?.text !== "type") {
+          const local = tokens[j + 1]?.text === "as" ? tokens[j + 2]?.text : tokens[j].text;
+          if (local) runners.add(local);
+        }
       }
       for (let j = i + 1; j < (fromAt < 0 ? i : fromAt); j++)
-        if (word(j) && !["type", "as"].includes(tokens[j].text) && tokens[j - 1].text !== "type" && tokens[j + 1]?.text !== "as") bound.set(tokens[j].text, reaches(module));
+        if (word(j) && !["type", "as"].includes(tokens[j].text) && tokens[j - 1]?.text !== "type" && tokens[j + 1]?.text !== "as") bound.set(tokens[j].text, reaches(module));
       if (fromAt < 0) bound.set(`import ${module}`, reaches(module));
       continue;
     }
     header = Math.min(header, tokens[s.from].pos);
-    while (["export", "default", "declare", "async", "effect"].includes(tokens[i].text)) i++;
-    const declares = ["function", "class"].includes(tokens[i].text) ? [tokens[i + 1].text === "*" ? i + 2 : i + 1]
+    while (i < tokens.length && ["export", "default", "declare", "async", "effect"].includes(tokens[i].text)) i++;
+    if (i >= tokens.length) continue;
+    const end = close(i + 1);
+    const declares = ["function", "class"].includes(tokens[i].text) ? [tokens[i + 1]?.text === "*" ? i + 2 : i + 1]
       : !["const", "let", "var"].includes(tokens[i].text) ? [] : word(i + 1) ? [i + 1]
-      : ["{", "["].includes(tokens[i + 1]?.text) ? Array.from({ length: close(i + 1) - i - 2 }, (_, k) => i + 2 + k).filter(word) : [];
-    for (const d of declares) helpers.set(tokens[d].text, s);
+      : ["{", "["].includes(tokens[i + 1]?.text) && end > i + 1 ? Array.from({ length: end - i - 2 }, (_, k) => i + 2 + k).filter(word) : [];
+    for (const d of declares) if (d < tokens.length) helpers.set(tokens[d].text, s);
   }
   const blocks: { from: number; to: number }[] = [];
   tokens.forEach((t, i) => {
@@ -157,19 +339,54 @@ function readTests(text: string, file?: string): { generated: boolean; tests: { 
     while (tokens[to + 1]?.text === "(") to = close(to + 1);
     blocks.push({ from: i, to });
   });
-  const ranges = [...statements, ...blocks];
+  const firstBlockAtOrAfter = (from: number) => {
+    let lo = 0;
+    let hi = blocks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (blocks[mid].from < from) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const enclosingStatement = (b: { from: number; to: number }) => {
+    if (!statements.length) return undefined;
+    let lo = 0;
+    let hi = statements.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (statements[mid].from <= b.from) lo = mid;
+      else hi = mid - 1;
+    }
+    const stmt = statements[lo];
+    return stmt.from <= b.from && b.to <= stmt.to ? stmt : undefined;
+  };
+  const innerCache = new Map<object, number>();
   /** Where the code of a statement or test that comes before the first test inside it ends. */
   const inner = (r: { from: number; to: number }) => {
-    let end = r.to + 1;
-    for (const b of blocks) if (b !== r && b.from >= r.from && b.to <= r.to && b.from < end) end = b.from;
+    let end = innerCache.get(r);
+    if (end !== undefined) return end;
+    end = r.to + 1;
+    for (let k = firstBlockAtOrAfter(r.from); k < blocks.length && blocks[k].from <= r.to; k++) {
+      const b = blocks[k];
+      if (b !== r && b.to <= r.to) {
+        end = b.from;
+        break;
+      }
+    }
+    innerCache.set(r, end);
     return end;
   };
-  const textOf = (from: number, to: number) => text.slice(tokens[from].pos, to < tokens.length ? tokens[to].pos : text.length);
-  const headerCited = HAS_CITATION.test(text.slice(0, header));
+  const citationSpans = citationSpansIn(text, specDir);
+  const spanRange = (from: number, to: number): [number, number] => [tokens[from].pos, to < tokens.length ? tokens[to].pos : text.length];
+  const headerCited = hasCitationInSpan(citationSpans, 0, header);
   const rangeCited = new Map<object, boolean>();
   const isRangeCited = (r: { from: number; to: number }) => {
     let hit = rangeCited.get(r);
-    if (hit === undefined) rangeCited.set(r, hit = HAS_CITATION.test(textOf(r.from, inner(r))));
+    if (hit === undefined) {
+      const [start, end] = spanRange(r.from, inner(r));
+      rangeCited.set(r, hit = hasCitationInSpan(citationSpans, start, end));
+    }
     return hit;
   };
   const outsideNamed = (from: number, to: number) => {
@@ -178,34 +395,69 @@ function readTests(text: string, file?: string): { generated: boolean; tests: { 
     }
     return false;
   };
+  const collectSpan = (from: number, to: number, named: Set<string>, onHelper: (helper: { from: number; to: number }) => void) => {
+    if (outsideNamed(from, to)) named.add("import()");
+    for (let i = from; i < to; i++) {
+      if (!word(i)) continue;
+      const name = tokens[i].text;
+      named.add(name);
+      const helper = helpers.get(name);
+      if (helper) onHelper(helper);
+    }
+  };
+  const helperSummary = new Map<object, Set<string>>();
+  const summarizeHelper = (h: { from: number; to: number }): Set<string> => {
+    const cached = helperSummary.get(h);
+    if (cached) return cached;
+    const named = new Set<string>();
+    const seen = new Set<object>([h]);
+    const walk = (from: number, to: number) => collectSpan(from, to, named, (child) => {
+      if (seen.has(child)) return;
+      seen.add(child);
+      const sub = helperSummary.get(child);
+      if (sub) for (const item of sub) named.add(item);
+      else walk(child.from, child.to + 1);
+    });
+    walk(h.from, h.to + 1);
+    helperSummary.set(h, named);
+    return named;
+  };
   const imported = [...bound.values()];
+  const activeBlocks: { from: number; to: number }[] = [];
+  const results = blocks.map((b) => {
+    let writeIdx = 0;
+    for (let k = 0; k < activeBlocks.length; k++) {
+      if (activeBlocks[k].to >= b.from) activeBlocks[writeIdx++] = activeBlocks[k];
+    }
+    activeBlocks.length = writeIdx;
+    const around: { from: number; to: number }[] = [];
+    const stmt = enclosingStatement(b);
+    if (stmt) around.push(stmt);
+    for (const parent of activeBlocks) {
+      if (b.to <= parent.to) around.push(parent);
+    }
+    activeBlocks.push(b);
+    // The names the test reaches, through the helpers of the file it calls.
+    const named = new Set<string>();
+    const seen = new Set<object>();
+    const visit = (from: number, to: number) => collectSpan(from, to, named, (helper) => {
+      if (seen.has(helper)) return;
+      seen.add(helper);
+      for (const item of summarizeHelper(helper)) named.add(item);
+    });
+    visit(b.from, b.to + 1);
+    for (const r of around) visit(r.from, inner(r));
+    const kinds = [...named].map((n) => n === "import()" ? "outside" : bound.get(n));
+    const [bStart, bEnd] = spanRange(b.from, b.to + 1);
+    return {
+      line: lineOf(tokens[b.from].start),
+      generatedOnly: kinds.includes("gen") && !kinds.includes("outside"),
+      cited: headerCited || hasCitationInSpan(citationSpans, bStart, bEnd) || around.some(isRangeCited),
+    };
+  });
   return {
     generated: imported.includes("gen") && !imported.includes("outside") && !outsideNamed(0, tokens.length),
-    tests: blocks.map((b) => {
-      const around = ranges.filter((r) => r !== b && r.from <= b.from && b.to <= r.to);
-      // The names the test reaches, through the helpers of the file it calls.
-      const named = new Set<string>();
-      const seen = new Set<object>();
-      const visit = (from: number, to: number) => {
-        if (outsideNamed(from, to)) named.add("import()");
-        for (let i = from; i < to; i++) {
-          const helper = word(i) && helpers.get(tokens[i].text);
-          if (word(i)) named.add(tokens[i].text);
-          if (helper && !seen.has(helper)) {
-            seen.add(helper);
-            visit(helper.from, helper.to + 1);
-          }
-        }
-      };
-      visit(b.from, b.to + 1);
-      for (const r of around) visit(r.from, inner(r));
-      const kinds = [...named].map((n) => n === "import()" ? "outside" : bound.get(n));
-      return {
-        line: lineOf(tokens[b.from].start),
-        generatedOnly: kinds.includes("gen") && !kinds.includes("outside"),
-        cited: headerCited || HAS_CITATION.test(textOf(b.from, b.to + 1)) || around.some(isRangeCited),
-      };
-    }),
+    tests: results,
   };
 }
 
@@ -214,13 +466,13 @@ function readTests(text: string, file?: string): { generated: boolean; tests: { 
  * proves, and cites what it serves. Beside them, notes: test files to consolidate, and specs of this package that
  * its src/ may shell but that no test or driver checks.
  */
-function testRules(checking: string, dir: string, specs: Spec[], testEntries: readonly (readonly [string, string])[], dirCitations: readonly Citation[]): Reported<"tests">[] {
+function testRules(checking: string, dir: string, specs: Spec[], testEntries: readonly (readonly [string, string])[], dirCitations: readonly Citation[], specDir: string): Reported<"tests">[] {
   const root = path.join(checking, dir);
   const generatedOnly: string[] = [];
   const uncited: string[] = [];
   const said: Reported<"tests">[] = [];
   for (const [file, text] of testEntries) {
-    const read = readTests(text, file);
+    const read = readTests(text, file, specDir);
     if (read?.generated) generatedOnly.push(`${dir}${file}: imports nothing but gen/ and test libraries`);
     for (const t of read?.tests ?? []) {
       if (t.generatedOnly && !read!.generated) generatedOnly.push(`${dir}${file}:${t.line}`);
@@ -241,12 +493,7 @@ function testRules(checking: string, dir: string, specs: Spec[], testEntries: re
   if (fs.existsSync(path.join(root, "src"))) {
     const scripts = packageScripts(root);
     const checked = new Set(dirCitations.filter((c) => c.at.startsWith(`${dir}test/`)).map((c) => c.spec));
-    const owned = new Map<string, boolean>();
-    const belongs = (file: string) => {
-      const area = file.match(/^spec\/[^/]*\//)?.[0] ?? "";
-      if (!owned.has(area)) owned.set(area, (owner(checking, file) ?? "") === dir.slice(0, -1));
-      return owned.get(area);
-    };
+    const belongs = specBelongsTo(checking, dir, specDir);
     const unchecked = specs.filter((s) => s.stories.length && !isStd(s.file) && belongs(s.file) && !checked.has(s.file)
       && !fs.existsSync(path.join(root, "test/drivers", `${s.name}.ts`)) && !fs.existsSync(path.join(root, "test/traces", `${s.name}.jsonl`)) && !(`driver:${s.name}` in scripts));
     if (unchecked.length) said.push([true, "tests", `note: no test or driver checks ${unchecked.map((s) => s.file).join(", ")}; a story that leaves the verified core needs a journey that cites it`]);
@@ -260,13 +507,19 @@ function driverImports(root: string, entries: readonly (readonly [string, string
   const ts = tsApi();
   const config = ts.findConfigFile(root, ts.sys.fileExists);
   const options = { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    ...config ? ts.getParsedCommandLineOfConfigFile(config, {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic() {} })?.options : {} };
+    ...config ? ts.getParsedCommandLineOfConfigFile(config, {}, { ...ts.sys, readDirectory: () => [], onUnRecoverableConfigFileDiagnostic() {} })?.options : {} };
   const cache = ts.createModuleResolutionCache(root, (file) => file, options);
   return entries.flatMap(([file, text]) => {
     const source = ts.createSourceFile(path.resolve(root, file), text, ts.ScriptTarget.Latest, true);
-    const host = ts.createCompilerHost({ noResolve: true, noLib: true });
-    host.getSourceFile = (name) => name === source.fileName ? source : undefined;
-    const checker = ts.createProgram([source.fileName], { noResolve: true, noLib: true }, host).getTypeChecker();
+    let checker: TS.TypeChecker | undefined;
+    const getChecker = () => {
+      if (!checker) {
+        const host = ts.createCompilerHost({ noResolve: true, noLib: true });
+        host.getSourceFile = (name) => name === source.fileName ? source : undefined;
+        checker = ts.createProgram([source.fileName], { noResolve: true, noLib: true }, host).getTypeChecker();
+      }
+      return checker;
+    };
     const moduleName = (node: TS.Node | undefined, seen = new Set<TS.Symbol>()): string | undefined => {
       if (!node) return undefined;
       if (ts.isStringLiteralLike(node)) return node.text;
@@ -280,7 +533,7 @@ function driverImports(root: string, entries: readonly (readonly [string, string
         for (const span of node.templateSpans) { const value = moduleName(span.expression, seen); if (value === undefined) return undefined; out += value + span.literal.text; }
         return out;
       }
-      const symbol = ts.isIdentifier(node) ? checker.getSymbolAtLocation(node) : undefined;
+      const symbol = ts.isIdentifier(node) ? getChecker().getSymbolAtLocation(node) : undefined;
       const declaration = symbol?.valueDeclaration;
       if (!symbol || seen.has(symbol) || !declaration || !ts.isVariableDeclaration(declaration) || !(declaration.parent.flags & ts.NodeFlags.Const)) return undefined;
       return moduleName(declaration.initializer, new Set([...seen, symbol]));

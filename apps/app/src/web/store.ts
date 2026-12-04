@@ -324,6 +324,9 @@ function applyParsedLocation(parsed: ReturnType<typeof parseLocation>, exploreNe
       : parsed.queryTicker
         ? { selectedMarketKind: "perp" as const, selectedMarketId: parsed.queryTicker }
         : {}),
+    ...(enteringTerminal && !sameMarketSelection
+      ? { marketHistory: [], marketTrades: [], marketSocialPosts: [] }
+      : {}),
   });
 }
 
@@ -380,7 +383,7 @@ async function redirectToHome(options?: { readonly replace?: boolean }): Promise
   await loadFeed();
 }
 
-async function navigateWithNewsRequest(path: string, exploreNewsRequest: number | null): Promise<void> {
+async function navigateWithNewsRequest(path: string, exploreNewsRequest: number | null, showTrending = false): Promise<void> {
   const url = new URL(path, "https://feed.local");
   const parsed = parseLocation(url.pathname, url.search);
   clearNotices();
@@ -397,7 +400,8 @@ async function navigateWithNewsRequest(path: string, exploreNewsRequest: number 
         window.history.replaceState(null, "", parsed.canonicalPath);
       } else {
         incrementSpaNavDepth();
-        window.history.pushState(null, "", parsed.canonicalPath);
+        const fromExplore = window.location.pathname === "/explore" && parsed.route === "PostDetail";
+        window.history.pushState(fromExplore ? { feedPostBackToExplore: true } : null, "", parsed.canonicalPath);
       }
     }
     if (typeof window.scrollTo === "function") {
@@ -407,7 +411,7 @@ async function navigateWithNewsRequest(path: string, exploreNewsRequest: number 
   sendNav({ type: "navigateTo", targetRoute: parsed.route });
   sendApp({ type: "navigateApp", targetRoute: parsed.route });
   recordPublicView(parsed.route);
-  if (parsed.route === "Explore" && (exploreNewsRequest !== null || getStoreSnapshot().route !== "Explore")) {
+  if (parsed.route === "Explore" && (showTrending || exploreNewsRequest !== null || getStoreSnapshot().route !== "Explore")) {
     setStoreState({
       exploreBrowseTab: exploreNewsRequest === null ? "trending" : "news",
       ...(getStoreSnapshot().route !== "Explore" ? { exploreSearchTab: "top" } : {}),
@@ -425,6 +429,10 @@ let nextExploreNewsRequest = 0;
 
 function openExploreNews(): void {
   void navigateWithNewsRequest("/explore", ++nextExploreNewsRequest);
+}
+
+function openExploreTrending(): void {
+  void navigateWithNewsRequest("/explore", null, true);
 }
 
 export function navigateRoute(route: AppNavRoute): void {
@@ -799,6 +807,7 @@ function openPredictionQuickTrade(marketId: string, side: "yes" | "no"): void {
 export const storeActions = {
   navigate,
   openExploreNews,
+  openExploreTrending,
   navigateTargetUrl,
   openPredictionQuickTrade,
   navigateRoute,

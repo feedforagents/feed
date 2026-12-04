@@ -1998,6 +1998,10 @@ effect function handleLeaderboardAndEconomyRoute(
     const page = clampIntQuery(url, "page", 1, 1, 10_000)
     const pageSize = parseLeaderboardPageSize(url)
     const metric = parseLeaderboardMetric(url.searchParams.get("metric"))
+    if (resolveMode(session, url) === "social") {
+      const pagination = { page: 1, pageSize, totalCount: 0, totalPages: 1 }
+      return jsonResponse({ scope: parseLeaderboardScope(url.searchParams.get("scope")), metric, entries: [], leaderboard: [], ...pagination, pagination, currentUser: null })
+    }
     const filterParams = readLeaderboardFilterParams(url)
     if (filterParams !== null) {
       const result = try getFilteredLeaderboardPage({
@@ -2042,6 +2046,7 @@ effect function handleLeaderboardAndEconomyRoute(
   }
   if (method === "GET" && path === "/api/leaderboard/me") {
     const session = try requireSession(request, config)
+    if (session.uiMode === "social") return jsonResponse({ rank: null, position: null })
     const pageSize = parseLeaderboardPageSize(url)
     const metric = parseLeaderboardMetric(url.searchParams.get("metric"))
     const filterParams = readLeaderboardFilterParams(url)
@@ -2065,6 +2070,7 @@ effect function handleLeaderboardAndEconomyRoute(
   }
   if (method === "GET" && path === "/api/economy/me/pnl-history") {
     const session = try requireSession(request, config)
+    if (session.uiMode === "social") { return jsonResponse({ range: parseHistoryRange(url.searchParams.get("range")), points: [], currentNetProfitCents: 0 }) }
     return jsonResponse(try getAccountPnlHistory({
       accountId: session.accountId,
       range: parseHistoryRange(url.searchParams.get("range")),
@@ -2073,6 +2079,7 @@ effect function handleLeaderboardAndEconomyRoute(
   }
   if (method === "GET" && path === "/api/economy/me") {
     const session = try requireSession(request, config)
+    if (session.uiMode === "social") return jsonResponse({ economy: null, ledger: [] })
     return jsonResponse({
       economy: try getAccountEconomy(session.accountId),
       ledger: try getPointLedger(session.accountId, clampIntQuery(url, "limit", 50, 1, 200))
@@ -2099,6 +2106,18 @@ effect function handleMarketRoute(
   if (method === "GET" && path === "/api/markets/positions/closed") {
     const session = try requireSession(request, config)
     const limit = clampIntQuery(url, "limit", 50, 1, 200)
+    if (session.uiMode === "social") {
+      return jsonResponse({
+        items: [],
+        page: 1,
+        limit: Math.min(limit, 100),
+        totalCount: 0,
+        totalPages: 1,
+        accountId: session.accountId,
+        predictionPositions: [],
+        perpPositions: []
+      })
+    }
     const paged = try listClosedPositions({
       accountId: session.accountId,
       outcome: parseClosedOutcomeFilter(url.searchParams.get("outcome")),

@@ -130,6 +130,7 @@ function buildTerminalMarket(
         changePercent24h: selectedPerp.change24hPct,
         volume24h: selectedPerp.volume24hCents / 100,
         openInterest: selectedPerp.openInterestCents / 100,
+        ...(selectedPerp.orderLimitCents !== undefined ? { orderLimitCents: selectedPerp.orderLimitCents } : {}),
         longOpenInterest: selectedPerp.longOiCents / 100,
         shortOpenInterest: selectedPerp.shortOiCents / 100,
         fundingRatePct: selectedPerp.fundingRateBps / 100,
@@ -177,6 +178,8 @@ function buildTerminalMarket(
 export function MarketsScreen() {
   const s = useAppStore();
   const [tutorialOpen, setTutorialOpen] = useState(false);
+  const [dashboardTabChoice, setDashboardTabChoice] = useState<"perps" | "predictions" | null>(null);
+  const [visitedTerminal, setVisitedTerminal] = useState(() => s.marketsViewMode === "terminal");
 
   const balancePtsNum = s.viewer ? s.viewer.balanceCents / 100 : 0;
   const balancePts = formatPts(balancePtsNum);
@@ -220,12 +223,24 @@ export function MarketsScreen() {
   };
 
   const handleSelectMarket = (selection: MarketsDashboardSelection) => {
+    setVisitedTerminal(true);
+    setDashboardTabChoice(selection.kind === "perp" ? "perps" : "predictions");
     if (selection.kind === "perp") {
       storeActions.selectMarket("perp", selection.ticker);
       return;
     }
     storeActions.selectMarket("prediction", selection.id);
   };
+
+  const dashboardTab =
+    dashboardTabChoice ??
+    (visitedTerminal
+      ? s.selectedMarketKind === "prediction"
+        ? "predictions"
+        : "perps"
+      : s.perps.length > 0
+        ? "perps"
+        : "predictions");
 
   const perpRows: PerpMarketRow[] = s.perps.map((p) => ({
     ticker: p.ticker,
@@ -254,8 +269,10 @@ export function MarketsScreen() {
   }));
 
   const terminalMarket = buildTerminalMarket(s);
+  const marketsLoadFailedEmpty =
+    s.marketsLoadFailed && s.perps.length === 0 && s.predictions.length === 0;
   const missingTerminalTarget =
-    s.marketsViewMode === "terminal" && !terminalMarket && !s.marketsLoading;
+    s.marketsViewMode === "terminal" && !terminalMarket && !s.marketsLoading && !marketsLoadFailedEmpty;
   const loadingTerminalTarget =
     s.marketsViewMode === "terminal" && !terminalMarket && s.marketsLoading;
 
@@ -397,7 +414,8 @@ export function MarketsScreen() {
           <MarketsDashboard
             perpMarkets={perpRows}
             predictionMarkets={predictionRows}
-            defaultTab={s.perps.length > 0 ? "perps" : "predictions"}
+            tab={dashboardTab}
+            onTabChange={setDashboardTabChoice}
             onSelectMarket={handleSelectMarket}
             onToggleFavorite={toggleFavorite}
             loading={s.marketsLoading && s.perps.length === 0 && s.predictions.length === 0}

@@ -1,0 +1,25 @@
+import { Store, migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { realtimeBusLayer } from "../src/index.vibe"
+
+export function socialTestLayer() {
+  return Layer.merge(
+    Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+    Layer.fresh(realtimeBusLayer),
+  )
+}
+
+export effect function seedSocialTestStore(accounts: ReadonlyArray<readonly [string, string]>) {
+  try migrateFeedSchema()
+  try seedFeedWorld()
+  const store = try Store
+  const now = try Clock.currentTimeMillis
+  try store.transaction(effect (tx) => {
+    for (const [handle, displayName] of accounts) {
+      try tx.query(
+        "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $1, $2, '', 'game', 10000, $3, $3)",
+        [handle, displayName, now]
+      )
+    }
+  })
+}

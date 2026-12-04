@@ -27,6 +27,12 @@ function parseJson(raw: string): unknown {
   return JSON.parse(raw) as unknown;
 }
 
+async function runJsonCommand(argv: readonly string[]): Promise<{ readonly exitCode: number; readonly output: string }> {
+  const recorded = createRecorder();
+  const exitCode = await runCli({ argv, commands, rootDir: templateRoot, cwd: templateRoot, io: recorded.io });
+  return { exitCode, output: recorded.out() };
+}
+
 describe("project CLI", () => {
   test("lists registered commands in human and JSON help output", async () => {
     const human = createRecorder();
@@ -197,17 +203,21 @@ describe("project CLI", () => {
   });
 
   test("deploy rejects conflicting --dry-run and --destroy flags", async () => {
-    const recorded = createRecorder();
-    expect(await runCli({
-      argv: ["deploy", "--dry-run", "--destroy", "--json"],
-      commands,
-      rootDir: templateRoot,
-      cwd: templateRoot,
-      io: recorded.io,
-    })).toBe(2);
-    expect(parseJson(recorded.out())).toMatchObject({
+    const { exitCode, output } = await runJsonCommand(["deploy", "--dry-run", "--destroy", "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toMatchObject({
       ok: false,
       command: "deploy",
+    });
+  });
+
+  test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
+    const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "verify-live",
+      error: `Unknown stage "${stage.trim()}". Valid stages: staging, production. Omit --stage to probe the local dev server (http://127.0.0.1:8787).`,
     });
   });
 

@@ -625,15 +625,12 @@ effect function hydratePostRowsTx(
   const postIds = rows.map((r) => toText(r.id) ?? "").filter(Boolean)
   const replyCountMap = new Map<string, number>()
   if (postIds.length > 0) {
-    const replyCountRows = viewerId !== undefined && viewerId !== ""
-      ? try tx.query(
-          `SELECT r.reply_to_post_id AS post_id, count(*)::int AS visible_count FROM feed_posts r WHERE r.reply_to_post_id = ANY($1) AND r.deleted_at IS NULL AND ${viewerAuthorVisibilitySql("$2", "r.author_id")} GROUP BY r.reply_to_post_id`,
-          [postIds, viewerId]
-        )
-      : try tx.query(
-          "SELECT r.reply_to_post_id AS post_id, count(*)::int AS visible_count FROM feed_posts r WHERE r.reply_to_post_id = ANY($1) AND r.deleted_at IS NULL GROUP BY r.reply_to_post_id",
-          [postIds]
-        )
+    const viewerReplySql = viewerId !== undefined && viewerId !== "" ? ` AND ${viewerAuthorVisibilitySql("$2", "r.author_id")}` : ""
+    const socialReplySql = mode === "social" ? ` AND ${socialModeMarketExclusionSql("r")}` : ""
+    const replyCountRows = try tx.query(
+      `SELECT r.reply_to_post_id AS post_id, count(*)::int AS visible_count FROM feed_posts r WHERE r.reply_to_post_id = ANY($1) AND r.deleted_at IS NULL${viewerReplySql}${socialReplySql} GROUP BY r.reply_to_post_id`,
+      viewerReplySql === "" ? [postIds] : [postIds, viewerId]
+    )
     for (const row of replyCountRows) {
       const pid = toText(row.post_id)
       if (pid !== undefined) replyCountMap.set(pid, safeInt(row.visible_count, 0))

@@ -103,6 +103,8 @@ export function markReplyLiveCountLanded(replyPostId: string): void {
 }
 const followInFlight = new Set<string>();
 const followChangeSeq = new Map<string, number>();
+let followCommitSeq = 0;
+const followCommittedAtSeq = new Map<string, number>();
 let profileBundleGen = 0;
 
 function profileIdentityKeys(bundle: AppProfileBundle): string[] {
@@ -202,6 +204,8 @@ let pnlHistoryLoadedRange: MarketTimeRange = "ALL";
 let pnlHistoryEverLoaded = false;
 let closedPositionsLoadCount = 0;
 let economyLoadCount = 0;
+let moderationLoadCount = 0;
+let moderationChangeSeq = 0;
 let accountResetSeq = 0;
 
 function appendUniquePosts(
@@ -636,7 +640,7 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
-  setStoreState({ feedLoading: true });
+  setStoreState({ feedLoading: true, feedLoadingMore: false });
   const url = appendAnonymousModeParam(`/api/feed?tab=${encodeURIComponent(tab)}`, s);
   const res = await requestJson(url, {
     parse: (raw) => decodeFeedPage(raw, viewerId),
@@ -687,10 +691,10 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
 }
 
 export async function flushPendingNewPosts(): Promise<void> {
+  if (getStoreSnapshot().feedLoading) return;
   if (typeof window !== "undefined") {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
-  setStoreState({ pendingNewPostCount: 0 });
   await loadFeed();
 }
 
@@ -710,10 +714,7 @@ export async function loadMoreFeed(): Promise<void> {
   );
   const res = await requestJson(url, { parse: (raw) => decodeFeedPage(raw, viewerId) });
   const latest = getStoreSnapshot();
-  if (reqSeq !== feedRequestSeq || latest.feedTab !== tab) {
-    setStoreState({ feedLoadingMore: false });
-    return;
-  }
+  if (reqSeq !== feedRequestSeq || latest.feedTab !== tab) return;
   if (res.ok) {
     setStoreState({
       feedPosts: appendUniquePosts(
@@ -1436,9 +1437,14 @@ export async function loadWorldStatus(): Promise<void> {
 
 export function resetAccountLoads(): void {
   accountResetSeq += 1;
+  notificationsLoadCount += 1;
+  chatsLoadCount += 1;
   if (getStoreSnapshot().marketsLoading) void loadMarkets();
   exploreRequestSeq += 1;
   profileTradesLoadCount += 1;
+  moderationChangeSeq += 1;
+  economyLoadCount += 1;
+  closedPositionsLoadCount += 1;
   pnlHistoryRequestSeq += 1;
   pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";
@@ -1501,7 +1507,12 @@ export async function loadMarketDetails(
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
-  setStoreState({ marketHistoryLoading: true, marketTradesLoading: true, marketTimeRange: range });
+  setStoreState({
+    marketHistoryLoading: true,
+    marketTradesLoading: true,
+    marketTimeRange: range,
+    ...(range !== s.marketTimeRange ? { marketHistory: [] } : {}),
+  });
   const basePath = kind === "perp"
     ? `/api/markets/perp/${encodeURIComponent(id)}`
     : `/api/markets/predictions/${encodeURIComponent(id)}`;
@@ -1519,12 +1530,15 @@ export async function loadMarketDetails(
   if (reqSeq !== marketDetailsRequestSeq) return;
   const latest = getStoreSnapshot();
   if (latest.selectedMarketKind !== kind || latest.selectedMarketId !== id) return;
+  const keepLoaded = s.selectedMarketKind === kind && s.selectedMarketId === id;
   setStoreState({
-    marketHistory: histRes.ok ? histRes.data : [],
+    ...(range === latest.marketTimeRange
+      ? { marketHistory: histRes.ok ? histRes.data : keepLoaded ? latest.marketHistory : [] }
+      : {}),
     marketHistoryLoading: false,
-    marketTrades: tradesRes.ok ? tradesRes.data : [],
+    marketTrades: tradesRes.ok ? tradesRes.data : keepLoaded ? latest.marketTrades : [],
     marketTradesLoading: false,
-    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : [],
+    marketSocialPosts: socialRes.ok ? dropAuthorsHiddenSince(dropPostsDeletedSince(preserveEngagementSince(socialRes.data.items, engagementAtStart), deletionsAtStart), hidesAtStart) : keepLoaded ? latest.marketSocialPosts : [],
   });
   const failed = !histRes.ok ? histRes : !tradesRes.ok ? tradesRes : !socialRes.ok ? socialRes : null;
   if (failed) {
@@ -1534,10 +1548,11 @@ export async function loadMarketDetails(
 
 export async function setMarketTimeRange(range: MarketTimeRange): Promise<void> {
   const s = getStoreSnapshot();
-  setStoreState({ marketTimeRange: range });
   if (s.marketsViewMode === "terminal" && s.selectedMarketId) {
     await loadMarketDetails(s.selectedMarketKind, s.selectedMarketId, range);
+    return;
   }
+  if (range !== s.marketTimeRange) setStoreState({ marketTimeRange: range, marketHistory: [] });
 }
 
 export type PerpOrderMode = "open" | "add" | "reduce" | "flip";
@@ -1641,6 +1656,9 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
     positions,
     selectedMarketKind,
     selectedMarketId,
+    ...(selectedMarketKind !== s.selectedMarketKind || selectedMarketId !== s.selectedMarketId
+      ? { marketHistory: [], marketTrades: [], marketSocialPosts: [] }
+      : {}),
   });
   if (s.route === "Markets" && !s.walletView && marketsViewMode === "terminal" && selectedMarketId) {
     const exists =
@@ -2446,12 +2464,16 @@ function dropActorNotifications(handle: string): void {
 }
 
 export async function loadNotifications(): Promise<void> {
-  if (!getStoreSnapshot().viewer) return;
+  const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
+  if (!viewerId) return;
   const loadId = ++notificationsLoadCount;
   const mutationCount = notificationsMutationCount;
+  const resetsAtStart = accountResetSeq;
   setStoreState({ notificationsLoading: true });
   const res = await requestJson("/api/notifications", { parse: decodeNotifications });
+  if (resetsAtStart !== accountResetSeq) return;
   if (loadId !== notificationsLoadCount) {
+    if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
     setStoreState({ notificationsLoading: false });
     if (mutationCount !== notificationsMutationCount && res.ok && mergeNotificationsFromDiscardedRefetch(res.data.items, mutationCount)) {
       void loadNotifications();
@@ -2605,6 +2627,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       bundle.id.toLowerCase() === lower ||
       bundle.orgMeta?.ticker?.toLowerCase() === lower);
   const followSeqAtStart = followSeqSnapshot(bundle && sameProfile ? profileIdentityKeys(bundle) : [lower]);
+  const followCommitAtStart = followCommitSeq;
   setStoreState({
     profileLoading: true,
     profileLoadFailed: false,
@@ -2645,6 +2668,12 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       profileLoading: false,
       profileLoadFailed: false,
     });
+    const followCommittedDuringLoad =
+      profileIdentityKeys(res.data).some((key) => (followCommittedAtSeq.get(key) ?? 0) > followCommitAtStart) ||
+      (res.data.summary.isOwnProfile && followCommitSeq > followCommitAtStart);
+    if (followCommittedDuringLoad && fetched === res.data) {
+      void loadProfile(res.data.summary.handle);
+    }
     return;
   }
   const cur = getStoreSnapshot().profileBundle;
@@ -2832,12 +2861,20 @@ export function closeFollowList(): void {
 }
 
 export async function loadModerationLists(): Promise<void> {
-  if (!getStoreSnapshot().viewer) return;
+  const viewer = getStoreSnapshot().viewer;
+  if (!viewer) return;
+  const loadId = ++moderationLoadCount;
+  const changeSeqAtStart = moderationChangeSeq;
   setStoreState({ moderationLoading: true });
   const [blockedRes, mutedRes] = await Promise.all([
     requestJson("/api/moderation/blocks", { parse: decodeModerationList }),
     requestJson("/api/moderation/mutes", { parse: decodeModerationList }),
   ]);
+  if (loadId !== moderationLoadCount) return;
+  if (changeSeqAtStart !== moderationChangeSeq || getStoreSnapshot().viewer?.accountId !== viewer.accountId) {
+    setStoreState({ moderationLoading: false });
+    return;
+  }
   const cur = getStoreSnapshot();
   setStoreState({
     moderationLoading: false,
@@ -3018,6 +3055,7 @@ export async function toggleFollow(handle: string, currentlyFollowing?: boolean)
       setErrorNotice(res.message);
       return;
     }
+    followCommittedAtSeq.set(lower, ++followCommitSeq);
     const cur = getStoreSnapshot();
     const curBundleHandle = cur.profileBundle?.summary.handle.toLowerCase() ?? null;
     const targetStateStale = curBundleHandle === lower
@@ -3050,22 +3088,21 @@ async function toggleModeration(
     method: active ? "DELETE" : "POST",
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
   if (!res.ok) {
     setErrorNotice(res.message);
     return;
   }
+  moderationChangeSeq += 1;
   if (!active) {
     authorHideSeq += 1;
     authorHiddenAtSeq.set(lower, authorHideSeq);
-    const viewerStillCurrent = getStoreSnapshot().viewer?.accountId === viewerId;
-    if (isBlock && viewerStillCurrent) {
+    if (isBlock) {
       authorBlockSeq += 1;
       authorBlockedAtSeq.set(lower, authorBlockSeq);
     }
-    filterAuthorOutOfFeeds(handle, isBlock && viewerStillCurrent);
-    if (viewerStillCurrent) {
-      dropActorNotifications(handle);
-    }
+    filterAuthorOutOfFeeds(handle, isBlock);
+    dropActorNotifications(handle);
     if (getStoreSnapshot().feedTab === "following") {
       void loadFeed();
     }

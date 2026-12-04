@@ -86,3 +86,47 @@ it('does not close a position that left the list while its confirmation was open
 
   expect(closed).toEqual([]);
 });
+
+it('closes the confirmed positions-list position while it is unchanged apart from its mark price (spec/markets/spotPerp.md, "Closing a perp settles equity and canonical fees at mark price without touching spot")', () => {
+  const closed: string[] = [];
+  renderTerminal(closed);
+  clickButton("Close Position");
+
+  renderTerminal(closed, [{ ...position, markPrice: 121, unrealizedPnlPts: 21, unrealizedPnlPct: 105 }]);
+  clickButton("Confirm Trade");
+
+  expect(closed).toEqual(["pos-1"]);
+});
+
+it('does not close a positions-list position whose size changed while its confirmation was open (spec/markets/spotPerp.md, "Closing a perp settles equity and canonical fees at mark price without touching spot")', () => {
+  const closed: string[] = [];
+  renderTerminal(closed);
+  clickButton("Close Position");
+
+  renderTerminal(closed, [{ ...position, notionalPts: 200, marginPts: 40 }]);
+  clickButton("Confirm Trade");
+
+  expect(closed).toEqual([]);
+});
+
+it('does not close a positions-list position whose side flipped while its confirmation was open (spec/markets/spotPerp.md, "Closing a perp settles equity and canonical fees at mark price without touching spot")', () => {
+  const closed: string[] = [];
+  renderTerminal(closed);
+  clickButton("Close Position");
+
+  renderTerminal(closed, [{ ...position, side: "short" }]);
+  clickButton("Confirm Trade");
+
+  expect(closed).toEqual([]);
+});
+
+it('does not close a positions-list position whose leverage changed while its confirmation was open (spec/markets/spotPerp.md, "Closing a perp settles equity and canonical fees at mark price without touching spot")', () => {
+  const closed: string[] = [];
+  renderTerminal(closed);
+  clickButton("Close Position");
+
+  renderTerminal(closed, [{ ...position, leverage: 10, marginPts: 10 }]);
+  clickButton("Confirm Trade");
+
+  expect(closed).toEqual([]);
+});

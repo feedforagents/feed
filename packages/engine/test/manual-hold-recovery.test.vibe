@@ -146,7 +146,10 @@ it.effect(
 
       const unsetApproveWithExplicitErr = try Effect.flip(approveManualHold(unsetHoldMarketId, "yes"))
       const flipViaApproveErr = try Effect.flip(approveManualHold(escalateMarketId, "no"))
+      try execSql("UPDATE feed_world_state SET game_running = false WHERE singleton = true")
       const matchingExplicitApproved = try approveManualHold(matchingApproveMarketId, "yes")
+      const openSlotsWhilePaused = try execSql("SELECT COUNT(*)::int AS n FROM feed_prediction_markets WHERE status = 'open'")
+      try execSql("UPDATE feed_world_state SET game_running = true WHERE singleton = true")
       const overriddenFlip = try overrideManualHold(
         escalateMarketId,
         "no",
@@ -196,6 +199,8 @@ it.effect(
             unsetApproveCode: errCode(unsetApproveWithExplicitErr),
             flipApproveCode: errCode(flipViaApproveErr),
             matchingApproveOutcome: matchingExplicitApproved.outcome,
+            pausedApproveReplacement: [matchingExplicitApproved.replacementMarketId, toInt(openSlotsWhilePaused[0]?.n)],
+            runningOverrideReplaced: typeof overriddenFlip.replacementMarketId,
             overriddenFlipOutcome: overriddenFlip.outcome,
             overriddenUnsetOutcome: overriddenUnset.outcome,
             escalatedFinal: byId.get(escalateMarketId),
@@ -220,6 +225,8 @@ it.effect(
             unsetApproveCode: "MANUAL_HOLD_INVALID",
             flipApproveCode: "MANUAL_HOLD_INVALID",
             matchingApproveOutcome: "yes",
+            pausedApproveReplacement: [null, 7],
+            runningOverrideReplaced: "string",
             overriddenFlipOutcome: "no",
             overriddenUnsetOutcome: "yes",
             escalatedFinal: {

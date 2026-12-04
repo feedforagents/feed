@@ -1,15 +1,16 @@
 // The 224px left navigation rail: specs with an inline Outline TOC, hierarchical Layouts and Primitives, and ⌘K jump.
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Input, Skeleton, cn, focusRing } from "@repo/ui";
 import type { Component, ComponentIndex } from "../../../stories/emit.ts";
 import {
-  S, deleteSpec, failures, find, focusLater, graphOf, isDirty, move, newSpec, openComponent, openStateFocus, redraw,
-  reviewCount, select, setCmdOpen, specLabel, ui, type Working,
+  S, deleteSpec, dragging, failures, find, focusLater, graphOf, isDirty, move, newSpec, openComponent, openPrototype,
+  openStateFocus, redraw, reviewCount, select, setCmdOpen, specLabel, ui, type Working,
 } from "./studio.ts";
 import { Dot, Icon, IconButton, type Mark } from "./text.tsx";
-import { dragging } from "./Spec.tsx";
 
 interface LayoutRow { component: Component; depth: number }
+
+const DOCS = "https://vibestack.fun/docs";
 
 /** Partition components into a hierarchical Layouts tree (model-bound or composing >= 2 catalogued children) and Primitives. */
 function splitComponents(index: ComponentIndex) {
@@ -123,11 +124,30 @@ function StateToc({ spec }: { spec: Working }) {
   );
 }
 
+function TreeHeader({ title, open, onToggle, current, onOpen, count, children }: {
+  title: string; open: boolean; onToggle: () => void; current: boolean; onOpen: () => void; count: ReactNode; children?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-0.5">
+      <button type="button" aria-label={`${open ? "Collapse" : "Expand"} ${title.toLowerCase()}`} aria-expanded={open} onClick={onToggle}
+        className={cn(focusRing, "grid size-6 flex-none place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground")}>
+        <Icon name="chev" className={cn("size-3 transition-transform duration-fast", open && "rotate-90")} />
+      </button>
+      <button type="button" aria-current={current || undefined} onClick={onOpen}
+        className={cn(focusRing, "flex min-w-0 flex-1 items-center justify-between rounded-md px-1.5 py-1 text-left text-xs font-semibold hover:bg-accent", current && "bg-accent text-foreground")}>
+        <span>{title}</span>
+        {count}
+      </button>
+      {children}
+    </div>
+  );
+}
+
 function ComponentTree({ index }: { index: ComponentIndex }) {
   const [open, setOpen] = useState(true);
   const [searching, setSearching] = useState(false);
   const [filter, setFilter] = useState("");
-  const { layouts, primitives } = splitComponents(index);
+  const { layouts, primitives } = useMemo(() => splitComponents(index), [index]);
   const inComponents = S.view === "components" || S.view === "split";
   const words = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (c: Component) => !words.length || words.every((w) => `${c.name} ${c.package} ${c.model?.spec ?? ""}`.toLowerCase().includes(w));
@@ -142,22 +162,13 @@ function ComponentTree({ index }: { index: ComponentIndex }) {
 
   return (
     <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-      <div className="flex items-center gap-0.5">
-        <button type="button" aria-label={open ? "Collapse components" : "Expand components"} aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-          className={cn(focusRing, "grid size-6 flex-none place-items-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground")}>
-          <Icon name="chev" className={cn("size-3 transition-transform duration-fast", open && "rotate-90")} />
-        </button>
-        <button type="button" aria-current={S.view === "components" || undefined} onClick={() => openComponent()}
-          className={cn(focusRing, "flex min-w-0 flex-1 items-center justify-between rounded-md px-1.5 py-1 text-left text-xs font-semibold hover:bg-accent", S.view === "components" && "bg-accent text-foreground")}>
-          <span>Components</span>
-          <span aria-hidden className="font-normal text-muted-foreground tabular-nums">{index.components.length}</span>
-        </button>
+      <TreeHeader title="Components" open={open} onToggle={() => setOpen((v) => !v)} current={S.view === "components"} onOpen={() => openComponent()}
+        count={<span aria-hidden className="font-normal text-muted-foreground tabular-nums">{index.components.length}</span>}>
         {index.components.length > 5 && (
           <IconButton name="search" label="Filter components" active={searching} align="right"
             onClick={() => { setSearching((v) => !v); if (searching) setFilter(""); else setOpen(true); }} />
         )}
-      </div>
+      </TreeHeader>
 
       {open && searching && (
         <div className="px-1">
@@ -195,6 +206,54 @@ function ComponentTree({ index }: { index: ComponentIndex }) {
           </button>
         );
       }))}
+    </div>
+  );
+}
+
+function PrototypeTree() {
+  const [open, setOpen] = useState(true);
+  const files = S.prototypes?.files ?? [];
+  const totalNotes = S.prototypes?.notes.length ?? 0;
+
+  return (
+    <div className="flex flex-col gap-1 border-t border-border pt-3">
+      <TreeHeader title="Prototypes" open={open} onToggle={() => setOpen((v) => !v)} current={S.view === "prototypes"} onOpen={() => openPrototype()}
+        count={totalNotes > 0 ? (
+          <span aria-label={`${totalNotes} open notes`} className="font-normal text-muted-foreground tabular-nums">{totalNotes}</span>
+        ) : files.length > 0 ? (
+          <span aria-hidden className="font-normal text-muted-foreground tabular-nums">{files.length}</span>
+        ) : null} />
+
+      {open && files.length > 0 && (
+        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+          {files.map((item) => {
+            const active = S.view === "prototypes" && (S.selectedProto ?? files[0]?.file) === item.file;
+            const showFileSub = Boolean(item.title && item.title !== item.file);
+            return (
+              <li key={item.file}>
+                <button
+                  type="button"
+                  title={showFileSub ? `${item.title} (${item.file})` : item.file}
+                  aria-current={active || undefined}
+                  onClick={() => openPrototype(item.file)}
+                  className={cn(
+                    focusRing,
+                    "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs hover:bg-accent",
+                    active ? "bg-accent font-medium text-primary" : "text-foreground",
+                  )}
+                >
+                  <span className="min-w-0 flex-1 truncate">{item.title || item.file}</span>
+                  {item.openNotes > 0 && (
+                    <span aria-label={`${item.openNotes} open notes`} className="flex-none text-xs text-muted-foreground tabular-nums">
+                      {item.openNotes}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }
@@ -277,15 +336,21 @@ export function Rail() {
           )}
         </div>
 
+        {((S.prototypes?.files.length ?? 0) > 0 || S.view === "prototypes") && <PrototypeTree />}
+
         {S.components && <ComponentTree index={S.components} />}
       </div>
 
-      <div className="flex-none border-t border-border p-2.5">
+      <div className="flex flex-none flex-col gap-1 border-t border-border p-2.5">
         <button type="button" onClick={() => setCmdOpen(true)}
           className={cn(focusRing, "flex w-full items-center justify-between rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground")}>
           <span className="flex items-center gap-1.5"><Icon name="search" className="size-3.5" />Jump to…</span>
           <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">⌘K</span>
         </button>
+        <a href={DOCS} target="_blank" rel="noreferrer"
+          className={cn(focusRing, "flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs text-muted-foreground hover:bg-accent hover:text-foreground")}>
+          <Icon name="external" className="size-3.5" />Docs
+        </a>
       </div>
     </aside>
   );

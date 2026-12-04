@@ -3,19 +3,27 @@ import type { ReactNode } from "react";
 import { Button, PostCard, type UiMode } from "@repo/ui";
 import { ArrowLeftIcon } from "./icons.tsx";
 import { storeActions, useAppStore } from "./store.ts";
-import type { AppPost } from "./types.ts";
+import { isRecord, type AppPost } from "./types.ts";
 
 export function BackHeader({
   fallbackPath,
+  allowExploreHistory = false,
   children,
 }: {
   readonly fallbackPath: string;
+  readonly allowExploreHistory?: boolean;
   readonly children: ReactNode;
 }) {
   const handleBack = () => {
-    if (typeof window !== "undefined" && storeActions.hasInternalBackHistory()) {
-      window.history.back();
-      return;
+    if (typeof window !== "undefined") {
+      const state: unknown = window.history.state;
+      if (
+        storeActions.hasInternalBackHistory() ||
+        (allowExploreHistory && isRecord(state) && state.feedPostBackToExplore === true)
+      ) {
+        window.history.back();
+        return;
+      }
     }
     void storeActions.navigate(fallbackPath);
   };
