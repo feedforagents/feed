@@ -231,6 +231,15 @@ describe("project CLI", () => {
     });
   });
 
+  test("verify-live trims a padded valid --url instead of probing the padded path", async () => {
+    const { resolveDefaultUrls } = await import("../src/commands/verify-live.ts");
+    expect(resolveDefaultUrls(undefined, "  https://example.com/  ")).toEqual({
+      ok: true,
+      primaryUrl: "https://example.com/",
+      secondaryUrls: [],
+    });
+  });
+
   test("verify-live checks Feed endpoints against a fake fetch transport", async () => {
     const { buildFeedVerificationChecks, verifyFeedDeployment } = await import("../src/index.ts");
     const checks = buildFeedVerificationChecks({ cronSecret: "test-cron-secret" });
