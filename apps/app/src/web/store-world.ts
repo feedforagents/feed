@@ -2164,6 +2164,7 @@ async function mutateAndClearGroupChat(
     chatMessages: s.selectedChatId === chatId ? [] : s.chatMessages,
   });
   setStatusNotice(notice);
+  const selectionBeforeRefresh = s.selectedChatId === chatId ? null : s.selectedChatId;
   const refreshed = await loadChats(false);
   if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   const arrival = getStoreSnapshot();
@@ -2177,12 +2178,11 @@ async function mutateAndClearGroupChat(
       chatMessages: selectedRemoved ? [] : arrival.chatMessages,
     });
   }
-  if (nextSelectedId) {
+  if (nextSelectedId && nextSelectedId !== selectionBeforeRefresh) {
     const loaded = await loadChatMessages(nextSelectedId);
     if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
     if (!loaded && getStoreSnapshot().selectedChatId === nextSelectedId) {
       setErrorNotice("Failed to load messages. Please try again.");
-      return true;
     }
   }
   if (!refreshed) {
