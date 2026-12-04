@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { jumpToMyLeaderboardRank, loadLeaderboard } from "../src/web/store-world.ts";
-import { installDeferredFetch, jsonResponse, type Deferred } from "./deferred-fetch.ts";
+import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, type Deferred } from "./deferred-fetch.ts";
 import { aliceViewer } from "./moderation-fixtures.ts";
 
 const ME_KEY = "GET /api/leaderboard/me?metric=net_profit&pageSize=25";
@@ -136,6 +136,25 @@ describe("leaderboard jump arrival", () => {
     expect(s.leaderboardPage).toBe(1);
     expect(s.leaderboard.map((row) => row.handle)).toEqual(["bob"]);
     expect(s.leaderboardCurrentUser).toBeNull();
+  });
+
+  it('the earlier of two overlapping jumps does not override the later jump (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    seedLeaderboard();
+    const queue = installDeferredFetchQueue();
+    const firstJump = jumpToMyLeaderboardRank();
+    const secondJump = jumpToMyLeaderboardRank();
+    await settle();
+    queue.resolveOldest(ME_KEY, jsonResponse(positionBody("alice", 3)));
+    await settle();
+    queue.resolveOldest(ME_KEY, jsonResponse(positionBody("alice", 2)));
+    await settle();
+    queue.resolveOldest(PAGE3_KEY, jsonResponse(pageBody("dave", 3, "alice")));
+    queue.resolveOldest(PAGE2_KEY, jsonResponse(pageBody("carol", 2, "alice")));
+    await Promise.all([firstJump, secondJump]);
+    const s = getStoreSnapshot();
+    expect(s.leaderboardPage).toBe(2);
+    expect(s.leaderboard.map((row) => row.handle)).toEqual(["carol"]);
+    expect(s.leaderboardCurrentUser?.handle).toBe("alice");
   });
 
   it('a jump still lands on the viewer page when nothing intervenes (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {

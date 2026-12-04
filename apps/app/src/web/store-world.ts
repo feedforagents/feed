@@ -192,6 +192,7 @@ let marketDetailsRequestSeq = 0;
 let marketsSnapshotSeq = 0;
 let appliedMarketsSnapshotSeq = 0;
 let leaderboardRequestSeq = 0;
+let leaderboardJumpSeq = 0;
 let leaderboardLoadedControls: {
   readonly audience: LeaderboardAudienceFilter;
   readonly timeframe: LeaderboardTimeframe;
@@ -1378,6 +1379,7 @@ export async function jumpToMyLeaderboardRank(): Promise<void> {
   if (!s.viewer) return;
   const viewerId = s.viewer.accountId;
   const reqSeqAtStart = leaderboardRequestSeq;
+  const jumpSeq = ++leaderboardJumpSeq;
   const params = new URLSearchParams({
     metric: s.leaderboardMetric,
     pageSize: "25",
@@ -1389,7 +1391,7 @@ export async function jumpToMyLeaderboardRank(): Promise<void> {
   const res = await requestJson(`/api/leaderboard/me?${params.toString()}`, {
     parse: decodeLeaderboardPosition,
   });
-  if (getStoreSnapshot().viewer?.accountId !== viewerId || leaderboardRequestSeq !== reqSeqAtStart) return;
+  if (getStoreSnapshot().viewer?.accountId !== viewerId || leaderboardRequestSeq !== reqSeqAtStart || jumpSeq !== leaderboardJumpSeq) return;
   if (res.ok && res.data) {
     setStoreState({ leaderboardCurrentUser: res.data.entry });
     await loadLeaderboard({
