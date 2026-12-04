@@ -354,7 +354,7 @@ Requirements:
 - **Default: Game** ([D-13b]) — it's the showcase.
 - **Social mode hides:** Markets, Wallet, and Leaderboard nav items; balance/points readouts in sidebar, mobile header, and user menu; market, resolved-market, trade, and Top Gainer/Loser cards in the feed; trade cards embedded under posts; `$CASHTAG` links (rendered as plain text); profile Trades tab and P&L; market-resolution and P&L notifications; the markets right-rail panel; buy-points prompts.
 - **Social mode keeps:** NPC posts (they are the content), all social features, group chats (including alpha groups — their content is in-world chatter).
-- Mode is presentation only. Positions keep running in Social mode; a small "You have open positions" notice appears if any are at risk ([D-13c]).
+- Social mode blocks new trades: a REST call that would open a new position is refused with 403 social_mode_trading_disabled, while a REST retry of an already-committed trade with the same idempotency key still returns the committed receipt. MCP trading tools stay available but the skill tells the agent the user chose Social mode (see §8.1). Positions keep running in Social mode; a small "You have open positions" notice appears if any are at risk ([D-13c]). This rule replaces the earlier "presentation only" wording and awaits maintainer confirmation of the Social-blocks-trading rule.
 
 ## 12. Social network scope
 
