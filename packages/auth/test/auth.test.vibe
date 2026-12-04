@@ -90,6 +90,20 @@ module node {
     }
   }
 
+  export function installCimdFetchStub(body: string): () => void {
+    const originalFetch = globalThis.fetch
+    const stubFetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
+      if (url === "https://client.example/client.json") {
+        return new Response(body, { status: 200, headers: { "content-type": "application/json" } })
+      }
+      return originalFetch(input, init)
+    }) as typeof fetch
+    globalThis.fetch = stubFetch
+    return () => {
+      globalThis.fetch = originalFetch
+    }
+  }
   /** @throws {unknown} */
   export async function startCountingTcpProbe(): Promise<{
     readonly port: number
@@ -114,7 +128,7 @@ module node {
     }
   }
 }
-import { hmacSha256Hex, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
+import { hmacSha256Hex, installCimdFetchStub, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
 
 const localnetConfig: AuthRuntimeConfig = {
   digestKey: "dev-digest-key-change-in-production-32-bytes",
@@ -1894,12 +1908,20 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     }
     const tcpHits = try Effect.try(() => probe.getHits())
     try tryPromise(() => probe.close())
+    const restoreCimdFetch = try Effect.try(() => installCimdFetchStub(JSON.stringify({
+      client_id: "https://client.example/client.json",
+      client_name: "€".repeat(30_000),
+      redirect_uris: ["https://client.example/cb"]
+    })))
+    const oversizedCimdStatus = try refusedStatusAndCode(fetchClientMetadata("https://client.example/client.json"))
+    try Effect.try(() => restoreCimdFetch())
 
     try check(() => assert.deepStrictEqual(
       {
         allBlockedRefused: blockedResults.every((code) => code === "invalid_redirect_uri"),
         sampleBlocked: blockedResults.slice(0, 9),
         allowedCount,
+        oversizedCimdStatus,
         cimdProbe: {
           statuses: cimdStatuses,
           tcpHits
@@ -1909,6 +1931,7 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
         allBlockedRefused: true,
         sampleBlocked: Array(9).fill("invalid_redirect_uri"),
         allowedCount: allowedPublicBoundaries.length,
+        oversizedCimdStatus: "502:invalid_client",
         cimdProbe: {
           statuses: ["400:invalid_client", "400:invalid_client", "400:invalid_client"],
           tcpHits: 0
