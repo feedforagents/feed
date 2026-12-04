@@ -356,6 +356,10 @@ it.effect(
         cookie: alice.cookie,
         payload: { side: "yes", amountCents: 500 },
       })
+  const sell = try sendJson("/api/markets/prediction/seed-market-1/sell", {
+    cookie: alice.cookie,
+    payload: { side: "yes", shares: 100 },
+  })
       const open = try sendJson(`/api/markets/perp/${seedRefs.perpTicker}/open`, {
         cookie: alice.cookie,
         payload: { side: "long", collateralCents: 1000, leverage: 2 },
@@ -366,6 +370,10 @@ it.effect(
         cookie: alice.cookie,
         payload: { side: "yes", amountCents: 500 },
       })
+  const sellAgain = try sendJson("/api/markets/prediction/seed-market-1/sell", {
+    cookie: alice.cookie,
+    payload: { side: "yes", shares: 100 },
+  })
       const closeAgain = try sendJson(`/api/markets/perp/positions/${opened.positionId}/close`, { cookie: alice.cookie, payload: {} })
       try orDie(
         Effect.try(() => {
@@ -373,19 +381,23 @@ it.effect(
             {
               switchSocialStatus: switchSocial.status,
               buy: [buy.status, buy.body.code],
+      sell: [sell.status, sell.body.code],
               open: [open.status, open.body.code],
               close: [close.status, close.body.code],
               switchGameStatus: switchGame.status,
               buyAgainStatus: buyAgain.status,
+      sellAgainStatus: sellAgain.status,
               closeAgainStatus: closeAgain.status,
             },
           {
 switchSocialStatus: 200,
               buy: [403, "social_mode_trading_disabled"],
+      sell: [403, "social_mode_trading_disabled"],
               open: [403, "social_mode_trading_disabled"],
               close: [403, "social_mode_trading_disabled"],
               switchGameStatus: 200,
               buyAgainStatus: 200,
+      sellAgainStatus: 200,
               closeAgainStatus: 200,
             },
           )
