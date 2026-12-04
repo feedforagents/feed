@@ -1,4 +1,4 @@
-// spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"; spec/app/gameplayJourney.md, "Story: Walk the full Feed gameplay loop from visitor to settlement"
+// spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"; spec/app/gameplayJourney.md, "Story: Walk the full Feed feed gameplay loop from visitor to settlement"
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { localStoreLayer } from "@repo/db/node"
@@ -113,12 +113,26 @@ module node {
     })
   }
 
+  const MAX_REQUEST_BODY_BYTES = 1_048_576
+
+  class RequestBodyTooLargeError extends Error {
+    constructor() {
+      super("Request body exceeds the 1 MB limit.")
+    }
+  }
+
   async function readNodeRequestBody(req: IncomingMessage): Promise<Uint8Array | undefined> {
     const method = (req.method ?? "GET").toUpperCase()
     if (method === "GET" || method === "HEAD") return undefined
     const chunks: Buffer[] = []
+    let totalBytes = 0
     for await (const chunk of req) {
-      chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk))
+      const piece = typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk)
+      totalBytes += piece.length
+      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+        throw new RequestBodyTooLargeError()
+      }
+      chunks.push(piece)
     }
     return chunks.length === 0 ? undefined : Buffer.concat(chunks)
   }
@@ -203,6 +217,20 @@ module node {
           )
           await writeWebResponse(res, finalResponse, method)
         } catch (err) {
+          if (err instanceof RequestBodyTooLargeError) {
+            res.on("finish", () => req.destroy())
+            if (!res.headersSent) {
+              res.writeHead(413, { "content-type": "application/json; charset=utf-8" })
+            }
+            if (!res.writableEnded) {
+              res.end(JSON.stringify({
+                error: "request_body_too_large",
+                code: "request_body_too_large",
+                message: "Request body exceeds the 1 MB limit."
+              }))
+            }
+            return
+          }
           if (!res.headersSent) {
             res.writeHead(500, { "content-type": "application/json; charset=utf-8" })
           }
