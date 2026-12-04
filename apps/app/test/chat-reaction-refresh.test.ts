@@ -128,6 +128,42 @@ it("does not show the previous account's reaction after an account switch during
   await reactAndExpectBobThreadUnchanged();
 });
 
+it("does not apply the previous account's reloaded thread after a switch during the reload (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  let readPosts = 0;
+  stubFetchByUrl((url, init) => {
+    switch (`${init?.method ?? "GET"} ${url.pathname}`) {
+      case "POST /api/chats/chat-1/messages/m1/reactions":
+        return Promise.resolve(reactionPostResult());
+      case "GET /api/chats/chat-1/messages":
+        switchViewerToBob();
+        return Promise.resolve(
+          Response.json({
+            messages: [
+              {
+                id: "m1",
+                senderId: "alice",
+                senderKind: "user",
+                senderHandle: "alice",
+                senderDisplayName: "Alice",
+                content: "hello",
+                createdAt: 2,
+                reactions: [{ emoji: "👍", count: 3, reactedByViewer: true }],
+              },
+            ],
+          }),
+        );
+      case "POST /api/chats/chat-1/read":
+        readPosts += 1;
+        return Promise.resolve(Response.json({ unreadCount: 0 }));
+      default:
+        return Promise.resolve(Response.json({}, { status: 404 }));
+    }
+  }, "http://localhost");
+  const s = await reactAndExpectBobThreadUnchanged();
+  expect(s.chatMessages[0]?.isOwn).toBe(false);
+  expect(readPosts).toBe(0);
+});
+
 it("keeps the thread unchanged and reports the failure when the reaction itself is refused (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
   reactionPostResult = () => Response.json({ message: "Reaction refused" }, { status: 403 });
   await reactToChatMessage("m1", "👍");

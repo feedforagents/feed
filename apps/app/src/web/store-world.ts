@@ -1432,6 +1432,7 @@ export function resetAccountLoads(): void {
   accountResetSeq += 1;
   if (getStoreSnapshot().marketsLoading) void loadMarkets();
   exploreRequestSeq += 1;
+  chatMessagesLoadCount += 1;
   profileTradesLoadCount += 1;
   pnlHistoryRequestSeq += 1;
   pnlHistoryEverLoaded = false;
@@ -2031,6 +2032,7 @@ export async function loadChatMessages(chatId: string): Promise<boolean> {
     parse: (raw) => decodeChatMessages(raw, viewerId),
   });
   if (loadId !== chatMessagesLoadCount) return true;
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return true;
   if (!res.ok) return false;
   if (getStoreSnapshot().selectedChatId === chatId) {
     setStoreState({ chatMessages: res.data });
