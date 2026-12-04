@@ -335,13 +335,7 @@ it.effect(
   effect () => {
     const testLayer = try freshTestLayer()
     provide testLayer {
-      const store = try prepareSeededWorld()
-      const seedRefs = try store.transaction(effect (tx: Tx) => {
-        const perpRows = try tx.query("SELECT ticker FROM feed_perp_markets ORDER BY ticker ASC LIMIT 1")
-        return {
-          perpTicker: toText(perpRows[0]?.ticker) ?? "",
-        }
-      })
+      const seedRefs = try prepareSeededTradeWorld()
       const alice = try createVerifiedSession("+14155550313", "trades_social")
       const opened = try openPerpPosition({
         ownerId: alice.accountId,
@@ -413,13 +407,7 @@ it.effect(
   effect () => {
     const testLayer = try freshTestLayer()
     provide testLayer {
-      const store = try prepareSeededWorld()
-      const seedRefs = try store.transaction(effect (tx: Tx) => {
-        const perpRows = try tx.query("SELECT ticker FROM feed_perp_markets ORDER BY ticker ASC LIMIT 1")
-        return {
-          perpTicker: toText(perpRows[0]?.ticker) ?? "",
-        }
-      })
+      const seedRefs = try prepareSeededTradeWorld()
       const alice = try createVerifiedSession("+14155550315", "trades_replay")
       const buy = try sendJson("/api/markets/prediction/seed-market-1/buy", {
         cookie: alice.cookie,
@@ -505,3 +493,22 @@ const closeReplay = try sendJson(`/api/markets/perp/positions/${closePositionId}
   },
   60_000,
 )
+
+effect function prepareSeededTradeWorld() {
+  const store = try prepareSeededWorld()
+  const seedRefs = try store.transaction(effect (tx: Tx) => {
+    const perpRows = try tx.query("SELECT ticker FROM feed_perp_markets ORDER BY ticker ASC LIMIT 1")
+    return {
+      perpTicker: toText(perpRows[0]?.ticker) ?? "",
+    }
+  })
+  return seedRefs
+}
+
+
+
+
+
+
+
+
