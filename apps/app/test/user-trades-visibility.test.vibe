@@ -78,6 +78,21 @@ effect function createVerifiedSession(phone: string, handle: string) {
   }
 }
 
+effect function freshTestLayer() {
+  return Layer.merge(
+    Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+    Layer.fresh(realtimeBusLayer),
+  )
+}
+
+effect function prepareSeededWorld() {
+  try TestClock.setTime(Date.now())
+  try migrateFeedSchema()
+  try seedFeedWorld()
+  const store = try Store
+  return store
+}
+
 function tradeCountOf(body: Record<string, unknown>): number {
   const list = body.trades
   return Array.isArray(list) ? list.length : -1
@@ -93,16 +108,9 @@ const PRED_TAPE = "/api/markets/predictions/seed-market-1/trades"
 it.effect(
   'GET /api/users/:handle/trades, the market trade lists and the leaderboard enforce mutual blocks and SocialMode suppression; profile trades keep NPC/org kinds and limit clamping (spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
   effect () => {
-    const testLayer = Layer.merge(
-      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-      Layer.fresh(realtimeBusLayer),
-    )
+    const testLayer = try freshTestLayer()
     provide testLayer {
-      try TestClock.setTime(Date.now())
-      try migrateFeedSchema()
-      try seedFeedWorld()
-
-      const store = try Store
+      const store = try prepareSeededWorld()
       const seedRefs = try store.transaction(effect (tx: Tx) => {
         const npcRows = try tx.query("SELECT id, username FROM feed_actors ORDER BY id ASC LIMIT 1")
         const orgRows = try tx.query("SELECT id FROM feed_organizations ORDER BY id ASC LIMIT 1")
