@@ -52,6 +52,15 @@ it("estimates a long open at the post-open mark the server fills at (spec/market
   expect(container()?.textContent).not.toContain("104.52");
 });
 
+it("shows the current mark as the entry estimate before a margin is entered (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
+  const submitted: PerpOpenOrderInput[] = [];
+  renderPanel({ ...skewedMarket, longOpenInterest: 1000, shortOpenInterest: 9000 }, submitted);
+  setAmount(harness, "");
+
+  expect(container()?.textContent).toContain("Est. Entry104 pts");
+  expect(container()?.textContent).not.toContain("Est. Entry96 pts");
+});
+
 it("keeps the current mark as the entry estimate when the OI split is unknown (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
   const submitted: PerpOpenOrderInput[] = [];
   renderPanel(samaltPerpMarket, submitted);

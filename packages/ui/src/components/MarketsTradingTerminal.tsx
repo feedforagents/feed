@@ -1234,8 +1234,8 @@ export function PerpOrderPanel({
       : validMargin
         ? marginPts + estimatedFeePts
         : 0;
-  const clientEntryCents = postOrderMarkCents(market, side, validMargin ? Math.round(notionalPts * 100) : 0, 0);
   const clientMarkCents = Math.round(market.currentPrice * 100);
+  const clientEntryCents = validMargin ? postOrderMarkCents(market, side, Math.round(notionalPts * 100), 0) : clientMarkCents;
   const clientImpactPct =
     validMargin && clientMarkCents > 0
       ? Math.round((Math.abs(clientEntryCents - clientMarkCents) * 10_000) / clientMarkCents) / 100
