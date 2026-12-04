@@ -175,13 +175,35 @@ function commandManifest(command: RegisteredCommand) {
   };
 }
 
-function extractGlobalFlags(argv: readonly string[]): { readonly json: boolean; readonly help: boolean; readonly rest: readonly string[] } {
+function stringFlagTokens(command: RegisteredCommand | undefined): ReadonlySet<string> {
+  const tokens = new Set<string>();
+  if (command === undefined) return tokens;
+  for (const [name, spec] of Object.entries(command.flags)) {
+    if (spec.kind !== "string") continue;
+    tokens.add(`--${name}`);
+    if (spec.short) tokens.add(`-${spec.short}`);
+  }
+  return tokens;
+}
+
+function extractGlobalFlags(
+  argv: readonly string[],
+  byName: ReadonlyMap<string, RegisteredCommand>,
+): { readonly json: boolean; readonly help: boolean; readonly rest: readonly string[] } {
   let json = false;
   let help = false;
   let passthrough = false;
+  let expectFlagValue = false;
+  let valueFlags: ReadonlySet<string> = new Set();
+  let sawCommand = false;
   const rest: string[] = [];
   for (const token of argv) {
     if (passthrough) {
+      rest.push(token);
+      continue;
+    }
+    if (expectFlagValue) {
+      expectFlagValue = false;
       rest.push(token);
       continue;
     }
@@ -197,6 +219,12 @@ function extractGlobalFlags(argv: readonly string[]): { readonly json: boolean; 
     if (token === "-h" || token === "--help") {
       help = true;
       continue;
+    }
+    if (!sawCommand) {
+      sawCommand = true;
+      valueFlags = stringFlagTokens(byName.get(token));
+    } else if (valueFlags.has(token)) {
+      expectFlagValue = true;
     }
     rest.push(token);
   }
@@ -221,8 +249,8 @@ function emitFailure(io: CliIo, json: boolean, command: string | undefined, mess
 }
 
 export async function runCli(options: RunCliOptions): Promise<number> {
-  const { json, help, rest } = extractGlobalFlags(options.argv);
   const byName = new Map(options.commands.map((cmd) => [cmd.name, cmd]));
+  const { json, help, rest } = extractGlobalFlags(options.argv, byName);
   const [first, ...tail] = rest;
 
   if (first === undefined || (first === "help" && (help || tail[0] === undefined))) {
