@@ -162,6 +162,7 @@ describe("project CLI", () => {
     const custom = defineCommand({
       name: "echo",
       summary: "Echo input",
+      allowPositionals: true,
       flags: {
         upper: { kind: "boolean", short: "u", description: "Uppercase output" },
         prefix: { kind: "string", description: "Prefix text" },
@@ -183,6 +184,14 @@ describe("project CLI", () => {
       io: recorded.io,
     })).toBe(0);
     expect(recorded.out()).toBe("ok:HELLO WORLD\n");
+  });
+
+  test("commands that take no positionals reject them instead of ignoring them", async () => {
+    for (const argv of [["status", "extra"], ["deploy", "production"], ["verify-live", "production"]] as const) {
+      const recorded = createRecorder();
+      expect(await runCli({ argv, commands, rootDir: templateRoot, cwd: templateRoot, io: recorded.io })).toBe(2);
+      expect(recorded.err()).toContain("Unexpected positional");
+    }
   });
 
   test("executes directly on Node 26 via src/main.ts", () => {
