@@ -217,6 +217,9 @@ function hasClusteredHelp(argv: readonly string[], flags: FlagSpecs): boolean {
     }
     if (token.startsWith("--")) {
       const [name, ...rest] = token.slice(2).split("=");
+      if (flags[name] === undefined && name !== "json" && name !== "help") {
+        return false;
+      }
       if (rest.length === 0 && flags[name]?.kind === "string") {
         i += 1;
       }
@@ -231,7 +234,7 @@ function hasClusteredHelp(argv: readonly string[], flags: FlagSpecs): boolean {
         }
         const kind = shortKinds.get(char);
         if (kind === undefined) {
-          break;
+          return false;
         }
         if (kind === "string") {
           if (j === cluster.length - 1) {
