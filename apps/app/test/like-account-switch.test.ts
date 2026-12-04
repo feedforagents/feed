@@ -49,6 +49,31 @@ async function landStaleLikeForNextViewer(pending: Pending, viewer: typeof erinV
   expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(false);
 }
 
+function showPostForViewer(viewer: typeof aliceViewer, likeCount: number, likedByViewer: boolean): void {
+  setStoreState({
+    viewer,
+    feedPosts: [decodedPost(postRaw({ id: "post-1", likeCount, likedByViewer }))],
+    errorMessage: null,
+  });
+}
+
+async function likeAgainWhileStaleReplyLands(pending: Pending, viewer: typeof aliceViewer): Promise<void> {
+  const staleLike = pending.get("POST /api/posts/post-1/like");
+  showPostForViewer(viewer, 6, false);
+  const toggle = toggleLike("post-1");
+  expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+  expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+  staleLike?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+  await settle();
+  void toggleLike("post-1");
+  expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+  expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+  pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 7 }));
+  await toggle;
+  expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
+  expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+}
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -67,23 +92,7 @@ describe("a like reply that lands after the session ends", () => {
 
   it('lets the next account like the same post while the stale reply is still in flight (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
     const pending = await likeThenSignOut();
-    const staleLike = pending.get("POST /api/posts/post-1/like");
-    setStoreState({
-      viewer: erinViewer,
-      feedPosts: [decodedPost(postRaw({ id: "post-1", likeCount: 6, likedByViewer: false }))],
-    });
-    const erinToggle = toggleLike("post-1");
-    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
-    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
-    staleLike?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
-    await settle();
-    void toggleLike("post-1");
-    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
-    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
-    pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 7 }));
-    await erinToggle;
-    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
-    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+    await likeAgainWhileStaleReplyLands(pending, erinViewer);
   });
 
   it('does not show the previous account like failure after an account switch (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
@@ -101,23 +110,34 @@ describe("a like reply that lands after the session ends", () => {
 
   it('keeps a same-account re-like in flight when the pre-sign-out like lands (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
     const pending = await likeThenSignOut();
+    await likeAgainWhileStaleReplyLands(pending, aliceViewer);
+  });
+
+  it('does not let a pre-sign-out like failure overwrite a same-account re-like (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await likeThenSignOut();
     const staleLike = pending.get("POST /api/posts/post-1/like");
-    setStoreState({
-      viewer: aliceViewer,
-      feedPosts: [decodedPost(postRaw({ id: "post-1", likeCount: 6, likedByViewer: false }))],
-    });
+    showPostForViewer(aliceViewer, 5, false);
     const relike = toggleLike("post-1");
-    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
-    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
-    staleLike?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+    pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+    await relike;
+    staleLike?.resolve(jsonResponse({ message: "Network request failed" }, 504));
     await settle();
-    void toggleLike("post-1");
     expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
     expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(6);
-    pending.get("POST /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 7 }));
-    await relike;
-    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(true);
-    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(7);
+    expect(getStoreSnapshot().errorMessage).toBeNull();
+  });
+
+  it('does not let a pre-sign-out like overwrite a same-account unlike (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {
+    const pending = await likeThenSignOut();
+    const staleLike = pending.get("POST /api/posts/post-1/like");
+    showPostForViewer(aliceViewer, 6, true);
+    const unlike = toggleLike("post-1");
+    pending.get("DELETE /api/posts/post-1/like")?.resolve(jsonResponse({ postId: "post-1", liked: false, likeCount: 5 }));
+    await unlike;
+    staleLike?.resolve(jsonResponse({ postId: "post-1", liked: true, likeCount: 6 }));
+    await settle();
+    expect(getStoreSnapshot().feedPosts[0]?.card.liked).toBe(false);
+    expect(getStoreSnapshot().feedPosts[0]?.card.likeCount).toBe(5);
   });
 
   it('applies a like that lands after the same account signs in again (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")', async () => {

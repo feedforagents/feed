@@ -75,6 +75,8 @@ const likeInFlight = new Set<string>();
 const likeServerCountLanded = new Set<string>();
 const likeOwnEngagementLanded = new Set<string>();
 const likeInFlightKind = new Map<string, "like" | "unlike">();
+let likeRequestSeq = 0;
+const likeLatestRequest = new Map<string, number>();
 const repostInFlight = new Set<string>();
 const repostServerCountLanded = new Set<string>();
 const repostOwnEngagementLanded = new Set<string>();
@@ -1032,6 +1034,8 @@ export async function toggleLike(postId: string): Promise<void> {
   if (!requireAuthOrQueue({ kind: "like", postId, currentlyLiked, label: "like this post" })) return;
   if (likeInFlight.has(postId)) return;
   likeInFlight.add(postId);
+  const requestSeq = ++likeRequestSeq;
+  likeLatestRequest.set(postId, requestSeq);
   likeInFlightKind.set(postId, currentlyLiked ? "unlike" : "like");
   likeServerCountLanded.delete(postId);
   likeOwnEngagementLanded.delete(postId);
@@ -1048,13 +1052,12 @@ export async function toggleLike(postId: string): Promise<void> {
   recordEngagementFields(postId, { liked: optimisticLiked, likeCount: optimisticCount });
   const optimisticSeq = engagementChangeSeq;
   const viewerAtStart = currentViewerId();
-  const resetsAtStart = accountResetSeq;
   try {
     const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}/like`, {
       method: currentlyLiked ? "DELETE" : "POST",
       parse: passThrough,
     });
-    if (currentViewerId() !== viewerAtStart) return;
+    if (currentViewerId() !== viewerAtStart || likeLatestRequest.get(postId) !== requestSeq) return;
     if (!res.ok) {
       const serverCountLanded = likeServerCountLanded.has(postId);
       patchPostCardAcrossStore(postId, (card) => card.liked === currentlyLiked ? card : ({
@@ -1084,7 +1087,8 @@ export async function toggleLike(postId: string): Promise<void> {
       ...(ownEngagementLanded ? {} : { likeCount: Math.max(0, serverCount) }),
     });
   } finally {
-    if (currentViewerId() === viewerAtStart && resetsAtStart === accountResetSeq) {
+    if (likeLatestRequest.get(postId) === requestSeq) {
+      likeLatestRequest.delete(postId);
       likeInFlight.delete(postId);
       likeInFlightKind.delete(postId);
       likeServerCountLanded.delete(postId);
