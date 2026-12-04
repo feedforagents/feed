@@ -660,7 +660,7 @@ export effect function listClosedPositions(input: {
       const totalSizeCents = Math.max(remainingSizeCents, deployedSizeCents)
       const realizedPnlCents = toInt(row.realized_pnl_cents)
       const payoutCents = Math.max(0, costBasisCents + realizedPnlCents)
-      const outcome: "won" | "lost" = realizedPnlCents >= 0 ? "won" : "lost"
+      const outcome: "won" | "lost" = realizedPnlCents >= 0 && requiredText(row.status, "closed") !== "liquidated" ? "won" : "lost"
       combined.push({
         id: requiredText(row.id),
         kind: "perp",
