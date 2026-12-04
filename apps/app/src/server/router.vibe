@@ -2957,16 +2957,10 @@ effect function replayOrRefusePerpClose(
 
 
 effect function readReplayRequest(request: Request): ({ readonly data: Readonly<Record<string, unknown>>, readonly idempotencyKey: string } | null)!HttpRequestError {
-  const parsed = readParsedBody(request) catch () => null
+const parsed = readParsedBody(request) catch () => null
   if (parsed === null) return null
   const data = parsed.data
   const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
   if (idempotencyKey === undefined) return null
   return { data, idempotencyKey }
 }
-
-
-
-
-
-
