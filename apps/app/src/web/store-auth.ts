@@ -902,6 +902,11 @@ async function performSignOut({
   await loadFeed("latest");
 }
 
+let adminStatusRequestSeq = 0;
+let adminReportsRequestSeq = 0;
+let adminUsersRequestSeq = 0;
+let adminFactsRequestSeq = 0;
+
 function clearAccountStateKeepingRoute(): void {
   const { activePostId, profileHandle } = getStoreSnapshot();
   clearAccountState();
@@ -914,6 +919,10 @@ function clearAccountState(): void {
   sendOnboarding({ type: "signOutOnboarding" });
   sendApp({ type: "signOutApp" });
   resetAccountLoads();
+  adminStatusRequestSeq += 1;
+  adminReportsRequestSeq += 1;
+  adminUsersRequestSeq += 1;
+  adminFactsRequestSeq += 1;
   setStoreState({
     viewer: null,
     feedTab: "latest",
@@ -960,6 +969,8 @@ function clearAccountState(): void {
     adminReports: [],
     adminUsers: [],
     adminFacts: [],
+    adminLoading: false,
+    adminTabLoading: false,
     oauthConsent: null,
     oauthError: null,
     deviceLookup: null,
@@ -1095,8 +1106,6 @@ export async function approveDeviceCode(userCode: string, scopes: ReadonlyArray<
   await hydrateAuth();
 }
 
-let adminStatusRequestSeq = 0;
-
 export async function loadAdminStatus(): Promise<void> {
   if (!getStoreSnapshot().viewer?.isAdmin) return;
   const reqSeq = ++adminStatusRequestSeq;
@@ -1110,8 +1119,6 @@ export async function loadAdminStatus(): Promise<void> {
   }
   setStoreState({ adminLoading: false, adminStatus: res.data });
 }
-
-let adminReportsRequestSeq = 0;
 
 export async function loadAdminReports(status: "all" | "open" | "reviewed" | "dismissed" = "open"): Promise<void> {
   if (!getStoreSnapshot().viewer?.isAdmin) return;
@@ -1143,8 +1150,6 @@ export async function adminResolveReport(reportId: string, status: "reviewed" | 
   if (res.ok) await loadAdminReports("open");
 }
 
-let adminUsersRequestSeq = 0;
-
 export async function loadAdminUsers(query = ""): Promise<void> {
   if (!getStoreSnapshot().viewer?.isAdmin) return;
   const reqSeq = ++adminUsersRequestSeq;
@@ -1160,8 +1165,6 @@ export async function loadAdminUsers(query = ""): Promise<void> {
   }
   setStoreState({ adminTabLoading: false, adminUsers: res.data });
 }
-
-let adminFactsRequestSeq = 0;
 
 export async function loadAdminWorldFacts(): Promise<void> {
   if (!getStoreSnapshot().viewer?.isAdmin) return;
