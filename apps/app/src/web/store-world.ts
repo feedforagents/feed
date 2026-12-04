@@ -1378,6 +1378,7 @@ export async function loadLeaderboard(options?: {
 export async function jumpToMyLeaderboardRank(): Promise<void> {
   const s = getStoreSnapshot();
   if (!s.viewer) return;
+  const viewerId = s.viewer.accountId;
   const params = new URLSearchParams({
     metric: s.leaderboardMetric,
     pageSize: "25",
@@ -1389,6 +1390,7 @@ export async function jumpToMyLeaderboardRank(): Promise<void> {
   const res = await requestJson(`/api/leaderboard/me?${params.toString()}`, {
     parse: decodeLeaderboardPosition,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
   if (res.ok && res.data) {
     setStoreState({ leaderboardCurrentUser: res.data.entry });
     await loadLeaderboard({
