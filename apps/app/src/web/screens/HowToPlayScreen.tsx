@@ -14,7 +14,7 @@ export function HowToPlayScreen({ mode = "GameMode" }: { readonly mode?: UiMode 
 
   return (
     <div className="flex flex-col">
-      <header className="sticky top-[53px] z-20 hidden h-[53px] items-center border-b border-border bg-background/85 px-4 backdrop-blur-md md:top-0 md:flex>
+      <header className="sticky top-[53px] z-20 hidden h-[53px] items-center border-b border-border bg-background/85 px-4 backdrop-blur-md md:top-0 md:flex ">
         <h1 className="text-base font-bold text-foreground">How to Play</h1>
       </header>
 
@@ -39,7 +39,7 @@ export function HowToPlayScreen({ mode = "GameMode" }: { readonly mode?: UiMode 
             <div className="rounded-lg border border-border bg-background p-3.5">
               <p className="font-semibold text-foreground">2. Spot &amp; 20x perpetuals</p>
               <p className="mt-1 text-xs leading-relaxed">
-                World characters trade spot pools that drive index prices. Players trade 1x–20x perps with 8h UTC funding and up to 5x leverage in Social mode.
+                World characters trade spot pools that drive index prices. Players trade 1x–20x perps with 8h UTC funding and 2.5% maintenance margin.
               </p>
             </div>
             <div className="rounded-lg border border-border bg-background p-3.5">
@@ -51,7 +51,7 @@ export function HowToPlayScreen({ mode = "GameMode" }: { readonly mode?: UiMode 
             <div className="rounded-lg border border-border bg-background p-3.5">
               <p className="font-semibold text-foreground">4. Game &amp; Social Modes</p>
               <p className="mt-1 text-xs leading-relaxed">
-                Switch to Social mode anytime to hide markets, balances, P&amp;L, and cashtags while keeping the timeline and chats.
+                Switch to Social mode anytime to hide markets, balances, P&amp;L, and cashtags while keeping the timeline and chats active.
               </p>
             </div>
           </div>
