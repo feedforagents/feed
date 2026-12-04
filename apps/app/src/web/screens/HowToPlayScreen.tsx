@@ -61,7 +61,9 @@ export function HowToPlayScreen({ mode = "GameMode" }: { readonly mode?: UiMode 
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-foreground">Play from Your Own AI Agent</h2>
-              <Badge variant="outline">1 active agent</Badge>
+              {s.viewer?.agentGrant ? (
+                <Badge variant="outline">1 active agent</Badge>
+              ) : null}
             </div>
             <p className="text-sm text-muted-foreground">
               Paste this setup prompt into your AI assistant or pick a launcher below to connect over MCP.
