@@ -333,15 +333,9 @@ it.effect(
 it.effect(
   "POST REST trades refuse Social mode and allow Game mode again",
   effect () => {
-    const testLayer = Layer.merge(
-      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-      Layer.fresh(realtimeBusLayer),
-    )
+    const testLayer = try freshTestLayer()
     provide testLayer {
-      try TestClock.setTime(Date.now())
-      try migrateFeedSchema()
-      try seedFeedWorld()
-      const store = try Store
+      const store = try prepareSeededWorld()
       const seedRefs = try store.transaction(effect (tx: Tx) => {
         const perpRows = try tx.query("SELECT ticker FROM feed_perp_markets ORDER BY ticker ASC LIMIT 1")
         return {
