@@ -2854,11 +2854,9 @@ effect function replayPredictionTrade(
   marketId: string,
   action: "buy" | "sell"
 ): (TradeReceipt | null)!(MarketFailure | StoreFailure | HttpRequestError)!Store {
-  const parsed = readParsedBody(request) catch () => null
-  if (parsed === null) return null
-  const data = parsed.data
-  const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
-  if (idempotencyKey === undefined) return null
+  const replay = try readReplayRequest(request)
+  if (replay === null) return null
+  const { data, idempotencyKey } = replay
   const rawSide = strField(data, "side")?.trim().toLowerCase()
   if (rawSide !== "yes" && rawSide !== "no") return null
   const explicitAmountCents = numField(data, "amountCents", "amount_cents")
@@ -2897,11 +2895,9 @@ effect function replayPerpOpen(
   accountId: string,
   ticker: string
 ): (OpenPerpReceipt | null)!(MarketFailure | StoreFailure | HttpRequestError)!Store {
-  const parsed = readParsedBody(request) catch () => null
-  if (parsed === null) return null
-  const data = parsed.data
-  const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
-  if (idempotencyKey === undefined) return null
+  const replay = try readReplayRequest(request)
+  if (replay === null) return null
+  const { data, idempotencyKey } = replay
   const order = parsePerpOrderParams(data) catch () => null
   if (order === null) return null
   return try findOpenPerpReceipt({
@@ -2931,11 +2927,9 @@ effect function replayPerpClose(
   accountId: string,
   positionId: string
 ): (ClosePerpReceipt | null)!(MarketFailure | StoreFailure | HttpRequestError)!Store {
-  const parsed = readParsedBody(request) catch () => null
-  if (parsed === null) return null
-  const data = parsed.data
-  const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
-  if (idempotencyKey === undefined) return null
+  const replay = try readReplayRequest(request)
+  if (replay === null) return null
+  const { data, idempotencyKey } = replay
   const rawSizePts = numField(data, "sizePts", "size_pts")
   const explicitSizeCents = numField(data, "sizeCents", "size_cents")
   if (explicitSizeCents !== undefined && rawSizePts !== undefined && Math.round(rawSizePts * 100) !== explicitSizeCents) return null
@@ -2960,3 +2954,19 @@ effect function replayOrRefusePerpClose(
   if (replayed !== null) return jsonResponse({ ...replayed, markPriceCents: replayed.exitPriceCents })
   return try badRequest("social_mode_trading_disabled", "Trading is disabled in Social mode. Switch to Game mode first.", 403)
 }
+
+
+effect function readReplayRequest(request: Request): ({ readonly data: Readonly<Record<string, unknown>>, readonly idempotencyKey: string } | null)!HttpRequestError {
+  const parsed = readParsedBody(request) catch () => null
+  if (parsed === null) return null
+  const data = parsed.data
+  const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
+  if (idempotencyKey === undefined) return null
+  return { data, idempotencyKey }
+}
+
+
+
+
+
+
