@@ -74,6 +74,10 @@ describe("project CLI", () => {
     const clustered = await runJsonCommand(["status", "-hp", "@repo/app", "--json"]);
     expect(clustered.exitCode).toBe(0);
     expect(parseJson(clustered.output)).toEqual(parseJson(single.out()));
+    const unknown = await runJsonCommand(["status", "--bogus", "-hp", "@repo/app", "--json"]);
+    expect(unknown.exitCode).toBe(2);
+    expect(parseJson(unknown.output)).toMatchObject({ ok: false });
+    expect(unknown.output).toContain("--bogus");
   });
 
   test("status inspects workspace packages and specs and supports filtering", async () => {
