@@ -548,20 +548,17 @@ effect function isGameModeViewerInStore(
 export effect function canDeliverRealtimeEventToViewer(
   store: Store.Shape | undefined,
   event: FeedRealtimeEvent,
-  viewerAccountId: string | null | undefined,
-  viewerIsGameMode?: boolean
+  viewerAccountId: string | null | undefined
 ): boolean!! {
   const viewerId = normalizeViewerId(viewerAccountId)
   switch (event.type) {
     case "world.tick":
       return event.kind !== "market" || viewerId === undefined
         ? true
-        : (viewerIsGameMode ?? (try isGameModeViewerInStore(store, viewerId)))
+        : try isGameModeViewerInStore(store, viewerId)
     case "market.prediction":
     case "market.resolved":
-      return viewerId === undefined
-        ? true
-        : (viewerIsGameMode ?? (try isGameModeViewerInStore(store, viewerId)))
+      return viewerId === undefined ? true : try isGameModeViewerInStore(store, viewerId)
     case "article.published":
       return true
     case "org.posted":
@@ -618,12 +615,11 @@ export effect function canDeliverRealtimeEventToViewer(
 export effect function realtimeEventForViewer(
   store: Store.Shape | undefined,
   event: FeedRealtimeEvent,
-  viewerAccountId: string | null | undefined,
-  viewerIsGameMode?: boolean
+  viewerAccountId: string | null | undefined
 ): (FeedRealtimeEvent | undefined)!! {
   const viewerId = normalizeViewerId(viewerAccountId)
   if ((event.type !== "market.perp" && event.type !== "market.spot") || viewerId === undefined) {
-    return (try canDeliverRealtimeEventToViewer(store, event, viewerAccountId, viewerIsGameMode)) ? event : undefined
+    return (try canDeliverRealtimeEventToViewer(store, event, viewerAccountId)) ? event : undefined
   }
   const delivery = try traderActivityDeliveryInStore(store, viewerId, event.actorId)
   if (delivery === "full") return event
@@ -650,11 +646,9 @@ export effect function subscribeViewerFeedEvents(
 ): Stream.Stream<FeedRealtimeEvent>!! {
   const maybeStore = try Effect.serviceOption(Store)
   const store = storeOverride ?? (Option.isSome(maybeStore) ? maybeStore.value : undefined)
-  const viewerId = normalizeViewerId(viewerAccountId)
-  const viewerIsGameMode = viewerId === undefined ? undefined : try isGameModeViewerInStore(store, viewerId)
   const events = try subscribeFeedEvents()
   const delivered = Stream.filter(
-    Stream.mapEffect(events, (event) => realtimeEventForViewer(store, event, viewerId, viewerIsGameMode)),
+    Stream.mapEffect(events, (event) => realtimeEventForViewer(store, event, viewerAccountId)),
     (event): event is FeedRealtimeEvent => event !== undefined
   )
   return Stream.mapEffect(delivered, (event) => personalizePostDeletedEvent(store, event, viewerAccountId))

@@ -2412,9 +2412,10 @@ it.effect(
 )
 
 it.effect(
-  'Social-mode market subscription keeps its resolved mode across market events (spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation")',
+  'Open viewer feed stream reflects live Social/Game mode switches in both directions (spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation")',
   () => withSocialWorld(effect {
-    try seedAccount("social-stream-viewer", "social_stream_viewer", "Social Stream Viewer", 10_000, "social")
+    try seedAccount("switch-to-game", "switch_to_game", "Switch To Game", 10_000, "social")
+    try seedAccount("switch-to-social", "switch_to_social", "Switch To Social", 10_000, "game")
     const now = try Clock.currentTimeMillis
     const events: ReadonlyArray<FeedRealtimeEvent> = [
       {
@@ -2437,12 +2438,21 @@ it.effect(
     }
     provide Layer.succeed(RealtimeBus, bus) {
       const store = try Store
-      const subscription = try subscribeViewerFeedEvents("social-stream-viewer", store)
-      try queryStore("UPDATE feed_accounts SET ui_mode = 'game' WHERE account_id = 'social-stream-viewer'")
-      const delivered = try Stream.runHead(subscription)
+      const toGameStream = try subscribeViewerFeedEvents("switch-to-game", store)
+      const toSocialStream = try subscribeViewerFeedEvents("switch-to-social", store)
+      try queryStore("UPDATE feed_accounts SET ui_mode = 'game' WHERE account_id = 'switch-to-game'")
+      try queryStore("UPDATE feed_accounts SET ui_mode = 'social' WHERE account_id = 'switch-to-social'")
+      const toGameDelivered = try Stream.runCollect(toGameStream)
+      const toSocialDelivered = try Stream.runCollect(toSocialStream)
       try check(() => assert.deepStrictEqual(
-        delivered._tag === "Some" ? delivered.value : undefined,
-        { type: "world.tick", kind: "world", refId: "tick-1", createdAt: now }
+        {
+          toGame: Array.from(toGameDelivered).map((e) => e.type),
+          toSocial: Array.from(toSocialDelivered)
+        },
+        {
+          toGame: ["market.prediction", "market.resolved", "world.tick", "world.tick"],
+          toSocial: [{ type: "world.tick", kind: "world", refId: "tick-1", createdAt: now }]
+        }
       ))
     }
   })
