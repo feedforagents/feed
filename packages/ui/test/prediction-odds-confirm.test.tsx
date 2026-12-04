@@ -55,6 +55,21 @@ it("does not submit a confirmed buy after the pool thins past the odds move guar
   expect(container()?.textContent).toContain("Order not sent");
 });
 
+it("clears the blocked-order notice when the order inputs change (spec/markets/prediction.md, \"Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact\")", () => {
+  const submitted: PredictionOrderInput[] = [];
+  openBuyConfirmation(submitted);
+
+  renderPanel({ market: { ...predictionPanelMarket, yesShares: 100, noShares: 100 } }, submitted);
+  clickButton("Confirm Trade");
+  expect(container()?.textContent).toContain("Order not sent");
+
+  setAmount("5");
+  clickButton("NO 50%");
+
+  expect(submitted).toEqual([]);
+  expect(container()?.textContent).not.toContain("Order not sent");
+});
+
 it("does not submit a confirmed buy after the pool moves past the odds bounds while the confirmation is open (spec/markets/prediction.md, \"Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact\")", () => {
   const submitted: PredictionOrderInput[] = [];
   openBuyConfirmation(submitted);

@@ -1660,17 +1660,18 @@ export function PredictionOrderPanel({
 
   const [action, setAction] = useState<"buy" | "sell">("buy");
   const [side, setSide] = useState<"YES" | "NO">(initialSide);
+  const [confirmBlockedNotice, setConfirmBlockedNotice] = useState<string | null>(null);
   const [prevInitialSide, setPrevInitialSide] = useState(initialSide);
   const [prevSideIntentSeq, setPrevSideIntentSeq] = useState(sideIntentSeq);
   if (initialSide !== prevInitialSide || sideIntentSeq !== prevSideIntentSeq) {
     setPrevInitialSide(initialSide);
     setPrevSideIntentSeq(sideIntentSeq);
     setSide(initialSide);
+    setConfirmBlockedNotice(null);
   }
   const [amountText, setAmountText] = useState("10");
   const [resolutionOpen, setResolutionOpen] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<TradeConfirmationDetails | null>(null);
-  const [confirmBlockedNotice, setConfirmBlockedNotice] = useState<string | null>(null);
 
   const isMarketClosed = market.status === "resolved" || market.status === "cancelled" || market.status === "expired";
   if (isMarketClosed && pendingConfirm !== null) setPendingConfirm(null);
@@ -1706,7 +1707,12 @@ export function PredictionOrderPanel({
     exceedsOddsMove ||
     exceedsOddsBounds;
 
+  const changeAction = (nextAction: "buy" | "sell") => { setAction(nextAction); setConfirmBlockedNotice(null); };
+  const changeSide = (nextSide: "YES" | "NO") => { setSide(nextSide); setConfirmBlockedNotice(null); };
+  const changeAmountText = (nextAmountText: string) => { setAmountText(nextAmountText); setConfirmBlockedNotice(null); };
+
   const executeOrder = () => {
+    setConfirmBlockedNotice(null);
     onSubmitOrder({ marketId: market.id, action, side, amountOrShares: numericValue });
   };
 
@@ -1717,8 +1723,10 @@ export function PredictionOrderPanel({
       return;
     }
     if (pendingConfirm.kind === "buy-prediction" && pendingConfirm.amountPts <= balancePts + 1e-9) {
+      setConfirmBlockedNotice(null);
       onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
     } else if (pendingConfirm.kind === "sell-prediction" && pendingConfirm.shares <= (pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares) + 1e-9) {
+      setConfirmBlockedNotice(null);
       onSubmitOrder({ marketId: market.id, action: "sell", side: pendingConfirm.side, amountOrShares: pendingConfirm.shares });
     }
   };
@@ -1760,7 +1768,7 @@ export function PredictionOrderPanel({
             ariaLabel="Prediction action"
             value={action}
             disabled={submitting}
-            onChange={setAction}
+            onChange={changeAction}
             positiveOption={{ value: "buy", label: "Buy" }}
             negativeOption={{ value: "sell", label: "Sell" }}
           />
@@ -1769,7 +1777,7 @@ export function PredictionOrderPanel({
             ariaLabel="Outcome side"
             value={side}
             disabled={submitting}
-            onChange={setSide}
+            onChange={changeSide}
             positiveOption={{ value: "YES", label: `YES ${market.yesOddsPct.toFixed(0)}%` }}
             negativeOption={{ value: "NO", label: `NO ${(100 - market.yesOddsPct).toFixed(0)}%` }}
           />
@@ -1790,7 +1798,7 @@ export function PredictionOrderPanel({
                 value={amountText}
                 disabled={submitting}
                 invalid={(!validInput || belowMinimum) && amountText !== ""}
-                onChange={(event) => setAmountText(event.target.value)}
+                onChange={(event) => changeAmountText(event.target.value)}
                 className="font-mono tabular-nums"
               />
               {action === "sell" ? (
@@ -1799,7 +1807,7 @@ export function PredictionOrderPanel({
                   variant="outline"
                   size="sm"
                   disabled={submitting || ownedShares <= 0}
-                  onClick={() => setAmountText(floorCents(ownedShares).toFixed(2))}
+                  onClick={() => changeAmountText(floorCents(ownedShares).toFixed(2))}
                 >
                   Max
                 </Button>
@@ -1815,7 +1823,7 @@ export function PredictionOrderPanel({
                     variant="outline"
                     size="sm"
                     disabled={submitting}
-                    onClick={() => setAmountText(floorCents(balancePts * preset.ratio).toFixed(2))}
+                    onClick={() => changeAmountText(floorCents(balancePts * preset.ratio).toFixed(2))}
                     className="font-mono text-xs tabular-nums"
                   >
                     {preset.label}
