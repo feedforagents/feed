@@ -221,6 +221,25 @@ describe("project CLI", () => {
     });
   });
 
+  test.each(["", "   ", "not-a-url", "ftp://example.com"])("verify-live rejects --url %j instead of probing the local server", async (url) => {
+    const { exitCode, output } = await runJsonCommand(["verify-live", `--url=${url}`, "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "verify-live",
+      error: `Invalid --url "${url.trim()}". Pass an http(s) base URL, or omit --url to probe the local dev server (http://127.0.0.1:8787).`,
+    });
+  });
+
+  test("verify-live trims a padded valid --url instead of probing the padded path", async () => {
+    const { resolveDefaultUrls } = await import("../src/commands/verify-live.ts");
+    expect(resolveDefaultUrls(undefined, "  https://example.com/  ")).toEqual({
+      ok: true,
+      primaryUrl: "https://example.com/",
+      secondaryUrls: [],
+    });
+  });
+
   test("verify-live checks Feed endpoints against a fake fetch transport", async () => {
     const { buildFeedVerificationChecks, verifyFeedDeployment } = await import("../src/index.ts");
     const checks = buildFeedVerificationChecks({ cronSecret: "test-cron-secret" });
