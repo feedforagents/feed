@@ -228,8 +228,21 @@ type ResolvedVerifyLiveUrls =
   | { readonly ok: false; readonly message: string };
 
 function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | undefined): ResolvedVerifyLiveUrls {
-  if (explicitUrl) {
-    return { ok: true, primaryUrl: explicitUrl, secondaryUrls: [] };
+  if (explicitUrl !== undefined) {
+    const trimmed = explicitUrl.trim();
+    let parsed: URL | undefined;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      parsed = undefined;
+    }
+    if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+      return {
+        ok: false,
+        message: `Invalid --url "${trimmed}". Pass an http(s) base URL, or omit --url to probe the local dev server (http://127.0.0.1:8787).`,
+      };
+    }
+    return { ok: true, primaryUrl: trimmed, secondaryUrls: [] };
   }
   const normalized = stage?.trim().toLowerCase();
   if (normalized === "production" || normalized === "prod") {
