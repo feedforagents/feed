@@ -211,6 +211,22 @@ describe("project CLI", () => {
     });
   });
 
+  test("deploy rejects --verify combined with --dry-run or --destroy", async () => {
+    for (const argv of [
+      ["deploy", "--verify", "--destroy", "--json"],
+      ["deploy", "--verify", "--url", "https://example.invalid", "--destroy", "--json"],
+      ["deploy", "--verify", "--dry-run", "--json"],
+    ]) {
+      const { exitCode, output } = await runJsonCommand(argv);
+      expect(exitCode).toBe(2);
+      expect(parseJson(output)).toEqual({
+        ok: false,
+        command: "deploy",
+        error: "Cannot combine --verify with --dry-run or --destroy.",
+      });
+    }
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
