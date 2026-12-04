@@ -1670,6 +1670,7 @@ export function PredictionOrderPanel({
   const [amountText, setAmountText] = useState("10");
   const [resolutionOpen, setResolutionOpen] = useState(false);
   const [pendingConfirm, setPendingConfirm] = useState<TradeConfirmationDetails | null>(null);
+  const [confirmBlockedNotice, setConfirmBlockedNotice] = useState<string | null>(null);
 
   const isMarketClosed = market.status === "resolved" || market.status === "cancelled" || market.status === "expired";
   if (isMarketClosed && pendingConfirm !== null) setPendingConfirm(null);
@@ -1711,7 +1712,10 @@ export function PredictionOrderPanel({
 
   const executeConfirmedOrder = () => {
     if (isMarketClosed || !pendingConfirm) return;
-    if (confirmedPredictionBlocked(pendingConfirm, market, feeBps, maxOddsMovePct, yesPositionShares, noPositionShares)) return;
+    if (confirmedPredictionBlocked(pendingConfirm, market, feeBps, maxOddsMovePct, yesPositionShares, noPositionShares)) {
+      setConfirmBlockedNotice("Order not sent: the market odds moved past the guard while confirming. Review the updated quote and try again.");
+      return;
+    }
     if (pendingConfirm.kind === "buy-prediction" && pendingConfirm.amountPts <= balancePts + 1e-9) {
       onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
     } else if (pendingConfirm.kind === "sell-prediction" && pendingConfirm.shares <= (pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares) + 1e-9) {
@@ -1728,6 +1732,7 @@ export function PredictionOrderPanel({
       executeOrder();
       return;
     }
+    setConfirmBlockedNotice(null);
     setPendingConfirm(
       action === "buy"
         ? buyPredictionConfirm(market, side, numericValue, buyQuote)
@@ -1846,6 +1851,7 @@ export function PredictionOrderPanel({
           ) : null}
           {insufficientBalance ? <Alert variant="destructive">Insufficient balance ({formatPts(balancePts)} available).</Alert> : null}
           {insufficientShares ? <Alert variant="destructive">Cannot sell more than your {ownedShares.toFixed(2)} {side} shares.</Alert> : null}
+          {confirmBlockedNotice ? <Alert variant="destructive">{confirmBlockedNotice}</Alert> : null}
           {error ? <Alert variant="destructive">{error}</Alert> : null}
 
           <Button
