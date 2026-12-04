@@ -71,6 +71,7 @@ export {
   advanceNarrativePhases,
   approveManualHold,
   ensureRollingMarketSlots,
+  findMatchedOrgIds,
   loadPublicWorldSnapshot,
   overrideManualHold,
   publishPhaseClues,
@@ -82,6 +83,7 @@ export {
 export {
   executeNpcDecision,
   findEligibleAlphaTarget,
+  findEligibleAlphaTargetTx,
   runBoundedNpcBatch,
   type NpcTickBatchSummary,
 } from "./eliza-npc-runtime.vibe"

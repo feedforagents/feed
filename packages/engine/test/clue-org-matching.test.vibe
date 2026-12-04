@@ -1,0 +1,100 @@
+// spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Clues require a matching active phase and a persisted unique clue key"
+import { findEligibleAlphaTargetTx, findMatchedOrgIds } from "../src/index.vibe"
+import { it, assert } from "@effect/vitest"
+import { localStoreLayer } from "@repo/db/node"
+import { type Tx, seedFeedWorld, migrateFeedSchema, Store } from "@repo/db"
+import { insertTradeRecord } from "@repo/markets"
+
+effect function insertTestHuman(accountId: string, handle: string, displayName: string, nowMs: number) {
+  return tx.query(
+    `INSERT INTO feed_accounts (id, display_name, handle, avatar_url, banner_url, account_kind, created_at, updated_at) VALUES ($1, $2, $3, '', '', 'human', $4, $4)`,
+    [
+      accountId,
+      displayName,
+      handle,
+      new Date(nowMs - 86_400_000 * 2),
+    ],
+  )
+}
+
+it.effect('Org ids and names match as whole words, not substrings (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues")', () => scoped(effect {
+  const aixios = findMatchedOrgIds("Will AIxios break the TeslAI robotaxi story?")
+  assert.equal(aixios.has("aixios"), true)
+  assert.equal(aixios.has("teslai"), true)
+  assert.equal(aixios.has("aix"), false)
+  const faix = findMatchedOrgIds("FAIX News reports MetAI ad revenue beat expectations.")
+  assert.equal(faix.has("faix-news"), true)
+  assert.equal(faix.has("metai"), true)
+  assert.equal(faix.has("aix"), false)
+  const sociai = findMatchedOrgIds("SociAI Capital leads a $50M round.")
+  assert.equal(sociai.has("sociai-capital"), true)
+  assert.equal(sociai.has("ciai"), false)
+  const aix = findMatchedOrgIds("Options flow turned bullish on AIX into the close.")
+  assert.equal(aix.has("aix"), true)
+  const journai = findMatchedOrgIds("The Wall Street Journai reports on AIPPLE supply chain.")
+  assert.equal(journai.has("wall-street-journai"), true)
+  assert.equal(journai.has("aipple"), true)
+}), 60_000,)
+
+it.effect('Alpha target selection matches org keywords as whole words, so a FAIX News market does not qualify an aix-affiliated actor while an AIX market does (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues")', () => scoped(effect {
+  const nowMs = Date.UTC(2026, 10, 28, 8, 0, 0)
+  const userId = "alpha-org-user"
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    const store = try Store
+    try store.transaction(effect (tx: Tx) => {
+      try insertTestHuman(userId, "alpha-org-user", "Alpha Org User", nowMs)
+      try insertTradeRecord(tx, {
+        tradeId: "alpha-org-trade-1",
+        traderId: userId,
+        traderKind: "user",
+        marketKind: "prediction",
+        marketRef: "seed-market-1",
+        side: "buy_yes",
+        notionalCents: 100,
+        feeCents: 0,
+        sharesOrSize: 1,
+        priceCents: 50,
+        viaClientName: "clue-org-matching-test",
+        createdAt: nowMs,
+      })
+      try insertTradeRecord(tx, {
+        tradeId: "alpha-org-trade-2",
+        traderId: userId,
+        traderKind: "user",
+        marketKind: "prediction",
+        marketRef: "seed-market-1",
+        side: "buy_yes",
+        notionalCents: 100,
+        feeCents: 0,
+        sharesOrSize: 1,
+        priceCents: 50,
+        viaClientName: "clue-org-matching-test",
+        createdAt: nowMs,
+      })
+      try tx.query(
+        `UPDATE feed_prediction_markets
+         SET status = $1,
+         question = 'FAIX News reports MetAI revenue beat expectations.',
+         description = 'FAIX News says MetAI revenue beat expectations.'
+         WHERE id = 'seed-market-1'`,
+        ["open"],
+      )
+    })
+    const negative = try store.transaction((tx: Tx) => findEligibleAlphaTargetTx(tx, "ailon-musk", nowMs))
+    assert.isNull(negative)
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query(
+        `UPDATE feed_prediction_markets
+         SET status = $1,
+         question = 'Volume spiked on AIX after the announcement.',
+         description = 'Traders kept buying on AIX after the announcement.'
+         WHERE id = 'seed-market-1'`,
+        ["open"],
+      )
+    })
+    const positive = try store.transaction((tx: Tx) => findEligibleAlphaTargetTx(tx, "ailon-musk", nowMs))
+    assert.strictEqual(positive, userId)
+  }
+}), 60_000,)

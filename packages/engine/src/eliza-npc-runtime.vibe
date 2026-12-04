@@ -432,7 +432,13 @@ function affiliatedKeywordsForActor(actorId: string): ReadonlyArray<string> {
   return [...words]
 }
 
-effect function findEligibleAlphaTargetTx(
+function keywordMatchesWholeWords(normalizedText: string, keyword: string): boolean {
+  const normalizedKeyword = keyword.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
+  if (normalizedKeyword.length < 2) return false
+  return new RegExp(`\\b${normalizedKeyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(normalizedText)
+}
+
+export effect function findEligibleAlphaTargetTx(
   tx: Tx,
   actorId: string,
   nowMs: number,
@@ -447,8 +453,8 @@ effect function findEligibleAlphaTargetTx(
   const matchedMarkets = keywords.length > 0
     ? (try tx.query("SELECT id, question, description FROM feed_prediction_markets WHERE status IN ('open', 'expired', 'resolved') ORDER BY created_at DESC LIMIT 40"))
         .filter((row) => {
-          const text = `${toText(row.question) ?? ""} ${toText(row.description) ?? ""}`.toLowerCase()
-          return keywords.some((kw) => text.includes(kw))
+          const text = `${toText(row.question) ?? ""} ${toText(row.description) ?? ""}`.toLowerCase().replace(/[^a-z0-9]+/g, " ")
+          return keywords.some((kw) => keywordMatchesWholeWords(text, kw))
         })
         .map((row) => toText(row.id) ?? "")
         .filter((id) => id.length > 0)
