@@ -138,6 +138,21 @@ describe("leaderboard jump arrival", () => {
     expect(s.leaderboardCurrentUser).toBeNull();
   });
 
+  it('a background refresh with the same controls does not cancel a jump in flight (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    seedLeaderboard();
+    const pending = installDeferredFetch();
+    const jump = jumpToMyLeaderboardRank();
+    await settle();
+    const refresh = loadLeaderboard();
+    pending.get(PAGE1_KEY)?.resolve(jsonResponse(pageBody("bob", 1, "alice")));
+    await refresh;
+    await landJump(pending, jump, PAGE3_KEY, 3);
+    const s = getStoreSnapshot();
+    expect(s.leaderboardPage).toBe(3);
+    expect(s.leaderboard.map((row) => row.handle)).toEqual(["carol"]);
+    expect(s.leaderboardCurrentUser?.handle).toBe("alice");
+  });
+
   it('the earlier of two overlapping jumps does not override the later jump (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
     seedLeaderboard();
     const queue = installDeferredFetchQueue();

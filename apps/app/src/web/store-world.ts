@@ -1378,7 +1378,13 @@ export async function jumpToMyLeaderboardRank(): Promise<void> {
   const s = getStoreSnapshot();
   if (!s.viewer) return;
   const viewerId = s.viewer.accountId;
-  const reqSeqAtStart = leaderboardRequestSeq;
+  const controlsAtStart = {
+    audience: s.leaderboardAudience,
+    timeframe: s.leaderboardTimeframe,
+    scope: s.leaderboardScope,
+    metric: s.leaderboardMetric,
+    page: s.leaderboardPage,
+  };
   const jumpSeq = ++leaderboardJumpSeq;
   const params = new URLSearchParams({
     metric: s.leaderboardMetric,
@@ -1391,7 +1397,14 @@ export async function jumpToMyLeaderboardRank(): Promise<void> {
   const res = await requestJson(`/api/leaderboard/me?${params.toString()}`, {
     parse: decodeLeaderboardPosition,
   });
-  if (getStoreSnapshot().viewer?.accountId !== viewerId || leaderboardRequestSeq !== reqSeqAtStart || jumpSeq !== leaderboardJumpSeq) return;
+  const current = getStoreSnapshot();
+  const controlsChanged =
+    current.leaderboardAudience !== controlsAtStart.audience ||
+    current.leaderboardTimeframe !== controlsAtStart.timeframe ||
+    current.leaderboardScope !== controlsAtStart.scope ||
+    current.leaderboardMetric !== controlsAtStart.metric ||
+    current.leaderboardPage !== controlsAtStart.page;
+  if (current.viewer?.accountId !== viewerId || controlsChanged || jumpSeq !== leaderboardJumpSeq) return;
   if (res.ok && res.data) {
     setStoreState({ leaderboardCurrentUser: res.data.entry });
     await loadLeaderboard({
