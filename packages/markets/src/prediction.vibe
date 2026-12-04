@@ -1286,18 +1286,3 @@ export effect function findPredictionTradeReceipt(input: {
     findIdempotentTradeReceipt(tx, input.actorId, idempotencyKey, fingerprint, StoredTradeReceiptSchema, "TradeReceipt")
   )
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
