@@ -1268,3 +1268,36 @@ export effect function listUserClosedPositions(
     }
   })
 }
+
+export effect function findPredictionTradeReceipt(input: {
+  readonly actorId: string
+  readonly marketId: string
+  readonly action: "buy" | "sell"
+  readonly side: PredictionSide
+  readonly amountCents: number
+  readonly shares: number
+  readonly idempotencyKey?: string
+}): (TradeReceipt | null)!(MarketFailure | StoreFailure)!Store {
+  const idempotencyKey = try normalizeIdempotencyKey(input.idempotencyKey)
+  if (idempotencyKey === null) return null
+  const fingerprint = `${input.action}:${input.marketId}:${input.side}:${input.action === "buy" ? input.amountCents : input.shares}`
+  const store = try Store
+  return try store.transaction((tx: Tx) =>
+    findIdempotentTradeReceipt(tx, input.actorId, idempotencyKey, fingerprint, StoredTradeReceiptSchema, "TradeReceipt")
+  )
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
