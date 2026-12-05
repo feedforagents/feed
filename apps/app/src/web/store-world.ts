@@ -3036,8 +3036,11 @@ export async function toggleFollow(handle: string, currentlyFollowing?: boolean)
     ?? s.feedPosts.find((p) => p.card.authorHandle.toLowerCase() === lower)?.card.isFollowingAuthor
     ?? false;
   if (!requireAuthOrQueue({ kind: "follow", handle, currentlyFollowing: inferred, label: `follow @${handle}` })) return;
-  if (followInFlight.has(lower)) return;
-  followInFlight.add(lower);
+  const accountId = getStoreSnapshot().viewer?.accountId;
+  if (!accountId) return;
+  const flightKey = `${accountId}:${lower}`;
+  if (followInFlight.has(flightKey)) return;
+  followInFlight.add(flightKey);
   const nextFollowing = !inferred;
   const optimisticBundleHandle = s.profileBundle?.summary.handle.toLowerCase() ?? null;
   const optimisticBundleGen = profileBundleGen;
@@ -3047,6 +3050,9 @@ export async function toggleFollow(handle: string, currentlyFollowing?: boolean)
       method: inferred ? "DELETE" : "POST",
       parse: passThrough,
     });
+    if (getStoreSnapshot().viewer?.accountId !== accountId) {
+      return;
+    }
     if (!res.ok) {
       patchFollowAcrossStore(handle, inferred, optimisticBundleHandle, optimisticBundleGen);
       setErrorNotice(res.message);
@@ -3062,7 +3068,7 @@ export async function toggleFollow(handle: string, currentlyFollowing?: boolean)
     }
     setStatusNotice(nextFollowing ? `Following @${handle}.` : `Unfollowed @${handle}.`);
   } finally {
-    followInFlight.delete(lower);
+    followInFlight.delete(flightKey);
   }
 }
 
