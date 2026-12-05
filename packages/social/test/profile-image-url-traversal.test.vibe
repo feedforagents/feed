@@ -1,0 +1,34 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { SocialFailure, validateProfileImageUrl } from "../src/index.vibe"
+import { assert, it } from "@effect/vitest"
+
+effect function profileImageUrlOutcome(raw: string) {
+  const outcome = try exit(validateProfileImageUrl(raw, "avatarUrl"))
+  if (Exit.isSuccess(outcome)) return outcome.value
+  const err = Cause.squash(outcome.cause)
+  return err instanceof SocialFailure ? err.code : "unexpected_err"
+}
+
+it.effect(
+  'encoded parent segments do not escape the profile image asset roots (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    const outcomes = [
+      try profileImageUrlOutcome("/assets/%2e%2e/secret.png"),
+      try profileImageUrlOutcome("/assets/.%2e/secret.png"),
+      try profileImageUrlOutcome("/images/%2e./secret.png"),
+      try profileImageUrlOutcome("/assets/%2e%2e%5csecret.png"),
+      try profileImageUrlOutcome("/assets/%2e%2e%2fsecret.png"),
+      try profileImageUrlOutcome("/assets/user-pfps/pfp-007.jpg"),
+      try profileImageUrlOutcome("/images/actors/ailon-musk.jpg"),
+    ]
+    assert.deepStrictEqual(outcomes, [
+      "InvalidInput",
+      "InvalidInput",
+      "InvalidInput",
+      "InvalidInput",
+      "InvalidInput",
+      "/assets/user-pfps/pfp-007.jpg",
+      "/images/actors/ailon-musk.jpg",
+    ])
+  }
+)
