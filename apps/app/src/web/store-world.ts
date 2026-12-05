@@ -2123,6 +2123,7 @@ export async function createGroupChat(title: string, memberHandles: ReadonlyArra
     body: { title, memberHandles },
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
@@ -2132,7 +2133,8 @@ export async function createGroupChat(title: string, memberHandles: ReadonlyArra
   const created = decodeChats([rec], viewerId)[0] ?? null;
   setStatusNotice(`Created group "${title}".`);
   await loadChats(false, chatId);
-  if (created && getStoreSnapshot().viewer?.accountId === viewerId && !getStoreSnapshot().chats.some((c) => c.id === created.id)) {
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
+  if (created && !getStoreSnapshot().chats.some((c) => c.id === created.id)) {
     setStoreState({ chats: [created, ...getStoreSnapshot().chats] });
   }
   if (chatId) await selectChat(chatId);
