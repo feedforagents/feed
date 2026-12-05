@@ -159,6 +159,7 @@ type PropFieldSpec =
       readonly kind: "number"
       readonly description: string
       readonly required?: boolean
+      readonly minimum?: number
       readonly exclusiveMinimum?: number
       readonly maximum?: number
     }
@@ -199,6 +200,7 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
     }
     case "number": {
       let n = z.number().finite()
+      if (field.minimum !== undefined) n = n.min(field.minimum)
       if (field.exclusiveMinimum !== undefined) n = n.gt(field.exclusiveMinimum)
       if (field.maximum !== undefined) n = n.max(field.maximum)
       inner = n
@@ -250,6 +252,7 @@ function buildFieldJsonSchema(field: PropFieldSpec): JsonSchemaProperty {
       return {
         type: "number",
         description: field.description,
+        ...(field.minimum === undefined ? {} : { minimum: field.minimum }),
         ...(field.exclusiveMinimum === undefined ? {} : { exclusiveMinimum: field.exclusiveMinimum }),
         ...(field.maximum === undefined ? {} : { maximum: field.maximum })
       }
@@ -1395,7 +1398,7 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
       amountPts: {
         kind: "number",
         required: true,
-        exclusiveMinimum: 0,
+        minimum: 1,
         maximum: 1000000,
         description: "Virtual points to spend (pts; minimum 1.00 pt = 100 cents)."
       }
@@ -1414,13 +1417,13 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
       ...predictionTradeBaseFields("Outcome side to sell."),
       shares: {
         kind: "number",
-        exclusiveMinimum: 0,
+        minimum: 1,
         maximum: 10000000,
         description: "Whole or decimal shares to sell (1.00 share = 100 shareUnits; minimum 1.00 share). Provide either shares or shareUnits."
       },
       shareUnits: {
         kind: "integer",
-        minimum: 1,
+        minimum: 100,
         maximum: 1000000000,
         description: "Exact integer cent-shares to sell (100 units = 1.00 share; minimum 100 units). Provide either shares or shareUnits."
       }
