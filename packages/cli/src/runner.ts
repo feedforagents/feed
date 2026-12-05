@@ -34,6 +34,7 @@ export interface CommandSpec<F extends FlagSpecs = FlagSpecs> {
   readonly name: string;
   readonly summary: string;
   readonly usage?: string;
+  readonly allowPositionals?: boolean;
   readonly flags?: F;
   readonly run: (
     args: { readonly flags: FlagValues<F>; readonly positionals: readonly string[] },
@@ -100,7 +101,7 @@ export function defineCommand<const F extends FlagSpecs = Record<never, never>>(
         parsed = parseArgs({
           args: [...argv],
           options: parseConfig,
-          allowPositionals: true,
+          allowPositionals: spec.allowPositionals ?? false,
           strict: true,
         });
       } catch (error: unknown) {
