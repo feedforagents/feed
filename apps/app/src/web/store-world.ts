@@ -2145,7 +2145,8 @@ export async function createGroupChat(title: string, memberHandles: ReadonlyArra
 }
 
 export async function inviteToGroupChat(chatId: string, targetHandleOrId: string): Promise<boolean> {
-  if (!getStoreSnapshot().viewer) return false;
+  const viewerId = getStoreSnapshot().viewer?.accountId;
+  if (!viewerId) return false;
   const cleaned = targetHandleOrId.trim().replace(/^@/, "");
   if (!cleaned) return false;
   const res = await requestJson(`/api/chats/${encodeURIComponent(chatId)}/invite`, {
@@ -2153,6 +2154,7 @@ export async function inviteToGroupChat(chatId: string, targetHandleOrId: string
     body: { targetHandleOrId: cleaned },
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
