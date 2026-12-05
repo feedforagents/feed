@@ -1280,9 +1280,110 @@ it.effect('Open positions stop marking expired prediction markets to market (spe
         boardAfterExpiry: 0,
         econProfitAfterExpiry: expectedProfitAfter,
         boardProfitAfterExpiry: expectedProfitAfter,
-        board7dProfitAfterExpiry: expectedProfitAfter,
+        board7dProfitAfterExpiry: 0,
         board30dProfitAfterExpiry: expectedProfitAfter
       }
+    ))
+  })
+)
+
+it.effect('Timeframe leaderboards exclude unrealized profit on positions opened before the window (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try createVerifiedAccount("user-alice", "alice", INITIAL_GRANT_CENTS)
+    try createVerifiedAccount("user-bob", "bob", INITIAL_GRANT_CENTS)
+    try seedHundredCorpMarket(now)
+    const buy = try buyPredictionShares({
+      actorId: "user-alice",
+      actorKind: "user",
+      marketId: "seed-market-1",
+      side: "yes",
+      amountCents: 2_000
+    })
+    try openPerpPosition({
+      ownerId: "user-bob",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 2
+    })
+    const expectedPredMtm = markToMarketPredictionCents("yes", buy.shares, buy.market.yesShares, buy.market.noShares)
+    const expectedPredProfit = expectedPredMtm - 2_000
+    const board7dAliceBefore = (try getFilteredLeaderboardPage({ timeframe: "7d", viewerAccountId: "user-alice" })).currentUser
+    const board30dAliceBefore = (try getFilteredLeaderboardPage({ timeframe: "30d", viewerAccountId: "user-alice" })).currentUser
+    const board30dBobBefore = (try getFilteredLeaderboardPage({ timeframe: "30d", viewerAccountId: "user-bob" })).currentUser
+    try check(() => assert.deepStrictEqual(
+      {
+        board7dAliceBefore: board7dAliceBefore?.netProfitCents,
+        board30dAliceBefore: board30dAliceBefore?.netProfitCents
+      },
+      {
+        board7dAliceBefore: expectedPredProfit,
+        board30dAliceBefore: expectedPredProfit
+      }
+    ))
+    try TestClock.adjust(Duration.millis(8 * 86_400_000))
+    const boardAllAliceAfter = (try getLeaderboard()).entries.find((e) => e.accountId === "user-alice")
+    const board7dAliceAfter = (try getFilteredLeaderboardPage({ timeframe: "7d", viewerAccountId: "user-alice" })).currentUser
+    const board30dAliceAfter = (try getFilteredLeaderboardPage({ timeframe: "30d", viewerAccountId: "user-alice" })).currentUser
+    const board24hAliceAfter = (try getFilteredLeaderboardPage({ timeframe: "24h", viewerAccountId: "user-alice" })).currentUser
+    const board7dBobAfter = (try getFilteredLeaderboardPage({ timeframe: "7d", viewerAccountId: "user-bob" })).currentUser
+    const board30dBobAfter = (try getFilteredLeaderboardPage({ timeframe: "30d", viewerAccountId: "user-bob" })).currentUser
+    try check(() => assert.deepStrictEqual(
+      {
+        boardAllAliceAfter: boardAllAliceAfter?.netProfitCents,
+        board7dAliceAfter: board7dAliceAfter?.netProfitCents,
+        board30dAliceAfter: board30dAliceAfter?.netProfitCents,
+        board24hAliceAfter: board24hAliceAfter?.netProfitCents,
+        board7dBobAfter: board7dBobAfter?.netProfitCents,
+        board30dBobAfter: board30dBobAfter?.netProfitCents,
+        board30dBobUnchanged: board30dBobAfter?.netProfitCents === board30dBobBefore?.netProfitCents
+      },
+      {
+        boardAllAliceAfter: -2_000,
+        board7dAliceAfter: 0,
+        board30dAliceAfter: -2_000,
+        board24hAliceAfter: 0,
+        board7dBobAfter: 0,
+        board30dBobAfter: board30dBobBefore?.netProfitCents,
+        board30dBobUnchanged: true
+      }
+    ))
+  })
+)
+
+it.effect('A timeframe leaderboard counts a position reopened inside the window after an earlier sell-out (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try createVerifiedAccount("user-alice", "alice", INITIAL_GRANT_CENTS)
+    try seedHundredCorpMarket(now)
+    const firstBuy = try buyPredictionShares({
+      actorId: "user-alice",
+      actorKind: "user",
+      marketId: "seed-market-1",
+      side: "yes",
+      amountCents: 2_000
+    })
+    try TestClock.adjust(Duration.millis(2 * 86_400_000))
+    const sellOut = try sellPredictionShares({
+      actorId: "user-alice",
+      actorKind: "user",
+      marketId: "seed-market-1",
+      side: "yes",
+      shares: firstBuy.shares
+    })
+    try TestClock.adjust("1 hour")
+    try buyPredictionShares({
+      actorId: "user-alice",
+      actorKind: "user",
+      marketId: "seed-market-1",
+      side: "yes",
+      amountCents: 2_000
+    })
+    try TestClock.adjust(Duration.millis(6 * 86_400_000))
+    const board7dAlice = (try getFilteredLeaderboardPage({ timeframe: "7d", viewerAccountId: "user-alice" })).currentUser
+    try check(() => assert.deepStrictEqual(
+      { board7dAlice: board7dAlice?.netProfitCents },
+      { board7dAlice: (sellOut.realizedPnlCents ?? 0) - 2_000 }
     ))
   })
 )
