@@ -1,0 +1,21 @@
+// spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code"
+import { assert, it } from "@effect/vitest"
+import { normalizeIpPrefix } from "../src/phone-auth.vibe"
+
+it.effect('Malformed IPv6 spellings keep their own rate-limit bucket instead of aliasing a valid prefix (spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code")', () => effect {
+  const cases: ReadonlyArray<readonly [string, string]> = [
+    ["2001:db8:1:2::1", "2001:db8:1:2"],
+    ["2001:0DB8:0001:0002:0:0:0:1", "2001:db8:1:2"],
+    ["::ffff:198.51.100.7", "198.51.100.7"],
+    ["2001:db8::1:198.51.100.7", "2001:db8:0:0"],
+    ["2001:db8::1::2", "2001:db8::1::2"],
+    ["2001g:db8:1:2::1", "2001g:db8:1:2::1"],
+    ["+2001:db8:1:2::1", "+2001:db8:1:2::1"],
+    ["::ffff:1.256.0.1", "::ffff:1.256.0.1"],
+    ["::ffff:1.2.3", "::ffff:1.2.3"],
+    ["::ffff:1.2.3.4.5", "::ffff:1.2.3.4.5"],    ["2001:db8:1:2::10000", "2001:db8:1:2::10000"]
+  ]
+  for (const [input, expected] of cases) {
+    try Effect.try(() => assert.strictEqual(normalizeIpPrefix(input), expected, `normalizeIpPrefix(${input})`))
+  }
+})
