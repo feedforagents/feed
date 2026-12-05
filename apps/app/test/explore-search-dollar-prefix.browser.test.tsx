@@ -41,9 +41,6 @@ it('shows the Markets section on the Top tab for a "$BTC" search (spec/app/navig
     return undefined;
   });
 
-  // The Markets section only renders in Game mode, and the mode is read
-  // from persisted local storage at boot — a test in the same browser
-  // worker can leave it on Social. Pin Game mode so this test is stable.
   act(() => {
     setStoreState({ localUiMode: "game" });
   });
