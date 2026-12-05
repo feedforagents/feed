@@ -59,6 +59,10 @@ export interface TerminalPerpMarket {
   fundingRatePct?: number;
   /** Maximum leverage allowed (defaults to 20). */
   maxLeverage?: number;
+  /** Server per-user total perp exposure cap in cents, when delivered with the market data. */
+  maxUserExposureCents?: number;
+  /** Server per-user open perp position cap, when delivered with the market data. */
+  maxPositionsPerUser?: number;
   /** Canonical fee in basis points (defaults to 10). */
   feeBps?: number;
   /** Historical mark prices for the chart. */
@@ -242,6 +246,8 @@ export interface PerpOrderPanelProps {
   balancePts: number;
   /** Existing open position on this ticker, if any. */
   existingPosition?: ExistingPerpPosition | null;
+  /** All open perp positions, used to mirror the per-user exposure and position-count caps. */
+  perpPositions?: readonly ExistingPerpPosition[];
   /** Optional live server execution quote feeding Est. Entry and Price Impact directly into the summary. */
   serverQuote?: PerpServerQuote | null;
   /** Requests a refreshed server quote when order parameters change. */
@@ -347,6 +353,31 @@ function perpOrderLimitCents(market: TerminalPerpMarket): number | undefined {
 
 function exceedsPerpOrderLimit(marginPts: number, leverage: number, orderLimitCents: number | undefined): boolean {
   return orderLimitCents !== undefined && Math.round(Math.max(0, marginPts) * 100) * leverage > orderLimitCents;
+}
+
+function perpExposureCapCents(market: TerminalPerpMarket): number | undefined {
+  const cap = market.maxUserExposureCents;
+  return cap !== undefined && Number.isFinite(cap) && cap >= 0 ? cap : undefined;
+}
+
+function perpPositionCap(market: TerminalPerpMarket): number | undefined {
+  const cap = market.maxPositionsPerUser;
+  return cap !== undefined && Number.isFinite(cap) && cap >= 0 ? cap : undefined;
+}
+
+function exceedsPerpExposureCap(exposureAfterPts: number, capCents: number | undefined): boolean {
+  return capCents !== undefined && Math.round(exposureAfterPts * 100) > capCents;
+}
+
+function calcRebalanceExposureAfterPts(
+  mode: string,
+  totalExposurePts: number,
+  existingNotionalPts: number,
+  deltaNotionalPts: number,
+): number {
+  if (mode === "add") return totalExposurePts + deltaNotionalPts;
+  if (mode === "flip") return totalExposurePts - existingNotionalPts + deltaNotionalPts;
+  return totalExposurePts;
 }
 const LEVERAGE_CHIPS = [1, 2, 5, 10, 20] as const;
 const PERCENT_PRESETS = [
@@ -868,6 +899,7 @@ function RebalancePerpForm({
   market,
   balancePts,
   existingPosition,
+  totalExposurePts,
   onRebalancePerp,
   onClosePerp,
   confirmBeforeSubmit,
@@ -877,6 +909,7 @@ function RebalancePerpForm({
   market: TerminalPerpMarket;
   balancePts: number;
   existingPosition: ExistingPerpPosition;
+  totalExposurePts: number;
   onRebalancePerp?: (order: PerpRebalanceOrderInput) => void;
   onClosePerp?: (positionId: string) => void;
   confirmBeforeSubmit: boolean;
@@ -931,18 +964,14 @@ function RebalancePerpForm({
   const insufficientBalance = (mode === "add" || mode === "flip") && totalRequiredPts > availableForModePts + 1e-9;
   const belowMinNotional = (mode === "add" || mode === "flip") && deltaNotionalPts > 0 && deltaNotionalPts < MIN_PERP_NOTIONAL_PTS;
   const orderLimitCents = perpOrderLimitCents(market);
-  const exceedsOrderLimit =
-    (mode === "add" || mode === "flip") && exceedsPerpOrderLimit(numericInput, activeLeverage, orderLimitCents);
+  const exceedsOrderLimit = (mode === "add" || mode === "flip") && exceedsPerpOrderLimit(numericInput, activeLeverage, orderLimitCents);
+  const exceedsExposureCap = (mode === "add" || mode === "flip") && exceedsPerpExposureCap(calcRebalanceExposureAfterPts(mode, totalExposurePts, existingPosition.notionalPts, deltaNotionalPts), perpExposureCapCents(market));
   const reduceExceedsSize = mode === "reduce" && numericInput >= existingPosition.notionalPts;
 
   const nextSide = mode === "flip" ? oppositeSide : existingPosition.side;
   const fillPriceCents = rebalanceFillPriceCents(market, existingPosition, mode, deltaNotionalPts);
-  const nextLiqPrice =
-    mode === "close"
-      ? undefined
-      : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, fillPriceCents);
-  const nextLiqDist =
-    nextLiqPrice !== undefined ? calcLiquidationDistancePct(fillPriceCents / 100, nextLiqPrice, nextSide) : undefined;
+  const nextLiqPrice = mode === "close" ? undefined : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, fillPriceCents);
+  const nextLiqDist = nextLiqPrice !== undefined ? calcLiquidationDistancePct(fillPriceCents / 100, nextLiqPrice, nextSide) : undefined;
 
   const applyPreset = (ratio: number) => {
     if (mode === "reduce") {
@@ -962,7 +991,7 @@ function RebalancePerpForm({
     ) {
       return;
     }
-    if (insufficientBalance || exceedsOrderLimit) return;
+    if (insufficientBalance || exceedsOrderLimit || exceedsExposureCap) return;
     if (mode === "close" || reduceExceedsSize) {
       onClosePerp?.(existingPosition.id);
       return;
@@ -983,7 +1012,7 @@ function RebalancePerpForm({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting || !validInput || insufficientBalance || belowMinNotional || exceedsOrderLimit) return;
+    if (submitting || !validInput || insufficientBalance || belowMinNotional || exceedsOrderLimit || exceedsExposureCap) return;
     if (!confirmBeforeSubmit) {
       execute();
       return;
@@ -1097,6 +1126,7 @@ function RebalancePerpForm({
 
       {belowMinNotional ? <Alert variant="warn">Minimum order notional is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
       {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts((orderLimitCents ?? 0) / 100)}).</Alert> : null}
+      {exceedsExposureCap ? <Alert variant="destructive">Total perp exposure would exceed the {formatPts((perpExposureCapCents(market) ?? 0) / 100)} cap.</Alert> : null}
       {insufficientBalance ? <Alert variant="destructive">Insufficient available balance ({formatPts(availableForModePts)}).</Alert> : null}
       {error ? <Alert variant="destructive">{error}</Alert> : null}
 
@@ -1104,7 +1134,7 @@ function RebalancePerpForm({
         type="submit"
         variant={mode === "close" || mode === "reduce" || (mode === "flip" && oppositeSide === "short") ? "destructive" : "primary"}
         loading={submitting}
-        disabled={submitting || !validInput || insufficientBalance || belowMinNotional || exceedsOrderLimit}
+        disabled={submitting || !validInput || insufficientBalance || belowMinNotional || exceedsOrderLimit || exceedsExposureCap}
         className={cn(
           "h-10 w-full",
           (mode === "add" || (mode === "flip" && oppositeSide === "long")) &&
@@ -1194,6 +1224,7 @@ export function PerpOrderPanel({
   market,
   balancePts,
   existingPosition,
+  perpPositions = [],
   serverQuote,
   onPreviewPerpOrder,
   onOpenPerp,
@@ -1213,6 +1244,9 @@ export function PerpOrderPanel({
   const [leverage, setLeverage] = useState(Math.min(maxLev, 5));
   const [pendingConfirm, setPendingConfirm] = useState<TradeConfirmationDetails | null>(null);
 
+  const totalExposurePts = perpPositions.reduce((sum, pos) => sum + pos.notionalPts, 0);
+  const effectiveTotalExposurePts = existingPosition && !perpPositions.some((pos) => pos.id === existingPosition.id) ? totalExposurePts + existingPosition.notionalPts : totalExposurePts;
+
   if (existingPosition) {
     return (
       <div className="flex flex-col gap-4 bg-background text-foreground">
@@ -1224,6 +1258,7 @@ export function PerpOrderPanel({
           market={market}
           balancePts={balancePts}
           existingPosition={existingPosition}
+          totalExposurePts={effectiveTotalExposurePts}
           onRebalancePerp={onRebalancePerp}
           onClosePerp={onClosePerp}
           confirmBeforeSubmit={confirmBeforeSubmit}
@@ -1244,8 +1279,7 @@ export function PerpOrderPanel({
     (serverQuote.marginPts === undefined || (validMargin && Math.abs(serverQuote.marginPts - marginPts) < 0.01))
       ? serverQuote
       : null;
-  const estimatedFeePts =
-    activeQuote?.feePts !== undefined ? activeQuote.feePts : calcFeePts(notionalPts, feeBps);
+  const estimatedFeePts = activeQuote?.feePts !== undefined ? activeQuote.feePts : calcFeePts(notionalPts, feeBps);
   const totalRequiredPts =
     activeQuote?.totalRequiredPts !== undefined
       ? activeQuote.totalRequiredPts
@@ -1255,8 +1289,7 @@ export function PerpOrderPanel({
   const openInterestBase = Math.max(market.openInterest ?? 50_000, 1_000);
   const clientImpactPct = validMargin ? Math.min(15, (notionalPts / openInterestBase) * 5) : 0;
   const impactPct = activeQuote ? activeQuote.impactPct : clientImpactPct;
-  const clientEstEntryPrice =
-    side === "long" ? market.currentPrice * (1 + clientImpactPct / 100) : market.currentPrice * (1 - clientImpactPct / 100);
+  const clientEstEntryPrice = side === "long" ? market.currentPrice * (1 + clientImpactPct / 100) : market.currentPrice * (1 - clientImpactPct / 100);
   const estEntryPrice = activeQuote ? activeQuote.fillPricePts : clientEstEntryPrice;
   const liqPrice =
     activeQuote?.liquidationPricePts !== undefined
@@ -1268,6 +1301,10 @@ export function PerpOrderPanel({
   const orderLimitPts = orderLimitCents === undefined ? undefined : orderLimitCents / 100;
   const exceedsOrderLimit = validMargin && exceedsPerpOrderLimit(marginPts, leverage, orderLimitCents);
   const insufficientBalance = validMargin && totalRequiredPts > balancePts + 1e-9;
+  const exposureCapCents = perpExposureCapCents(market);
+  const positionCap = perpPositionCap(market);
+  const exceedsExposureCap = validMargin && exceedsPerpExposureCap(totalExposurePts + notionalPts, exposureCapCents);
+  const atPositionCap = positionCap !== undefined && perpPositions.length >= positionCap;
 
   const requestPreview = (nextSide: "long" | "short", nextMargin: number, nextLeverage: number) => {
     if (!onPreviewPerpOrder || !Number.isFinite(nextMargin) || nextMargin <= 0) return;
@@ -1305,7 +1342,7 @@ export function PerpOrderPanel({
   const executeOpen = () => {
     if (pendingConfirm?.kind === "open-perp") {
       if (pendingConfirm.totalRequiredPts > balancePts + 1e-9) return;
-      if (exceedsPerpOrderLimit(pendingConfirm.marginPts, pendingConfirm.leverage, orderLimitCents)) return;
+      if (exceedsPerpOrderLimit(pendingConfirm.marginPts, pendingConfirm.leverage, orderLimitCents) || atPositionCap || exceedsPerpExposureCap(totalExposurePts + pendingConfirm.notionalPts, exposureCapCents)) return;
       onOpenPerp({
         ticker: pendingConfirm.ticker,
         side: pendingConfirm.side,
@@ -1320,7 +1357,7 @@ export function PerpOrderPanel({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting || !validMargin || belowMinNotional || insufficientBalance || exceedsOrderLimit) return;
+    if (submitting || !validMargin || belowMinNotional || insufficientBalance || exceedsOrderLimit || exceedsExposureCap || atPositionCap) return;
     if (!confirmBeforeSubmit) {
       executeOpen();
       return;
@@ -1422,6 +1459,8 @@ export function PerpOrderPanel({
 
         {belowMinNotional ? <Alert variant="warn">Minimum notional size is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
         {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts(orderLimitPts ?? 0)}).</Alert> : null}
+        {exceedsExposureCap ? <Alert variant="destructive">Total perp exposure would exceed the {formatPts((exposureCapCents ?? 0) / 100)} cap.</Alert> : null}
+        {atPositionCap ? <Alert variant="destructive">Maximum open perp positions ({positionCap}) reached.</Alert> : null}
         {insufficientBalance ? <Alert variant="destructive">Insufficient balance ({formatPts(balancePts)} available).</Alert> : null}
         {error ? <Alert variant="destructive">{error}</Alert> : null}
 
@@ -1429,7 +1468,7 @@ export function PerpOrderPanel({
           type="submit"
           variant={side === "short" ? "destructive" : "primary"}
           loading={submitting}
-          disabled={submitting || !validMargin || belowMinNotional || insufficientBalance || exceedsOrderLimit}
+          disabled={submitting || !validMargin || belowMinNotional || insufficientBalance || exceedsOrderLimit || exceedsExposureCap || atPositionCap}
           className={cn(
             "h-10 w-full",
             side === "long" && "bg-ok-solid text-ok-solid-foreground hover:bg-ok-solid/90",
@@ -2114,6 +2153,7 @@ export function MarketsTradingTerminal({
         market={market.data}
         balancePts={balancePts}
         existingPosition={activePerpPosition}
+        perpPositions={perpPositions}
         serverQuote={serverQuote}
         onPreviewPerpOrder={onPreviewPerpOrder}
         onOpenPerp={(order) => onOpenPerp?.(order)}

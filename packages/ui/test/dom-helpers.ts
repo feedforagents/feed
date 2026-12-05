@@ -12,6 +12,8 @@ export const samaltPerpMarket: TerminalPerpMarket = {
   orderLimitCents: 1_000_000,
   feeBps: 10,
   maxLeverage: 20,
+  maxUserExposureCents: 100_000_000,
+  maxPositionsPerUser: 50,
   priceHistory: [],
 };
 
