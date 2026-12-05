@@ -986,6 +986,27 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       authConfig,
       aliceToken
     )
+    const buyBelowMinimum = try callMcpTool(
+      1261,
+      "buy_prediction",
+      { marketId: "seed-market-1", side: "yes", amountPts: 0.5 },
+      authConfig,
+      aliceToken
+    )
+    const sellBelowMinimumShares = try callMcpTool(
+      1262,
+      "sell_prediction",
+      { marketId: "seed-market-1", side: "yes", shares: 0.5 },
+      authConfig,
+      aliceToken
+    )
+    const sellBelowMinimumUnits = try callMcpTool(
+      1263,
+      "sell_prediction",
+      { marketId: "seed-market-1", side: "yes", shareUnits: 50 },
+      authConfig,
+      aliceToken
+    )
     const whoamiAfterTrades = unwrapToolPayload(try callMcpTool(128, "whoami", {}, authConfig, aliceToken))
 
     try check(() => {
@@ -1112,6 +1133,12 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual((previewFractionalLeverage.body.error as { readonly code?: number } | undefined)?.code, -32602)
       assert.strictEqual(openFractionalLeverage.status, 400)
       assert.strictEqual((openFractionalLeverage.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(buyBelowMinimum.status, 400)
+      assert.strictEqual((buyBelowMinimum.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(sellBelowMinimumShares.status, 400)
+      assert.strictEqual((sellBelowMinimumShares.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(sellBelowMinimumUnits.status, 400)
+      assert.strictEqual((sellBelowMinimumUnits.body.error as { readonly code?: number } | undefined)?.code, -32602)
 
       const perpEvents = publishedEvents.filter(
         (ev): ev is Extract<FeedRealtimeEvent, { readonly type: "market.perp" }> => ev.type === "market.perp"
