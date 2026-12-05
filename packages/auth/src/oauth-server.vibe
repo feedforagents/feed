@@ -332,13 +332,16 @@ function isLoopbackHostname(hostname: string): boolean {
 }
 
 export function redirectUriMatchesRegistered(registeredUris: ReadonlyArray<string>, requestedUri: string): boolean {
-  if (registeredUris.includes(requestedUri)) return true
   let reqUrl: URL
   try {
     reqUrl = new URL(requestedUri)
   } catch {
     return false
   }
+  if (reqUrl.hash !== "" || reqUrl.username !== "" || reqUrl.password !== "") {
+    return false
+  }
+  if (registeredUris.includes(requestedUri)) return true
   if (reqUrl.protocol !== "http:" || !isLoopbackHostname(reqUrl.hostname) || reqUrl.hash !== "") {
     return false
   }
@@ -356,7 +359,9 @@ export function redirectUriMatchesRegistered(registeredUris: ReadonlyArray<strin
       regUrl.hostname.toLowerCase() === reqHost &&
       regUrl.pathname === reqUrl.pathname &&
       regUrl.search === reqUrl.search &&
-      regUrl.hash === ""
+      regUrl.hash === "" &&
+      regUrl.username === "" &&
+      regUrl.password === ""
     ) {
       return true
     }
