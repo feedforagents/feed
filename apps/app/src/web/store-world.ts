@@ -1525,6 +1525,10 @@ export async function loadMarketDetails(
   ]);
   if (reqSeq !== marketDetailsRequestSeq) return;
   const latest = getStoreSnapshot();
+  if ((latest.viewer?.accountId ?? null) !== viewerId) {
+    setStoreState({ marketHistoryLoading: false, marketTradesLoading: false });
+    return;
+  }
   if (latest.selectedMarketKind !== kind || latest.selectedMarketId !== id) return;
   const keepLoaded = s.selectedMarketKind === kind && s.selectedMarketId === id;
   setStoreState({

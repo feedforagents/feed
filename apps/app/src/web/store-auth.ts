@@ -940,6 +940,7 @@ function clearAccountState(): void {
     economyLoading: false,
     closedPositionsLoading: false,
     profileTradesLoading: false,
+    marketSocialPosts: [],
     perpPreview: null,
     leaderboardCurrentUser: null,
     blockedAccounts: [],
