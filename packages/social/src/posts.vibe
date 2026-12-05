@@ -1572,8 +1572,9 @@ export effect function deletePost(accountId: string, postId: string): DeletePost
         "UPDATE feed_posts SET reply_count = GREATEST(0, reply_count - 1) WHERE id = $1",
         [replyToPostId]
       )
+      const socialReplySql = (try readViewerUiModeTx(tx, accountId)) === "social" ? ` AND ${socialModeMarketExclusionSql("r")}` : ""
       const visibleReplyRows = try tx.query(
-        `SELECT count(*)::int AS visible_count FROM feed_posts r WHERE r.reply_to_post_id = $1 AND r.deleted_at IS NULL AND ${viewerAuthorVisibilitySql("$2", "r.author_id")}`,
+        `SELECT count(*)::int AS visible_count FROM feed_posts r WHERE r.reply_to_post_id = $1 AND r.deleted_at IS NULL AND ${viewerAuthorVisibilitySql("$2", "r.author_id")}${socialReplySql}`,
         [replyToPostId, accountId]
       )
       parentReplyCount = visibleReplyRows[0] === undefined ? 0 : safeInt(visibleReplyRows[0].visible_count, 0)
