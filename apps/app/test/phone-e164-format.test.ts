@@ -56,7 +56,16 @@ describe("Phone SMS door sends numbers as E.164 (spec/app/onboarding.md, \"Story
     ["DK", "45 20 12 34 56", "+4520123456"],
     ["NO", "47 901 23 456", "+4790123456"],
     ["FI", "358 40 123 4567", "+358401234567"],
+    ["UK", "44 (0)7700 900123", "+447700900123"],
+    ["DE", "49 (0)151 23456789", "+4915123456789"],
+    ["FR", "33 (0)6 12 34 56 78", "+33612345678"],
   ])("does not duplicate the country code when a %s number carries it without '+': %s", (country, input, expected) => {
+    expect(formatPhoneToE164(country, input)).toBe(expected);
+  });
+
+  it.each([
+    ["IT", "39 0393 123 456", "+390393123456"],
+  ])("keeps the leading zero for a %s number whose country has no trunk zero: %s", (country, input, expected) => {
     expect(formatPhoneToE164(country, input)).toBe(expected);
   });
 

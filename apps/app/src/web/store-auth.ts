@@ -126,7 +126,9 @@ export function formatPhoneToE164(country: string, rawPhone: string): string {
     digits.length > maxNational &&
     digits.length - callingCode.length >= 8
   ) {
-    return `+${digits}`;
+    const rest = digits.slice(callingCode.length);
+    const national = TRUNK_ZERO_COUNTRIES.has(country) && rest.startsWith("0") ? rest.slice(1) : rest;
+    return `+${callingCode}${national}`;
   }
   const national = TRUNK_ZERO_COUNTRIES.has(country) && digits.startsWith("0") ? digits.slice(1) : digits;
   return `${prefix}${national}`;
