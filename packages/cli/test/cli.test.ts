@@ -211,6 +211,16 @@ describe("project CLI", () => {
     });
   });
 
+  test.each(["", "   "])("deploy rejects an empty --commit %j instead of skipping the commit check", async (commit) => {
+    const { exitCode, output } = await runJsonCommand(["deploy", "--verify", "--url", "https://example.invalid", `--commit=${commit}`, "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "deploy",
+      error: "--commit must not be empty.",
+    });
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
