@@ -2169,23 +2169,49 @@ async function mutateAndClearGroupChat(
   notice: string,
   body?: Record<string, unknown>,
 ): Promise<boolean> {
-  if (!getStoreSnapshot().viewer) return false;
+  const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
+  if (!viewerId) return false;
   const res = await requestJson(path, {
     method,
     ...(body ? { body } : {}),
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
   }
   const s = getStoreSnapshot();
   setStoreState({
+    chats: s.chats.filter((c) => c.id !== chatId),
     selectedChatId: s.selectedChatId === chatId ? null : s.selectedChatId,
     chatMessages: s.selectedChatId === chatId ? [] : s.chatMessages,
   });
   setStatusNotice(notice);
-  await loadChats();
+  const selectionBeforeRefresh = s.selectedChatId === chatId ? null : s.selectedChatId;
+  const refreshed = await loadChats(false);
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
+  const arrival = getStoreSnapshot();
+  const chats = arrival.chats.filter((c) => c.id !== chatId);
+  const selectedRemoved = arrival.selectedChatId === chatId;
+  const nextSelectedId = selectedRemoved ? (chats[0]?.id ?? null) : arrival.selectedChatId;
+  if (chats.length !== arrival.chats.length || selectedRemoved) {
+    setStoreState({
+      chats,
+      selectedChatId: nextSelectedId,
+      chatMessages: selectedRemoved ? [] : arrival.chatMessages,
+    });
+  }
+  if (nextSelectedId && nextSelectedId !== selectionBeforeRefresh) {
+    const loaded = await loadChatMessages(nextSelectedId);
+    if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
+    if (!loaded && getStoreSnapshot().selectedChatId === nextSelectedId) {
+      setErrorNotice("Failed to load messages. Please try again.");
+    }
+  }
+  if (!refreshed) {
+    setErrorNotice("Chat list failed to refresh.");
+  }
   return true;
 }
 
