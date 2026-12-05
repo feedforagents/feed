@@ -325,20 +325,33 @@ effect function loadTradingAggregatesTx(
   readonly statsMap: ReadonlyMap<string, { readonly wins: number; readonly settledCount: number; readonly realizedPnlCents: number }>
 }!StoreFailure {
   const now = try Clock.currentTimeMillis
-  const predFirstBuyMap = cutoffMs === null
-    ? new Map<string, number>()
-    : new Map<string, number>(
-      (try tx.query(
-        `SELECT trader_id, market_ref, side, MIN(created_at) AS first_buy_at
-         FROM feed_trades
-         WHERE trader_kind = $1 AND market_kind = 'prediction' AND side IN ('buy_yes', 'buy_no')
-         GROUP BY trader_id, market_ref, side`,
-        [holderKind]
-      )).map((row) => [
-        `${requiredText(row.trader_id)}|${requiredText(row.market_ref)}|${requiredText(row.side)}`,
-        toInt(row.first_buy_at)
-      ])
+  const predPositionOpenedMap = new Map<string, number>()
+  if (cutoffMs !== null) {
+    const predTradeRows = try tx.query(
+      `SELECT trader_id, market_ref, side, shares_or_size, created_at
+       FROM feed_trades
+       WHERE trader_kind = $1 AND market_kind = 'prediction' AND side IN ('buy_yes', 'buy_no', 'sell_yes', 'sell_no')
+       ORDER BY created_at, id`,
+      [holderKind]
     )
+    const predBalanceMap = new Map<string, number>()
+    for (const row of predTradeRows) {
+      const tradeSide = requiredText(row.side)
+      const key = `${requiredText(row.trader_id)}|${requiredText(row.market_ref)}|buy_${tradeSide.slice(tradeSide.indexOf("_") + 1)}`
+      if (tradeSide.startsWith("buy_")) {
+        predBalanceMap.set(key, (predBalanceMap.get(key) ?? 0) + toInt(row.shares_or_size))
+        if (!predPositionOpenedMap.has(key)) {
+          predPositionOpenedMap.set(key, toInt(row.created_at))
+        }
+      } else {
+        const balance = Math.max(0, (predBalanceMap.get(key) ?? 0) - toInt(row.shares_or_size))
+        predBalanceMap.set(key, balance)
+        if (balance === 0) {
+          predPositionOpenedMap.delete(key)
+        }
+      }
+    }
+  }
   const predRows = try tx.query(
     `SELECT p.holder_id, p.market_id, p.side, p.shares, p.cost_basis_cents, m.yes_shares, m.no_shares, m.status, m.expires_at
      FROM feed_prediction_positions p
@@ -356,8 +369,8 @@ effect function loadTradingAggregatesTx(
       : 0
     const costBasis = toInt(row.cost_basis_cents)
     predValueMap.set(holderId, (predValueMap.get(holderId) ?? 0) + mtm)
-    const firstBuyAt = predFirstBuyMap.get(`${holderId}|${requiredText(row.market_id)}|buy_${requiredText(row.side).toLowerCase()}`)
-    if (cutoffMs === null || (firstBuyAt !== undefined && firstBuyAt >= cutoffMs)) {
+    const positionOpenedAt = predPositionOpenedMap.get(`${holderId}|${requiredText(row.market_id)}|buy_${requiredText(row.side).toLowerCase()}`)
+    if (cutoffMs === null || (positionOpenedAt !== undefined && positionOpenedAt >= cutoffMs)) {
       openUnrealizedMap.set(holderId, (openUnrealizedMap.get(holderId) ?? 0) + (mtm - costBasis))
     }
   }
