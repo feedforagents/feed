@@ -1255,6 +1255,12 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
   return [...predPositions, ...perpPositions];
 }
 
+export function decodePositionsSummary(raw: unknown): number | null {
+  const rec = isRecord(raw) ? raw : {};
+  const count = rec.openPositionCount;
+  return typeof count === "number" && Number.isFinite(count) ? Math.max(0, Math.floor(count)) : null;
+}
+
 export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedPosition> {
   const rec = isRecord(raw) ? raw : {};
   const predRaw = arr(rec.predictionPositions ?? rec.predictions);

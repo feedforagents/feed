@@ -32,6 +32,7 @@ import {
 import {
   type AppNotification,
   type AppPerpMarket,
+  type AppPosition,
   type AppPost,
   type AppPredictionMarket,
   type AppProfileBundle,
@@ -57,6 +58,7 @@ import {
   decodePerpPreview,
   decodePnlHistory,
   decodePositions,
+  decodePositionsSummary,
   decodePost,
   decodePostThread,
   decodePredictionMarket,
@@ -632,6 +634,20 @@ function syncAtRiskPositions(positions: ReadonlyArray<{ readonly isClosed: boole
   sendApp({ type: "updateAtRiskPositions", atRisk });
 }
 
+function resolveMarketsPositions(
+  rawPositions: unknown,
+  fallback: ReadonlyArray<AppPosition>,
+  socialMode: boolean,
+): { positions: ReadonlyArray<AppPosition>; socialOpenPositionCount: number | null } {
+  const decoded = decodePositions(rawPositions);
+  const summary = decodePositionsSummary(rawPositions);
+  if (!socialMode) return { positions: decoded, socialOpenPositionCount: null };
+  if (summary !== null && summary > 0 && decoded.length === 0) {
+    return { positions: fallback, socialOpenPositionCount: summary };
+  }
+  return { positions: decoded, socialOpenPositionCount: summary };
+}
+
 export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
   const s = getStoreSnapshot();
   const tab = tabOverride ?? s.feedTab;
@@ -1178,7 +1194,7 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
     needMarkets ? requestJson("/api/markets", { parse: passThrough }) : Promise.resolve(null),
   ]);
   if (reqSeq !== exploreRequestSeq) return;
-  let marketPatch: Partial<Pick<ReturnType<typeof getStoreSnapshot>, "predictions" | "perps" | "positions">> = {};
+  let marketPatch: Partial<Pick<ReturnType<typeof getStoreSnapshot>, "predictions" | "perps" | "positions" | "socialOpenPositionCount">> = {};
   if (mktRes && mktRes.ok && isRecord(mktRes.data) && marketsSeq >= appliedMarketsSnapshotSeq) {
     appliedMarketsSnapshotSeq = marketsSeq;
     const rawPreds = arr(mktRes.data.predictions ?? mktRes.data.predictionMarkets);
@@ -1186,9 +1202,9 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
     const predictions = rawPreds.map(decodePredictionMarket).filter((m): m is AppPredictionMarket => m !== null);
     const perps = rawPerps.map(decodePerpMarket).filter((m): m is AppPerpMarket => m !== null);
     if (mktRes.data.positions !== undefined) {
-      const positions = decodePositions(mktRes.data.positions);
-      syncAtRiskPositions(positions);
-      marketPatch = { predictions, perps, positions };
+      const resolved = resolveMarketsPositions(mktRes.data.positions, getStoreSnapshot().positions, currentUiMode(s) === "SocialMode");
+      syncAtRiskPositions(resolved.positions);
+      marketPatch = { predictions, perps, positions: resolved.positions, socialOpenPositionCount: resolved.socialOpenPositionCount };
     } else {
       marketPatch = { predictions, perps };
     }
@@ -1286,6 +1302,7 @@ export async function searchAccounts(query: string): Promise<{
 export async function loadPositionsSilent(): Promise<void> {
   const resetsAtStart = accountResetSeq;
   if (!getStoreSnapshot().viewer) return;
+  const socialAtStart = currentUiMode(getStoreSnapshot()) === "SocialMode";
   const marketsSeq = ++marketsSnapshotSeq;
   const res = await requestJson("/api/markets", { parse: passThrough });
   if (!res.ok || !isRecord(res.data) || marketsSeq < appliedMarketsSnapshotSeq) return;
@@ -1294,10 +1311,13 @@ export async function loadPositionsSilent(): Promise<void> {
   const rawPerps = arr(res.data.perps ?? res.data.perpMarkets);
   const predictions = rawPreds.map(decodePredictionMarket).filter((m): m is AppPredictionMarket => m !== null);
   const perps = rawPerps.map(decodePerpMarket).filter((m): m is AppPerpMarket => m !== null);
-  const positions = res.data.positions !== undefined ? decodePositions(res.data.positions) : getStoreSnapshot().positions;
+  const snapshot = getStoreSnapshot();
+  const resolved = res.data.positions !== undefined
+    ? resolveMarketsPositions(res.data.positions, snapshot.positions, socialAtStart)
+    : { positions: snapshot.positions, socialOpenPositionCount: snapshot.socialOpenPositionCount };
   if (resetsAtStart !== accountResetSeq) return;
-  syncAtRiskPositions(positions);
-  setStoreState({ predictions, perps, positions });
+  syncAtRiskPositions(resolved.positions);
+  setStoreState({ predictions, perps, positions: resolved.positions, socialOpenPositionCount: resolved.socialOpenPositionCount });
 }
 
 function audienceToScope(audience: LeaderboardAudienceFilter): LeaderboardScope {
@@ -1607,13 +1627,16 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
   let predictions = s.predictions;
   let perps = s.perps;
   let positions = s.positions;
+  let socialOpenPositionCount = s.socialOpenPositionCount;
   if (mktRes.ok && isRecord(mktRes.data)) {
     const rawPreds = arr(mktRes.data.predictions ?? mktRes.data.predictionMarkets);
     const rawPerps = arr(mktRes.data.perps ?? mktRes.data.perpMarkets);
     predictions = rawPreds.map(decodePredictionMarket).filter((m): m is AppPredictionMarket => m !== null);
     perps = rawPerps.map(decodePerpMarket).filter((m): m is AppPerpMarket => m !== null);
     if (mktRes.data.positions !== undefined) {
-      positions = decodePositions(mktRes.data.positions);
+      const resolved = resolveMarketsPositions(mktRes.data.positions, s.positions, currentUiMode(s) === "SocialMode");
+      positions = resolved.positions;
+      socialOpenPositionCount = resolved.socialOpenPositionCount;
     }
   }
   syncAtRiskPositions(positions);
@@ -1645,6 +1668,7 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
     predictions,
     perps,
     positions,
+    socialOpenPositionCount,
     selectedMarketKind,
     selectedMarketId,
     ...(selectedMarketKind !== s.selectedMarketKind || selectedMarketId !== s.selectedMarketId
