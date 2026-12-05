@@ -36,6 +36,12 @@ export function makeViewerSession(overrides: Partial<ViewerSession> = {}): Viewe
   };
 }
 
+export function makeGate(): { promise: Promise<void>; release: () => void } {
+  let release: () => void = () => {};
+  const promise = new Promise<void>((resolve) => { release = resolve; });
+  return { promise, release };
+}
+
 export function makeGroupMember(memberId: string, role: string) {
   return { memberId, memberKind: "user", handle: memberId, displayName: memberId, avatarUrl: null, role };
 }
@@ -60,6 +66,20 @@ export function makeSeedGroupChat(): AppChatSummary {
     isOwner: true,
     isBlocked: false,
   };
+}
+
+export function seedChatSessionState(viewer: ViewerSession, route: "Home" | "Profile" | "Chats"): void {
+  setStoreState({
+    viewer,
+    route,
+    chats: [],
+    selectedChatId: null,
+    chatMessages: [],
+    alphaInvites: [],
+    errorMessage: null,
+    statusMessage: null,
+    toasts: [],
+  });
 }
 
 export function seedChatsRouteState(

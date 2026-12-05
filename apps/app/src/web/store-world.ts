@@ -2081,6 +2081,7 @@ export async function startDirectChat(targetHandleOrId: string): Promise<boolean
     body: { targetHandleOrId, recipientHandleOrId: targetHandleOrId },
     parse: (raw) => decodeChats([isRecord(raw) && raw.chat ? raw.chat : raw], viewerId),
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
@@ -2097,8 +2098,9 @@ export async function startDirectChat(targetHandleOrId: string): Promise<boolean
     });
   }
   await loadChats(false, createdId);
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   const created = res.data[0] ?? null;
-  if (created && getStoreSnapshot().viewer?.accountId === viewerId && !getStoreSnapshot().chats.some((c) => c.id === created.id)) {
+  if (created && !getStoreSnapshot().chats.some((c) => c.id === created.id)) {
     setStoreState({ chats: [created, ...getStoreSnapshot().chats] });
   }
   if (createdId) {
