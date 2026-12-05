@@ -211,7 +211,24 @@ describe("project CLI", () => {
     });
   });
 
-  test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
+  test("deploy rejects --url or --commit without --verify", async () => {
+  for (const argv of [
+    ["deploy", "--url", "https://example.invalid", "--json"],
+    ["deploy", "--destroy", "--url", "https://example.invalid", "--json"],
+    ["deploy", "--commit", "abc123", "--json"],
+    ["deploy", "--dry-run", "--url=", "--json"],
+  ]) {
+    const { exitCode, output } = await runJsonCommand(argv);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "deploy",
+      error: "--url and --commit only take effect with --verify.",
+    });
+  }
+});
+
+test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
     expect(parseJson(output)).toEqual({
