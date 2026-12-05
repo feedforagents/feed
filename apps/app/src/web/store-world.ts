@@ -2430,9 +2430,10 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
     if (!payloadIds.has(l.item.id)) merged.push(l);
   }
   if (merged.length === s.notifications.length && merged.every((n, i) => n === s.notifications[i])) return false;
+  const mode = currentUiMode(s);
   setStoreState({
     notifications: merged,
-    unreadNotifications: merged.filter((n) => !n.item.read).length,
+    unreadNotifications: merged.filter((n) => isNotificationVisibleInMode(n, mode) && !n.item.read).length,
   });
   return true;
 }
