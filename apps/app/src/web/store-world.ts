@@ -1441,6 +1441,7 @@ export function resetAccountLoads(): void {
   chatsLoadCount += 1;
   if (getStoreSnapshot().marketsLoading) void loadMarkets();
   exploreRequestSeq += 1;
+  leaderboardRequestSeq += 1;
   profileTradesLoadCount += 1;
   moderationChangeSeq += 1;
   economyLoadCount += 1;

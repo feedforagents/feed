@@ -3,31 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadLeaderboard } from "../src/web/store-world.ts";
 import { installDeferredFetch, jsonResponse, type Deferred } from "./deferred-fetch.ts";
-
-function pageBody(handle: string, page: number) {
-  return {
-    scope: "players",
-    metric: "net_profit",
-    entries: [
-      {
-        rank: 1,
-        accountId: `acct-${handle}`,
-        handle,
-        displayName: handle,
-        netProfitCents: 500,
-        balanceCents: 10500,
-        positionValueCents: 0,
-        equityCents: 10500,
-        startingGrantCents: 10000,
-      },
-    ],
-    page,
-    pageSize: 25,
-    totalCount: 60,
-    totalPages: 3,
-    currentUser: null,
-  };
-}
+import { leaderboardPageBody } from "./leaderboard-fixtures.ts";
 
 function resetLeaderboard() {
   setStoreState({
@@ -47,7 +23,7 @@ function resetLeaderboard() {
 
 async function seedLoadedLeaderboard(pending: Map<string, Deferred>) {
   const load = loadLeaderboard();
-  pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse(pageBody("alice", 1)));
+  pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse(leaderboardPageBody({ handle: "alice", page: 1, totalCount: 60, totalPages: 3 })));
   await load;
   expect(getStoreSnapshot().leaderboard.map((row) => row.handle)).toEqual(["alice"]);
 }
@@ -98,7 +74,7 @@ describe("leaderboard switch failure", () => {
     expect(controlsSummary()).toBe("audience=traders timeframe=ALL metric=net_profit page=1 rows=alice");
     pending
       .get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25&filter=traders&timeframe=7D")
-      ?.resolve(jsonResponse(pageBody("bob", 1)));
+      ?.resolve(jsonResponse(leaderboardPageBody({ handle: "bob", page: 1, totalCount: 60, totalPages: 3 })));
     await first;
     expect(controlsSummary()).toBe("audience=traders timeframe=ALL metric=net_profit page=1 rows=alice");
   });
@@ -110,7 +86,7 @@ describe("leaderboard switch failure", () => {
     const switching = loadLeaderboard({ timeframe: "7D", page: 1 });
     pending
       .get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25&filter=traders&timeframe=7D")
-      ?.resolve(jsonResponse(pageBody("bob", 1)));
+      ?.resolve(jsonResponse(leaderboardPageBody({ handle: "bob", page: 1, totalCount: 60, totalPages: 3 })));
     await switching;
     expect(controlsSummary()).toBe("audience=traders timeframe=7D metric=net_profit page=1 rows=bob");
   });
