@@ -453,6 +453,15 @@ export effect function updateProfile(
     readonly bannerUrl?: string | null
   }
 ): (UpdatedAccountProfile | undefined)!(SocialFailure | StoreFailure)!Store {
+  let nextDisplayName = patch.displayName
+  if (nextDisplayName !== undefined) {
+    const trimmed = nextDisplayName.trim()
+    nextDisplayName = trimmed === "" ? undefined : trimmed
+  }
+  let nextBio = patch.bio
+  if (nextBio !== undefined) {
+    nextBio = nextBio.trim()
+  }
   const hasAvatarUrl = patch.avatarUrl !== undefined
   const hasBannerUrl = patch.bannerUrl !== undefined
   const validatedAvatarUrl = hasAvatarUrl ? try validateProfileImageUrl(patch.avatarUrl, "avatarUrl") : null
@@ -470,8 +479,8 @@ export effect function updateProfile(
      RETURNING account_id, handle, display_name, bio, avatar_url, banner_url`,
     [
       accountId,
-      patch.displayName ?? null,
-      patch.bio ?? null,
+      nextDisplayName ?? null,
+      nextBio ?? null,
       hasAvatarUrl,
       validatedAvatarUrl,
       hasBannerUrl,
