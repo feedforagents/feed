@@ -341,7 +341,8 @@ export function redirectUriMatchesRegistered(registeredUris: ReadonlyArray<strin
   if (reqUrl.hash !== "" || reqUrl.username !== "" || reqUrl.password !== "") {
     return false
   }
-  if (registeredUris.includes(requestedUri) || (reqUrl.hash === "" && requestedUri.endsWith("#") && registeredUris.includes(requestedUri.slice(0, -1)))) return true
+  if (requestedUri.includes("#")) return false
+  if (registeredUris.includes(requestedUri)) return true
   if (reqUrl.protocol !== "http:" || !isLoopbackHostname(reqUrl.hostname)) {
     return false
   }
