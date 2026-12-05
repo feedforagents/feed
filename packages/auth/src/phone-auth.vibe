@@ -1801,8 +1801,14 @@ export effect function deleteAccountSelfServe(input: {
        WHERE account_id = $1`,
       [input.accountId, `deleted_${input.accountId}`, now]
     )
-    try tx.query("DELETE FROM code_challenges WHERE user_id = $1", [input.accountId])
-    try tx.query("DELETE FROM feed_email_magic_links WHERE account_id = $1", [input.accountId])
+    try tx.query(
+      "UPDATE code_challenges SET phase = 'expired', revision = revision + 1 WHERE user_id = $1 AND phase IN ('open', 'unsent')",
+      [input.accountId]
+    )
+    try tx.query(
+      "UPDATE feed_email_magic_links SET superseded_at = $2 WHERE account_id = $1 AND consumed_at IS NULL AND superseded_at IS NULL",
+      [input.accountId, now]
+    )
     try tx.query("DELETE FROM feed_oauth_codes WHERE account_id = $1", [input.accountId])
     try tx.query(
       "UPDATE feed_device_codes SET status = 'denied' WHERE account_id = $1 AND status IN ('pending', 'approved')",
