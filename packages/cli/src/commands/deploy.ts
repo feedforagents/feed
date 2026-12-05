@@ -79,6 +79,10 @@ export const deployCommand = defineCommand({
     },
   },
   run: async ({ flags }, ctx) => {
+    if (flags.stage !== undefined && flags.stage.trim() === "") {
+      return { ok: false, message: "--stage must not be empty.", exitCode: 2 };
+    }
+
     const { resolveStage } = await import("vibestack/alchemy");
     const configPath = path.join(ctx.rootDir, "alchemy.run.ts");
     const target = resolveStage({ stage: flags.stage, cwd: ctx.rootDir });
