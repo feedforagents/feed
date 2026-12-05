@@ -228,8 +228,15 @@ type ResolvedVerifyLiveUrls =
   | { readonly ok: false; readonly message: string };
 
 function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | undefined): ResolvedVerifyLiveUrls {
-  if (explicitUrl) {
-    return { ok: true, primaryUrl: explicitUrl, secondaryUrls: [] };
+  if (explicitUrl !== undefined) {
+    const url = explicitUrl.trim();
+    if (!url) {
+      return {
+        ok: false,
+        message: "Empty --url. Pass --url <url>, or omit --url to probe the local dev server (http://127.0.0.1:8787).",
+      };
+    }
+    return { ok: true, primaryUrl: url, secondaryUrls: [] };
   }
   const normalized = stage?.trim().toLowerCase();
   if (normalized === "production" || normalized === "prod") {
