@@ -348,6 +348,18 @@ function perpOrderLimitCents(market: TerminalPerpMarket): number | undefined {
 function exceedsPerpOrderLimit(marginPts: number, leverage: number, orderLimitCents: number | undefined): boolean {
   return orderLimitCents !== undefined && Math.round(Math.max(0, marginPts) * 100) * leverage > orderLimitCents;
 }
+
+function belowPerpMinNotional(
+  mode: "add" | "reduce" | "close" | "flip",
+  deltaNotionalPts: number,
+  resultingNotionalPts: number,
+  reduceExceedsSize: boolean,
+): boolean {
+  if (deltaNotionalPts <= 0) return false;
+  if (mode === "add" || mode === "flip") return deltaNotionalPts < MIN_PERP_NOTIONAL_PTS;
+  if (mode !== "reduce" || reduceExceedsSize) return false;
+  return deltaNotionalPts < MIN_PERP_NOTIONAL_PTS || resultingNotionalPts < MIN_PERP_NOTIONAL_PTS;
+}
 const LEVERAGE_CHIPS = [1, 2, 5, 10, 20] as const;
 const PERCENT_PRESETS = [
   { label: "25%", ratio: 0.25 },
@@ -929,11 +941,11 @@ function RebalancePerpForm({
         ? marginNeeded + openFeePts
         : marginNeeded + estimatedFeePts;
   const insufficientBalance = (mode === "add" || mode === "flip") && totalRequiredPts > availableForModePts + 1e-9;
-  const belowMinNotional = (mode === "add" || mode === "flip") && deltaNotionalPts > 0 && deltaNotionalPts < MIN_PERP_NOTIONAL_PTS;
   const orderLimitCents = perpOrderLimitCents(market);
   const exceedsOrderLimit =
     (mode === "add" || mode === "flip") && exceedsPerpOrderLimit(numericInput, activeLeverage, orderLimitCents);
   const reduceExceedsSize = mode === "reduce" && numericInput >= existingPosition.notionalPts;
+  const belowMinNotional = belowPerpMinNotional(mode, deltaNotionalPts, resultingNotionalPts, reduceExceedsSize);
 
   const nextSide = mode === "flip" ? oppositeSide : existingPosition.side;
   const fillPriceCents = rebalanceFillPriceCents(market, existingPosition, mode, deltaNotionalPts);
@@ -1095,7 +1107,7 @@ function RebalancePerpForm({
         totalRequiredPts={totalRequiredPts}
       />
 
-      {belowMinNotional ? <Alert variant="warn">Minimum order notional is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
+      {belowMinNotional ? <Alert variant="warn">{mode === "reduce" ? `Partial reduce and remaining position must each be at least ${formatPts(MIN_PERP_NOTIONAL_PTS)}.` : `Minimum order notional is ${formatPts(MIN_PERP_NOTIONAL_PTS)}.`}</Alert> : null}
       {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts((orderLimitCents ?? 0) / 100)}).</Alert> : null}
       {insufficientBalance ? <Alert variant="destructive">Insufficient available balance ({formatPts(availableForModePts)}).</Alert> : null}
       {error ? <Alert variant="destructive">{error}</Alert> : null}
