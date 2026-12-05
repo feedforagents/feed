@@ -212,9 +212,15 @@ module web {
   export function uuid(): string {
     return globalThis.crypto.randomUUID()
   }
-}
-import { uuid } from web
 
+  /** @throws {never} */
+  export function drawSecretOutcome(): "YES" | "NO" {
+    return globalThis.crypto.getRandomValues(new Uint8Array(1))[0]! % 2 === 0 ? "YES" : "NO"
+  }
+}
+import { drawSecretOutcome, uuid } from web
+
+export { drawSecretOutcome }
 export function newEngineId(prefix: string): string {
   return `${prefix}-${uuid()}`
 }

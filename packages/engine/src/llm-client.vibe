@@ -6,6 +6,7 @@ import { FetchHttpClient, HttpClientRequest } from "effect/http"
 import { type PromptId, PromptCatalog } from "./prompts.vibe"
 import {
   EngineFailure,
+  drawSecretOutcome,
   fetchTextWithTimeout,
   hasFirstPersonSingularLeak,
   hashString,
@@ -105,7 +106,7 @@ function extractCsvField(text: string, label: string): ReadonlyArray<string> {
   return raw.split(",").map((part) => part.trim()).filter((part) => part.length > 0)
 }
 
-function deterministicMarketFallback(user: string, seed: number): string {
+function offlineMarketFallback(user: string, seed: number): string {
   const timeframe = extractField(user, "Timeframe") || "1d"
   const slot = extractField(user, "Slot Index") || "0"
   const orgPool = organizations.filter((o) => Boolean(o.ticker))
@@ -123,7 +124,7 @@ function deterministicMarketFallback(user: string, seed: number): string {
     question,
     description: `Slot ${slot} (${timeframe}) catalyst tracker around ${org?.name ?? ticker} and Feed market liquidity flows.`,
     category: seed % 2 === 0 ? "tech" : "markets",
-    secretOutcome: seed % 2 === 0 ? "YES" : "NO",
+    secretOutcome: drawSecretOutcome(),
   })
 }
 
@@ -300,7 +301,7 @@ function buildDeterministicFallback(request: CompletionRequest): string {
   const seed = hashString(`${request.promptId ?? "generic"}:${request.actorId ?? ""}:${request.user}`)
   switch (request.promptId) {
     case "marketQuestion":
-      return deterministicMarketFallback(request.user, seed)
+      return offlineMarketFallback(request.user, seed)
     case "resolutionArticle": {
       const outcome = extractField(request.user, "Confirmed Resolution Outcome") || "YES"
       const question = extractField(request.user, "Question") || "Prediction market settlement"

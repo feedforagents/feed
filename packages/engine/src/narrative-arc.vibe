@@ -19,6 +19,7 @@ import { buildWorldContext, formatActorVoiceContext, prioritizePerpMarkets, rend
 import {
   EngineFailure,
   displayNameForEntity,
+  drawSecretOutcome,
   hashString,
   isRuntimeNpcActor,
   maybePublishFeedEvent,
@@ -598,7 +599,6 @@ export effect function ensureRollingMarketSlots(nowMs?: number): ReadonlyArray<s
       nowMs: resolvedNow,
     }) catch effect () => null
     const parsed = completion ? parseLlmJsonRecord(completion.text) : null
-    const fallbackSeed = hashString(`slot:${slotIndex}:${resolvedNow}`)
     const question = sanitizeNarrativeText(
       typeof parsed?.question === "string" && parsed.question.trim().length > 8
         ? parsed.question
@@ -614,9 +614,7 @@ export effect function ensureRollingMarketSlots(nowMs?: number): ReadonlyArray<s
     const category = sanitizeText(typeof parsed?.category === "string" ? parsed.category : "markets", 40) || "markets"
     const secretOutcome = parsed?.secretOutcome === "NO" || parsed?.secretOutcome === "YES"
       ? parsed.secretOutcome
-      : fallbackSeed % 2 === 0
-        ? "YES"
-        : "NO"
+      : drawSecretOutcome()
     const marketId = newEngineId(`mkt-s${slotIndex}`)
     const expiresAt = resolvedNow + slotSpec.durationMs
     const insertedOrgId = try store.transaction(effect (tx: Tx) => {
