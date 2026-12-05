@@ -78,6 +78,21 @@ effect function createVerifiedSession(phone: string, handle: string) {
   }
 }
 
+effect function freshTestLayer() {
+  return Layer.merge(
+    Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+    Layer.fresh(realtimeBusLayer),
+  )
+}
+
+effect function prepareSeededWorld() {
+  try TestClock.setTime(Date.now())
+  try migrateFeedSchema()
+  try seedFeedWorld()
+  const store = try Store
+  return store
+}
+
 function tradeCountOf(body: Record<string, unknown>): number {
   const list = body.trades
   return Array.isArray(list) ? list.length : -1
@@ -93,16 +108,9 @@ const PRED_TAPE = "/api/markets/predictions/seed-market-1/trades"
 it.effect(
   'GET /api/users/:handle/trades, the market trade lists and the leaderboard enforce mutual blocks and SocialMode suppression; profile trades keep NPC/org kinds and limit clamping (spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
   effect () => {
-    const testLayer = Layer.merge(
-      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-      Layer.fresh(realtimeBusLayer),
-    )
+    const testLayer = try freshTestLayer()
     provide testLayer {
-      try TestClock.setTime(Date.now())
-      try migrateFeedSchema()
-      try seedFeedWorld()
-
-      const store = try Store
+      const store = try prepareSeededWorld()
       const seedRefs = try store.transaction(effect (tx: Tx) => {
         const npcRows = try tx.query("SELECT id, username FROM feed_actors ORDER BY id ASC LIMIT 1")
         const orgRows = try tx.query("SELECT id FROM feed_organizations ORDER BY id ASC LIMIT 1")
@@ -320,3 +328,187 @@ it.effect(
   },
   60_000,
 )
+
+
+it.effect(
+  "POST REST trades refuse Social mode and allow Game mode again",
+  effect () => {
+    const testLayer = try freshTestLayer()
+    provide testLayer {
+      const seedRefs = try prepareSeededTradeWorld()
+      const alice = try createVerifiedSession("+14155550313", "trades_social")
+      const opened = try openPerpPosition({
+        ownerId: alice.accountId,
+        ownerKind: "user",
+        ticker: seedRefs.perpTicker,
+        side: "long",
+        collateralCents: 500,
+        leverage: 2,
+      })
+      const switchSocial = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "social" } })
+      const buy = try sendJson("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        payload: { side: "yes", amountCents: 500 },
+      })
+  const sell = try sendJson("/api/markets/prediction/seed-market-1/sell", {
+    cookie: alice.cookie,
+    payload: { side: "yes", shares: 100 },
+  })
+      const open = try sendJson(`/api/markets/perp/${seedRefs.perpTicker}/open`, {
+        cookie: alice.cookie,
+        payload: { side: "long", collateralCents: 1000, leverage: 2 },
+      })
+      const close = try sendJson(`/api/markets/perp/positions/${opened.positionId}/close`, { cookie: alice.cookie, payload: {} })
+      const switchGame = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "game" } })
+      const buyAgain = try sendJson("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        payload: { side: "yes", amountCents: 500 },
+      })
+  const sellAgain = try sendJson("/api/markets/prediction/seed-market-1/sell", {
+    cookie: alice.cookie,
+    payload: { side: "yes", shares: 100 },
+  })
+      const closeAgain = try sendJson(`/api/markets/perp/positions/${opened.positionId}/close`, { cookie: alice.cookie, payload: {} })
+      try orDie(
+        Effect.try(() => {
+          assert.deepStrictEqual(
+            {
+              switchSocialStatus: switchSocial.status,
+              buy: [buy.status, buy.body.code],
+      sell: [sell.status, sell.body.code],
+              open: [open.status, open.body.code],
+              close: [close.status, close.body.code],
+              switchGameStatus: switchGame.status,
+              buyAgainStatus: buyAgain.status,
+      sellAgainStatus: sellAgain.status,
+              closeAgainStatus: closeAgain.status,
+            },
+          {
+switchSocialStatus: 200,
+              buy: [403, "social_mode_trading_disabled"],
+      sell: [403, "social_mode_trading_disabled"],
+              open: [403, "social_mode_trading_disabled"],
+              close: [403, "social_mode_trading_disabled"],
+              switchGameStatus: 200,
+              buyAgainStatus: 200,
+      sellAgainStatus: 200,
+              closeAgainStatus: 200,
+            },
+          )
+        }),
+      )
+    }
+  },
+  60_000,
+)
+
+it.effect(
+  "POST REST trades replay committed receipts in Social mode",
+  effect () => {
+    const testLayer = try freshTestLayer()
+    provide testLayer {
+      const seedRefs = try prepareSeededTradeWorld()
+      const alice = try createVerifiedSession("+14155550315", "trades_replay")
+      const buy = try sendJson("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        payload: { side: "yes", amountCents: 500, idempotencyKey: "replay-buy-1" },
+      })
+      const sell = try sendJson("/api/markets/prediction/seed-market-1/sell", {
+        cookie: alice.cookie,
+        payload: { side: "yes", shares: 100, idempotencyKey: "replay-sell-1" },
+      })
+      const open = try sendJson(`/api/markets/perp/${seedRefs.perpTicker}/open`, {
+        cookie: alice.cookie,
+        payload: { side: "long", collateralCents: 1000, leverage: 2, idempotencyKey: "replay-open-1" },
+      })
+const openSecond = try sendJson(`/api/markets/perp/${seedRefs.perpTicker}/open`, {
+        cookie: alice.cookie,
+        payload: { side: "long", collateralCents: 500, leverage: 2, idempotencyKey: "replay-open-2" },
+      })
+      const closePositionId = String(openSecond.body.positionId ?? "")
+      const close = try sendJson(`/api/markets/perp/positions/${closePositionId}/close`, {
+        cookie: alice.cookie,
+        payload: { idempotencyKey: "replay-close-1" },
+      })
+      const switchSocial = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "social" } })
+      const buyReplay = try sendJson("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        payload: { side: "yes", amountCents: 500, idempotencyKey: "replay-buy-1" },
+      })
+      const buyConflict = try sendJson("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        payload: { side: "yes", amountCents: 600, idempotencyKey: "replay-buy-1" },
+      })
+      const sellReplay = try sendJson("/api/markets/prediction/seed-market-1/sell", {
+        cookie: alice.cookie,
+        payload: { side: "yes", shares: 100, idempotencyKey: "replay-sell-1" },
+      })
+      const openReplay = try sendJson(`/api/markets/perp/${seedRefs.perpTicker}/open`, {
+        cookie: alice.cookie,
+        payload: { side: "long", collateralCents: 1000, leverage: 2, idempotencyKey: "replay-open-1" },
+      })
+const closeReplay = try sendJson(`/api/markets/perp/positions/${closePositionId}/close`, {
+        cookie: alice.cookie,
+        payload: { idempotencyKey: "replay-close-1" },
+      })
+      const buyNew = try sendJson("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        payload: { side: "yes", amountCents: 500, idempotencyKey: "replay-buy-2" },
+      })
+      try orDie(
+        Effect.try(() => {
+          assert.deepStrictEqual(
+            {
+              buyStatus: buy.status,
+              sellStatus: sell.status,
+              openStatus: open.status,
+              openSecondStatus: openSecond.status,
+              closeStatus: close.status,
+              switchSocialStatus: switchSocial.status,
+              buyReplay: [buyReplay.status, buyReplay.body.tradeId, buyReplay.body.shares, buyReplay.body.notionalCents],
+              buyConflict: [buyConflict.status, buyConflict.body.code],
+              sellReplay: [sellReplay.status, sellReplay.body.tradeId, sellReplay.body.shares, sellReplay.body.notionalCents],
+              openReplay: [openReplay.status, openReplay.body.tradeId, openReplay.body.positionId],
+              closeReplay: [closeReplay.status, closeReplay.body.tradeId, closeReplay.body.positionId, closeReplay.body.isFullClose],
+              buyNew: [buyNew.status, buyNew.body.code],
+            },
+            {
+              buyStatus: 200,
+              sellStatus: 200,
+              openStatus: 201,
+              openSecondStatus: 201,
+              closeStatus: 200,
+              switchSocialStatus: 200,
+              buyReplay: [200, buy.body.tradeId, buy.body.shares, buy.body.notionalCents],
+              buyConflict: [409, "IDEMPOTENCY_CONFLICT"],
+              sellReplay: [200, sell.body.tradeId, sell.body.shares, sell.body.notionalCents],
+              openReplay: [201, open.body.tradeId, open.body.positionId],
+              closeReplay: [200, close.body.tradeId, close.body.positionId, close.body.isFullClose],
+              buyNew: [403, "social_mode_trading_disabled"],
+            },
+          )
+        }),
+      )
+    }
+  },
+  60_000,
+)
+
+effect function prepareSeededTradeWorld() {
+  const store = try prepareSeededWorld()
+  const seedRefs = try store.transaction(effect (tx: Tx) => {
+    const perpRows = try tx.query("SELECT ticker FROM feed_perp_markets ORDER BY ticker ASC LIMIT 1")
+    return {
+      perpTicker: toText(perpRows[0]?.ticker) ?? "",
+    }
+  })
+  return seedRefs
+}
+
+
+
+
+
+
+
+

@@ -68,6 +68,9 @@ import {
   buyPredictionShares,
   cancelPredictionMarket,
   closePerpPosition,
+findClosePerpReceipt,
+findOpenPerpReceipt,
+findPredictionTradeReceipt,
   getAccountEconomy,
   getAccountLeaderboardRank,
   getAccountPnlHistory,
@@ -94,9 +97,12 @@ import {
   previewPredictionBuy,
   previewPredictionSell,
   sellPredictionShares,
+type ClosePerpReceipt,
   type LeaderboardMetric,
   type LeaderboardScope,
-  type PerpOrderMode
+type OpenPerpReceipt,
+  type PerpOrderMode,
+type TradeReceipt
 } from "@repo/markets"
 import {
   McpFailure,
@@ -1934,6 +1940,7 @@ effect function handlePredictionMarketRoute(
   const predTradeMatch = /^\/api\/markets\/predictions?\/([^/]+)\/(buy|sell)$/.exec(path)
   if (method === "POST" && predTradeMatch !== null) {
     const session = try requireSession(request, config)
+  if (session.uiMode === "social") return try replayOrRefusePredictionTrade(request, session.accountId, predTradeMatch)
     const marketId = decodeSegment(predTradeMatch[1] ?? "")
     const action = predTradeMatch[2]
     const { data } = try readParsedBody(request)
@@ -2186,6 +2193,7 @@ effect function handleMarketRoute(
   const perpOpenMatch = /^\/api\/markets\/perp\/([^/]+)\/open$/.exec(path)
   if (method === "POST" && perpOpenMatch !== null) {
     const session = try requireSession(request, config)
+  if (session.uiMode === "social") return try replayOrRefusePerpOpen(request, session.accountId, perpOpenMatch)
     const ticker = decodeSegment(perpOpenMatch[1] ?? "")
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
@@ -2216,6 +2224,7 @@ effect function handleMarketRoute(
   const perpCloseMatch = /^\/api\/markets\/perp\/positions\/([^/]+)\/close$/.exec(path)
   if (method === "POST" && perpCloseMatch !== null) {
     const session = try requireSession(request, config)
+  if (session.uiMode === "social") return try replayOrRefusePerpClose(request, session.accountId, perpCloseMatch)
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const rawSizePts = numField(data, "sizePts", "size_pts")
@@ -2837,4 +2846,121 @@ export effect function handleFeedRequest(
   if (response !== undefined) return response
   const path = new URL(request.url).pathname
   return jsonResponse({ error: "not_found", code: "not_found", message: `Unknown route: ${path}` }, 404)
+}
+
+effect function replayPredictionTrade(
+  request: Request,
+  accountId: string,
+  marketId: string,
+  action: "buy" | "sell"
+): (TradeReceipt | null)!(MarketFailure | StoreFailure | HttpRequestError)!Store {
+  const replay = try readReplayRequest(request)
+  if (replay === null) return null
+  const { data, idempotencyKey } = replay
+  const rawSide = strField(data, "side")?.trim().toLowerCase()
+  if (rawSide !== "yes" && rawSide !== "no") return null
+  const explicitAmountCents = numField(data, "amountCents", "amount_cents")
+  const amountPts = numField(data, "amountPts")
+  if (explicitAmountCents !== undefined && amountPts !== undefined && Math.round(amountPts * 100) !== explicitAmountCents) return null
+  const amountCents = Math.round(explicitAmountCents ?? Math.round((amountPts ?? 0) * 100))
+  const explicitShareUnits = numField(data, "shareUnits", "share_units")
+  const rawShares = numField(data, "shares")
+  if (explicitShareUnits !== undefined && rawShares !== undefined && rawShares !== explicitShareUnits) return null
+  const sharesInput = explicitShareUnits ?? rawShares ?? 0
+  return try findPredictionTradeReceipt({
+    actorId: accountId,
+    marketId,
+    action,
+    side: rawSide,
+    amountCents,
+    shares: sharesInput,
+    idempotencyKey
+  })
+}
+
+effect function replayOrRefusePredictionTrade(
+  request: Request,
+  accountId: string,
+  match: RegExpExecArray
+): Response!(MarketFailure | StoreFailure | HttpRequestError)!Store {
+  const marketId = decodeSegment(match[1] ?? "")
+  const action = match[2] === "buy" ? "buy" : "sell"
+  const replayed = try replayPredictionTrade(request, accountId, marketId, action)
+  if (replayed !== null) return jsonResponse(replayed)
+  return try badRequest("social_mode_trading_disabled", "Trading is disabled in Social mode. Switch to Game mode first.", 403)
+}
+
+effect function replayPerpOpen(
+  request: Request,
+  accountId: string,
+  ticker: string
+): (OpenPerpReceipt | null)!(MarketFailure | StoreFailure | HttpRequestError)!Store {
+  const replay = try readReplayRequest(request)
+  if (replay === null) return null
+  const { data, idempotencyKey } = replay
+  const order = parsePerpOrderParams(data) catch () => null
+  if (order === null) return null
+  return try findOpenPerpReceipt({
+    ownerId: accountId,
+    ticker,
+    side: order.side,
+    collateralCents: order.collateralCents,
+    leverage: order.leverage,
+    ...(order.mode === undefined ? {} : { mode: order.mode }),
+    idempotencyKey
+  })
+}
+
+effect function replayOrRefusePerpOpen(
+  request: Request,
+  accountId: string,
+  match: RegExpExecArray
+): Response!(MarketFailure | StoreFailure | HttpRequestError)!Store {
+  const ticker = decodeSegment(match[1] ?? "")
+  const replayed = try replayPerpOpen(request, accountId, ticker)
+  if (replayed !== null) return jsonResponse({ ...replayed, markPriceCents: replayed.position.markPriceCents }, 201)
+  return try badRequest("social_mode_trading_disabled", "Trading is disabled in Social mode. Switch to Game mode first.", 403)
+}
+
+effect function replayPerpClose(
+  request: Request,
+  accountId: string,
+  positionId: string
+): (ClosePerpReceipt | null)!(MarketFailure | StoreFailure | HttpRequestError)!Store {
+  const replay = try readReplayRequest(request)
+  if (replay === null) return null
+  const { data, idempotencyKey } = replay
+  const rawSizePts = numField(data, "sizePts", "size_pts")
+  const explicitSizeCents = numField(data, "sizeCents", "size_cents")
+  if (explicitSizeCents !== undefined && rawSizePts !== undefined && Math.round(rawSizePts * 100) !== explicitSizeCents) return null
+  const sizeCents = explicitSizeCents ?? (rawSizePts !== undefined ? Math.round(rawSizePts * 100) : undefined)
+  const closePct = numField(data, "closePct", "close_pct")
+  return try findClosePerpReceipt({
+    ownerId: accountId,
+    positionId,
+    ...(sizeCents === undefined ? {} : { sizeCents: Math.round(sizeCents) }),
+    ...(closePct === undefined ? {} : { closePct }),
+    idempotencyKey
+  })
+}
+
+effect function replayOrRefusePerpClose(
+  request: Request,
+  accountId: string,
+  match: RegExpExecArray
+): Response!(MarketFailure | StoreFailure | HttpRequestError)!Store {
+  const positionId = decodeSegment(match[1] ?? "")
+  const replayed = try replayPerpClose(request, accountId, positionId)
+  if (replayed !== null) return jsonResponse({ ...replayed, markPriceCents: replayed.exitPriceCents })
+  return try badRequest("social_mode_trading_disabled", "Trading is disabled in Social mode. Switch to Game mode first.", 403)
+}
+
+
+effect function readReplayRequest(request: Request): ({ readonly data: Readonly<Record<string, unknown>>, readonly idempotencyKey: string } | null)!HttpRequestError {
+const parsed = readParsedBody(request) catch () => null
+  if (parsed === null) return null
+  const data = parsed.data
+  const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
+  if (idempotencyKey === undefined) return null
+  return { data, idempotencyKey }
 }

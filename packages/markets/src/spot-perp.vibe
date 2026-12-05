@@ -1889,3 +1889,37 @@ export effect function accruePerpFunding(nowMs?: number): FundingAccrualSummary!
     return { period, accruedCount, skippedCutover: false }
   })
 }
+
+export effect function findOpenPerpReceipt(input: {
+  readonly ownerId: string
+  readonly ticker: string
+  readonly side: PerpSide
+  readonly collateralCents: number
+  readonly leverage: number
+  readonly mode?: PerpOrderMode
+  readonly idempotencyKey?: string
+}): (OpenPerpReceipt | null)!(MarketFailure | StoreFailure)!Store {
+  const idempotencyKey = try normalizeIdempotencyKey(input.idempotencyKey)
+  if (idempotencyKey === null) return null
+  const fingerprint = `open:${input.ticker}:${input.side}:${input.collateralCents}:${input.leverage}:${input.mode ?? ""}`
+  const store = try Store
+  return try store.transaction((tx: Tx) =>
+    findIdempotentTradeReceipt(tx, input.ownerId, idempotencyKey, fingerprint, StoredOpenPerpReceiptSchema, "OpenPerpReceipt")
+  )
+}
+
+export effect function findClosePerpReceipt(input: {
+  readonly ownerId: string
+  readonly positionId: string
+  readonly sizeCents?: number
+  readonly closePct?: number
+  readonly idempotencyKey?: string
+}): (ClosePerpReceipt | null)!(MarketFailure | StoreFailure)!Store {
+  const idempotencyKey = try normalizeIdempotencyKey(input.idempotencyKey)
+  if (idempotencyKey === null) return null
+  const fingerprint = `close:${input.positionId}:${input.sizeCents ?? ""}:${input.closePct ?? ""}`
+  const store = try Store
+  return try store.transaction((tx: Tx) =>
+    findIdempotentTradeReceipt(tx, input.ownerId, idempotencyKey, fingerprint, StoredClosePerpReceiptSchema, "ClosePerpReceipt")
+  )
+}
