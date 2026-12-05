@@ -838,40 +838,47 @@ export async function fetchLoopbackCode(phoneE164: string): Promise<string | nul
   return optStr(res.data.code);
 }
 
-export async function startPhoneChange(newPhoneE164: string, turnstileToken?: string): Promise<boolean> {
-  const formatted = formatPhoneToE164("US", newPhoneE164);
-  const res = await requestJson("/api/auth/phone/change/start", {
-    method: "POST",
-    body: { newPhoneE164: formatted, ...(turnstileToken ? { turnstileToken } : {}) },
-    parse: passThrough,
-  });
+async function postPhoneChange(
+  endpoint: string,
+  body: Record<string, unknown>,
+): Promise<{ readonly viewer: NonNullable<ReturnType<typeof getStoreSnapshot>["viewer"]>; readonly data: unknown } | null> {
+  const accountId = getStoreSnapshot().viewer?.accountId;
+  if (!accountId) return null;
+  const res = await requestJson(endpoint, { method: "POST", body, parse: passThrough });
+  const currentViewer = getStoreSnapshot().viewer;
+  if (!currentViewer || currentViewer.accountId !== accountId) return null;
   if (!res.ok) {
     setErrorNotice(res.message);
-    return false;
+    return null;
   }
+  return { viewer: currentViewer, data: res.data };
+}
+
+export async function startPhoneChange(newPhoneE164: string, turnstileToken?: string): Promise<boolean> {
+  const formatted = formatPhoneToE164("US", newPhoneE164);
+  const posted = await postPhoneChange("/api/auth/phone/change/start", {
+    newPhoneE164: formatted,
+    ...(turnstileToken ? { turnstileToken } : {}),
+  });
+  if (!posted) return false;
   setStatusNotice("Verification code sent to new number.");
   return true;
 }
 
 export async function confirmPhoneChange(newPhoneE164: string, code: string): Promise<boolean> {
   const formatted = formatPhoneToE164("US", newPhoneE164);
-  const res = await requestJson("/api/auth/phone/change/confirm", {
-    method: "POST",
-    body: { newPhoneE164: formatted, code },
-    parse: passThrough,
+  const posted = await postPhoneChange("/api/auth/phone/change/confirm", {
+    newPhoneE164: formatted,
+    code,
   });
-  if (!res.ok) {
-    setErrorNotice(res.message);
-    return false;
-  }
-  const confirmed = decodeViewer(isRecord(res.data) ? res.data.account : null);
-  const viewer = getStoreSnapshot().viewer;
-  if (confirmed && viewer && confirmed.accountId === viewer.accountId) {
+  if (!posted) return false;
+  const confirmed = decodeViewer(isRecord(posted.data) ? posted.data.account : null);
+  if (confirmed && confirmed.accountId === posted.viewer.accountId) {
     setStoreState({
       viewer: {
-        ...viewer,
-        phoneLast2: confirmed.phoneLast2 ?? viewer.phoneLast2,
-        phoneVerifiedAt: confirmed.phoneVerifiedAt ?? viewer.phoneVerifiedAt,
+        ...posted.viewer,
+        phoneLast2: confirmed.phoneLast2 ?? posted.viewer.phoneLast2,
+        phoneVerifiedAt: confirmed.phoneVerifiedAt ?? posted.viewer.phoneVerifiedAt,
       },
     });
   }
