@@ -190,7 +190,7 @@ describe("project CLI", () => {
     for (const argv of [["status", "extra"], ["deploy", "production"], ["verify-live", "production"]] as const) {
       const recorded = createRecorder();
       expect(await runCli({ argv, commands, rootDir: templateRoot, cwd: templateRoot, io: recorded.io })).toBe(2);
-      expect(recorded.err()).toContain("Unexpected positional");
+      expect(recorded.err()).toContain("does not take positional arguments");
     }
   });
 
