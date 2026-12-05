@@ -93,12 +93,43 @@ function syncMachineUiMode(targetMode: "game" | "social"): void {
 
 const TRUNK_ZERO_COUNTRIES = new Set(["UK", "IE", "AU", "NZ", "FR", "DE", "NL", "ES", "SE", "DK", "NO", "FI"]);
 
+const MAX_NATIONAL_DIGITS: Record<string, number> = {
+  US: 10,
+  CA: 10,
+  UK: 10,
+  IE: 9,
+  AU: 9,
+  NZ: 9,
+  FR: 9,
+  DE: 11,
+  NL: 9,
+  ES: 9,
+  IT: 10,
+  SE: 9,
+  DK: 8,
+  NO: 8,
+  FI: 9,
+};
+
 export function formatPhoneToE164(country: string, rawPhone: string): string {
   const cleaned = rawPhone.trim().replace(/[\s\-().]/g, "");
   if (cleaned.startsWith("+")) return cleaned;
   if (cleaned.startsWith("00")) return `+${cleaned.slice(2)}`;
   const prefix = COUNTRY_PREFIX[country] ?? "+1";
   const digits = cleaned.replace(/\D/g, "");
+  const callingCode = prefix.slice(1);
+  const maxNational = MAX_NATIONAL_DIGITS[country];
+  if (
+    callingCode !== "" &&
+    maxNational !== undefined &&
+    digits.startsWith(callingCode) &&
+    digits.length > maxNational &&
+    digits.length - callingCode.length >= 8
+  ) {
+    const rest = digits.slice(callingCode.length);
+    const national = TRUNK_ZERO_COUNTRIES.has(country) && rest.startsWith("0") ? rest.slice(1) : rest;
+    return `+${callingCode}${national}`;
+  }
   const national = TRUNK_ZERO_COUNTRIES.has(country) && digits.startsWith("0") ? digits.slice(1) : digits;
   return `${prefix}${national}`;
 }
