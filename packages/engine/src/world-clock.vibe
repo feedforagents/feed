@@ -994,19 +994,22 @@ export effect function runWorldFactsTick(nowMs?: number): { readonly skipped: bo
 }
 
 function decodeXmlEntities(raw: string): string {
+  const named: Readonly<Record<string, string>> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'" }
   return raw
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, "\"")
-    .replace(/&#39;/g, "'")
-    .replace(/&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (_match, hex: string | undefined, dec: string | undefined) => {
-      const code = hex === undefined ? Number.parseInt(dec ?? "", 10) : Number.parseInt(hex, 16)
-      if (!Number.isInteger(code) || code < 1 || code > 0x10_ffff || (code >= 0xd800 && code <= 0xdfff)) return ""
-      return String.fromCodePoint(code)
+    .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/g)
+    .map((part) => {
+      if (part.startsWith("<![CDATA[") && part.endsWith("]]>")) return part.slice(9, -3)
+      return part
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&(?:amp|lt|gt|quot|#39|#x[0-9a-fA-F]+|#[0-9]+);/g, (match) => {
+          const decoded = named[match]
+          if (decoded !== undefined) return decoded
+          const code = match[2] === "x" ? Number.parseInt(match.slice(3, -1), 16) : Number.parseInt(match.slice(2, -1), 10)
+          if (!Number.isInteger(code) || code < 1 || code > 0x10_ffff || (code >= 0xd800 && code <= 0xdfff)) return ""
+          return String.fromCodePoint(code)
+        })
     })
-    .replace(/<[^>]+>/g, " ")
+    .join("")
 }
 
 export function extractRssHeadlinesFromXml(xml: string, sourceUrl: string): ReadonlyArray<RssFeedHeadlineItem> {
