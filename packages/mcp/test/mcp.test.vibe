@@ -1000,6 +1000,20 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       authConfig,
       aliceToken
     )
+    const openSubCentCollateral = try callMcpTool(
+      1273,
+      "open_perp",
+      { ticker, side: "long", collateralPts: 0.004, leverage: 20 },
+      authConfig,
+      aliceToken
+    )
+    const openSubCentCollateralRounded = try callMcpTool(
+      1274,
+      "open_perp",
+      { ticker, side: "long", collateralPts: 0.005, leverage: 20 },
+      authConfig,
+      aliceToken
+    )
     const whoamiAfterTrades = unwrapToolPayload(try callMcpTool(128, "whoami", {}, authConfig, aliceToken))
 
     try check(() => {
@@ -1130,6 +1144,10 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual((openBelowMinimumNotional.body.error as { readonly code?: number } | undefined)?.code, -32602)
       assert.strictEqual(openBelowMinimumNotionalLeveraged.status, 400)
       assert.strictEqual((openBelowMinimumNotionalLeveraged.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(openSubCentCollateral.status, 400)
+      assert.strictEqual((openSubCentCollateral.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(openSubCentCollateralRounded.status, 400)
+      assert.strictEqual((openSubCentCollateralRounded.body.error as { readonly code?: number } | undefined)?.code, -32602)
 
       const perpEvents = publishedEvents.filter(
         (ev): ev is Extract<FeedRealtimeEvent, { readonly type: "market.perp" }> => ev.type === "market.perp"

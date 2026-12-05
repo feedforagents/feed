@@ -409,8 +409,7 @@ function checkPerpMinimumNotional(args: Record<string, unknown>): string | undef
   if (typeof collateralPts !== "number" || !Number.isFinite(collateralPts)) return undefined
   if (typeof leverage !== "number" || !Number.isFinite(leverage)) return undefined
   const collateralCents = Math.round(collateralPts * 100)
-  if (collateralCents < 1) return undefined
-  if (collateralCents * leverage < MIN_PERP_NOTIONAL_CENTS) {
+  if (collateralCents < 1 || collateralCents * leverage < MIN_PERP_NOTIONAL_CENTS) {
     return "collateralPts x leverage must be at least 10 pts (1000 cents) notional; the server minimum order size is 1000 cents"
   }
   return undefined
