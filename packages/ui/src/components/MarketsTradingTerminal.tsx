@@ -411,6 +411,22 @@ function calcLiquidationPrice(entryPrice: number, side: "long" | "short", levera
   return side === "long" ? Math.max(0, entryPrice * (1 - maintenanceBuffer)) : entryPrice * (1 + maintenanceBuffer);
 }
 
+function liquidationPriceCents(
+  entryCents: number,
+  sizeCents: number,
+  marginCents: number,
+  fundingPaidCents: number,
+  side: "long" | "short",
+): number {
+  const maintenanceMarginCents = Math.max(1, Math.floor((sizeCents * 250) / 10_000));
+  const netBufferCents = marginCents - fundingPaidCents - maintenanceMarginCents;
+  const liquidationCents =
+    side === "long"
+      ? Math.floor((entryCents * (sizeCents - netBufferCents + 1) - 1) / sizeCents)
+      : Math.floor((entryCents * (sizeCents + netBufferCents - 1)) / sizeCents) + 1;
+  return Math.max(1, liquidationCents);
+}
+
 function floorDivCents(numer: number, denom: number): number {
   if (denom <= 0) return 0;
   return numer >= 0 ? Math.trunc(numer / denom) : Math.trunc((numer - denom + 1) / denom);
@@ -524,14 +540,8 @@ function calcResultingLiquidationPrice(
     nextFundingPaidCents = 0;
   }
   if (nextEntryCents <= 0 || nextSizeCents <= 0) return 0;
-  const maintenanceMarginCents = Math.max(1, Math.floor((nextSizeCents * 250) / 10_000));
-  const netBufferCents = nextMarginCents - nextFundingPaidCents - maintenanceMarginCents;
   const side = mode === "flip" ? (position.side === "long" ? "short" : "long") : position.side;
-  const liquidationCents =
-    side === "long"
-      ? Math.floor((nextEntryCents * (nextSizeCents - netBufferCents + 1) - 1) / nextSizeCents)
-      : Math.floor((nextEntryCents * (nextSizeCents + netBufferCents - 1)) / nextSizeCents) + 1;
-  return Math.max(1, liquidationCents) / 100;
+  return liquidationPriceCents(nextEntryCents, nextSizeCents, nextMarginCents, nextFundingPaidCents, side) / 100;
 }
 
 function calcLiquidationDistancePct(markPrice: number, liquidationPrice: number, side: "long" | "short"): number {
@@ -1252,16 +1262,21 @@ export function PerpOrderPanel({
       : validMargin
         ? marginPts + estimatedFeePts
         : 0;
-  const openInterestBase = Math.max(market.openInterest ?? 50_000, 1_000);
-  const clientImpactPct = validMargin ? Math.min(15, (notionalPts / openInterestBase) * 5) : 0;
+  const clientMarkCents = Math.round(market.currentPrice * 100);
+  const clientEntryCents = validMargin ? postOrderMarkCents(market, side, Math.round(notionalPts * 100), 0) : clientMarkCents;
+  const clientImpactPct =
+    validMargin && clientMarkCents > 0
+      ? Math.round((Math.abs(clientEntryCents - clientMarkCents) * 10_000) / clientMarkCents) / 100
+      : 0;
   const impactPct = activeQuote ? activeQuote.impactPct : clientImpactPct;
-  const clientEstEntryPrice =
-    side === "long" ? market.currentPrice * (1 + clientImpactPct / 100) : market.currentPrice * (1 - clientImpactPct / 100);
-  const estEntryPrice = activeQuote ? activeQuote.fillPricePts : clientEstEntryPrice;
+  const estEntryPrice = activeQuote ? activeQuote.fillPricePts : clientEntryCents / 100;
+  const clientSizeCents = validMargin ? Math.round(notionalPts * 100) : 0;
   const liqPrice =
     activeQuote?.liquidationPricePts !== undefined
       ? activeQuote.liquidationPricePts
-      : calcLiquidationPrice(estEntryPrice, side, leverage);
+      : clientSizeCents > 0
+        ? liquidationPriceCents(clientEntryCents, clientSizeCents, Math.round(marginPts * 100), 0, side) / 100
+        : calcLiquidationPrice(estEntryPrice, side, leverage);
   const liqDistPct = calcLiquidationDistancePct(estEntryPrice, liqPrice, side);
   const belowMinNotional = validMargin && notionalPts < MIN_PERP_NOTIONAL_PTS;
   const orderLimitCents = perpOrderLimitCents(market);
