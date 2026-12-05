@@ -29,28 +29,29 @@ function loadTurnstileApi(): Promise<TurnstileApi | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
   if (turnstileLoadPromise !== null) return turnstileLoadPromise;
   turnstileLoadPromise = new Promise<TurnstileApi | null>((resolve) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SCRIPT_SRC}"]`);
+    const script = existingScript ?? document.createElement("script");
+    const discardScript = () => {
+      turnstileLoadPromise = null;
+      script.remove();
+    };
     const resolveLoaded = () => {
       const api = getTurnstileApi();
-      if (!api) turnstileLoadPromise = null;
+      if (!api) discardScript();
       resolve(api);
     };
     const resolveFailed = () => {
-      turnstileLoadPromise = null;
+      discardScript();
       resolve(null);
     };
-    const existingScript = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SCRIPT_SRC}"]`);
-    if (existingScript) {
-      existingScript.addEventListener("load", resolveLoaded, { once: true });
-      existingScript.addEventListener("error", resolveFailed, { once: true });
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = TURNSTILE_SCRIPT_SRC;
-    script.async = true;
-    script.defer = true;
     script.addEventListener("load", resolveLoaded, { once: true });
     script.addEventListener("error", resolveFailed, { once: true });
-    document.head.appendChild(script);
+    if (!existingScript) {
+      script.src = TURNSTILE_SCRIPT_SRC;
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
   });
   return turnstileLoadPromise;
 }
