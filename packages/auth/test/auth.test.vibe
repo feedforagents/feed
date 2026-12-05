@@ -1689,7 +1689,7 @@ it.effect('Security hardening (handle hijack, reviewer lockout, RFC 8252 loopbac
       redirectUriMatchesRegistered(["https://app.example.com:8443/cb"], "https://app.example.com:9443/cb"),
       redirectUriMatchesRegistered(["http://127.0.0.1:41000/callback"], "http://user:pass@127.0.0.1:59123/callback"),
       redirectUriMatchesRegistered(["http://user:pass@127.0.0.1/callback"], "http://user:pass@127.0.0.1/callback"),
-      redirectUriMatchesRegistered(["http://127.0.0.1/callback#frag"], "http://127.0.0.1/callback#frag")
+      redirectUriMatchesRegistered(["http://127.0.0.1/callback#frag"], "http://127.0.0.1/callback#frag"), redirectUriMatchesRegistered(["https://app.example.com/cb"], "https://app.example.com/cb#")
     ]
 
     try checkOAuthEndpointRateLimit({
@@ -1792,7 +1792,7 @@ it.effect('Security hardening (handle hijack, reviewer lockout, RFC 8252 loopbac
         dynamicLoopbackRedirect: "http://127.0.0.1:59123/callback",
         emptyAuthScopeRefusal: "invalid_scope",
         ssrfChecks: [true, true, true, true, true, true, false],
-        loopbackMatchChecks: [true, true, false, false, false, false],
+        loopbackMatchChecks: [true, true, false, false, false, false, true],
         expiredDevicePruned: 0,
         toIntNullUndefined: [0, 0],
         dbMigrationsAndSeeding: [
