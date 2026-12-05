@@ -1,10 +1,11 @@
 // spec/app/navigation.md, "Story: Browse public world content without a login wall"
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hydrateAuth, logout } from "../src/web/store-auth.ts";
+import { hydrateAuth, loadAdminReports, loadAdminStatus, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
+import { loadChats, loadClosedPositions, loadEconomy, loadExplore, jumpToMyLeaderboardRank, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
+import { adminViewer } from "./admin-fixtures.ts";
 import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
@@ -344,5 +345,58 @@ describe("loads in flight when the account session ends", () => {
     await nextLoads;
     const s = getStoreSnapshot();
     expect({ economy: s.economy, ledger: s.ledger, closedPositions: s.closedPositions }).toEqual({ economy: null, ledger: [], closedPositions: [] });
+  });
+
+  it('an admin load in flight at sign-out does not repopulate admin state for the signed-out visitor (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: adminViewer, adminStatus: null, adminLoading: false });
+    const load = loadAdminStatus();
+    await settle();
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    pending.get("GET /api/admin/status")?.resolve(jsonResponse({ manualHolds: [{ id: "market-1", question: "Will it rain?" }] }));
+    pending.delete("GET /api/admin/status");
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([load, signingOut]);
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.adminStatus).toBeNull();
+    expect(s.adminLoading).toBe(false);
+  });
+
+  it('an admin tab load in flight at sign-out does not repopulate admin reports for the signed-out visitor (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: adminViewer, adminReports: [], adminTabLoading: false });
+    const load = loadAdminReports("open");
+    await settle();
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    pending.get("GET /api/admin/reports?status=open&limit=50")?.resolve(jsonResponse([{ id: "report-1", reporterHandle: "alice", targetKind: "post", targetId: "post-9", reason: "spam", status: "open" }]));
+    pending.delete("GET /api/admin/reports?status=open&limit=50");
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([load, signingOut]);
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.adminReports).toEqual([]);
+    expect(s.adminTabLoading).toBe(false);
+    });
+
+    it('a leaderboard rank jump in flight at sign-out does not write the rank for the signed-out visitor (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: aliceViewer, leaderboardAudience: "traders", leaderboardTimeframe: "ALL", leaderboardMetric: "net_profit", leaderboardCurrentUser: null });
+    const load = jumpToMyLeaderboardRank();
+    await settle();
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    pending.get("GET /api/leaderboard/me?metric=net_profit&pageSize=25")?.resolve(jsonResponse({ rank: 7, page: 1, totalCount: 60, totalPages: 3, entry: { rank: 7, accountId: "alice", handle: "alice", displayName: "Alice Player", netProfitCents: 500, balanceCents: 10500, positionValueCents: 0, equityCents: 10500, startingGrantCents: 10000 } }));
+    pending.delete("GET /api/leaderboard/me?metric=net_profit&pageSize=25");
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([load, signingOut]);
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.leaderboardCurrentUser).toBeNull();
   });
 });
