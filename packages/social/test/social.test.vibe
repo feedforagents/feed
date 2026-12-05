@@ -1752,6 +1752,49 @@ it.effect(
 )
 
 it.effect(
+  'clearNotifications with explicit ids deletes only notifications visible in the current mode (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => withSocialWorld(effect {
+    try seedAccount("exp-alice", "exp_alice", "Explicit Alice", 10_000, "social")
+    try seedAccount("exp-bob", "exp_bob", "Explicit Bob")
+    try seedAccount("exp-carol", "exp_carol", "Explicit Carol")
+    try seedAccount("exp-dave", "exp_dave", "Explicit Dave", 10_000, "game")
+    try muteAccount("exp-dave", "exp-carol")
+    const ts = try Clock.currentTimeMillis
+    const rows: ReadonlyArray<readonly [string, string, string, string | null, string | null, boolean, number]> = [
+      ["exp-soc-1", "exp-alice", "follow", "exp-bob", null, false, ts],
+      ["exp-mkt-1", "exp-alice", "market_resolved", null, "seed-market-1", true, ts + 1],
+      ["exp-pnl-1", "exp-alice", "pnl_digest", null, null, true, ts + 2],
+      ["exp-vis-1", "exp-dave", "follow", "exp-bob", null, false, ts + 3],
+      ["exp-mut-1", "exp-dave", "follow", "exp-carol", null, false, ts + 4],
+    ]
+    for (const [id, acct, kind, actor, market, gameOnly, createdAt] of rows) {
+      try queryStore(
+        "INSERT INTO feed_notifications (id, account_id, kind, actor_id, post_id, market_id, title, body, is_game_only, read_at, created_at) VALUES ($1, $2, $3, $4, NULL, $5, $3, $3, $6, NULL, $7)",
+        [id, acct, kind, actor, market, gameOnly, createdAt]
+      )
+    }
+
+    const socialRes = try clearNotifications("exp-alice", ["exp-soc-1", "exp-mkt-1", "exp-pnl-1"])
+    const aliceGameRemaining = (try listNotifications("exp-alice", 50, "game")).map((n) => n.id)
+    const daveRes = try clearNotifications("exp-dave", ["exp-vis-1", "exp-mut-1"])
+    try unmuteAccount("exp-dave", "exp-carol")
+    const daveAfterUnmute = (try listNotifications("exp-dave", 50, "game")).map((n) => n.id)
+
+    try check(() => assert.deepStrictEqual({
+      socialCleared: socialRes.clearedCount,
+      aliceGameRemaining,
+      daveCleared: daveRes.clearedCount,
+      daveAfterUnmute,
+    }, {
+      socialCleared: 1,
+      aliceGameRemaining: ["exp-pnl-1", "exp-mkt-1"],
+      daveCleared: 1,
+      daveAfterUnmute: ["exp-mut-1"],
+    }))
+  })
+)
+
+it.effect(
   'hydrates actor/org media, resolves org collisions, thread ancestors, market badges, and chat unread state (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"; spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
   () => withSocialWorld(effect {
     try seedAccount("alice", "alice", "Alice Player", 10_000, "game")
