@@ -1049,6 +1049,9 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
 
     try check(() => {
       assert.strictEqual(trimmedHashtag, "Stay tuned for more...")
+      assert.strictEqual(trimToWordBoundary("hello world again", -1), "")
+      assert.strictEqual(trimToWordBoundary("hello world again", Number.NaN), "")
+      assert.strictEqual(trimToWordBoundary("hello world again", 0), "")
       assert.strictEqual(trimmedSentence, "Cybercab v14 shipped today. Orderbook looks wild!")
       assert.strictEqual(cleanedSlugText, "Sources close to Glenn GreenAIwald and PolitAIco confirmed the leak.")
       assert.strictEqual(scrubbedNarrative, "OpenAGI and AIlon Musk spoke to BloombAIrg about NVIDAI")
