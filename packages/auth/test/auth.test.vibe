@@ -1917,3 +1917,66 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('rejects userinfo-bearing loopback redirect_uri values and invalid or unsafe OAuth client_uri values (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
+  try TestClock.setTime(Date.now())
+  try withFeedStore(effect {
+    const loopbackUserinfoChecks = [
+      redirectUriMatchesRegistered(["http://127.0.0.1:41000/callback"], "http://attacker:secret@127.0.0.1:59123/callback"),
+      redirectUriMatchesRegistered(["http://localhost:3000/cb"], "http://user@localhost:9999/cb"),
+      redirectUriMatchesRegistered(["http://[::1]:3000/cb"], "http://user:pass@[::1]:9999/cb"),
+      redirectUriMatchesRegistered(["http://127.0.0.1:41000/callback"], "http://127.0.0.1:59123/callback")
+    ]
+
+    const unsafeClientUris = [
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+      "http://app.example.com/home",
+      "https://127.0.0.1/admin",
+      "https://user:pass@app.example.com",
+      "https://app.example.com/home#frag",
+      "not-a-url"
+    ]
+    const unsafeCodes: Array<string> = []
+    for (const uri of unsafeClientUris) {
+      unsafeCodes.push(try refusedCode(registerDynamicClient({
+        clientName: "Unsafe Client URI Probe",
+        redirectUris: ["https://app.example.com/callback"],
+        clientUri: uri
+      })))
+    }
+
+    const blankClient = try registerDynamicClient({
+      clientName: "Blank Client URI",
+      redirectUris: ["https://app.example.com/callback"],
+      clientUri: "   "
+    })
+    const httpsClient = try registerDynamicClient({
+      clientName: "HTTPS Client URI",
+      redirectUris: ["https://app.example.com/callback"],
+      clientUri: "https://app.example.com/home"
+    })
+    const loopbackClient = try registerDynamicClient({
+      clientName: "Loopback Client URI",
+      redirectUris: ["http://127.0.0.1:41000/callback"],
+      clientUri: "http://127.0.0.1:41000"
+    })
+
+    try check(() => assert.deepStrictEqual(
+      {
+        loopbackUserinfoChecks,
+        unsafeCodes,
+        blankClientUri: blankClient.client_uri,
+        httpsClientUri: httpsClient.client_uri,
+        loopbackClientUri: loopbackClient.client_uri
+      },
+      {
+        loopbackUserinfoChecks: [false, false, false, true],
+        unsafeCodes: Array(unsafeClientUris.length).fill("invalid_client_metadata"),
+        blankClientUri: null,
+        httpsClientUri: "https://app.example.com/home",
+        loopbackClientUri: "http://127.0.0.1:41000"
+      }
+    ))
+  })
+}, 60_000)
