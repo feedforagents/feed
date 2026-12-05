@@ -986,6 +986,34 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       authConfig,
       aliceToken
     )
+    const openBelowMinimumNotional = try callMcpTool(
+      1271,
+      "open_perp",
+      { ticker, side: "long", collateralPts: 0.5, leverage: 1 },
+      authConfig,
+      aliceToken
+    )
+    const openBelowMinimumNotionalLeveraged = try callMcpTool(
+      1272,
+      "open_perp",
+      { ticker, side: "long", collateralPts: 0.49, leverage: 20 },
+      authConfig,
+      aliceToken
+    )
+    const openSubCentCollateral = try callMcpTool(
+      1273,
+      "open_perp",
+      { ticker, side: "long", collateralPts: 0.004, leverage: 20 },
+      authConfig,
+      aliceToken
+    )
+    const openSubCentCollateralRounded = try callMcpTool(
+      1274,
+      "open_perp",
+      { ticker, side: "long", collateralPts: 0.005, leverage: 20 },
+      authConfig,
+      aliceToken
+    )
     const whoamiAfterTrades = unwrapToolPayload(try callMcpTool(128, "whoami", {}, authConfig, aliceToken))
 
     try check(() => {
@@ -1112,6 +1140,14 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual((previewFractionalLeverage.body.error as { readonly code?: number } | undefined)?.code, -32602)
       assert.strictEqual(openFractionalLeverage.status, 400)
       assert.strictEqual((openFractionalLeverage.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(openBelowMinimumNotional.status, 400)
+      assert.strictEqual((openBelowMinimumNotional.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(openBelowMinimumNotionalLeveraged.status, 400)
+      assert.strictEqual((openBelowMinimumNotionalLeveraged.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(openSubCentCollateral.status, 400)
+      assert.strictEqual((openSubCentCollateral.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual(openSubCentCollateralRounded.status, 400)
+      assert.strictEqual((openSubCentCollateralRounded.body.error as { readonly code?: number } | undefined)?.code, -32602)
 
       const perpEvents = publishedEvents.filter(
         (ev): ev is Extract<FeedRealtimeEvent, { readonly type: "market.perp" }> => ev.type === "market.perp"
