@@ -177,7 +177,7 @@ export function stripTrailingHashtagsAndEmojis(input: string): string {
   return withoutEmojis.replace(/(?:\s+#[a-zA-Z0-9_]+)+\s*$/, "").trim()
 }
 
-const FIRST_PERSON_SINGULAR_RE = /\b(I|me|my|myself|I'm|I've|I'll|I'd)\b/
+const FIRST_PERSON_SINGULAR_RE = /\b(I|Me|me|My|my|Myself|myself|I'm|I've|I'll|I'd)\b/
 
 export function hasFirstPersonSingularLeak(input: string): boolean {
   return FIRST_PERSON_SINGULAR_RE.test(input)
