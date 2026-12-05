@@ -87,7 +87,11 @@ export const deployCommand = defineCommand({
       return { ok: false, message: "Cannot combine --dry-run and --destroy.", exitCode: 2 };
     }
 
-    if (flags.verify && flags.url && !flags.destroy && !flags["dry-run"]) {
+    if ((flags.url !== undefined || flags.commit !== undefined) && !flags.verify) {
+    return { ok: false, message: "--url and --commit only take effect with --verify.", exitCode: 2 };
+  }
+
+  if (flags.verify && flags.url && !flags.destroy && !flags["dry-run"]) {
       const verification = await verifyFeedDeployment({
         baseUrl: flags.url,
         ...(flags.commit ? { commitSha: flags.commit } : {}),
