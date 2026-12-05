@@ -1,0 +1,101 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import {
+  blockAccount,
+  createUserGroupChat,
+  listPendingGroupInvites,
+  reactToMessage,
+  realtimeBusLayer,
+  respondGroupInvite,
+  sendChatMessage,
+  SocialFailure,
+  unblockAccount,
+  unreactToMessage
+} from "../src/index.vibe"
+import { migrateFeedSchema, seedFeedWorld, Store, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { it, assert } from "@effect/vitest"
+
+effect function expectReactionBlocked(accountId: string, messageId: string, emoji: string) {
+  const exit = try Effect.exit(reactToMessage({ accountId, messageId, emoji }))
+  try Effect.try(() => {
+    assert.isTrue(exit._tag === "Failure", "Expected reaction to blocked sender message to fail")
+  })
+  if (exit._tag === "Failure") {
+    const err = Cause.squash(exit.cause)
+    try Effect.try(() => {
+      assert.isTrue(err instanceof SocialFailure)
+      if (err instanceof SocialFailure) {
+        assert.strictEqual(err.code, "Blocked")
+      }
+    })
+  }
+}
+
+it.effect(
+  'group chat reactions refuse new reactions on a blocked or blocking sender message while allowing removal of prior reactions (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_700_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const db = try Store
+      const ts = try Clock.currentTimeMillis
+      try db.transaction((tx: Tx) => effect {
+        for (const [id, name] of [
+          ["alice-rx", "Alice Rx"],
+          ["bob-rx", "Bob Rx"],
+          ["carol-rx", "Carol Rx"]
+        ] as const) {
+          try tx.query(
+            "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $1, $2, '', 'game', 10000, $3, $3)",
+            [id, name, ts]
+          )
+        }
+      })
+
+      const group = try createUserGroupChat("alice-rx", "Blocked Reaction Room", ["bob-rx", "carol-rx"])
+      const bobInvite = (try listPendingGroupInvites("bob-rx", "user_group")).find((i) => i.chatId === group.id)!
+      try respondGroupInvite({ accountId: "bob-rx", inviteId: bobInvite.id, accept: true })
+      const carolInvite = (try listPendingGroupInvites("carol-rx", "user_group")).find((i) => i.chatId === group.id)!
+      try respondGroupInvite({ accountId: "carol-rx", inviteId: carolInvite.id, accept: true })
+
+      const bobMsg = try sendChatMessage({
+        senderId: "bob-rx",
+        senderKind: "user",
+        chatId: group.id,
+        content: "Message from Bob"
+      })
+      const carolMsg = try sendChatMessage({
+        senderId: "carol-rx",
+        senderKind: "user",
+        chatId: group.id,
+        content: "Message from Carol"
+      })
+
+      const aliceMsg = try sendChatMessage({
+        senderId: "alice-rx",
+        senderKind: "user",
+        chatId: group.id,
+        content: "Message from Alice"
+      })
+      try reactToMessage({ accountId: "alice-rx", messageId: bobMsg.id, emoji: "wave" })
+      try blockAccount("alice-rx", "bob-rx")
+
+      try expectReactionBlocked("alice-rx", bobMsg.id, "fire")
+      try expectReactionBlocked("bob-rx", aliceMsg.id, "eyes")
+
+      const removedPrior = try unreactToMessage({ accountId: "alice-rx", messageId: bobMsg.id, emoji: "wave" })
+      const neutralReaction = try reactToMessage({ accountId: "alice-rx", messageId: carolMsg.id, emoji: "rocket" })
+
+      try unblockAccount("alice-rx", "bob-rx")
+      const afterUnblock = try reactToMessage({ accountId: "alice-rx", messageId: bobMsg.id, emoji: "fire" })
+
+      try Effect.try(() => {
+        assert.strictEqual(removedPrior.added, false)
+        assert.strictEqual(neutralReaction.added, true)
+        assert.strictEqual(afterUnblock.added, true)
+      })
+    }
+  }
+)
