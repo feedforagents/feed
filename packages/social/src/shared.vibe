@@ -109,6 +109,11 @@ function hasDisallowedUrlCharacters(value: string): boolean {
   return /\s/.test(value)
 }
 
+function hasParentTraversalSegment(value: string): boolean {
+  const decoded = value.replace(/%2e/gi, ".").replace(/%2f|%5c/gi, "/")
+  return decoded.split(/[\\/]/).some((segment) => segment === "..")
+}
+
 export effect function validateProfileImageUrl(
   raw: string | null | undefined,
   fieldLabel: string
@@ -123,7 +128,7 @@ export effect function validateProfileImageUrl(
     throw new SocialFailure({ code: "InvalidInput", message: `${fieldLabel} contains invalid characters` })
   }
   if (trimmed.startsWith("/assets/") || trimmed.startsWith("/images/")) {
-    if (trimmed.includes("..")) {
+    if (trimmed.includes("..") || hasParentTraversalSegment(trimmed)) {
       throw new SocialFailure({ code: "InvalidInput", message: `${fieldLabel} path cannot contain parent traversal` })
     }
     return trimmed
