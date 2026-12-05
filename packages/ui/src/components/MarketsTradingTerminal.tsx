@@ -238,8 +238,8 @@ export interface PerpPreviewOrderInput {
 export interface PerpOrderPanelProps {
   /** Active perpetual contract metadata. */
   market: TerminalPerpMarket;
-  /** Trader's spendable cash balance in `pts`. */
-  balancePts: number;
+  /** Trader's spendable cash balance in `pts`, or null when it is not known yet. */
+  balancePts: number | null;
   /** Existing open position on this ticker, if any. */
   existingPosition?: ExistingPerpPosition | null;
   /** Optional live server execution quote feeding Est. Entry and Price Impact directly into the summary. */
@@ -263,8 +263,8 @@ export interface PerpOrderPanelProps {
 export interface PredictionOrderPanelProps {
   /** Active prediction market metadata. */
   market: TerminalPredictionMarket;
-  /** Trader's spendable cash balance in `pts`. */
-  balancePts: number;
+  /** Trader's spendable cash balance in `pts`, or null when it is not known yet. */
+  balancePts: number | null;
   /** Owned YES shares on this market (used for Sell + Max button). */
   yesPositionShares?: number;
   /** Owned NO shares on this market (used for Sell + Max button). */
@@ -290,8 +290,8 @@ export type MarketsTradingTerminalProps = Omit<ComponentProps<"div">, "children"
   market:
     | { kind: "perp"; data: TerminalPerpMarket }
     | { kind: "prediction"; data: TerminalPredictionMarket };
-  /** Trader's available spendable cash in `pts`. */
-  balancePts: number;
+  /** Trader's available spendable cash in `pts`, or null when it is not known yet. */
+  balancePts: number | null;
   /** Active chart time range. */
   timeRange: MarketTimeRange;
   /** Invoked when the user switches chart timeframes. */
@@ -875,7 +875,7 @@ function RebalancePerpForm({
   error,
 }: {
   market: TerminalPerpMarket;
-  balancePts: number;
+  balancePts: number | null;
   existingPosition: ExistingPerpPosition;
   onRebalancePerp?: (order: PerpRebalanceOrderInput) => void;
   onClosePerp?: (positionId: string) => void;
@@ -919,7 +919,7 @@ function RebalancePerpForm({
   const estimatedFeePts = mode === "flip" ? closeFeePts + openFeePts : openFeePts;
 
   const netCloseEquityPts = Math.max(0, existingPosition.marginPts + closeLegPnlPts(market, existingPosition) - closeFeePts);
-  const availableForModePts = mode === "flip" ? balancePts + netCloseEquityPts : balancePts;
+  const availableForModePts = mode === "flip" ? (balancePts ?? 0) + netCloseEquityPts : (balancePts ?? 0);
 
   const marginNeeded = mode === "add" || mode === "flip" ? Math.max(0, numericInput) : 0;
   const totalRequiredPts =
@@ -1047,7 +1047,7 @@ function RebalancePerpForm({
           <div className="flex items-center justify-between">
             <Label htmlFor={amountId}>{mode === "reduce" ? "Reduce Notional (pts)" : "Margin (pts)"}</Label>
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {mode === "flip" ? `Flip Avail ${formatPts(availableForModePts)}` : `Avail ${formatPts(balancePts)}`}
+              {mode === "flip" ? `Flip Avail ${formatPts(availableForModePts)}` : `Avail ${balancePts === null ? "—" : formatPts(balancePts)}`}
             </span>
           </div>
           <Input
@@ -1097,7 +1097,7 @@ function RebalancePerpForm({
 
       {belowMinNotional ? <Alert variant="warn">Minimum order notional is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
       {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts((orderLimitCents ?? 0) / 100)}).</Alert> : null}
-      {insufficientBalance ? <Alert variant="destructive">Insufficient available balance ({formatPts(availableForModePts)}).</Alert> : null}
+      {insufficientBalance && (balancePts !== null || mode === "flip") ? <Alert variant="destructive">Insufficient available balance ({formatPts(availableForModePts)}).</Alert> : null}
       {error ? <Alert variant="destructive">{error}</Alert> : null}
 
       <Button
@@ -1207,6 +1207,7 @@ export function PerpOrderPanel({
   const leverageId = useId();
   const maxLev = Math.min(20, Math.max(1, market.maxLeverage ?? 20));
   const feeBps = market.feeBps ?? 10;
+  const availableBalancePts = balancePts ?? 0;
 
   const [side, setSide] = useState<"long" | "short">("long");
   const [marginText, setMarginText] = useState("10");
@@ -1218,7 +1219,7 @@ export function PerpOrderPanel({
       <div className="flex flex-col gap-4 bg-background text-foreground">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">{`Manage $${market.ticker}`}</h3>
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">Avail {formatPts(balancePts)}</span>
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">Avail {balancePts === null ? "—" : formatPts(balancePts)}</span>
         </div>
         <RebalancePerpForm
           market={market}
@@ -1267,7 +1268,7 @@ export function PerpOrderPanel({
   const orderLimitCents = perpOrderLimitCents(market);
   const orderLimitPts = orderLimitCents === undefined ? undefined : orderLimitCents / 100;
   const exceedsOrderLimit = validMargin && exceedsPerpOrderLimit(marginPts, leverage, orderLimitCents);
-  const insufficientBalance = validMargin && totalRequiredPts > balancePts + 1e-9;
+  const insufficientBalance = validMargin && totalRequiredPts > availableBalancePts + 1e-9;
 
   const requestPreview = (nextSide: "long" | "short", nextMargin: number, nextLeverage: number) => {
     if (!onPreviewPerpOrder || !Number.isFinite(nextMargin) || nextMargin <= 0) return;
@@ -1296,7 +1297,7 @@ export function PerpOrderPanel({
   };
 
   const applyMarginPreset = (ratio: number) => {
-    const maxMargin = calcMaxMarginPts(balancePts, leverage, feeBps);
+    const maxMargin = calcMaxMarginPts(availableBalancePts, leverage, feeBps);
     const nextVal = floorCents(maxMargin * ratio);
     setMarginText(nextVal.toFixed(2));
     if (nextVal > 0) requestPreview(side, nextVal, leverage);
@@ -1304,7 +1305,7 @@ export function PerpOrderPanel({
 
   const executeOpen = () => {
     if (pendingConfirm?.kind === "open-perp") {
-      if (pendingConfirm.totalRequiredPts > balancePts + 1e-9) return;
+      if (pendingConfirm.totalRequiredPts > availableBalancePts + 1e-9) return;
       if (exceedsPerpOrderLimit(pendingConfirm.marginPts, pendingConfirm.leverage, orderLimitCents)) return;
       onOpenPerp({
         ticker: pendingConfirm.ticker,
@@ -1344,7 +1345,7 @@ export function PerpOrderPanel({
     <div className="flex flex-col gap-4 bg-background text-foreground">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">{`Trade $${market.ticker}`}</h3>
-        <span className="font-mono text-xs text-muted-foreground tabular-nums">Avail {formatPts(balancePts)}</span>
+        <span className="font-mono text-xs text-muted-foreground tabular-nums">Avail {balancePts === null ? "—" : formatPts(balancePts)}</span>
       </div>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <OrderPolarityToggle
@@ -1422,7 +1423,7 @@ export function PerpOrderPanel({
 
         {belowMinNotional ? <Alert variant="warn">Minimum notional size is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
         {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts(orderLimitPts ?? 0)}).</Alert> : null}
-        {insufficientBalance ? <Alert variant="destructive">Insufficient balance ({formatPts(balancePts)} available).</Alert> : null}
+        {insufficientBalance && balancePts !== null ? <Alert variant="destructive">Insufficient balance ({formatPts(balancePts)} available).</Alert> : null}
         {error ? <Alert variant="destructive">{error}</Alert> : null}
 
         <Button
@@ -1605,6 +1606,7 @@ export function PredictionOrderPanel({
 }: PredictionOrderPanelProps) {
   const inputId = useId();
   const feeBps = market.feeBps ?? 10;
+  const availableBalancePts = balancePts ?? 0;
   const maxOddsMovePct = (market.maxOddsMoveBps ?? 2000) / 100;
 
   const [action, setAction] = useState<"buy" | "sell">("buy");
@@ -1638,7 +1640,7 @@ export function PredictionOrderPanel({
   );
 
   const belowMinimum = validInput && numericValue < 1;
-  const insufficientBalance = action === "buy" && validInput && numericValue > balancePts + 1e-9;
+  const insufficientBalance = action === "buy" && validInput && numericValue > availableBalancePts + 1e-9;
   const insufficientShares = action === "sell" && validInput && numericValue > ownedShares + 1e-9;
   const activePriceImpactPct = action === "buy" ? buyQuote.priceImpactPct : sellQuote.priceImpactPct;
   const activePostYesPct = action === "buy" ? buyQuote.postYesPct : sellQuote.postYesPct;
@@ -1660,7 +1662,7 @@ export function PredictionOrderPanel({
 
   const executeConfirmedOrder = () => {
     if (isMarketClosed) return;
-    if (pendingConfirm?.kind === "buy-prediction" && pendingConfirm.amountPts <= balancePts + 1e-9) {
+    if (pendingConfirm?.kind === "buy-prediction" && pendingConfirm.amountPts <= availableBalancePts + 1e-9) {
       onSubmitOrder({ marketId: market.id, action: "buy", side: pendingConfirm.side, amountOrShares: pendingConfirm.amountPts });
     } else if (pendingConfirm?.kind === "sell-prediction" && pendingConfirm.shares <= (pendingConfirm.side === "YES" ? yesPositionShares : noPositionShares) + 1e-9) {
       onSubmitOrder({ marketId: market.id, action: "sell", side: pendingConfirm.side, amountOrShares: pendingConfirm.shares });
@@ -1739,7 +1741,7 @@ export function PredictionOrderPanel({
             <div className="flex items-center justify-between">
               <Label htmlFor={inputId}>{action === "buy" ? "Amount (pts)" : "Shares to Sell"}</Label>
               <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {action === "buy" ? `Avail ${formatPts(balancePts)}` : `Held ${ownedShares.toFixed(2)} sh`}
+                {action === "buy" ? `Avail ${balancePts === null ? "—" : formatPts(balancePts)}` : `Held ${ownedShares.toFixed(2)} sh`}
               </span>
             </div>
             <div className="flex gap-2">
@@ -1776,7 +1778,7 @@ export function PredictionOrderPanel({
                     variant="outline"
                     size="sm"
                     disabled={submitting}
-                    onClick={() => setAmountText(floorCents(balancePts * preset.ratio).toFixed(2))}
+                    onClick={() => setAmountText(floorCents(availableBalancePts * preset.ratio).toFixed(2))}
                     className="font-mono text-xs tabular-nums"
                   >
                     {preset.label}
@@ -1810,7 +1812,7 @@ export function PredictionOrderPanel({
               Order would push market odds outside the allowed 2%–98% range.
             </Alert>
           ) : null}
-          {insufficientBalance ? <Alert variant="destructive">Insufficient balance ({formatPts(balancePts)} available).</Alert> : null}
+          {insufficientBalance && balancePts !== null ? <Alert variant="destructive">Insufficient balance ({formatPts(balancePts)} available).</Alert> : null}
           {insufficientShares ? <Alert variant="destructive">Cannot sell more than your {ownedShares.toFixed(2)} {side} shares.</Alert> : null}
           {error ? <Alert variant="destructive">{error}</Alert> : null}
 

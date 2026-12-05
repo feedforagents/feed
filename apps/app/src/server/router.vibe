@@ -1023,8 +1023,8 @@ effect function handleAuthRoute(
       emailMasked: profile.emailMasked,
       emailVerifiedAt: profile.emailVerifiedAt,
       uiMode: profile.uiMode,
-      balanceCents: profile.balanceCents,
-      startingGrantCents: profile.startingGrantCents,
+      balanceCents: session.uiMode === "social" ? 0 : profile.balanceCents,
+      startingGrantCents: session.uiMode === "social" ? 0 : profile.startingGrantCents,
       isAdmin: profile.isAdmin,
       isReviewer: profile.isReviewer,
       agentGrant: grant

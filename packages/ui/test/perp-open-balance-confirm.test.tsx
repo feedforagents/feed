@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
 import type { PerpOpenOrderInput, PerpRebalanceOrderInput } from "../src/components/MarketsTradingTerminal.tsx";
-import { clickButton, setAmount } from "./dom-helpers.ts";
+import { buttonByText, clickButton, setAmount } from "./dom-helpers.ts";
 import { renderPerpOpenPanel, renderPerpRebalancePanel } from "./perp-panel-helpers.tsx";
 import { reactRootHarness } from "./react-root.ts";
 
@@ -92,5 +92,25 @@ it("submits a confirmed perp close with no available balance (spec/markets/spotP
   clickButton("Confirm Trade");
 
   expect(closed).toEqual(["pos-1"]);
+  expect(submitted).toEqual([]);
+});
+
+it("blocks a perp open while the balance is unknown without claiming insufficiency (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
+  const submitted: PerpOpenOrderInput[] = [];
+  renderPerpOpenPanel(harness, null, submitted);
+  setAmount(harness, "80");
+
+  expect(buttonByText("Open Long 5x")?.disabled).toBe(true);
+  expect(container()?.textContent).not.toContain("Insufficient balance");
+  expect(submitted).toEqual([]);
+});
+
+it("blocks a perp add while the balance is unknown without claiming insufficiency (spec/markets/spotPerp.md, \"Story: Open and close perpetuals up to 20x leverage\")", () => {
+  const submitted: PerpRebalanceOrderInput[] = [];
+  renderPerpRebalancePanel(harness, null, submitted);
+  setAmount(harness, "80");
+
+  expect(buttonByText("Add to LONG")?.disabled).toBe(true);
+  expect(container()?.textContent).not.toContain("Insufficient available balance");
   expect(submitted).toEqual([]);
 });

@@ -110,13 +110,15 @@ export async function loadSkillsHosts(): Promise<void> {
   }
 }
 
-export async function hydrateAuth(): Promise<void> {
-  const prevViewerId = getStoreSnapshot().viewer?.accountId ?? null;
-  const prevUiMode = getStoreSnapshot().viewer?.uiMode ?? null;
+export async function hydrateAuth(options?: { expectUiMode?: "game" | "social" }): Promise<"applied" | "stale" | "failed"> {
+  const prevViewer = getStoreSnapshot().viewer;
+  const prevViewerId = prevViewer?.accountId ?? null;
+  const prevUiMode = prevViewer?.uiMode ?? null;
+  const prevBalanceKnown = getStoreSnapshot().viewerBalanceKnown;
   const res = await requestJson("/api/auth/me", { parse: decodeAuthMe });
   if (!res.ok) {
     setStoreState({ authLoaded: true });
-    return;
+    return "failed";
   }
   const {
     authenticated,
@@ -129,6 +131,9 @@ export async function hydrateAuth(): Promise<void> {
     devEmailLinkEnabled,
   } = res.data;
   if (authenticated && viewer) {
+    if (options?.expectUiMode && viewer.uiMode !== options.expectUiMode) {
+      return "stale";
+    }
     const switchedAccount = prevViewerId !== null && prevViewerId !== viewer.accountId;
     if (switchedAccount) {
       clearAccountStateKeepingRoute();
@@ -146,9 +151,16 @@ export async function hydrateAuth(): Promise<void> {
     if (nextRoute !== snap.route || (restrictedInSocial && snap.walletView)) {
       pushBrowserRoute(nextRoute);
     }
+    const keepBalance = viewer.uiMode === "social" && prevViewer !== null && prevViewer.accountId === viewer.accountId;
+    const storedViewer =
+      keepBalance && prevViewer
+        ? { ...viewer, balanceCents: prevViewer.balanceCents, startingGrantCents: prevViewer.startingGrantCents }
+        : viewer;
+    const balanceKnown = keepBalance ? prevBalanceKnown : viewer.uiMode === "game";
     setStoreState({
       authLoaded: true,
-      viewer,
+      viewer: storedViewer,
+      viewerBalanceKnown: balanceKnown,
       acceptedCountries: acceptedCountries.length > 0 ? acceptedCountries : snap.acceptedCountries,
       publicAppUrl,
       turnstileSiteKey,
@@ -169,7 +181,7 @@ export async function hydrateAuth(): Promise<void> {
     } else if (prevUiMode !== viewer.uiMode) {
       await loadNotifications();
     }
-    return;
+    return "applied";
   }
   if (prevViewerId !== null) {
     clearAccountStateKeepingRoute();
@@ -184,6 +196,7 @@ export async function hydrateAuth(): Promise<void> {
   setStoreState({
     authLoaded: true,
     viewer: null,
+    viewerBalanceKnown: false,
     acceptedCountries: acceptedCountries.length > 0 ? acceptedCountries : snap.acceptedCountries,
     publicAppUrl,
     turnstileSiteKey,
@@ -197,6 +210,7 @@ export async function hydrateAuth(): Promise<void> {
     notifyAuthChanged();
     await refreshViewerSurfaces();
   }
+  return "applied";
 }
 
 async function runPendingAction(action: PendingAction | null): Promise<void> {
@@ -740,6 +754,10 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
     walletView: leavingGameRoute ? false : s.walletView,
   });
   setStatusNotice(nextMode === "social" ? "Social mode enabled." : "Game mode enabled.");
+  const resync = await hydrateAuth({ expectUiMode: nextMode });
+  if (resync === "failed" && nextMode === "game") {
+    setErrorNotice("Couldn't refresh your balance.");
+  }
   await refreshViewerSurfaces();
   return true;
 }
@@ -916,6 +934,7 @@ function clearAccountState(): void {
   resetAccountLoads();
   setStoreState({
     viewer: null,
+    viewerBalanceKnown: false,
     feedTab: "latest",
     feedPosts: [],
     feedNextCursor: null,

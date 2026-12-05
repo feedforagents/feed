@@ -504,7 +504,7 @@ export function App() {
   const surfaces = visibleSurfaces(effectiveNavState);
   const bannerVisible = showBottomBanner(effectiveNavState);
   const unreadChats = s.chats.reduce((acc, c) => acc + c.unreadCount, 0) + s.alphaInvites.length;
-  const balancePts = s.viewer && surfaces.showBalances ? formatPts(s.viewer.balanceCents / 100) : undefined;
+  const balancePts = s.viewer && surfaces.showBalances && s.viewerBalanceKnown ? formatPts(s.viewer.balanceCents / 100) : undefined;
   const isWideRoute = s.route === "Markets" || s.route === "Chats" || s.route === "Leaderboard" || s.route === "Admin";
 
   return (

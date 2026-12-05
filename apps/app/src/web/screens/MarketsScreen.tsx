@@ -182,7 +182,7 @@ export function MarketsScreen() {
   const [visitedTerminal, setVisitedTerminal] = useState(() => s.marketsViewMode === "terminal");
 
   const balancePtsNum = s.viewer ? s.viewer.balanceCents / 100 : 0;
-  const balancePts = formatPts(balancePtsNum);
+  const balancePts = s.viewer && s.viewerBalanceKnown ? formatPts(balancePtsNum) : undefined;
   const favorites = useMemo(() => new Set(s.watchlist), [s.watchlist]);
 
   const openPositions = s.positions.filter((p) => !p.isClosed);
@@ -341,7 +341,7 @@ export function MarketsScreen() {
             market={terminalMarket}
             initialPredictionSide={s.selectedMarketSide}
             predictionSideIntentSeq={s.marketSideIntentSeq}
-            balancePts={balancePtsNum}
+            balancePts={s.viewerBalanceKnown ? balancePtsNum : null}
             timeRange={s.marketTimeRange}
             onTimeRangeChange={(range) => { void storeActions.setMarketTimeRange(range); }}
             onBack={storeActions.openMarketsDashboard}

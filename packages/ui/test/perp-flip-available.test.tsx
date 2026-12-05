@@ -76,3 +76,14 @@ it('keeps the current-mark flip available balance when the open-interest split i
 
   expect(document.body.textContent).toContain("Flip Avail 478 pts");
 });
+
+it('shows the equity-funded flip amount while the balance is unknown (spec/markets/spotPerp.md, "Closing a perp settles equity and canonical fees at mark price without touching spot")', () => {
+  renderPanel(longHeavyMarket, longFlipPosition, null);
+  clickButton("Flip");
+
+  expect(document.body.textContent).toContain("Flip Avail 473 pts");
+  expect(document.body.textContent).not.toContain("Flip Avail —");
+
+  setAmount(harness, "475");
+  expect(document.body.textContent).toContain("Insufficient available balance (473 pts).");
+});

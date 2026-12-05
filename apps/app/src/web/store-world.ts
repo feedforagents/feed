@@ -1779,10 +1779,13 @@ async function executeTradeRequest({
     return false;
   }
   const curViewer = getStoreSnapshot().viewer;
-  const bal = isRecord(res.data) && typeof res.data.balanceAfterCents === "number" ? res.data.balanceAfterCents : curViewer?.balanceCents;
+  const receiptBalance = isRecord(res.data) && typeof res.data.balanceAfterCents === "number" ? res.data.balanceAfterCents : undefined;
+  const bal = receiptBalance ?? curViewer?.balanceCents;
   setStoreState({
     tradeLoading: false,
-    ...(sameViewer && curViewer && bal !== undefined ? { viewer: { ...curViewer, balanceCents: bal } } : {}),
+    ...(sameViewer && curViewer && bal !== undefined
+      ? { viewer: { ...curViewer, balanceCents: bal }, ...(receiptBalance !== undefined ? { viewerBalanceKnown: true } : {}) }
+      : {}),
   });
   if (sameViewer) {
     setStatusNotice(formatReceiptMessage ? formatReceiptMessage(res.data) : statusMessage);

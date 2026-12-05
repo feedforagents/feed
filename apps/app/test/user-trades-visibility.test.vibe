@@ -88,6 +88,15 @@ function tapeHas(body: Record<string, unknown>, handle: string): boolean {
   return Array.isArray(list) && list.some((t) => (t as Record<string, unknown>).traderHandle === handle)
 }
 
+function viewerMoneyOf(body: Record<string, unknown>): { readonly balance: unknown; readonly grant: unknown } {
+  const viewer = body.viewer
+  if (typeof viewer !== "object" || viewer === null) return { balance: null, grant: null }
+  return {
+    balance: "balanceCents" in viewer ? viewer.balanceCents : null,
+    grant: "startingGrantCents" in viewer ? viewer.startingGrantCents : null,
+  }
+}
+
 const PRED_TAPE = "/api/markets/predictions/seed-market-1/trades"
 
 it.effect(
@@ -160,6 +169,8 @@ it.effect(
       const bobPerpTapeBefore = try sendJson(PERP_TAPE, { cookie: bob.cookie })
       const bobGameEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
       const bobGamePnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
+      const bobGameAuthMe = try sendJson("/api/auth/me", { cookie: bob.cookie })
+      const bobGameMoney = viewerMoneyOf(bobGameAuthMe.body)
       const { economy: gameEconomy, ledger: gameLedger } = bobGameEconomy.body
       const gameEconomyAccountId = typeof gameEconomy === "object" && gameEconomy !== null && "accountId" in gameEconomy
         ? gameEconomy.accountId
@@ -196,6 +207,8 @@ it.effect(
       const switchBobSocial = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "social" } })
       const bobSocialEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
       const bobSocialPnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
+      const bobSocialAuthMe = try sendJson("/api/auth/me", { cookie: bob.cookie })
+      const bobSocialMoney = viewerMoneyOf(bobSocialAuthMe.body)
       const bobSocialReadsAliceWithGameQuery = try sendJson(`/api/users/${alice.handle}/trades?mode=game`, { cookie: bob.cookie })
       const bobSocialPredTape = try sendJson(`${PRED_TAPE}?mode=game`, { cookie: bob.cookie })
       const bobSocialPerpTape = try sendJson(PERP_TAPE, { cookie: bob.cookie })
@@ -205,6 +218,8 @@ it.effect(
       const anonSocialFilteredLeaderboard = try sendJson("/api/leaderboard?filter=traders&timeframe=all&mode=social")
       const aliceSelfInGameMode = try sendJson(`/api/users/${alice.handle}/trades`, { cookie: alice.cookie })
       const switchBobGame = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "game" } })
+      const bobGameAuthMeAgain = try sendJson("/api/auth/me", { cookie: bob.cookie })
+      const bobGameMoneyAgain = viewerMoneyOf(bobGameAuthMeAgain.body)
       const bobRestoredGameReadsAlice = try sendJson(`/api/users/${alice.handle}/trades`, { cookie: bob.cookie })
       const bobGameLeaderboardRank = try sendJson("/api/leaderboard/me?metric=volume", { cookie: bob.cookie })
 
@@ -266,6 +281,17 @@ it.effect(
               ],
               bobSocialEconomy: [bobSocialEconomy.status, bobSocialEconomy.body.economy, bobSocialEconomy.body.ledger],
               bobSocialPnlHistory: [bobSocialPnlHistory.status, bobSocialPnlHistory.body.range, bobSocialPnlHistory.body.points, bobSocialPnlHistory.body.currentNetProfitCents],
+              bobGameAuthMe: [
+                bobGameAuthMe.status,
+                typeof bobGameMoney.balance === "number" && bobGameMoney.balance > 0,
+                typeof bobGameMoney.grant === "number" && bobGameMoney.grant > 0,
+              ],
+              bobSocialAuthMe: [bobSocialAuthMe.status, bobSocialMoney.balance, bobSocialMoney.grant],
+              bobGameAuthMeAgain: [
+                bobGameAuthMeAgain.status,
+                typeof bobGameMoneyAgain.balance === "number" && bobGameMoneyAgain.balance > 0,
+                typeof bobGameMoneyAgain.grant === "number" && bobGameMoneyAgain.grant > 0,
+              ],
             },
             {
               anonGameAlice: [200, 3],
@@ -312,6 +338,9 @@ it.effect(
               bobGamePnlHistory: [200, "1D", true, "number"],
               bobSocialEconomy: [200, null, []],
               bobSocialPnlHistory: [200, "1D", [], 0],
+              bobGameAuthMe: [200, true, true],
+              bobSocialAuthMe: [200, 0, 0],
+              bobGameAuthMeAgain: [200, true, true],
             },
           )
         }),
