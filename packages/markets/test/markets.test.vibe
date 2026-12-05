@@ -1953,3 +1953,42 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('listClosedPositions marks a breakeven perp close as won and a breakeven liquidated perp as lost (spec/markets/prediction.md, "Story: Close on schedule, review, resolve, or cancel"; spec/markets/spotPerp.md, "Story: 8-hour funding accrual and mark-price liquidation")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    const store = try Store
+    try createVerifiedAccount("user-alice", "alice", INITIAL_GRANT_CENTS)
+    try seedHundredCorpMarket(now)
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query(
+        `INSERT INTO feed_perp_positions (id, ticker, holder_id, holder_kind, side, margin_cents, size_cents, entry_price_cents, leverage, status, realized_pnl_cents, closed_at, created_at)
+        VALUES ('perp-breakeven-1', 'HUND', 'user-alice', 'user', 'LONG', 10000, 10000, 100, 1, 'closed', 0, $1, $1),
+        ('perp-breakeven-liquidated-1', 'HUND', 'user-alice', 'user', 'LONG', 10000, 10000, 100, 1, 'liquidated', 0, $1, $1),
+        ('perp-loss-1', 'HUND', 'user-alice', 'user', 'LONG', 10000, 10000, 100, 1, 'closed', -1, $1, $1),
+        ('perp-win-1', 'HUND', 'user-alice', 'user', 'LONG', 10000, 10000, 100, 1, 'closed', 1, $1, $1)`,
+        [now]
+      )
+    })
+    const closed = try listClosedPositions({ accountId: "user-alice" })
+    const item = closed.items.find((entry) => entry.id === "perp-breakeven-1")
+    try check(() => assert.deepStrictEqual(
+      { kind: item?.kind, realizedPnlCents: item?.realizedPnlCents, outcome: item?.outcome },
+      { kind: "perp", realizedPnlCents: 0, outcome: "won" }
+    ))
+    const liquidated = closed.items.find((entry) => entry.id === "perp-breakeven-liquidated-1")
+    try check(() => assert.deepStrictEqual(
+      { kind: liquidated?.kind, status: liquidated?.status, realizedPnlCents: liquidated?.realizedPnlCents, outcome: liquidated?.outcome },
+      { kind: "perp", status: "liquidated", realizedPnlCents: 0, outcome: "lost" }
+    ))
+const loss = closed.items.find((entry) => entry.id === "perp-loss-1")
+try check(() => assert.deepStrictEqual(
+{ kind: loss?.kind, realizedPnlCents: loss?.realizedPnlCents, outcome: loss?.outcome },
+{ kind: "perp", realizedPnlCents: -1, outcome: "lost" }
+))
+const win = closed.items.find((entry) => entry.id === "perp-win-1")
+try check(() => assert.deepStrictEqual(
+{ kind: win?.kind, realizedPnlCents: win?.realizedPnlCents, outcome: win?.outcome },
+{ kind: "perp", realizedPnlCents: 1, outcome: "won" }
+))
+  }),
+)
