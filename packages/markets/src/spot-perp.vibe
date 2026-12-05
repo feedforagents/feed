@@ -675,7 +675,8 @@ effect function assertUserPerpExposureAndPositionCap(
   ownerId: string,
   ownerKind: MarketActorKind,
   additionalSizeCents: number,
-  isNewPosition: boolean
+  isNewPosition: boolean,
+  closingSizeCents = 0
 ): void!(MarketFailure | StoreFailure) {
   if (ownerKind !== "user") return
   const rows = try tx.query(
@@ -684,8 +685,8 @@ effect function assertUserPerpExposureAndPositionCap(
      WHERE holder_id = $1 AND status = 'open'`,
     [ownerId]
   )
-  const openCount = toInt(rows[0]?.open_count)
-  const currentExposure = toInt(rows[0]?.total_exposure)
+  const openCount = Math.max(0, toInt(rows[0]?.open_count) - (closingSizeCents > 0 ? 1 : 0))
+  const currentExposure = Math.max(0, toInt(rows[0]?.total_exposure) - closingSizeCents)
   if (isNewPosition && openCount >= MAX_POSITIONS_PER_USER) {
     throw marketFail("MAX_POSITIONS_EXCEEDED", `Maximum open perp positions (${MAX_POSITIONS_PER_USER}) reached`)
   }
@@ -1140,6 +1141,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
       const existingSide: PerpSide = existing.perpSide === "Short" ? "short" : "long"
       if (existingSide === input.side) {
         try assertPerpOrderMode(input.mode, "add")
+        if (input.ownerId !== undefined) try assertUserPerpExposureAndPositionCap(tx, input.ownerId, "user", sizeCents, false)
         const nextLong = input.side === "long" ? longOi + sizeCents : longOi
         const nextShort = input.side === "short" ? shortOi + sizeCents : shortOi
         const executionPriceCents = computeMarkPriceCents(indexPriceCents, nextLong, nextShort)
@@ -1171,6 +1173,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         }
       }
       if (input.mode === "flip") {
+        if (input.ownerId !== undefined) try assertUserPerpExposureAndPositionCap(tx, input.ownerId, "user", sizeCents, true, existing.sizeCents)
         const { finalLong, finalShort, executionPriceCents } = computeFlippedOiAndMark(
           indexPriceCents,
           longOi,
@@ -1205,6 +1208,9 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         const remSize = existing.sizeCents - sizeCents
         if (!isFull && (sizeCents < MIN_ORDER_SIZE_CENTS || remSize < MIN_ORDER_SIZE_CENTS)) {
           throw marketFail("ORDER_TOO_SMALL", `Partial close and remaining size must each be at least ${MIN_ORDER_SIZE_CENTS} cents`)
+        }
+        if (!isFull && existing.marginCents <= 1) {
+          throw marketFail("ORDER_TOO_SMALL", "Remaining position margin would be zero; close the full position instead")
         }
         const nextLong = existingSide === "long" ? Math.max(0, longOi - sizeCents) : longOi
         const nextShort = existingSide === "short" ? Math.max(0, shortOi - sizeCents) : shortOi
@@ -1241,6 +1247,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
       if (flipSize < MIN_ORDER_SIZE_CENTS) {
         throw marketFail("ORDER_TOO_SMALL", `Flipped position size must be at least ${MIN_ORDER_SIZE_CENTS} cents`)
       }
+      if (input.ownerId !== undefined) try assertUserPerpExposureAndPositionCap(tx, input.ownerId, "user", flipSize, true, existing.sizeCents)
       const flipMargin = ceilDiv(flipSize, input.leverage)
       const { finalLong, finalShort, executionPriceCents } = computeFlippedOiAndMark(
         indexPriceCents,
@@ -1272,7 +1279,10 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
     const nextShort = input.side === "short" ? shortOi + sizeCents : shortOi
     const executionPriceCents = computeMarkPriceCents(indexPriceCents, nextLong, nextShort)
     const feeCents = canonicalTradingFee(sizeCents)
-    if (input.ownerId !== undefined) try assertPerpOrderMode(input.mode, "open")
+    if (input.ownerId !== undefined) {
+      try assertPerpOrderMode(input.mode, "open")
+      try assertUserPerpExposureAndPositionCap(tx, input.ownerId, "user", sizeCents, true)
+    }
     return buildFreshPerpOrderPreview({
       ownerId: input.ownerId,
       ticker: input.ticker,
