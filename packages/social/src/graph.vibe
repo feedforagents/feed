@@ -202,6 +202,7 @@ interface ModerationPairSnapshot {
   readonly state: ModerationState
   readonly following: boolean
   readonly directBlock: boolean
+  readonly reverseBlock: boolean
   readonly blockedEitherWay: boolean
   readonly muted: boolean
 }
@@ -286,6 +287,7 @@ effect function loadPairSnapshotTx(
     target,
     following,
     directBlock,
+    reverseBlock,
     blockedEitherWay: directBlock || reverseBlock,
     muted,
     state: buildPairModerationState(actor.id, target.id, following, directBlock, reverseBlock, muted)
@@ -397,7 +399,7 @@ export effect function getProfile(
       const pair = try loadPairSnapshotTx(tx, viewer, target.id, true)
       viewerFollows = pair.following
       viewerBlocks = pair.directBlock
-      viewerBlockedBy = pair.blockedEitherWay && !pair.directBlock
+      viewerBlockedBy = pair.reverseBlock
       viewerMutes = pair.muted
       const reverseFollow = try tx.query(
         "SELECT 1 FROM feed_follows WHERE follower_id = $1 AND target_id = $2 LIMIT 1",
