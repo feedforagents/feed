@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadPnlHistory } from "../src/web/store-world.ts";
 import { makeViewerSession } from "./app-test-helpers.tsx";
@@ -34,6 +35,12 @@ async function seedLoadedPeriod(pending: Map<string, Deferred>, range: "ALL" | "
 
 async function seedLoadedAll(pending: Map<string, Deferred>) {
   await seedLoadedPeriod(pending, "ALL", 1528);
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 30; i += 1) {
+    await Promise.resolve();
+  }
 }
 
 function chartSummary(): string {
@@ -88,6 +95,30 @@ describe("wallet PnL period switch failure", () => {
     pending.get("GET /api/economy/me/pnl-history?range=1W")?.resolve(jsonResponse(pnlBody(22200)));
     await switching;
     expect(chartSummary()).toBe("range=1W last=222 loading=false error=none");
+  });
+
+  it('keeps the reset ALL period when the next account first PnL load fails after sign-out (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
+    resetWallet();
+    const pending = installDeferredFetch();
+    await seedLoadedPeriod(pending, "1D", 11100);
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    for (const deferred of pending.values()) deferred.resolve(jsonResponse({ items: [], nextCursor: null }));
+    pending.clear();
+    await signingOut;
+    expect(getStoreSnapshot().viewer).toBeNull();
+    expect(getStoreSnapshot().pnlTimeRange).toBe("ALL");
+    setStoreState({
+      viewer: makeViewerSession({ accountId: "erin", handle: "erin", displayName: "Erin Fox" }),
+      errorMessage: null,
+      toasts: [],
+    });
+    const next = installDeferredFetch();
+    const failing = loadPnlHistory();
+    next.get("GET /api/economy/me/pnl-history?range=ALL")?.resolve(jsonResponse({ message: "boom" }, 500));
+    await failing;
+    expect(chartSummary()).toBe("range=ALL last=none loading=false error=boom");
   });
 
   it('keeps a same-period refresh failure silent (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', async () => {
