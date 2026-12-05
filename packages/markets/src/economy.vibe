@@ -325,8 +325,22 @@ effect function loadTradingAggregatesTx(
   readonly statsMap: ReadonlyMap<string, { readonly wins: number; readonly settledCount: number; readonly realizedPnlCents: number }>
 }!StoreFailure {
   const now = try Clock.currentTimeMillis
+  const predFirstBuyMap = cutoffMs === null
+    ? new Map<string, number>()
+    : new Map<string, number>(
+      (try tx.query(
+        `SELECT trader_id, market_ref, side, MIN(created_at) AS first_buy_at
+         FROM feed_trades
+         WHERE trader_kind = $1 AND market_kind = 'prediction' AND side IN ('buy_yes', 'buy_no')
+         GROUP BY trader_id, market_ref, side`,
+        [holderKind]
+      )).map((row) => [
+        `${requiredText(row.trader_id)}|${requiredText(row.market_ref)}|${requiredText(row.side)}`,
+        toInt(row.first_buy_at)
+      ])
+    )
   const predRows = try tx.query(
-    `SELECT p.holder_id, p.side, p.shares, p.cost_basis_cents, m.yes_shares, m.no_shares, m.status, m.expires_at
+    `SELECT p.holder_id, p.market_id, p.side, p.shares, p.cost_basis_cents, m.yes_shares, m.no_shares, m.status, m.expires_at
      FROM feed_prediction_positions p
      JOIN feed_prediction_markets m ON m.id = p.market_id
      WHERE p.holder_kind = $1 AND p.settled_at IS NULL AND p.shares > 0`,
@@ -342,7 +356,10 @@ effect function loadTradingAggregatesTx(
       : 0
     const costBasis = toInt(row.cost_basis_cents)
     predValueMap.set(holderId, (predValueMap.get(holderId) ?? 0) + mtm)
-    openUnrealizedMap.set(holderId, (openUnrealizedMap.get(holderId) ?? 0) + (mtm - costBasis))
+    const firstBuyAt = predFirstBuyMap.get(`${holderId}|${requiredText(row.market_id)}|buy_${requiredText(row.side).toLowerCase()}`)
+    if (cutoffMs === null || (firstBuyAt !== undefined && firstBuyAt >= cutoffMs)) {
+      openUnrealizedMap.set(holderId, (openUnrealizedMap.get(holderId) ?? 0) + (mtm - costBasis))
+    }
   }
   const perpRows = try loadOpenPerpRows(tx, holderKind)
   const perpValueMap = new Map<string, number>()
@@ -353,7 +370,9 @@ effect function loadTradingAggregatesTx(
     const equity = Math.max(0, positionEquityAtMark(specPos, mark))
     const clampedUnrealized = equity - specPos.marginCents - canonicalTradingFee(specPos.sizeCents)
     perpValueMap.set(holderId, (perpValueMap.get(holderId) ?? 0) + equity)
-    openUnrealizedMap.set(holderId, (openUnrealizedMap.get(holderId) ?? 0) + clampedUnrealized)
+    if (cutoffMs === null || toInt(row.created_at) >= cutoffMs) {
+      openUnrealizedMap.set(holderId, (openUnrealizedMap.get(holderId) ?? 0) + clampedUnrealized)
+    }
   }
   const volumeRows = cutoffMs === null
     ? try tx.query(
