@@ -891,9 +891,10 @@ export function buildInsertBatches(
   chunkSize = 400
 ): ReadonlyArray<BatchQuery> {
   if (rows.length === 0) return []
+  const safeChunkSize = Number.isFinite(chunkSize) ? Math.max(1, Math.floor(chunkSize)) : 400
   const batches: BatchQuery[] = []
-  for (let start = 0; start < rows.length; start += chunkSize) {
-    const batch = buildInsertBatch(table, columns, rows.slice(start, start + chunkSize), conflictClause)
+  for (let start = 0; start < rows.length; start += safeChunkSize) {
+    const batch = buildInsertBatch(table, columns, rows.slice(start, start + safeChunkSize), conflictClause)
     if (batch !== undefined) batches.push(batch)
   }
   return batches
