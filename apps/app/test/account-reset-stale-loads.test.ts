@@ -4,16 +4,10 @@ import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
-import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
+import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse, settle } from "./deferred-fetch.ts";
 import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
-
-async function settle(): Promise<void> {
-  for (let i = 0; i < 30; i += 1) {
-    await Promise.resolve();
-  }
-}
 
 function resolveRest(pending: Pending, body: unknown): void {
   for (const deferred of pending.values()) deferred.resolve(jsonResponse(body));

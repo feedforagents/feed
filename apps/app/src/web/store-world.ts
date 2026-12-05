@@ -75,6 +75,9 @@ const likeInFlight = new Set<string>();
 const likeServerCountLanded = new Set<string>();
 const likeOwnEngagementLanded = new Set<string>();
 const likeInFlightKind = new Map<string, "like" | "unlike">();
+let likeRequestSeq = 0;
+const likeLatestRequest = new Map<string, number>();
+const likeSupersededServerState = new Map<string, { liked: boolean; likeCount: number }>();
 const repostInFlight = new Set<string>();
 const repostServerCountLanded = new Set<string>();
 const repostOwnEngagementLanded = new Set<string>();
@@ -1032,9 +1035,12 @@ export async function toggleLike(postId: string): Promise<void> {
   if (!requireAuthOrQueue({ kind: "like", postId, currentlyLiked, label: "like this post" })) return;
   if (likeInFlight.has(postId)) return;
   likeInFlight.add(postId);
+  const requestSeq = ++likeRequestSeq;
+  likeLatestRequest.set(postId, requestSeq);
   likeInFlightKind.set(postId, currentlyLiked ? "unlike" : "like");
   likeServerCountLanded.delete(postId);
   likeOwnEngagementLanded.delete(postId);
+  likeSupersededServerState.delete(postId);
   const prevCount = existing?.card.likeCount ?? 0;
   const prevRecord = engagementRecordFor(postId);
   const optimisticLiked = !currentlyLiked;
@@ -1047,22 +1053,40 @@ export async function toggleLike(postId: string): Promise<void> {
   }));
   recordEngagementFields(postId, { liked: optimisticLiked, likeCount: optimisticCount });
   const optimisticSeq = engagementChangeSeq;
+  const viewerAtStart = currentViewerId();
   try {
     const res = await requestJson(`/api/posts/${encodeURIComponent(postId)}/like`, {
       method: currentlyLiked ? "DELETE" : "POST",
       parse: passThrough,
     });
+    if (currentViewerId() !== viewerAtStart) return;
+    if (likeLatestRequest.get(postId) !== requestSeq) {
+      if (res.ok) {
+        const rec = isRecord(res.data) ? res.data : {};
+        likeSupersededServerState.set(postId, {
+          liked: typeof rec.liked === "boolean" ? rec.liked : optimisticLiked,
+          likeCount: typeof rec.likeCount === "number" ? rec.likeCount : optimisticCount,
+        });
+      }
+      return;
+    }
     if (!res.ok) {
       const serverCountLanded = likeServerCountLanded.has(postId);
-      patchPostCardAcrossStore(postId, (card) => card.liked === currentlyLiked ? card : ({
+      const superseded = likeSupersededServerState.get(postId);
+      const rollbackLiked = superseded ? superseded.liked : currentlyLiked;
+      patchPostCardAcrossStore(postId, (card) => superseded ? ({
+        ...card,
+        liked: rollbackLiked,
+        ...(serverCountLanded ? {} : { likeCount: Math.max(0, superseded.likeCount) }),
+      }) : card.liked === currentlyLiked ? card : ({
         ...card,
         liked: currentlyLiked,
         ...(serverCountLanded ? {} : { likeCount: Math.max(0, card.likeCount - delta) }),
       }));
       const liveCount = engagementRecordFor(postId)?.likeCount;
       updateEngagementRecord(postId, {
-        liked: { value: currentlyLiked, seq: prevRecord?.liked?.seq ?? 0 },
-        likeCount: liveCount && liveCount.seq > optimisticSeq ? liveCount : { value: prevCount, seq: prevRecord?.likeCount?.seq ?? 0 },
+        liked: { value: rollbackLiked, seq: prevRecord?.liked?.seq ?? 0 },
+        likeCount: liveCount && liveCount.seq > optimisticSeq ? liveCount : { value: superseded ? superseded.likeCount : prevCount, seq: prevRecord?.likeCount?.seq ?? 0 },
       });
       setErrorNotice(res.message);
       return;
@@ -1081,10 +1105,14 @@ export async function toggleLike(postId: string): Promise<void> {
       ...(ownEngagementLanded ? {} : { likeCount: Math.max(0, serverCount) }),
     });
   } finally {
-    likeInFlight.delete(postId);
-    likeInFlightKind.delete(postId);
-    likeServerCountLanded.delete(postId);
-    likeOwnEngagementLanded.delete(postId);
+    if (likeLatestRequest.get(postId) === requestSeq) {
+      likeLatestRequest.delete(postId);
+      likeInFlight.delete(postId);
+      likeInFlightKind.delete(postId);
+      likeServerCountLanded.delete(postId);
+      likeOwnEngagementLanded.delete(postId);
+      likeSupersededServerState.delete(postId);
+    }
   }
 }
 
@@ -1446,6 +1474,10 @@ export function resetAccountLoads(): void {
   authorHiddenAtSeq.clear();
   notificationsDroppedActors.clear();
   authorBlockedAtSeq.clear();
+  likeInFlight.clear();
+  likeInFlightKind.clear();
+  likeServerCountLanded.clear();
+  likeOwnEngagementLanded.clear();
 }
 
 export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<void> {

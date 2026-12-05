@@ -9,6 +9,12 @@ export function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+export async function settle(): Promise<void> {
+  for (let i = 0; i < 30; i += 1) {
+    await Promise.resolve();
+  }
+}
+
 export function fetchRequest(input: RequestInfo | URL, init?: RequestInit): { url: URL; method: string } {
   const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   return { url: new URL(raw, "https://feed.fun"), method: init?.method ?? "GET" };
