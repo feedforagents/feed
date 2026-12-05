@@ -1,21 +1,9 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
-import { TaggedText } from "../src/components/TaggedText.tsx";
-import { reactRootHarness } from "./react-root.ts";
+import { hasLoneSurrogateTextNode, renderTagged, taggedHarness } from "./tagged-text-render.tsx";
 
-const harness = reactRootHarness();
-
-function renderText(text: string) {
-  const calls: string[] = [];
-  harness.render(
-    <TaggedText
-      text={text}
-      onHashtagClick={(tag) => calls.push(tag)}
-    />,
-  );
-  const buttons = [...(harness.container?.querySelectorAll("button") ?? [])];
-  return { calls, labels: buttons.map((b) => b.textContent) };
-}
+const harness = taggedHarness;
+const renderText = (text: string) => renderTagged(text, "hashtag");
 
 it('A digit-start hashtag indexed for trending opens its tag from the post body (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
   const { labels } = renderText("#1st place");
@@ -62,10 +50,7 @@ it('A hashtag after an emoji opens its tag and keeps the emoji whole (spec/app/n
   const { labels } = renderText("😀#ab");
   expect(labels).toContain("#ab");
   expect(harness.container?.textContent).toBe("😀#ab");
-  const walker = document.createTreeWalker(harness.container as Node, NodeFilter.SHOW_TEXT);
-  const textNodes: string[] = [];
-  while (walker.nextNode()) textNodes.push(walker.currentNode.textContent ?? "");
-  expect(textNodes.some((node) => /^[\uD800-\uDFFF]$/.test(node))).toBe(false);
+  expect(hasLoneSurrogateTextNode()).toBe(false);
 });
 
 it('A hashtag longer than the indexed limit stays plain text (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {

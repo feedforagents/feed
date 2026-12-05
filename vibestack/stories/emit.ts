@@ -1,10 +1,6 @@
-// Writes what the analysis found: a CSF file per component, the catalog Studio reads (`ComponentIndex`), and two
-// Vitest files that run every story: one for a simulated DOM and one for a real browser.
-// A component whose inputs hash as they did last time is not analyzed or written again.
 import { createHash } from "node:crypto";
-import { type FSWatcher, type Stats, existsSync, readFileSync, readdirSync, rmSync, statSync, unwatchFile, watch, watchFile } from "node:fs";
+import { type FSWatcher, existsSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, watch } from "node:fs";
 import { basename, dirname, isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
-import ts from "typescript";
 import { writeWhole } from "../run.ts";
 import { type Found, type Lookup, type Prop, analyze, beside, compare, isComponentSource, modelFile, modelTag, packageOf, programs, sources } from "./analyze.ts";
 import { type Plan, type Story, plan } from "./variants.ts";
@@ -63,15 +59,43 @@ export const watched = (root: string, out = outOf(root)) => (file: string) => {
   return /^(?:src(?:\/|$)|packages(?:$|\/[^/]+(?:$|\/src(?:\/|$))))/.test(name)
     && statSync(absolute, { throwIfNoEntry: false })?.isDirectory() === true;
 };
-export function listener(root: string, out: string | undefined, run: (observe: (file: string) => void) => void) {
+export interface InitialObservation {
+  paths: Iterable<string>;
+  stamps: ReadonlyMap<string, string>;
+}
+
+const fileStamp = (file: string): string => {
+  const stat = statSync(file, { bigint: true, throwIfNoEntry: false });
+  return stat ? `${stat.dev}:${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}` : "missing";
+};
+
+export function stampObserved(paths: Iterable<string>): Map<string, string> {
+  const stamps = new Map<string, string>();
+  for (const file of paths) stamps.set(file, fileStamp(file));
+  return stamps;
+}
+
+export function listener(
+  root: string,
+  out: string | undefined,
+  run: (observe: (file: string) => void) => void,
+  initial?: InitialObservation,
+) {
   const output = resolve(root, out ?? outOf(root));
   const changes = watched(root, output);
   const subscriptions = new Map<string, { id: string; names: Set<string>; watcher: FSWatcher }>();
-  const missing = new Set<string>();
-  const reappeared = (stat: Stats) => { if (stat.nlink) schedule(); };
+  const fileSubscriptions = new Map<string, { id: string; watcher: FSWatcher }>();
+  let absent = new Set<string>();
   let inputs = new Set<string>();
+  let watchedStamps = new Map<string, string>();
   let timer: NodeJS.Timeout | undefined;
+  let absentTimer: NodeJS.Timeout | undefined;
+  const settleTimers = new Set<NodeJS.Timeout>();
   let closed = false;
+  const clearSettle = () => {
+    for (const handle of settleTimers) clearTimeout(handle);
+    settleTimers.clear();
+  };
   const schedule = () => {
     if (closed) return;
     clearTimeout(timer);
@@ -83,16 +107,61 @@ export function listener(root: string, out: string | undefined, run: (observe: (
       }
     }, 20);
   };
-  const refresh = () => {
+  const stampsDrifted = (): boolean => {
+    for (const [file, before] of watchedStamps) {
+      if (fileStamp(file) !== before) return true;
+    }
+    return false;
+  };
+  const syncAbsentTimer = () => {
+    if (closed || absent.size === 0) {
+      if (absentTimer) {
+        clearInterval(absentTimer);
+        absentTimer = undefined;
+      }
+      return;
+    }
+    if (absentTimer) return;
+    absentTimer = setInterval(() => {
+      if (closed) return;
+      for (const path of absent) {
+        if (existsSync(path)) {
+          schedule();
+          return;
+        }
+      }
+    }, 200);
+    absentTimer.unref();
+  };
+  const armSettleChecks = () => {
+    clearSettle();
+    for (const delay of [0, 50]) {
+      const handle = setTimeout(() => {
+        settleTimers.delete(handle);
+        if (!closed && stampsDrifted()) schedule();
+      }, delay);
+      handle.unref();
+      settleTimers.add(handle);
+    }
+  };
+  const refresh = (preObserved?: InitialObservation) => {
+    clearSettle();
     const paths = new Set<string>();
-    run((file) => paths.add(file));
+    if (preObserved) {
+      for (const file of preObserved.paths) paths.add(file);
+    } else {
+      run((file) => paths.add(file));
+    }
+    watchedStamps = preObserved ? new Map(preObserved.stamps) : stampObserved(paths);
     const directories = new Map<string, Set<string>>();
+    const externalFiles = new Set<string>();
     const localParents = new Set<string>();
     for (const file of paths) {
       if (inside(root, file)) {
         for (let dir = dirname(file); dir !== root && inside(root, dir) && !localParents.has(dir); dir = dirname(dir)) localParents.add(dir);
         continue;
       }
+      externalFiles.add(file);
       for (let child = file; !inside(child, root); child = dirname(child)) {
         const parent = dirname(child);
         if (parent === child) break;
@@ -103,7 +172,8 @@ export function listener(root: string, out: string | undefined, run: (observe: (
     }
     inputs = new Set([...paths, ...localParents]);
     const present = new Set<string>();
-    let changed = false;
+    const presentFiles = new Set<string>();
+    let attached = false;
     for (const [dir, names] of directories) {
       const stat = statSync(dir, { bigint: true, throwIfNoEntry: false });
       if (!stat?.isDirectory()) continue;
@@ -111,7 +181,7 @@ export function listener(root: string, out: string | undefined, run: (observe: (
       const id = `${stat.dev}:${stat.ino}`;
       const prior = subscriptions.get(dir);
       if (prior?.id === id) {
-        if ([...names].some((name) => !prior.names.has(name))) changed = true;
+        if ([...names].some((name) => !prior.names.has(name))) attached = true;
         prior.names = names;
         continue;
       }
@@ -131,32 +201,59 @@ export function listener(root: string, out: string | undefined, run: (observe: (
         schedule();
       });
       subscriptions.set(dir, { id, names, watcher });
-      changed = true;
+      attached = true;
       prior?.watcher.close();
     }
     for (const [dir, sub] of subscriptions) if (!present.has(dir)) {
       subscriptions.delete(dir);
       sub.watcher.close();
-      changed = true;
     }
-    const absent = new Set<string>();
+    if (process.platform === "darwin") {
+      for (const file of externalFiles) {
+        const stat = statSync(file, { bigint: true, throwIfNoEntry: false });
+        if (!stat?.isFile()) continue;
+        presentFiles.add(file);
+        const id = `${stat.dev}:${stat.ino}`;
+        const prior = fileSubscriptions.get(file);
+        if (prior?.id === id) continue;
+        let watcher: FSWatcher;
+        try {
+          watcher = watch(file, { persistent: false }, () => schedule());
+        } catch (error) {
+          if (statSync(file, { throwIfNoEntry: false })?.isFile()) throw error;
+          schedule();
+          continue;
+        }
+        watcher.on("error", () => {
+          if (fileSubscriptions.get(file)?.watcher === watcher) fileSubscriptions.delete(file);
+          watcher.close();
+          schedule();
+        });
+        fileSubscriptions.set(file, { id, watcher });
+        attached = true;
+        prior?.watcher.close();
+      }
+      for (const [file, sub] of fileSubscriptions) if (!presentFiles.has(file)) {
+        fileSubscriptions.delete(file);
+        sub.watcher.close();
+      }
+    }
+    const nextAbsent = new Set<string>();
     for (const [dir, names] of directories) if (present.has(dir)) {
       for (const name of names) {
         const path = join(dir, name);
-        if (existsSync(path)) continue;
-        absent.add(path);
-        if (missing.has(path)) continue;
-        watchFile(path, { persistent: false, interval: 500 }, reappeared);
-        missing.add(path);
+        if (!existsSync(path)) nextAbsent.add(path);
       }
     }
-    for (const path of missing) if (!absent.has(path)) {
-      unwatchFile(path, reappeared);
-      missing.delete(path);
+    absent = nextAbsent;
+    syncAbsentTimer();
+    if (stampsDrifted()) {
+      schedule();
+    } else if (attached) {
+      armSettleChecks();
     }
-    if (changed) schedule();
   };
-  refresh();
+  refresh(initial);
   return {
     change(file?: string) {
       if (!file) { schedule(); return; }
@@ -166,10 +263,16 @@ export function listener(root: string, out: string | undefined, run: (observe: (
     close() {
       closed = true;
       clearTimeout(timer);
+      if (absentTimer) {
+        clearInterval(absentTimer);
+        absentTimer = undefined;
+      }
+      clearSettle();
       for (const sub of subscriptions.values()) sub.watcher.close();
       subscriptions.clear();
-      for (const path of missing) unwatchFile(path, reappeared);
-      missing.clear();
+      for (const sub of fileSubscriptions.values()) sub.watcher.close();
+      fileSubscriptions.clear();
+      absent.clear();
     },
   };
 }
@@ -271,6 +374,7 @@ const browser = (files: string[], preview: string | undefined) =>
 
 /** A generator for one project. Each call brings the output up to date and says what it changed. */
 export function generator({ root, out = outOf(root), cap = 12 }: Options): (observe?: (file: string) => void) => Result {
+  root = resolve(root);
   out = resolve(root, out);
   let configured = new Map<string, string | undefined>();
   let configLookups: Lookup[] = [];
@@ -279,8 +383,13 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
   let built: ReturnType<ReturnType<typeof programs>> | undefined;
   const rel = (file: string) => relative(root, file).replaceAll("\\", "/");
   const from = (file: string) => JSON.stringify(relative(out, file).replaceAll("\\", "/").replace(/^(?!\.)/, "./"));
-  // A file the Program read is hashed as the Program read it, so an edit made while it ran is seen by the next run.
-  const text = (file: string) => built?.program.getSourceFile(file)?.text ?? (built && configured.has(file) ? configured.get(file) : existsSync(file) ? ts.sys.readFile(file) : undefined);
+  const safeRealpath = (file: string) => {
+    try { return realpathSync(file); } catch { return file; }
+  };
+  const readDisk = (file: string) => {
+    try { return readFileSync(file, "utf8"); } catch { return undefined; }
+  };
+  const text = (file: string) => built?.program.getSourceFile(file)?.text ?? (built && configured.has(file) ? configured.get(file) : readDisk(file));
   const hash = (component: string, inputs: string[], observe?: (file: string) => void, read = text) => {
     const sum = createHash("sha1").update(`${VERSION}:${cap}:${rel(out)}`);
     for (const file of inputs) {
@@ -302,7 +411,7 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
    * source file those reach through imports, by an alias or in another workspace package too, short of `node_modules`.
    */
   const inputsOf = (file: string, names: string[]) => {
-    const seen = new Set([file, ...beside(file, names), ...configured.keys()]);
+    const seen = new Set([file, ...beside(file, names, text(file)), ...configured.keys()]);
     packageOf(dirname(file), (manifest) => seen.add(manifest));
     const lookups = new Map<string, Lookup>(configLookups.map((lookup) => [lookup[0] + "\0" + lookup[1], lookup]));
     for (const each of seen) {
@@ -318,7 +427,15 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
     built = undefined;
     const manifest = join(out, MANIFEST);
     const saved = existsSync(manifest) ? readFileSync(manifest, "utf8") : undefined;
-    const known: Record<string, Entry> = saved === undefined ? {} : JSON.parse(saved);
+    let known: Record<string, Entry> = {};
+    if (saved !== undefined) {
+      try {
+        const parsed = JSON.parse(saved) as unknown;
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) known = parsed as Record<string, Entry>;
+      } catch {
+        known = {};
+      }
+    }
     const written: string[] = [];
     const write = (name: string, text: string) => {
       if (existsSync(join(out, name)) && readFileSync(join(out, name), "utf8") === text) return;
@@ -339,9 +456,9 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
         const absolute = join(root, file);
         observe?.(absolute);
         switch (kind) {
-          case "file": states.set(key, ts.sys.fileExists(absolute)); break;
-          case "directory": states.set(key, ts.sys.directoryExists(absolute)); break;
-          case "realpath": states.set(key, rel(ts.sys.realpath!(absolute))); break;
+          case "file": states.set(key, statSync(absolute, { throwIfNoEntry: false })?.isFile() === true); break;
+          case "directory": states.set(key, statSync(absolute, { throwIfNoEntry: false })?.isDirectory() === true); break;
+          case "realpath": states.set(key, rel(safeRealpath(absolute))); break;
           case "manifest": {
             const content = read(absolute);
             states.set(key, content === undefined ? undefined : createHash("sha1").update(content).digest("hex"));
@@ -351,12 +468,6 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
       }
       return states.get(key) === (before ?? false);
     };
-    if (!build || !configLookups.every(valid) || [...configured].some(([file, before]) => before !== read(file))) {
-      const configs = new Map<string, string | undefined>();
-      configLookups = [];
-      build = programs(root, configs, configLookups);
-      configured = configs;
-    }
     let reset = false;
     const fresh = (file: string, entry: Entry | undefined) => {
       if (!entry?.lookups || !entry.lookups.every(valid)) {
@@ -366,10 +477,19 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
       return entry.hash === hash(file, entry.inputs, observe, read) && entry.outputs.every((name) => existsSync(join(out, name)));
     };
     const stale = files.filter((file) => !fresh(rel(file), known[rel(file)]));
-    if (stale.length) built = build(files, reset);
+    const staleSet = new Set(stale);
+    if (stale.length) {
+      if (!build || !configLookups.every(valid) || [...configured].some(([file, before]) => before !== read(file))) {
+        const configs = new Map<string, string | undefined>();
+        configLookups = [];
+        build = programs(root, configs, configLookups);
+        configured = configs;
+      }
+      built = build(files, reset, read);
+    }
     const entries: Record<string, Entry> = {};
     for (const file of files) {
-      if (!stale.includes(file)) {
+      if (!staleSet.has(file)) {
         entries[rel(file)] = known[rel(file)];
         continue;
       }
@@ -424,7 +544,8 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
     write("stories.test.tsx", previous.smoke);
     write("stories.browser.test.tsx", previous.browser);
     write(MANIFEST, previous.manifest);
-    const removed = (existsSync(out) ? readdirSync(out) : []).filter((name) => name.endsWith(".stories.tsx") && !outputs.includes(name));
+    const outputSet = new Set(outputs);
+    const removed = (existsSync(out) ? readdirSync(out) : []).filter((name) => name.endsWith(".stories.tsx") && !outputSet.has(name));
     for (const name of removed) rmSync(join(out, name));
     return { index, written, removed, analyzed: stale.length, diagnostics: index.components.flatMap((c) => c.diagnostics) };
   };

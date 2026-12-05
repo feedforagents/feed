@@ -62,6 +62,7 @@ export interface PerpMarketView {
   readonly longOiCents: number
   readonly shortOiCents: number
   readonly openInterestCents: number
+  readonly orderLimitCents: number
   readonly volumeCents: number
   readonly maxLeverage: number
   readonly fundingRateBps: number
@@ -333,6 +334,7 @@ function toPerpMarketView(row: Row, stats?: Perp24hStats): PerpMarketView {
     longOiCents: longOi,
     shortOiCents: shortOi,
     openInterestCents: longOi + shortOi,
+    orderLimitCents: getPerpMarketOrderSizeLimitCents(longOi + shortOi),
     volumeCents: row.volume_cents === undefined ? 0 : toInt(row.volume_cents),
     maxLeverage: toInt(row.max_leverage),
     fundingRateBps: toInt(row.funding_rate_bps),
@@ -1137,6 +1139,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
     if (existing !== null) {
       const existingSide: PerpSide = existing.perpSide === "Short" ? "short" : "long"
       if (existingSide === input.side) {
+        try assertPerpOrderMode(input.mode, "add")
         const nextLong = input.side === "long" ? longOi + sizeCents : longOi
         const nextShort = input.side === "short" ? shortOi + sizeCents : shortOi
         const executionPriceCents = computeMarkPriceCents(indexPriceCents, nextLong, nextShort)
@@ -1197,6 +1200,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         })
       }
       if (sizeCents <= existing.sizeCents) {
+        try assertPerpOrderMode(input.mode, "reduce")
         const isFull = sizeCents === existing.sizeCents
         const remSize = existing.sizeCents - sizeCents
         if (!isFull && (sizeCents < MIN_ORDER_SIZE_CENTS || remSize < MIN_ORDER_SIZE_CENTS)) {
@@ -1232,6 +1236,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
           fundingRateBps: boundedPremiumBps(nextLong, nextShort)
         }
       }
+      try assertPerpOrderMode(input.mode, "flip")
       const flipSize = sizeCents - existing.sizeCents
       if (flipSize < MIN_ORDER_SIZE_CENTS) {
         throw marketFail("ORDER_TOO_SMALL", `Flipped position size must be at least ${MIN_ORDER_SIZE_CENTS} cents`)
@@ -1267,6 +1272,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
     const nextShort = input.side === "short" ? shortOi + sizeCents : shortOi
     const executionPriceCents = computeMarkPriceCents(indexPriceCents, nextLong, nextShort)
     const feeCents = canonicalTradingFee(sizeCents)
+    if (input.ownerId !== undefined) try assertPerpOrderMode(input.mode, "open")
     return buildFreshPerpOrderPreview({
       ownerId: input.ownerId,
       ticker: input.ticker,

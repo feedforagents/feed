@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
-import type { PredictionOrderInput } from "../src/components/MarketsTradingTerminal.tsx";
-import { predictionPanelHarness } from "./prediction-order-panel.tsx";
+import type { PredictionOrderInput, TerminalPredictionMarket } from "../src/components/MarketsTradingTerminal.tsx";
+import { predictionPanelHarness, predictionPanelMarket } from "./prediction-order-panel.tsx";
 
 const { container, renderPanel, setAmount, buttonByText, clickButton } = predictionPanelHarness();
 
@@ -65,6 +65,22 @@ it("does not submit a confirmed NO sell after the held NO shares drop below it w
 
   expect(submitted).toEqual([]);
   expect(container()?.textContent).toContain("Cannot sell more than your 10.00 NO shares");
+});
+
+it("submits a Max full-position sell in a thin pool whose odds move exceeds the single-trade guard (spec/markets/prediction.md, \"Selling shares floors gross proceeds to whole cents before charging the canonical fee\")", () => {
+  const submitted: PredictionOrderInput[] = [];
+  const thinMarket: TerminalPredictionMarket = { ...predictionPanelMarket, id: "pred-thin", yesShares: 4, noShares: 4 };
+  renderPanel({ market: thinMarket, yesPositionShares: 4.35 }, submitted);
+  clickButton("Sell");
+  clickButton("Max");
+
+  expect(container()?.textContent).not.toContain("max single-trade odds move guard");
+  expect(buttonByText("Sell YES")?.disabled).toBe(false);
+
+  clickButton("Sell YES");
+  clickButton("Confirm Trade");
+
+  expect(submitted).toEqual([{ marketId: "pred-thin", action: "sell", side: "YES", amountOrShares: 4.35 }]);
 });
 
 it("submits a confirmed full-position sell whose odds move exceeds the single-trade guard, and blocks the same sell when shares remain (spec/markets/prediction.md, \"Selling shares floors gross proceeds to whole cents before charging the canonical fee\")", () => {

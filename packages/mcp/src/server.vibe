@@ -551,16 +551,25 @@ effect function resolveOptionalViewer(
   return { viewerId: caller.accountId, playMode: caller.playMode }
 }
 
+effect function verifyScopedCaller(
+  authorizationHeader: string | undefined,
+  authConfig: AuthRuntimeConfig,
+  requiredScope: McpScope
+): VerifiedAccessToken!(UnauthorizedError | InsufficientScopeFailure | AuthFailure | StoreFailure)!Store {
+  const caller = try verifyAccessToken({ authorizationHeader, config: authConfig })
+  if (!caller.scopes.includes(requiredScope)) {
+    throw new InsufficientScopeFailure({ requiredScope, grantedScopes: caller.scopes })
+  }
+  return caller
+}
+
 effect function requireAuthenticatedCaller(
   authorizationHeader: string | undefined,
   authConfig: AuthRuntimeConfig,
   specTool: McpTool,
   requiredScope: McpScope
 ): VerifiedAccessToken!(UnauthorizedError | InsufficientScopeFailure | RateLimited | AuthFailure | StoreFailure)!Store {
-  const caller = try verifyAccessToken({ authorizationHeader, config: authConfig })
-  if (!caller.scopes.includes(requiredScope)) {
-    throw new InsufficientScopeFailure({ requiredScope, grantedScopes: caller.scopes })
-  }
+  const caller = try verifyScopedCaller(authorizationHeader, authConfig, requiredScope)
   try checkAndConsumeRateLimit({ accountId: caller.accountId, action: "mcp_call", surface: "mcp" })
   if (isTradeExecutionTool(specTool)) {
     try checkAndConsumeRateLimit({ accountId: caller.accountId, action: "trade", surface: "mcp" })
@@ -1796,11 +1805,12 @@ effect function handleToolsCall(input: {
   }
   const specTool = SPEC_TOOL_BY_NAME[definition.name]
   const validated = validateToolArguments(definition, input.params.arguments)
-  if (!validated.ok) {
-    return jsonRpcErrorResponse({ id: input.id, status: 400, code: -32602, message: validated.message })
-  }
 
   const runTool = effect {
+    if (!validated.ok) {
+      if (!isPublicMcpTool(specTool)) try verifyScopedCaller(input.authorizationHeader, input.authConfig, specScopeToMcpScope(requiredScopeOf(specTool)))
+      throw new InvalidRpcParamsFailure({ message: validated.message })
+    }
     if (isPublicMcpTool(specTool)) {
       const payload = try executePublicTool(definition, validated.args, input.origin, input.authorizationHeader, input.authConfig, input.ipAddress)
       const result: CallToolResult = mcpToolResult(payload)

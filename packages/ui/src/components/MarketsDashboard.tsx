@@ -68,6 +68,10 @@ export type MarketsDashboardProps = Omit<ComponentProps<"div">, "children"> & {
   predictionMarkets: readonly PredictionMarketRow[];
   /** Initial active tab (`perps` or `predictions`). */
   defaultTab?: "perps" | "predictions";
+  /** Controlled active tab; omit to let the dashboard manage it from `defaultTab`. */
+  tab?: "perps" | "predictions";
+  /** Invoked when the trader switches between the Perps and Predictions tabs. */
+  onTabChange?: (tab: "perps" | "predictions") => void;
   /** Invoked when a trader clicks a market row to open the terminal. */
   onSelectMarket: (selection: MarketsDashboardSelection) => void;
   /** Invoked when a trader stars or unstars a market row. */
@@ -354,6 +358,8 @@ export function MarketsDashboard({
   perpMarkets,
   predictionMarkets,
   defaultTab = "perps",
+  tab: controlledTab,
+  onTabChange,
   onSelectMarket,
   onToggleFavorite,
   loading = false,
@@ -364,7 +370,12 @@ export function MarketsDashboard({
   ...props
 }: MarketsDashboardProps) {
   const blocked = disabled || loading;
-  const [tab, setTab] = useState<"perps" | "predictions">(defaultTab);
+  const [internalTab, setInternalTab] = useState<"perps" | "predictions">(defaultTab);
+  const tab = controlledTab ?? internalTab;
+  const setTab = (next: "perps" | "predictions") => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
   const [predStatusFilter, setPredStatusFilter] = useState<"active" | "resolved">("active");
   const [query, setQuery] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);

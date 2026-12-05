@@ -195,7 +195,7 @@ export function extractCashtags(text: string, explicitTicker?: string | null): s
 
 export function extractMentionHandles(text: string): string[] {
   const seen = new Set<string>()
-  const pattern = /(?:^|[^a-zA-Z0-9_])@([a-zA-Z0-9_.-]{2,40})\b/g
+  const pattern = /(?:^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]{2,32})(?![a-zA-Z0-9_])/g
   for (const match of text.matchAll(pattern)) {
     const handle = match[1]
     if (handle !== undefined) seen.add(handle.toLowerCase())

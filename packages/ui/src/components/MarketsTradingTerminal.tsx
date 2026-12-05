@@ -49,6 +49,8 @@ export interface TerminalPerpMarket {
   volume24h?: number;
   /** Open interest in `pts`. */
   openInterest?: number;
+  /** Largest single order notional the server accepts, in cents. */
+  orderLimitCents?: number;
   /** Long open interest in `pts`, when the split is known. */
   longOpenInterest?: number;
   /** Short open interest in `pts`, when the split is known. */
@@ -337,6 +339,15 @@ export type MarketsTradingTerminalProps = Omit<ComponentProps<"div">, "children"
 };
 
 const MIN_PERP_NOTIONAL_PTS = 10;
+
+function perpOrderLimitCents(market: TerminalPerpMarket): number | undefined {
+  const limit = market.orderLimitCents;
+  return limit !== undefined && Number.isFinite(limit) && limit >= 0 ? limit : undefined;
+}
+
+function exceedsPerpOrderLimit(marginPts: number, leverage: number, orderLimitCents: number | undefined): boolean {
+  return orderLimitCents !== undefined && Math.round(Math.max(0, marginPts) * 100) * leverage > orderLimitCents;
+}
 const LEVERAGE_CHIPS = [1, 2, 5, 10, 20] as const;
 const PERCENT_PRESETS = [
   { label: "25%", ratio: 0.25 },
@@ -405,22 +416,51 @@ function floorDivCents(numer: number, denom: number): number {
   return numer >= 0 ? Math.trunc(numer / denom) : Math.trunc((numer - denom + 1) / denom);
 }
 
-function postAddMarkCents(
+function postOrderMarkCents(
   market: TerminalPerpMarket,
   side: "long" | "short",
-  deltaSizeCents: number,
+  openSizeCents: number,
+  closeOppositeSizeCents: number,
 ): number {
   const currentMarkCents = Math.round(market.currentPrice * 100);
   const indexCents = Math.round((market.indexPrice ?? 0) * 100);
   const longOiCents = Math.round((market.longOpenInterest ?? -1) * 100);
   const shortOiCents = Math.round((market.shortOpenInterest ?? -1) * 100);
   if (indexCents <= 0 || longOiCents < 0 || shortOiCents < 0) return currentMarkCents;
-  const nextLongOi = side === "long" ? longOiCents + deltaSizeCents : longOiCents;
-  const nextShortOi = side === "short" ? shortOiCents + deltaSizeCents : shortOiCents;
+  const nextLongOi = side === "long" ? longOiCents + openSizeCents : Math.max(0, longOiCents - closeOppositeSizeCents);
+  const nextShortOi = side === "short" ? shortOiCents + openSizeCents : Math.max(0, shortOiCents - closeOppositeSizeCents);
   const totalOi = nextLongOi + nextShortOi;
-  if (totalOi <= 0) return currentMarkCents;
+  if (totalOi <= 0) return Math.max(1, indexCents);
   const premiumBps = Math.trunc(((nextLongOi - nextShortOi) * 500) / totalOi);
   return Math.max(1, Math.trunc((indexCents * (10_000 + premiumBps)) / 10_000));
+}
+
+function rebalanceFillPriceCents(
+  market: TerminalPerpMarket,
+  position: ExistingPerpPosition,
+  mode: "add" | "reduce" | "close" | "flip",
+  deltaNotionalPts: number,
+): number {
+  const deltaCents = Math.round(deltaNotionalPts * 100);
+  if (mode === "add") return postOrderMarkCents(market, position.side, deltaCents, 0);
+  if (mode === "reduce") {
+    return postOrderMarkCents(market, position.side === "long" ? "short" : "long", 0, deltaCents);
+  }
+  if (mode === "flip") {
+    return postOrderMarkCents(market, position.side === "long" ? "short" : "long", deltaCents, Math.round(position.notionalPts * 100));
+  }
+  return Math.round(market.currentPrice * 100);
+}
+
+function closeLegPnlPts(market: TerminalPerpMarket, position: ExistingPerpPosition): number {
+  const sizeCents = Math.round(position.notionalPts * 100);
+  const entryCents = Math.round(position.entryPrice * 100);
+  if (sizeCents <= 0 || entryCents <= 0) return position.unrealizedPnlPts;
+  const exitMarkCents = postOrderMarkCents(market, position.side === "long" ? "short" : "long", 0, sizeCents);
+  const pricePnlAt = (markCents: number): number =>
+    floorDivCents(sizeCents * (position.side === "long" ? markCents - entryCents : entryCents - markCents), entryCents);
+  const fundingPaidCents = pricePnlAt(Math.round(position.markPrice * 100)) - Math.round(position.unrealizedPnlPts * 100);
+  return (pricePnlAt(exitMarkCents) - fundingPaidCents) / 100;
 }
 
 function blendEntryCents(
@@ -443,7 +483,7 @@ function calcResultingLiquidationPrice(
   mode: "add" | "reduce" | "flip",
   deltaNotionalPts: number,
   marginPts: number,
-  market: TerminalPerpMarket,
+  fillPriceCents: number,
 ): number {
   const sizeCents = Math.round(position.notionalPts * 100);
   const entryCents = Math.round(position.entryPrice * 100);
@@ -473,18 +513,12 @@ function calcResultingLiquidationPrice(
     nextMarginCents = marginCents - closedMarginCents;
     nextFundingPaidCents = fundingPaidCents - Math.trunc((fundingPaidCents * deltaCents) / sizeCents);
   } else if (mode === "add") {
-    nextEntryCents = blendEntryCents(
-      sizeCents,
-      entryCents,
-      deltaCents,
-      postAddMarkCents(market, position.side, deltaCents),
-      position.side,
-    );
+    nextEntryCents = blendEntryCents(sizeCents, entryCents, deltaCents, fillPriceCents, position.side);
     nextSizeCents = sizeCents + deltaCents;
     nextMarginCents = marginCents + addMarginCents;
     nextFundingPaidCents = fundingPaidCents;
   } else {
-    nextEntryCents = Math.round(market.currentPrice * 100);
+    nextEntryCents = fillPriceCents;
     nextSizeCents = deltaCents;
     nextMarginCents = addMarginCents;
     nextFundingPaidCents = 0;
@@ -884,9 +918,8 @@ function RebalancePerpForm({
   const openFeePts = calcFeePts(deltaNotionalPts, feeBps);
   const estimatedFeePts = mode === "flip" ? closeFeePts + openFeePts : openFeePts;
 
-  const netCloseEquityPts = Math.max(0, existingPosition.marginPts + existingPosition.unrealizedPnlPts - closeFeePts);
-  const flipAvailablePts = balancePts + netCloseEquityPts;
-  const availableForModePts = mode === "flip" ? flipAvailablePts : balancePts;
+  const netCloseEquityPts = Math.max(0, existingPosition.marginPts + closeLegPnlPts(market, existingPosition) - closeFeePts);
+  const availableForModePts = mode === "flip" ? balancePts + netCloseEquityPts : balancePts;
 
   const marginNeeded = mode === "add" || mode === "flip" ? Math.max(0, numericInput) : 0;
   const totalRequiredPts =
@@ -897,15 +930,19 @@ function RebalancePerpForm({
         : marginNeeded + estimatedFeePts;
   const insufficientBalance = (mode === "add" || mode === "flip") && totalRequiredPts > availableForModePts + 1e-9;
   const belowMinNotional = (mode === "add" || mode === "flip") && deltaNotionalPts > 0 && deltaNotionalPts < MIN_PERP_NOTIONAL_PTS;
+  const orderLimitCents = perpOrderLimitCents(market);
+  const exceedsOrderLimit =
+    (mode === "add" || mode === "flip") && exceedsPerpOrderLimit(numericInput, activeLeverage, orderLimitCents);
   const reduceExceedsSize = mode === "reduce" && numericInput >= existingPosition.notionalPts;
 
   const nextSide = mode === "flip" ? oppositeSide : existingPosition.side;
+  const fillPriceCents = rebalanceFillPriceCents(market, existingPosition, mode, deltaNotionalPts);
   const nextLiqPrice =
     mode === "close"
       ? undefined
-      : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, market);
+      : calcResultingLiquidationPrice(existingPosition, mode, deltaNotionalPts, marginNeeded, fillPriceCents);
   const nextLiqDist =
-    nextLiqPrice !== undefined ? calcLiquidationDistancePct(market.currentPrice, nextLiqPrice, nextSide) : undefined;
+    nextLiqPrice !== undefined ? calcLiquidationDistancePct(fillPriceCents / 100, nextLiqPrice, nextSide) : undefined;
 
   const applyPreset = (ratio: number) => {
     if (mode === "reduce") {
@@ -925,7 +962,7 @@ function RebalancePerpForm({
     ) {
       return;
     }
-    if (insufficientBalance) return;
+    if (insufficientBalance || exceedsOrderLimit) return;
     if (mode === "close" || reduceExceedsSize) {
       onClosePerp?.(existingPosition.id);
       return;
@@ -946,7 +983,7 @@ function RebalancePerpForm({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting || !validInput || insufficientBalance || belowMinNotional) return;
+    if (submitting || !validInput || insufficientBalance || belowMinNotional || exceedsOrderLimit) return;
     if (!confirmBeforeSubmit) {
       execute();
       return;
@@ -977,7 +1014,7 @@ function RebalancePerpForm({
       deltaNotionalPts,
       resultingNotionalPts,
       leverage: activeLeverage,
-      entryPrice: market.currentPrice,
+      entryPrice: fillPriceCents / 100,
       estimatedFeePts,
       totalRequiredPts,
       liquidationPrice: nextLiqPrice,
@@ -1059,6 +1096,7 @@ function RebalancePerpForm({
       />
 
       {belowMinNotional ? <Alert variant="warn">Minimum order notional is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
+      {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts((orderLimitCents ?? 0) / 100)}).</Alert> : null}
       {insufficientBalance ? <Alert variant="destructive">Insufficient available balance ({formatPts(availableForModePts)}).</Alert> : null}
       {error ? <Alert variant="destructive">{error}</Alert> : null}
 
@@ -1066,7 +1104,7 @@ function RebalancePerpForm({
         type="submit"
         variant={mode === "close" || mode === "reduce" || (mode === "flip" && oppositeSide === "short") ? "destructive" : "primary"}
         loading={submitting}
-        disabled={submitting || !validInput || insufficientBalance || belowMinNotional}
+        disabled={submitting || !validInput || insufficientBalance || belowMinNotional || exceedsOrderLimit}
         className={cn(
           "h-10 w-full",
           (mode === "add" || (mode === "flip" && oppositeSide === "long")) &&
@@ -1226,7 +1264,10 @@ export function PerpOrderPanel({
       : calcLiquidationPrice(estEntryPrice, side, leverage);
   const liqDistPct = calcLiquidationDistancePct(estEntryPrice, liqPrice, side);
   const belowMinNotional = validMargin && notionalPts < MIN_PERP_NOTIONAL_PTS;
-  const insufficientBalance = validMargin && totalRequiredPts > balancePts;
+  const orderLimitCents = perpOrderLimitCents(market);
+  const orderLimitPts = orderLimitCents === undefined ? undefined : orderLimitCents / 100;
+  const exceedsOrderLimit = validMargin && exceedsPerpOrderLimit(marginPts, leverage, orderLimitCents);
+  const insufficientBalance = validMargin && totalRequiredPts > balancePts + 1e-9;
 
   const requestPreview = (nextSide: "long" | "short", nextMargin: number, nextLeverage: number) => {
     if (!onPreviewPerpOrder || !Number.isFinite(nextMargin) || nextMargin <= 0) return;
@@ -1264,6 +1305,7 @@ export function PerpOrderPanel({
   const executeOpen = () => {
     if (pendingConfirm?.kind === "open-perp") {
       if (pendingConfirm.totalRequiredPts > balancePts + 1e-9) return;
+      if (exceedsPerpOrderLimit(pendingConfirm.marginPts, pendingConfirm.leverage, orderLimitCents)) return;
       onOpenPerp({
         ticker: pendingConfirm.ticker,
         side: pendingConfirm.side,
@@ -1278,7 +1320,7 @@ export function PerpOrderPanel({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (submitting || !validMargin || belowMinNotional || insufficientBalance) return;
+    if (submitting || !validMargin || belowMinNotional || insufficientBalance || exceedsOrderLimit) return;
     if (!confirmBeforeSubmit) {
       executeOpen();
       return;
@@ -1379,6 +1421,7 @@ export function PerpOrderPanel({
         />
 
         {belowMinNotional ? <Alert variant="warn">Minimum notional size is {formatPts(MIN_PERP_NOTIONAL_PTS)}.</Alert> : null}
+        {exceedsOrderLimit ? <Alert variant="warn">Order size exceeds the market limit ({formatPts(orderLimitPts ?? 0)}).</Alert> : null}
         {insufficientBalance ? <Alert variant="destructive">Insufficient balance ({formatPts(balancePts)} available).</Alert> : null}
         {error ? <Alert variant="destructive">{error}</Alert> : null}
 
@@ -1386,7 +1429,7 @@ export function PerpOrderPanel({
           type="submit"
           variant={side === "short" ? "destructive" : "primary"}
           loading={submitting}
-          disabled={submitting || !validMargin || belowMinNotional || insufficientBalance}
+          disabled={submitting || !validMargin || belowMinNotional || insufficientBalance || exceedsOrderLimit}
           className={cn(
             "h-10 w-full",
             side === "long" && "bg-ok-solid text-ok-solid-foreground hover:bg-ok-solid/90",
@@ -1717,7 +1760,7 @@ export function PredictionOrderPanel({
                   variant="outline"
                   size="sm"
                   disabled={submitting || ownedShares <= 0}
-                  onClick={() => setAmountText(floorCents(ownedShares).toFixed(2))}
+                  onClick={() => setAmountText((Math.round(ownedShares * 100) / 100).toFixed(2))}
                 >
                   Max
                 </Button>
@@ -1832,6 +1875,9 @@ function PositionsSidebarList({
 }) {
   const [pendingClose, setPendingClose] = useState<{
     readonly positionId: string;
+    readonly side: "long" | "short";
+    readonly notionalPts: number;
+    readonly leverage: number;
     readonly details: TradeConfirmationDetails;
   } | null>(null);
 
@@ -1842,6 +1888,9 @@ function PositionsSidebarList({
     }
     setPendingClose({
       positionId: pos.id,
+      side: pos.side,
+      notionalPts: pos.notionalPts,
+      leverage: pos.leverage,
       details: {
         kind: "close-perp",
         ticker: pos.ticker,
@@ -1859,7 +1908,15 @@ function PositionsSidebarList({
 
   const executePendingClose = () => {
     if (!pendingClose) return;
-    if (!perpPositions.some((pos) => pos.id === pendingClose.positionId)) return;
+    const current = perpPositions.find((pos) => pos.id === pendingClose.positionId);
+    if (
+      !current ||
+      current.side !== pendingClose.side ||
+      current.notionalPts !== pendingClose.notionalPts ||
+      current.leverage !== pendingClose.leverage
+    ) {
+      return;
+    }
     onClosePerp?.(pendingClose.positionId);
   };
   if (perpPositions.length === 0 && predictionPositions.length === 0) {

@@ -5,7 +5,7 @@ import { parseAppServerConfig } from "../src/server/config.vibe"
 import { handleFeedRequest } from "../src/server/router.vibe"
 import { Store, migrateFeedSchema, seedFeedWorld, toText, type Tx } from "@repo/db"
 import { localStoreLayer } from "@repo/db/node"
-import { buyPredictionShares, openPerpPosition } from "@repo/markets"
+import { buyPredictionShares, closePerpPosition, openPerpPosition } from "@repo/markets"
 import { realtimeBusLayer } from "@repo/social"
 
 module httpHarness {
@@ -91,7 +91,7 @@ function tapeHas(body: Record<string, unknown>, handle: string): boolean {
 const PRED_TAPE = "/api/markets/predictions/seed-market-1/trades"
 
 it.effect(
-  'GET /api/users/:handle/trades and the market trade lists enforce mutual blocks and SocialMode suppression; profile trades keep NPC/org kinds and limit clamping (spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  'GET /api/users/:handle/trades, the market trade lists and the leaderboard enforce mutual blocks and SocialMode suppression; profile trades keep NPC/org kinds and limit clamping (spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
   effect () => {
     const testLayer = Layer.merge(
       Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
@@ -146,7 +146,7 @@ it.effect(
         side: "yes",
         amountCents: 300,
       })
-      try openPerpPosition({
+      const alicePerp = try openPerpPosition({
         ownerId: alice.accountId,
         ownerKind: "user",
         ticker: seedRefs.perpTicker,
@@ -158,6 +158,13 @@ it.effect(
       const PERP_TAPE = `/api/markets/perp/${seedRefs.perpTicker}/trades`
       const bobPredTapeBefore = try sendJson(PRED_TAPE, { cookie: bob.cookie })
       const bobPerpTapeBefore = try sendJson(PERP_TAPE, { cookie: bob.cookie })
+      const bobGameEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
+      const bobGamePnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
+      const { economy: gameEconomy, ledger: gameLedger } = bobGameEconomy.body
+      const gameEconomyAccountId = typeof gameEconomy === "object" && gameEconomy !== null && "accountId" in gameEconomy
+        ? gameEconomy.accountId
+        : null
+      const gamePnlPoints = bobGamePnlHistory.body.points
       const anonSocialPredTape = try sendJson(`${PRED_TAPE}?mode=social`)
       const anonGameAlice = try sendJson(`/api/users/${alice.handle}/trades`)
       const anonLimitOneAlice = try sendJson(`/api/users/${alice.handle}/trades?limit=1`)
@@ -187,13 +194,25 @@ it.effect(
       const bobPredTapeWhileBlockingNpc = try sendJson(PRED_TAPE, { cookie: bob.cookie })
 
       const switchBobSocial = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "social" } })
+      const bobSocialEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
+      const bobSocialPnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
       const bobSocialReadsAliceWithGameQuery = try sendJson(`/api/users/${alice.handle}/trades?mode=game`, { cookie: bob.cookie })
       const bobSocialPredTape = try sendJson(`${PRED_TAPE}?mode=game`, { cookie: bob.cookie })
       const bobSocialPerpTape = try sendJson(PERP_TAPE, { cookie: bob.cookie })
+      const bobSocialLeaderboard = try sendJson("/api/leaderboard?scope=players&metric=volume&mode=game", { cookie: bob.cookie })
+      const bobSocialLeaderboardRank = try sendJson("/api/leaderboard/me?metric=volume", { cookie: bob.cookie })
+      const anonSocialLeaderboard = try sendJson("/api/leaderboard?scope=characters&metric=net_profit&mode=social")
+      const anonSocialFilteredLeaderboard = try sendJson("/api/leaderboard?filter=traders&timeframe=all&mode=social")
       const aliceSelfInGameMode = try sendJson(`/api/users/${alice.handle}/trades`, { cookie: alice.cookie })
       const switchBobGame = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "game" } })
       const bobRestoredGameReadsAlice = try sendJson(`/api/users/${alice.handle}/trades`, { cookie: bob.cookie })
+      const bobGameLeaderboardRank = try sendJson("/api/leaderboard/me?metric=volume", { cookie: bob.cookie })
 
+      const alicePerpClose = try closePerpPosition({ ownerId: alice.accountId, positionId: alicePerp.positionId })
+      const aliceGameClosed = try sendJson("/api/markets/positions/closed", { cookie: alice.cookie })
+      const switchAliceSocial = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "social" } })
+      const aliceSocialClosed = try sendJson("/api/markets/positions/closed", { cookie: alice.cookie })
+      const switchAliceGame = try sendJson("/api/auth/mode", { cookie: alice.cookie, payload: { mode: "game" } })
       try orDie(
         Effect.try(() => {
           assert.deepStrictEqual(
@@ -218,6 +237,11 @@ it.effect(
               switchBobSocialStatus: switchBobSocial.status,
               bobSocialReadsAliceWithGameQuery: [bobSocialReadsAliceWithGameQuery.status, tradeCountOf(bobSocialReadsAliceWithGameQuery.body)],
               aliceSelfInGameMode: [aliceSelfInGameMode.status, tradeCountOf(aliceSelfInGameMode.body)],
+              alicePerpCloseId: alicePerpClose.positionId,
+              aliceGameClosed: [(aliceGameClosed.body.items as Array<unknown>).length, (aliceGameClosed.body.perpPositions as Array<unknown>).length],
+              switchAliceSocialStatus: switchAliceSocial.status,
+              aliceSocialClosed: [aliceSocialClosed.body.items, aliceSocialClosed.body.totalCount, aliceSocialClosed.body.predictionPositions, aliceSocialClosed.body.perpPositions],
+              switchAliceGameStatus: switchAliceGame.status,
               switchBobGameStatus: switchBobGame.status,
               bobRestoredGameReadsAlice: [bobRestoredGameReadsAlice.status, tradeCountOf(bobRestoredGameReadsAlice.body)],
               bobPredTapeBefore: [bobPredTapeBefore.status, tapeHas(bobPredTapeBefore.body, alice.handle)],
@@ -231,6 +255,17 @@ it.effect(
               bobPredTapeWhileBlockingNpc: [bobPredTapeWhileBlockingNpc.status, tapeHas(bobPredTapeWhileBlockingNpc.body, seedRefs.npcHandle.toLowerCase()), tapeHas(bobPredTapeWhileBlockingNpc.body, alice.handle)],
               bobSocialPredTape: [bobSocialPredTape.status, tradeCountOf(bobSocialPredTape.body)],
               bobSocialPerpTape: [bobSocialPerpTape.status, tradeCountOf(bobSocialPerpTape.body)],
+              socialLeaderboards: [bobSocialLeaderboard, anonSocialLeaderboard, anonSocialFilteredLeaderboard].map((r) => [r.status, r.body.entries, r.body.currentUser]),
+              leaderboardRanks: [bobSocialLeaderboardRank.body.rank, typeof bobGameLeaderboardRank.body.rank],
+              bobGameEconomy: [bobGameEconomy.status, gameEconomyAccountId, Array.isArray(gameLedger) && gameLedger.length > 0],
+              bobGamePnlHistory: [
+                bobGamePnlHistory.status,
+                bobGamePnlHistory.body.range,
+                Array.isArray(gamePnlPoints) && gamePnlPoints.length > 0,
+                typeof bobGamePnlHistory.body.currentNetProfitCents,
+              ],
+              bobSocialEconomy: [bobSocialEconomy.status, bobSocialEconomy.body.economy, bobSocialEconomy.body.ledger],
+              bobSocialPnlHistory: [bobSocialPnlHistory.status, bobSocialPnlHistory.body.range, bobSocialPnlHistory.body.points, bobSocialPnlHistory.body.currentNetProfitCents],
             },
             {
               anonGameAlice: [200, 3],
@@ -253,6 +288,11 @@ it.effect(
               switchBobSocialStatus: 200,
               bobSocialReadsAliceWithGameQuery: [200, 0],
               aliceSelfInGameMode: [200, 3],
+              alicePerpCloseId: alicePerp.positionId,
+              aliceGameClosed: [1, 1],
+              switchAliceSocialStatus: 200,
+              aliceSocialClosed: [[], 0, [], []],
+              switchAliceGameStatus: 200,
               switchBobGameStatus: 200,
               bobRestoredGameReadsAlice: [200, 3],
               bobPredTapeBefore: [200, true],
@@ -266,6 +306,12 @@ it.effect(
               bobPredTapeWhileBlockingNpc: [200, false, true],
               bobSocialPredTape: [200, 0],
               bobSocialPerpTape: [200, 0],
+              socialLeaderboards: [[200, [], null], [200, [], null], [200, [], null]],
+              leaderboardRanks: [null, "number"],
+              bobGameEconomy: [200, bob.accountId, true],
+              bobGamePnlHistory: [200, "1D", true, "number"],
+              bobSocialEconomy: [200, null, []],
+              bobSocialPnlHistory: [200, "1D", [], 0],
             },
           )
         }),
