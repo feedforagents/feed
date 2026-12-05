@@ -2210,6 +2210,7 @@ export async function renameGroupChat(chatId: string, title: string): Promise<bo
     body: { title: trimmed },
     parse: passThrough,
   });
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
@@ -2220,8 +2221,9 @@ export async function renameGroupChat(chatId: string, title: string): Promise<bo
     renamed && renamed.id === chatId && typeof rec.title === "string" && rec.title !== "" ? renamed.title : null;
   setStatusNotice(`Renamed group to "${trimmed}".`);
   await loadChats(false);
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return false;
   const s = getStoreSnapshot();
-  if (renamedTitle && s.viewer?.accountId === viewerId) {
+  if (renamedTitle) {
     const arrival = s.chats.find((c) => c.id === chatId);
     if (arrival && arrival.title === previousTitle && arrival.title !== renamedTitle) {
       setStoreState({

@@ -8,6 +8,7 @@ import {
   makeSeedGroupChat,
   makeViewerSession,
   seedChatsRouteState,
+  stubFetchByUrl,
   stubGroupMutationWithChats,
 } from "./app-test-helpers.tsx";
 
@@ -86,6 +87,70 @@ it("keeps a later rename that lands in the reload instead of overwriting it with
 
   expect(ok).toBe(true);
   expect(arrivalTitle()).toBe("Third Name");
+});
+
+const carol = makeViewerSession({ accountId: "carol", handle: "carol", displayName: "Carol" });
+
+function makeGate(): { promise: Promise<void>; release: () => void } {
+  let release: () => void = () => {};
+  const promise = new Promise<void>((resolve) => { release = resolve; });
+  return { promise, release };
+}
+
+function stubHeldRename(gate: { promise: Promise<void> }, patchStatus = 200): void {
+  stubFetchByUrl(async (url, init) => {
+    if (url.pathname === "/api/chats/chat-1" && init?.method === "PATCH") {
+      await gate.promise;
+      return patchStatus === 200
+        ? Response.json({ chat: serverChat("New Name"), chatId: "chat-1", title: "New Name", name: "New Name" })
+        : Response.json({ message: "Rename failed" }, { status: patchStatus });
+    }
+    if (url.pathname === "/api/chats") {
+      return Response.json({
+        chats: [{ ...serverChat("Carol Group"), id: "chat-2", createdBy: "carol", members: [makeGroupMember("carol", "owner")] }],
+      });
+    }
+    if (url.pathname === "/api/chats/invites") return Response.json({ invites: [] });
+    return Response.json({}, { status: 404 });
+  }, "http://localhost");
+}
+
+function switchToCarolViewingChat2(): void {
+  const seed = { ...makeSeedGroupChat(), id: "chat-2", title: "Carol Group", memberCount: 1, members: makeSeedGroupChat().members.slice(0, 1) };
+  seedChatsRouteState(carol, [seed], "chat-2");
+}
+
+it("drops a rename success that lands after an account switch (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
+  const gate = makeGate();
+  stubHeldRename(gate);
+
+  const renaming = renameGroupChat("chat-1", "New Name");
+  switchToCarolViewingChat2();
+  gate.release();
+  const ok = await renaming;
+
+  const s = getStoreSnapshot();
+  expect(ok).toBe(false);
+  expect(s.statusMessage).toBeNull();
+  expect(s.errorMessage).toBeNull();
+  expect(s.selectedChatId).toBe("chat-2");
+  expect(s.chats.find((c) => c.id === "chat-2")?.title).toBe("Carol Group");
+});
+
+it("drops a rename failure that lands after an account switch (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
+  const gate = makeGate();
+  stubHeldRename(gate, 500);
+
+  const renaming = renameGroupChat("chat-1", "New Name");
+  switchToCarolViewingChat2();
+  gate.release();
+  const ok = await renaming;
+
+  const s = getStoreSnapshot();
+  expect(ok).toBe(false);
+  expect(s.errorMessage).toBeNull();
+  expect(s.statusMessage).toBeNull();
+  expect(s.selectedChatId).toBe("chat-2");
 });
 
 it("keeps the old name and reports the failure when the rename itself fails (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
