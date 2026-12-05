@@ -211,6 +211,16 @@ describe("project CLI", () => {
     });
   });
 
+  test.each(["", "   "])("deploy rejects an empty --stage %j instead of targeting the dev stage", async (stage) => {
+    const { exitCode, output } = await runJsonCommand(["deploy", "--destroy", `--stage=${stage}`, "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "deploy",
+      error: "--stage must not be empty.",
+    });
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
