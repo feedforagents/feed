@@ -1,7 +1,7 @@
 // spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadNotifications, markNotificationRead } from "../src/web/store-world.ts";
+import { clearNotifications, loadNotifications, markNotificationRead } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
 
@@ -90,5 +90,29 @@ describe("notifications badge in SocialMode", () => {
       unreadCount: 1,
     };
     expect(await runMergeScenario("game", gamePayloadAfterRead)).toBe(1);
+  });
+});
+
+async function runClearScenario(uiMode: "game" | "social"): Promise<number> {
+  const queue = installDeferredFetchQueue();
+  setStoreState({ viewer: viewerWithMode(uiMode), notifications: [], unreadNotifications: 0 });
+  const staleLoad = loadNotifications();
+  const clearing = clearNotifications();
+  queue.resolveOldest("GET /api/notifications", jsonResponse(gameEraPayload));
+  await staleLoad;
+  await flushMicrotasks();
+  queue.resolveOldest("DELETE /api/notifications", jsonResponse({}));
+  await clearing;
+  await flushMicrotasks();
+  return getStoreSnapshot().unreadNotifications;
+}
+
+describe("notifications badge after clear in SocialMode", () => {
+  it('clearing while a stale Game-mode load lands does not count a suppressed market notification in the badge (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    expect(await runClearScenario("social")).toBe(1);
+  });
+
+  it('the same clear still counts the market notification in GameMode (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    expect(await runClearScenario("game")).toBe(2);
   });
 });
