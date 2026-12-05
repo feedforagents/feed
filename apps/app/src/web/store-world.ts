@@ -922,6 +922,7 @@ export async function createPost(
   if (!requireAuthOrQueue(pending)) return { kind: "queued" };
   clearNotices();
   const viewerId = getStoreSnapshot().viewer?.accountId ?? null;
+  const resetsAtStart = accountResetSeq;
   const res = await requestJson("/api/posts", {
     method: "POST",
     body: {
@@ -933,9 +934,9 @@ export async function createPost(
     },
     parse: (raw) => decodePost(raw, viewerId),
   });
-  const sessionStillCurrent = (getStoreSnapshot().viewer?.accountId ?? null) === viewerId;
+  const viewerStillCurrent = (getStoreSnapshot().viewer?.accountId ?? null) === viewerId;
   if (!res.ok) {
-    if (sessionStillCurrent) {
+    if (viewerStillCurrent && resetsAtStart === accountResetSeq) {
       if (options?.replyToPostId) {
         setReplyErrorNotice(options.replyToPostId, res.message);
       } else {
@@ -944,7 +945,7 @@ export async function createPost(
     }
     return { kind: "failed", message: res.message };
   }
-  if (!sessionStillCurrent) return { kind: "published" };
+  if (!viewerStillCurrent) return { kind: "published" };
   if (options?.replyToPostId) {
     clearReplyFailureNotice(options.replyToPostId);
     setStoreState({

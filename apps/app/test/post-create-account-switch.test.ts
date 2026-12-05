@@ -1,7 +1,7 @@
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
 // spec/app/navigation.md, "Story: Browse public world content without a login wall"
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { logout } from "../src/web/store-auth.ts";
+import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { createPost } from "../src/web/store-world.ts";
 import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
@@ -97,19 +97,30 @@ describe("post creation replies that land after the account session ends", () =>
     expect(s.toasts.some((t) => t.message === "Reply posted.")).toBe(false);
   });
 
-  it("a post failure in flight at sign-out does not surface the signed-out account error", async () => {
+  it.each([
+    { transition: "sign-out", signBackIn: false },
+    { transition: "signing back into the same account", signBackIn: true },
+  ])("a post failure from the ended session stays silent after $transition", async ({ signBackIn }) => {
     const queue = installDeferredFetchQueue();
     resetWorldFeedStore({});
     const creating = createPost("Alice fresh post");
     await settle();
     await signOut(queue);
+    if (signBackIn) {
+      const signingIn = hydrateAuth();
+      queue.resolveOldest("GET /api/auth/me", jsonResponse({ authenticated: true, viewer: aliceViewer }));
+      await signingIn;
+    }
     queue.resolveOldest("POST /api/posts", jsonResponse({ message: "Rate limited" }, 429));
     const result = await creating;
     await settle();
     const s = getStoreSnapshot();
-    expect(result.kind).toBe("failed");
-    expect(s.errorMessage).toBeNull();
-    expect(s.toasts.some((t) => t.tone === "destructive" && t.message === "Rate limited")).toBe(false);
+    expect({
+      result: result.kind,
+      accountId: s.viewer?.accountId ?? null,
+      error: s.errorMessage,
+      hasRateLimitToast: s.toasts.some((t) => t.tone === "destructive" && t.message === "Rate limited"),
+    }).toEqual({ result: "failed", accountId: signBackIn ? aliceViewer.accountId : null, error: null, hasRateLimitToast: false });
   });
 
   it("a post success that lands after the same account signs in again still lands at the top of the feed with its notice", async () => {
