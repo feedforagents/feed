@@ -1585,19 +1585,44 @@ export function getToolDefinition(name: string): McpToolDefinition | undefined {
 
 /** @throws {never} */
 export function findForbiddenSecretKey(value: unknown, path = ""): string | undefined {
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i += 1) {
-      const hit = findForbiddenSecretKey(value[i], `${path}[${i}]`)
-      if (hit !== undefined) return hit
+  type Frame =
+    | {
+        readonly value: unknown
+        readonly parent: Frame | undefined
+        readonly segment: string
+        readonly dotted: boolean
+        readonly pathEmpty: boolean
+      }
+    | { readonly forbidden: Frame }
+  const stack: Frame[] = [{ value, parent: undefined, segment: path, dotted: false, pathEmpty: path === "" }]
+  while (stack.length > 0) {
+    const frame = stack.pop()!
+    if ("forbidden" in frame) {
+      const parts: string[] = []
+      for (let node: Frame | undefined = frame.forbidden; node !== undefined && !("forbidden" in node); node = node.parent) {
+        parts.push(node.dotted ? `.${node.segment}` : node.segment)
+      }
+      return parts.reverse().join("")
     }
-    return undefined
-  }
-  if (typeof value !== "object" || value === null) return undefined
-  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    const nextPath = path === "" ? key : `${path}.${key}`
-    if (FORBIDDEN_SECRET_KEY.test(key)) return nextPath
-    const hit = findForbiddenSecretKey(entry, nextPath)
-    if (hit !== undefined) return hit
+    if (Array.isArray(frame.value)) {
+      for (let i = frame.value.length - 1; i >= 0; i -= 1) {
+        stack.push({ value: frame.value[i], parent: frame, segment: `[${i}]`, dotted: false, pathEmpty: false })
+      }
+    } else if (typeof frame.value === "object" && frame.value !== null) {
+      const entries = Object.entries(frame.value as Record<string, unknown>)
+      for (let i = entries.length - 1; i >= 0; i -= 1) {
+        const [key, entry] = entries[i]!
+        const child: Frame = {
+          value: entry,
+          parent: frame,
+          segment: key,
+          dotted: !frame.pathEmpty,
+          pathEmpty: frame.pathEmpty && key === ""
+        }
+        stack.push(child)
+        if (FORBIDDEN_SECRET_KEY.test(key)) stack.push({ forbidden: child })
+      }
+    }
   }
   return undefined
 }
