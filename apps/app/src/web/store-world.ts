@@ -1441,6 +1441,7 @@ export function resetAccountLoads(): void {
   chatsLoadCount += 1;
   if (getStoreSnapshot().marketsLoading) void loadMarkets();
   exploreRequestSeq += 1;
+  chatMessagesLoadCount += 1;
   profileTradesLoadCount += 1;
   moderationChangeSeq += 1;
   economyLoadCount += 1;
@@ -2055,6 +2056,7 @@ export async function loadChatMessages(chatId: string): Promise<boolean> {
     parse: (raw) => decodeChatMessages(raw, viewerId),
   });
   if (loadId !== chatMessagesLoadCount) return true;
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return true;
   if (!res.ok) return false;
   if (getStoreSnapshot().selectedChatId === chatId) {
     setStoreState({ chatMessages: res.data });
@@ -2323,6 +2325,7 @@ export async function reactToChatMessage(messageId: string, emoji: string): Prom
       parse: passThrough,
     },
   );
+  if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
   if (!res.ok) {
     setErrorNotice(res.message);
     return;
