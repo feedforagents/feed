@@ -17,6 +17,7 @@ import {
 } from "@repo/ui";
 import { storeActions, useAppStore } from "../store.ts";
 import type { AppPosition } from "../types.ts";
+import { toPredictionStatus } from "./markets-status.ts";
 
 function formatLedgerKind(kind: string): string {
   return kind
@@ -177,6 +178,10 @@ export function WalletScreen() {
   };
 
   const openPositions = s.positions.filter((p) => !p.isClosed);
+  const predictionExpiryByMarketId = new Map(s.predictions.map((m) => [m.card.id, m.expiresAtMs]));
+  const isPredictionClosable = (pos: AppPosition): boolean =>
+    pos.marketStatus.toLowerCase() === "open" &&
+    toPredictionStatus(pos.marketStatus, predictionExpiryByMarketId.get(pos.marketId) ?? 0) === "active";
   const walletOpenPositions: WalletOpenPosition[] = openPositions.map((pos) => {
     const liqDist = pos.row.kind === "perp"
       ? calcLiquidationDistancePct(
@@ -198,7 +203,7 @@ export function WalletScreen() {
       pnlPct: pos.pnlPct,
       ...(pos.row.liquidationLabel ? { liquidationLabel: pos.row.liquidationLabel } : {}),
       ...(liqDist !== undefined ? { liquidationDistancePct: liqDist } : {}),
-      canClose: pos.row.kind === "perp" || pos.marketStatus.toLowerCase() === "open",
+      canClose: pos.row.kind === "perp" || isPredictionClosable(pos),
     };
   });
 
@@ -234,7 +239,7 @@ export function WalletScreen() {
     if (
       !current ||
       (current.row.kind === "prediction" &&
-        (current.marketStatus.toLowerCase() !== "open" || current.wholeShares !== pendingClose.pos.wholeShares)) ||
+        (!isPredictionClosable(current) || current.wholeShares !== pendingClose.pos.wholeShares)) ||
       (current.row.kind === "perp" &&
         (current.sizeCents !== pendingClose.pos.sizeCents ||
           current.rawSide !== pendingClose.pos.rawSide ||
@@ -317,7 +322,7 @@ export function WalletScreen() {
             onClosePosition={(id) => {
               const found = openPositions.find((pos) => pos.row.id === id);
               if (!found) return;
-              if (found.row.kind === "prediction" && found.marketStatus.toLowerCase() !== "open") return;
+              if (found.row.kind === "prediction" && !isPredictionClosable(found)) return;
               setPendingClose({ pos: found, details: buildCloseConfirmation(found) });
             }}
           />
