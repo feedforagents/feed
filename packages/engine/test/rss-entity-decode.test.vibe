@@ -1,0 +1,12 @@
+// spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes"
+import { assert, it } from "@effect/vitest"
+import { extractRssHeadlinesFromXml } from "../src/index.vibe"
+
+it.effect('RSS headlines decode entities once and keep CDATA text literal (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', () => effect {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><item><title>Fish &amp;lt; Chips &amp;amp; Salsa tonight</title></item><item><title><![CDATA[Tom &amp; Jerry and friends]]></title></item></channel></rss>`
+  const headlines = extractRssHeadlinesFromXml(xml, "https://example.test/feed.xml")
+  assert.deepStrictEqual(headlines, [
+    { title: "Fish &lt; Chips &amp; Salsa tonight", sourceUrl: "https://example.test/feed.xml" },
+    { title: "Tom &amp; Jerry and friends", sourceUrl: "https://example.test/feed.xml" },
+  ])
+})
