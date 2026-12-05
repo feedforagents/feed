@@ -175,7 +175,7 @@ export function normalizeResource(raw: string): string {
   return specNormalizeResource(stripped)
 }
 
-function isAllowedResource(rawResource: string, origin?: string): boolean {
+export function isAllowedResource(rawResource: string, origin?: string): boolean {
   const normalized = normalizeResource(rawResource)
   if (resourceAllowed(normalized)) return true
   if (origin !== undefined && origin.trim() !== "") {
