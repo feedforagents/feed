@@ -273,7 +273,10 @@ function buildFieldJsonSchema(field: PropFieldSpec): JsonSchemaProperty {
   }
 }
 
-function compileInputSchema(fields: Readonly<Record<string, PropFieldSpec>>): {
+function compileInputSchema(
+  fields: Readonly<Record<string, PropFieldSpec>>,
+  refine?: (args: Record<string, unknown>) => string | undefined,
+): {
   readonly inputSchema: ToolInputJsonSchema
   readonly zodSchema: z.ZodType<Record<string, unknown>>
 } {
@@ -291,7 +294,15 @@ function compileInputSchema(fields: Readonly<Record<string, PropFieldSpec>>): {
     ...(required.length > 0 ? { required } : {}),
     additionalProperties: false
   }
-  const zodSchema = z.strictObject(zodShape) as unknown as z.ZodType<Record<string, unknown>>
+  const baseSchema = z.strictObject(zodShape) as unknown as z.ZodType<Record<string, unknown>>
+  const zodSchema = refine === undefined
+    ? baseSchema
+    : baseSchema.superRefine((args, ctx) => {
+        const message = refine(args)
+        if (message !== undefined) {
+          ctx.addIssue({ code: "custom", message })
+        }
+      })
   return { inputSchema, zodSchema }
 }
 
@@ -306,8 +317,9 @@ function defineTool(config: {
   readonly hasBalanceOrPnlField?: boolean
   readonly isGameFinanceTool?: boolean
   readonly fields?: Readonly<Record<string, PropFieldSpec>>
+  readonly refine?: (args: Record<string, unknown>) => string | undefined
 }): McpToolDefinition {
-  const { inputSchema, zodSchema } = compileInputSchema(config.fields ?? {})
+  const { inputSchema, zodSchema } = compileInputSchema(config.fields ?? {}, config.refine)
   const isPublic = config.scope === "public"
   return {
     name: config.name,
@@ -387,6 +399,21 @@ function perpOrderFields(
       description: "Flip the existing position to the opposite side instead of reducing it. Omit for the default open, add, or reduce behaviour."
     }
   }
+}
+
+const MIN_PERP_NOTIONAL_CENTS = 1000
+
+function checkPerpMinimumNotional(args: Record<string, unknown>): string | undefined {
+  const collateralPts = args.collateralPts
+  const leverage = args.leverage
+  if (typeof collateralPts !== "number" || !Number.isFinite(collateralPts)) return undefined
+  if (typeof leverage !== "number" || !Number.isFinite(leverage)) return undefined
+  const collateralCents = Math.round(collateralPts * 100)
+  if (collateralCents < 1) return undefined
+  if (collateralCents * leverage < MIN_PERP_NOTIONAL_CENTS) {
+    return "collateralPts x leverage must be at least 10 pts (1000 cents) notional; the server minimum order size is 1000 cents"
+  }
+  return undefined
 }
 
 function predictionTradeBaseFields(sideDescription: string): Readonly<Record<string, PropFieldSpec>> {
@@ -1438,7 +1465,7 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
     isGameFinanceTool: true,
     fields: {
       ...perpOrderFields(
-        "Collateral in virtual points (pts; minimum 0.01 pt = 1 cent).",
+        "Collateral in virtual points (pts; collateralPts x leverage must be at least 10 pts notional = 1000 cents).",
         "Integer leverage multiplier between 1 and 20."
       ),
       maxSlippageBps: {
@@ -1453,7 +1480,8 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
         maxLength: 255,
         description: "Optional idempotency key (1-255 characters) to safely deduplicate retried perp orders."
       }
-    }
+    },
+    refine: checkPerpMinimumNotional
   }),
   defineTool({
     name: "close_perp",
