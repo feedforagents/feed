@@ -529,6 +529,22 @@ effect function isPostEngagementAuthorVisibleInStore(
     return !row.is_blocked && !row.is_muted
   }))
 }
+effect function isGameModeViewerInStore(
+  store: Store.Shape | undefined,
+  viewerId: string
+): boolean!! {
+  if (store === undefined) return false
+  return try runFailClosedLookup(store.transaction(effect (tx: Tx) => {
+    const rows = try tx.query(
+      "SELECT ui_mode FROM feed_accounts WHERE account_id = $1 LIMIT 1",
+      [viewerId]
+    )
+    const row = rows[0]
+    if (row === undefined) return false
+    return toText(row.ui_mode) !== "social"
+  }))
+}
+
 export effect function canDeliverRealtimeEventToViewer(
   store: Store.Shape | undefined,
   event: FeedRealtimeEvent,
@@ -537,8 +553,12 @@ export effect function canDeliverRealtimeEventToViewer(
   const viewerId = normalizeViewerId(viewerAccountId)
   switch (event.type) {
     case "world.tick":
+      return event.kind !== "market" || viewerId === undefined
+        ? true
+        : try isGameModeViewerInStore(store, viewerId)
     case "market.prediction":
     case "market.resolved":
+      return viewerId === undefined ? true : try isGameModeViewerInStore(store, viewerId)
     case "article.published":
       return true
     case "org.posted":

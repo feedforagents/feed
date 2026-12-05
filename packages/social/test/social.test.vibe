@@ -5,7 +5,6 @@ import { localStoreLayer } from "@repo/db/node"
 import { TestClock } from "effect/testing"
 import {
   type FeedRealtimeEvent,
-  type RealtimeBus,
   SocialFailure,
   assertAllowedChatKind,
   blockAccount,
@@ -46,6 +45,7 @@ import {
   muteAccount,
   personalizePostDeletedEvent,
   reactToMessage,
+  RealtimeBus,
   realtimeBusLayer,
   realtimeEventForViewer,
   removeGroupMember,
@@ -2335,5 +2335,125 @@ it.effect(
       daveAccepted: "accepted",
       remainingPendingCount: 0
     }))
+  })
+)
+
+it.effect(
+  'SocialMode viewers do not receive market.prediction, market.resolved, or market world.tick realtime events (spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation")',
+  () => withSocialWorld(effect {
+    try seedAccount("game-viewer", "game_viewer", "Game Viewer", 10_000, "game")
+    try seedAccount("social-viewer", "social_viewer", "Social Viewer", 10_000, "social")
+    const store = try Store
+    const now = try Clock.currentTimeMillis
+    const predEvent: FeedRealtimeEvent = {
+      type: "market.prediction",
+      marketId: "pred-1",
+      action: "buy",
+      side: "yes",
+      yesPriceBps: 6200,
+      noPriceBps: 3800,
+      shares: 100,
+      notionalCents: 620
+    }
+    const resolvedEvent: FeedRealtimeEvent = {
+      type: "market.resolved",
+      marketId: "pred-1",
+      outcome: "yes",
+      articleId: "art-1"
+    }
+    const marketTickEvent: FeedRealtimeEvent = {
+      type: "world.tick",
+      kind: "market",
+      refId: "NVDAI",
+      createdAt: now
+    }
+    const worldTickEvent: FeedRealtimeEvent = {
+      type: "world.tick",
+      kind: "world",
+      refId: "tick-1",
+      createdAt: now
+    }
+    const articleTickEvent: FeedRealtimeEvent = {
+      type: "world.tick",
+      kind: "article",
+      refId: "art-1",
+      createdAt: now
+    }
+    const articlePubEvent: FeedRealtimeEvent = {
+      type: "article.published",
+      articleId: "art-1",
+      organizationId: "openagi"
+    }
+    const probe = effect (s: Store.Shape | undefined, viewer: string | null) => ({
+      prediction: try canDeliverRealtimeEventToViewer(s, predEvent, viewer),
+      resolved: try canDeliverRealtimeEventToViewer(s, resolvedEvent, viewer),
+      marketTick: try canDeliverRealtimeEventToViewer(s, marketTickEvent, viewer),
+      worldTick: try canDeliverRealtimeEventToViewer(s, worldTickEvent, viewer),
+      articleTick: try canDeliverRealtimeEventToViewer(s, articleTickEvent, viewer),
+      articlePub: try canDeliverRealtimeEventToViewer(s, articlePubEvent, viewer)
+    })
+    const actual = {
+      social: try probe(store, "social-viewer"),
+      game: try probe(store, "game-viewer"),
+      anon: try probe(store, null),
+      unknownViewer: try canDeliverRealtimeEventToViewer(store, predEvent, "unknown-viewer"),
+      missingStore: try probe(undefined, "game-viewer"),
+      socialFrame: try realtimeEventForViewer(store, predEvent, "social-viewer")
+    }
+    try check(() => assert.deepStrictEqual(actual, {
+      social: { prediction: false, resolved: false, marketTick: false, worldTick: true, articleTick: true, articlePub: true },
+      game: { prediction: true, resolved: true, marketTick: true, worldTick: true, articleTick: true, articlePub: true },
+      anon: { prediction: true, resolved: true, marketTick: true, worldTick: true, articleTick: true, articlePub: true },
+      unknownViewer: false,
+      missingStore: { prediction: false, resolved: false, marketTick: false, worldTick: true, articleTick: true, articlePub: true },
+      socialFrame: undefined
+    }))
+  })
+)
+
+it.effect(
+  'Open viewer feed stream reflects live Social/Game mode switches in both directions (spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation")',
+  () => withSocialWorld(effect {
+    try seedAccount("switch-to-game", "switch_to_game", "Switch To Game", 10_000, "social")
+    try seedAccount("switch-to-social", "switch_to_social", "Switch To Social", 10_000, "game")
+    const now = try Clock.currentTimeMillis
+    const events: ReadonlyArray<FeedRealtimeEvent> = [
+      {
+        type: "market.prediction",
+        marketId: "pred-1",
+        action: "buy",
+        side: "yes",
+        yesPriceBps: 6200,
+        noPriceBps: 3800,
+        shares: 100,
+        notionalCents: 620
+      },
+      { type: "market.resolved", marketId: "pred-1", outcome: "yes", articleId: "art-1" },
+      { type: "world.tick", kind: "market", refId: "NVDAI", createdAt: now },
+      { type: "world.tick", kind: "world", refId: "tick-1", createdAt: now }
+    ]
+    const bus: RealtimeBus.Shape = {
+      publish: effect () => true,
+      subscribe: () => Stream.fromIterable(events)
+    }
+    provide Layer.succeed(RealtimeBus, bus) {
+      const store = try Store
+      const toGameStream = try subscribeViewerFeedEvents("switch-to-game", store)
+      const toSocialStream = try subscribeViewerFeedEvents("switch-to-social", store)
+      try queryStore("UPDATE feed_accounts SET ui_mode = 'game' WHERE account_id = 'switch-to-game'")
+      try queryStore("UPDATE feed_accounts SET ui_mode = 'social' WHERE account_id = 'switch-to-social'")
+      const toGameDelivered = try Stream.runCollect(toGameStream)
+      const toSocialDelivered = try Stream.runCollect(toSocialStream)
+      try check(() => assert.deepStrictEqual(
+        {
+          toGame: Array.from(toGameDelivered).map((e) => e.type),
+          toSocial: Array.from(toSocialDelivered)
+        },
+        {
+          toGame: ["market.prediction", "market.resolved", "world.tick", "world.tick"],
+          toSocial: [{ type: "world.tick", kind: "world", refId: "tick-1", createdAt: now }]
+        }
+      ))
+    }
   })
 )
