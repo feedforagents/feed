@@ -3,12 +3,13 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { setStoreState } from "../src/web/store-core.ts";
+import { setExploreUrlQuery } from "../src/web/store.ts";
 import {
   installAppTestLifecycle,
   installMockNetwork,
   mountApp,
 } from "./app-test-helpers.tsx";
-import { setExploreUrlQuery } from "../src/web/store.ts";
 
 const opened: Root[] = [];
 installAppTestLifecycle(opened);
@@ -40,9 +41,16 @@ it('shows the Markets section on the Top tab for a "$BTC" search (spec/app/navig
     return undefined;
   });
 
+  // The Markets section only renders in Game mode, and the mode is read
+  // from persisted local storage at boot — a test in the same browser
+  // worker can leave it on Social. Pin Game mode so this test is stable.
+  act(() => {
+    setStoreState({ localUiMode: "game" });
+  });
+
   await mountApp(opened);
   await act(() => userEvent.click(page.getByRole("button", { name: "Explore", exact: true }).first()));
-  await act(() => {
+  act(() => {
     setExploreUrlQuery("$BTC");
   });
 
