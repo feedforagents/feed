@@ -172,7 +172,7 @@ export function escapeLikePattern(raw: string): string {
 
 export function extractHashtags(text: string): string[] {
   const seen = new Set<string>()
-  const pattern = /(?:^|[^a-zA-Z0-9_])#([a-zA-Z0-9_]{2,40})\b/g
+  const pattern = /(?:^|[^\p{L}\p{M}\p{N}_])#([\p{L}\p{N}_][\p{L}\p{M}\p{N}_]{1,39})(?![\p{L}\p{M}\p{N}_])/gu
   for (const match of text.matchAll(pattern)) {
     const tag = match[1]
     if (tag !== undefined) seen.add(tag.toLowerCase())
