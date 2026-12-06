@@ -776,6 +776,34 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       }
     ))
 
+    const emojiDisplayName = "😀".repeat(31)
+    const emojiBio = "😀".repeat(141)
+    const emojiPatch = try callApp("/api/users/me", {
+      method: "PATCH",
+      cookie: alice.cookie,
+      json: { displayName: emojiDisplayName, bio: emojiBio }
+    })
+    const emojiPatchBody = try readJson(emojiPatch)
+    const meAfterEmojiPatch = try readJson(try callApp("/api/auth/me", { cookie: alice.cookie }))
+    const meEmojiViewer = meAfterEmojiPatch.viewer as Record<string, unknown>
+    const emojiOverLimitPatch = try callApp("/api/users/me", {
+      method: "PATCH",
+      cookie: alice.cookie,
+      json: { displayName: "😀".repeat(61) }
+    })
+    try check(() => assert.deepStrictEqual(
+      {
+        statuses: [emojiPatch.status, emojiOverLimitPatch.status],
+        patched: [emojiPatchBody.displayName, emojiPatchBody.bio],
+        me: [meEmojiViewer.displayName, meEmojiViewer.bio]
+      },
+      {
+        statuses: [200, 400],
+        patched: [emojiDisplayName, emojiBio],
+        me: [emojiDisplayName, emojiBio]
+      }
+    ))
+
     const p1 = try callApp("/api/posts", { cookie: alice.cookie, json: { content: "Parity pagination post 1 #wave3alpha" } })
     const p1Body = try readJson(p1)
     try TestClock.adjust("2 seconds")
