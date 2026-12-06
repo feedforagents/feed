@@ -317,3 +317,15 @@ it('Unblocking a profile owner keeps another profile trades load that started du
   expect(getStoreSnapshot().profileTrades.map((trade) => trade.id)).toEqual(["carol-trade-1"]);
   expect(getStoreSnapshot().profileTradesLoading).toBe(false);
 });
+
+it("decodeMarketTrades tones exit trades by their directional flow", () => {
+  const toneOf = (side: string) => decodeMarketTrades({ trades: [{ side }] })[0]?.tone;
+  expect(toneOf("open_long")).toBe("ok");
+  expect(toneOf("close_long")).toBe("destructive");
+  expect(toneOf("open_short")).toBe("destructive");
+  expect(toneOf("close_short")).toBe("ok");
+  expect(toneOf("buy_yes")).toBe("ok");
+  expect(toneOf("sell_yes")).toBe("destructive");
+  expect(toneOf("buy_no")).toBe("destructive");
+  expect(toneOf("sell_no")).toBe("ok");
+});
