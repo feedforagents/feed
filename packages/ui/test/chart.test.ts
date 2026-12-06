@@ -48,6 +48,18 @@ test("a dense history keeps its in-range points and ALL returns everything", () 
   expect(filterChartPointsByRange(points, "ALL")).toEqual(points);
 });
 
+test("a point with a non-finite time does not blank the whole range", () => {
+  const now = Date.now();
+  const points = [
+    { time: now - 30 * 60_000, yesPrice: 0.5 },
+    { time: now, yesPrice: 0.6 },
+    { time: Number.NaN, yesPrice: 0.7 },
+    { time: Number.POSITIVE_INFINITY, yesPrice: 0.8 },
+  ];
+  expect(filterChartPointsByRange(points, "1H")).toEqual(points.slice(0, 2));
+  expect(filterChartPointsByRange([{ time: Number.NaN, yesPrice: 0.7 }], "1H")).toEqual([]);
+});
+
 test("an empty history stays empty for any range", () => {
   expect(filterChartPointsByRange([], "1H")).toEqual([]);
   expect(filterChartPointsByRange([], "ALL")).toEqual([]);
