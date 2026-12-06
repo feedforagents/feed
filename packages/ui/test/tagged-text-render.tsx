@@ -3,13 +3,17 @@ import { reactRootHarness } from "./react-root.ts";
 
 export const taggedHarness = reactRootHarness();
 
-export function renderTagged(text: string, kind: "mention" | "hashtag") {
+export function renderTagged(text: string, kind: "mention" | "hashtag" | "cashtag") {
   const calls: string[] = [];
   const record = (value: string) => calls.push(value);
   taggedHarness.render(
     <TaggedText
       text={text}
-      {...(kind === "mention" ? { onMentionClick: record } : { onHashtagClick: record })}
+      {...(kind === "mention"
+        ? { onMentionClick: record }
+        : kind === "hashtag"
+          ? { onHashtagClick: record }
+          : { showCashtags: true, onCashtagClick: record })}
     />,
   );
   const labels = [...(taggedHarness.container?.querySelectorAll("button") ?? [])].map(
