@@ -150,6 +150,8 @@ it.effect(
 
     const emptyCode = try expectSocialCode(createPost({ authorId: "alice", authorKind: "user", content: "   " }))
     const overLimitCode = try expectSocialCode(createPost({ authorId: "alice", authorKind: "user", content: content281, viaClientName: "Claude" }))
+    const emojiPost = try createPost({ authorId: "alice", authorKind: "user", content: "😀".repeat(200), viaClientName: "Claude" })
+    const emojiOverLimitCode = try expectSocialCode(createPost({ authorId: "alice", authorKind: "user", content: "😀".repeat(281), viaClientName: "Claude" }))
     const spoofedGrantCode = try expectSocialCode(createPost({ authorId: "alice", authorKind: "user", content: "Spoofed client", viaClientName: "ChatGPT" }))
 
     const root = try createPost({
@@ -256,9 +258,10 @@ it.effect(
     const toggleNotifsLater = try bobToggleKinds()
 
     try check(() => assert.deepStrictEqual({
-      rejections: [emptyCode, overLimitCode, spoofedGrantCode, nonAuthorDeleteCode, deletedLookupCode, unreleasedGetCode],
+      rejections: [emptyCode, overLimitCode, emojiOverLimitCode, spoofedGrantCode, nonAuthorDeleteCode, deletedLookupCode, unreleasedGetCode],
       toggleNotifs: [toggleNotifs, toggleNotifsLater],
       rootLength: root.content.length,
+      emojiPostChars: Array.from(emojiPost.content).length,
       threadCounts: [threadBeforeDelete.post.replyCount, threadBeforeDelete.replies.map((r) => r.id), replyThread.parentPost?.id, threadAfterDelete.post.replyCount, threadAfterDelete.replies.length],
       engagement: [liked.likeCount, unliked.likeCount, reliked.liked, reposted.repostCount, unreposted.repostCount, rereposted.reposted],
       deletedReply,
@@ -321,9 +324,10 @@ it.effect(
         releasedSocial.relatedMarketId
       ]
     }, {
-      rejections: ["InvalidInput", "InvalidInput", "Forbidden", "Forbidden", "NotFound", "NotFound"],
+      rejections: ["InvalidInput", "InvalidInput", "InvalidInput", "Forbidden", "Forbidden", "NotFound", "NotFound"],
       toggleNotifs: [["follow", "like", "repost"], ["follow", "like", "like", "repost"]],
       rootLength: 280,
+      emojiPostChars: 200,
       threadCounts: [2, [reply.id, carolReply.id], root.id, 1, 1],
       engagement: [1, 0, true, 1, 0, true],
       deletedReply: { postId: reply.id, deleted: true, replyToPostId: root.id, parentReplyCount: 0 },
@@ -638,6 +642,8 @@ it.effect(
       sameMsCreatedAts.push(sent.createdAt)
     }
     const sameMsMsgs = try getChatMessages("alice", dm.id)
+    const emojiDm = try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "😀".repeat(400) })
+    const emojiDmOverLimitCode = try expectSocialCode(sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "😀".repeat(501) }))
 
     const group = try createUserGroupChat("alice", "Trading Desk", ["bob"])
     const bobGroupInvites = try listPendingGroupInvites("bob", "user_group")
@@ -705,6 +711,7 @@ it.effect(
       ],
       sameMsOrder: sameMsMsgs.map((m) => m.content),
       sameMsCreatedAts,
+      emojiDm: [Array.from(emojiDm.content).length, emojiDmOverLimitCode],
       group: [
         group.kind,
         group.title,
@@ -755,6 +762,7 @@ it.effect(
       ],
       sameMsOrder: ["DM hello $NVDAI", "DM reply", "Same-ms 1", "Same-ms 2", "Same-ms 3", "Same-ms 4", "Same-ms 5", "Same-ms 6", "Same-ms 7", "Same-ms 8"],
       sameMsCreatedAts: [1_760_000_001_001, 1_760_000_001_002, 1_760_000_001_003, 1_760_000_001_004, 1_760_000_001_005, 1_760_000_001_006, 1_760_000_001_007, 1_760_000_001_008],
+      emojiDm: [400, "InvalidInput"],
       group: [
         "user_group",
         "Trading Desk",
