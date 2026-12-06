@@ -1,9 +1,10 @@
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
 // spec/app/navigation.md, "Story: Browse public world content without a login wall"
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { hydrateAuth, logout } from "../src/web/store-auth.ts";
+import { hydrateAuth } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { createPost } from "../src/web/store-world.ts";
+import { signOut } from "./account-switch-helpers.ts";
 import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
 import { aliceViewer, postRaw, resetReplyThreadStore, resetWorldFeedStore } from "./moderation-fixtures.ts";
 
@@ -23,15 +24,6 @@ async function settle(): Promise<void> {
 }
 
 type Queue = ReturnType<typeof installDeferredFetchQueue>;
-
-async function signOut(queue: Queue): Promise<void> {
-  const signingOut = logout();
-  queue.resolveOldest("POST /api/auth/logout", jsonResponse({}));
-  await settle();
-  queue.resolveOldest("GET /api/feed?tab=latest&mode=game", jsonResponse({ items: [], nextCursor: null }));
-  await signingOut;
-  await settle();
-}
 
 async function landPostSuccess(queue: Queue, creating: ReturnType<typeof createPost>) {
   queue.resolveOldest("POST /api/posts", jsonResponse(aliceNewPostRaw));

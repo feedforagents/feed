@@ -2107,6 +2107,7 @@ export async function startDirectChat(targetHandleOrId: string): Promise<boolean
     });
   }
   await loadChats(false, createdId);
+  if (getStoreSnapshot().viewer?.accountId !== viewerId || resetsAtStart !== accountResetSeq) return true;
   const created = res.data[0] ?? null;
   if (created && getStoreSnapshot().viewer?.accountId === viewerId && !getStoreSnapshot().chats.some((c) => c.id === created.id)) {
     setStoreState({ chats: [created, ...getStoreSnapshot().chats] });
@@ -2147,6 +2148,7 @@ export async function createGroupChat(title: string, memberHandles: ReadonlyArra
   const created = decodeChats([rec], viewerId)[0] ?? null;
   setStatusNotice(`Created group "${title}".`);
   await loadChats(false, chatId);
+  if (getStoreSnapshot().viewer?.accountId !== viewerId || resetsAtStart !== accountResetSeq) return true;
   if (created && getStoreSnapshot().viewer?.accountId === viewerId && !getStoreSnapshot().chats.some((c) => c.id === created.id)) {
     setStoreState({ chats: [created, ...getStoreSnapshot().chats] });
   }

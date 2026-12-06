@@ -2,9 +2,9 @@
 // spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
 // spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { createGroupChat, startDirectChat } from "../src/web/store-world.ts";
+import { signOut } from "./account-switch-helpers.ts";
 import { makeRawDirectChat } from "./app-test-helpers.tsx";
 import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
 import { aliceViewer, resetWorldFeedStore } from "./moderation-fixtures.ts";
@@ -34,13 +34,14 @@ async function settle(): Promise<void> {
 
 type Queue = ReturnType<typeof installDeferredFetchQueue>;
 
-async function signOut(queue: Queue): Promise<void> {
-  const signingOut = logout();
-  queue.resolveOldest("POST /api/auth/logout", jsonResponse({}));
+async function landChats(queue: Queue, creating: Promise<boolean>, chatsBody: unknown, messagesKey: string): Promise<boolean> {
+  queue.resolveOldest("GET /api/chats", jsonResponse(chatsBody));
+  queue.resolveOldest("GET /api/chats/invites", jsonResponse({ invites: [] }));
   await settle();
-  queue.resolveOldest("GET /api/feed?tab=latest&mode=game", jsonResponse({ items: [], nextCursor: null }));
-  await signingOut;
+  queue.resolveOldest(messagesKey, jsonResponse({ messages: [] }));
+  const ok = await creating;
   await settle();
+  return ok;
 }
 
 async function landCreate(
@@ -53,13 +54,7 @@ async function landCreate(
 ): Promise<boolean> {
   queue.resolveOldest(postKey, jsonResponse(postBody, postStatus));
   await settle();
-  queue.resolveOldest("GET /api/chats", jsonResponse({ chats: [] }));
-  queue.resolveOldest("GET /api/chats/invites", jsonResponse({ invites: [] }));
-  await settle();
-  queue.resolveOldest(messagesKey, jsonResponse({ messages: [] }));
-  const ok = await creating;
-  await settle();
-  return ok;
+  return landChats(queue, creating, { chats: [] }, messagesKey);
 }
 
 async function runCreateThroughSignOut(
@@ -80,6 +75,25 @@ async function runCreateThroughSignOut(
   const routeBeforeLanding = getStoreSnapshot().route;
   const ok = await landCreate(queue, creating, postKey, postBody, 201, messagesKey);
   return { ok, routeBeforeLanding };
+}
+
+async function runCreateThroughReloadSignOut(
+  create: () => Promise<boolean>,
+  postKey: string,
+  postBody: unknown,
+  chatsBody: unknown,
+  messagesKey: string,
+): Promise<{ ok: boolean; routeAfterSignOut: string }> {
+  const queue = installDeferredFetchQueue();
+  resetWorldFeedStore({});
+  const creating = create();
+  await settle();
+  queue.resolveOldest(postKey, jsonResponse(postBody, 201));
+  await settle();
+  await signOut(queue);
+  const routeAfterSignOut = getStoreSnapshot().route;
+  const ok = await landChats(queue, creating, chatsBody, messagesKey);
+  return { ok, routeAfterSignOut };
 }
 
 function expectSessionUntouched(viewerId: string | null, route: string, statusMessage: string | null): void {
@@ -136,5 +150,29 @@ describe("chat creation replies that land after the account session ends", () =>
     const { ok, routeBeforeLanding } = await runCreateThroughSignOut(() => createGroupChat("Alpha Crew", ["bob"]), "POST /api/chats/group", { chat: createdGroupChat }, "GET /api/chats/chat-new/messages", true);
     expect(ok).toBe(true);
     expectSessionUntouched("bob", routeBeforeLanding, null);
+  });
+
+  it("a direct chat success whose chats reload lands after sign-out does not select the new thread (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+    const { ok, routeAfterSignOut } = await runCreateThroughReloadSignOut(
+      () => startDirectChat("bob"),
+      "POST /api/chats/direct",
+      { chat: directChat },
+      { chats: [directChat] },
+      "GET /api/chats/chat-2/messages",
+    );
+    expect(ok).toBe(true);
+    expectSessionUntouched(null, routeAfterSignOut, "Signed out.");
+  });
+
+  it("a group creation success whose chats reload lands after sign-out does not select the new group (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
+    const { ok, routeAfterSignOut } = await runCreateThroughReloadSignOut(
+      () => createGroupChat("Alpha Crew", ["bob"]),
+      "POST /api/chats/group",
+      { chat: createdGroupChat },
+      { chats: [createdGroupChat] },
+      "GET /api/chats/chat-new/messages",
+    );
+    expect(ok).toBe(true);
+    expectSessionUntouched(null, routeAfterSignOut, "Signed out.");
   });
 });
