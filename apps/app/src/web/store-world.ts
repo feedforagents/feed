@@ -101,6 +101,17 @@ const replyLiveCountLanded = new Set<string>();
 export function markReplyLiveCountLanded(replyPostId: string): void {
   replyLiveCountLanded.add(replyPostId);
 }
+
+const pendingNewPostIds = new Set<string>();
+
+export function countPendingNewPost(postId: string | null): void {
+  const s = getStoreSnapshot();
+  if (postId !== null) {
+    if (s.feedPosts.some((p) => p.card.id === postId)) return;
+    pendingNewPostIds.add(postId);
+  }
+  setStoreState({ pendingNewPostCount: s.pendingNewPostCount + 1 });
+}
 const followInFlight = new Set<string>();
 const followChangeSeq = new Map<string, number>();
 let followCommitSeq = 0;
@@ -659,6 +670,7 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
       feedLoading: false,
       pendingNewPostCount: 0,
     });
+    pendingNewPostIds.clear();
     return;
   }
   if (feedLoadedTab !== tab && (feedLoadedTab === "latest" || latest.viewer !== null)) {
@@ -777,6 +789,7 @@ export async function selectFeedTab(tab: UiFeedTab): Promise<void> {
       feedTabSwitchSnapshot = { tab: s.feedTab, posts: s.feedPosts, cursor: s.feedNextCursor, viewerId: s.viewer?.accountId ?? null };
     }
     setStoreState({ feedTab: tab, feedPosts: [], feedNextCursor: null, feedLoadingMore: false, pendingNewPostCount: 0 });
+    pendingNewPostIds.clear();
   } else {
     setStoreState({ feedTab: tab });
   }
@@ -980,8 +993,10 @@ export async function createPost(
     const bundleIsAuthor =
       bundle !== null && bundle.summary.handle.toLowerCase() === res.data.card.authorHandle.toLowerCase();
     const bundleHasPost = bundleIsAuthor && bundle.posts.some((p) => p.card.id === res.data?.card.id);
+    const bannerCountedPost = pendingNewPostIds.delete(res.data.card.id);
     setStoreState({
       feedPosts: [res.data, ...cur.feedPosts.filter((p) => p.card.id !== res.data?.card.id)],
+      ...(bannerCountedPost ? { pendingNewPostCount: Math.max(0, cur.pendingNewPostCount - 1) } : {}),
       ...(matchesActiveMarket
         ? { marketSocialPosts: [res.data, ...cur.marketSocialPosts.filter((p) => p.card.id !== res.data?.card.id)] }
         : {}),
@@ -1451,6 +1466,7 @@ export function resetAccountLoads(): void {
   authorHiddenAtSeq.clear();
   notificationsDroppedActors.clear();
   authorBlockedAtSeq.clear();
+  pendingNewPostIds.clear();
 }
 
 export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<void> {
