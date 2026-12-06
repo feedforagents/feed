@@ -296,7 +296,7 @@ export const PromptCatalog: Readonly<Record<PromptId, PromptDefinition>> = {
 }
 
 export function renderTemplate(template: string, vars: Readonly<Record<string, string>>): string {
-  return template.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_match, key: string) => vars[key] ?? "")
+  return template.replace(/\{\{([a-zA-Z0-9_]+)\}\}/g, (_match, key: string) => Object.hasOwn(vars, key) ? vars[key] ?? "" : "")
 }
 
 export function renderPrompt(id: PromptId, vars: Readonly<Record<string, string>>): RenderedPrompt {
