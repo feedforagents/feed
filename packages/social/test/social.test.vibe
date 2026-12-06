@@ -1048,7 +1048,6 @@ it.effect(
       brokenStore: try realtimeEventForViewer(brokenStore, npcSpotEvent, "bob")
     }
     // spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Muting hides an author's feed content without removing follows"
-    const orgPostedEvent: FeedRealtimeEvent = { type: "org.posted", organizationId: "openagi", ticker: "OPENAGI" }
     const orgPostCreatedEvent: FeedRealtimeEvent = {
       type: "post.created",
       postId: "org-live-post",
@@ -1058,10 +1057,8 @@ it.effect(
       quotePostId: null,
       createdAt: baseNow
     }
-    const orgFrames = effect (viewer: string | null, viewerStore: Store.Shape = store) => [
-      (try realtimeEventForViewer(viewerStore, orgPostedEvent, viewer)) !== undefined,
+    const orgFrames = effect (viewer: string | null, viewerStore: Store.Shape = store) =>
       (try realtimeEventForViewer(viewerStore, orgPostCreatedEvent, viewer)) !== undefined
-    ]
     const orgBeforeModeration = [try orgFrames("alice"), try orgFrames("bob")]
     try blockAccount("alice", "openagi")
     try muteAccount("bob", "openagi")
@@ -1220,13 +1217,13 @@ it.effect(
         brokenStore: undefined
       },
       orgStream: {
-        beforeModeration: [[true, true], [true, true]],
-        viewerBlocksOrg: [false, false],
-        viewerMutesOrg: [false, false],
-        unrelatedGameViewer: [true, true],
-        socialModeViewer: [true, true],
-        anonymousViewer: [true, true],
-        brokenStore: [false, false]
+        beforeModeration: [true, true],
+        viewerBlocksOrg: false,
+        viewerMutesOrg: false,
+        unrelatedGameViewer: true,
+        socialModeViewer: true,
+        anonymousViewer: true,
+        brokenStore: false
       },
       clueStream: {
         beforeModeration: npcClueEvent,

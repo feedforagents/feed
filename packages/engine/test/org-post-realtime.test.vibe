@@ -1,0 +1,78 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { it, assert } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { localStoreLayer } from "@repo/db/node"
+import { migrateFeedSchema, seedFeedWorld, Store, toText, type Tx } from "@repo/db"
+import { type FeedRealtimeEvent, realtimeBusLayer, subscribeViewerFeedEvents } from "@repo/social"
+import { runOrganizationTick } from "../src/index.vibe"
+
+module orgPostRealtimeEnv {
+  import process from "node:process"
+
+  /** @throws {never} */
+  export function applyOfflineEnv(): Readonly<Record<string, string | undefined>> {
+    const overrides: Readonly<Record<string, string>> = {
+      SURPLUS_BASE_URL: "",
+      SURPLUS_API_KEY: "",
+      OPENROUTER_API_KEY: "",
+      OPENAI_API_KEY: "",
+      OLLAMA_BASE_URL: "",
+      NPC_LLM_DAILY_BUDGET_USD: "",
+      FEED_CLOCK_MODE: "simulated",
+    }
+    const saved: Record<string, string | undefined> = {}
+    for (const [key, value] of Object.entries(overrides)) {
+      saved[key] = process.env[key]
+      process.env[key] = value
+    }
+    return saved
+  }
+
+  /** @throws {never} */
+  export function restoreEnv(saved: Readonly<Record<string, string | undefined>>): void {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) Reflect.deleteProperty(process.env, key)
+      else process.env[key] = value
+    }
+  }
+}
+import { applyOfflineEnv, restoreEnv } from orgPostRealtimeEnv
+
+it.effect('An organization post reaches a live viewer as exactly one new-post event (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")', () => scoped(effect {
+  const liveNow = try TestClock.withLive(Clock.currentTimeMillis)
+  try TestClock.setTime(liveNow)
+  try acquireRelease(sync(() => applyOfflineEnv()), (saved) => sync(() => restoreEnv(saved)))
+  provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    const seen: FeedRealtimeEvent[] = []
+    const visitorEvents = try subscribeViewerFeedEvents(null)
+    const listener = fork Stream.runForEach(visitorEvents, (event) => sync(() => { seen.push(event) }))
+    try Effect.yieldNow
+    const tick = try runOrganizationTick(liveNow)
+    try Effect.yieldNow
+    try Fiber.interrupt(listener)
+    const store = try Store
+    const orgPostRows = try store.transaction((tx: Tx) => tx.query(
+      "SELECT id FROM feed_posts WHERE author_kind = 'org' AND reply_to_post_id IS NULL AND created_at >= $1",
+      [liveNow]
+    ))
+    const orgPostIds = orgPostRows.map((row) => toText(row.id) ?? "")
+    const newPostSignalTypes = seen
+      .filter((event) => event.type !== "post.created" || event.replyToPostId === null)
+      .map((event): string => event.type)
+      .filter((type) => type === "post.created" || type === "org.posted")
+    try Effect.try(() => assert.deepStrictEqual({
+      postsCreated: tick.postsCreated,
+      orgPosts: orgPostIds.length,
+      newPostSignals: newPostSignalTypes.length,
+      signalTypes: [...new Set(newPostSignalTypes)].sort()
+    }, {
+      postsCreated: orgPostIds.length,
+      orgPosts: orgPostIds.length,
+      newPostSignals: orgPostIds.length,
+      signalTypes: ["post.created"]
+    }))
+    try Effect.try(() => assert.isAtLeast(orgPostIds.length, 1))
+  }
+}))

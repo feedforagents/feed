@@ -551,7 +551,7 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
     return;
   }
 
-  if (eventType === "post.created" || eventType === "org.posted") {
+  if (eventType === "post.created") {
     const replyToPostId = data ? optStr(data.replyToPostId) : null;
     const parentReplyCount = data && typeof data.parentReplyCount === "number" ? data.parentReplyCount : null;
     if (replyToPostId && parentReplyCount !== null) {
@@ -663,7 +663,6 @@ export function reconnectRealtime(): void {
     "post.created",
     "post.deleted",
     "post.engagement",
-    "org.posted",
     "article.published",
     "chat.message",
     "chat.reaction",
