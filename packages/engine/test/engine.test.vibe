@@ -1281,3 +1281,59 @@ it.effect('Failed live LLM calls the provider answers stay uncertain until recon
     }, { location: "http://127.0.0.1:1/v1/chat/completions" })
   })
 }))
+
+it.effect('Article tick publishes nothing and records an error when the live reply lacks a title, summary or body (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', () => scoped(effect {
+  const startMs = Date.UTC(2026, 11, 5, 12, 0, 0)
+  const cutOffReply = '{"title": "Desks Reprice the Compute Trade", "summary": "Traders rotate as the tape turns.", "body": "In a week where every desk'
+  const wrongShapeReply = JSON.stringify({ headline: "Desks Reprice the Compute Trade", article: "Traders rotate as the tape turns." })
+  const completeReply = JSON.stringify({
+    title: "Desks Reprice the Compute Trade",
+    summary: "Traders rotate as the tape turns.",
+    body: "Desks across the Feed tape repriced compute names this week.",
+  })
+  const providerBody = (content: string) => JSON.stringify({ choices: [{ message: { content } }] })
+  try withSeededEngine(startMs, effect {
+    const tickWithReply = (content: string, nowMs: number) =>
+      withStubProvider(200, providerBody(content), (baseUrl: string) =>
+        withEnvOverrides({ SURPLUS_BASE_URL: baseUrl, SURPLUS_API_KEY: "stub-key" }, Effect.result(runArticleTick(nowMs))))
+    const published = effect () => {
+      const rows = try queryRows(
+        `SELECT
+           (SELECT count(*) FROM feed_articles WHERE related_market_id IS NULL AND published_at >= $1) AS articles,
+           (SELECT count(*) FROM feed_posts WHERE author_kind = 'org' AND created_at >= $1) AS org_posts,
+           (SELECT last_status FROM feed_tick_health WHERE job_name = 'article-tick') AS status`,
+        [startMs],
+      )
+      return { articles: toInt(rows[0]?.articles), orgPosts: toInt(rows[0]?.org_posts), status: toText(rows[0]?.status) ?? null }
+    }
+    const cutOff = try tickWithReply(cutOffReply, startMs)
+    const afterCutOff = try published()
+    const wrongShape = try tickWithReply(wrongShapeReply, startMs + 30 * 60_000)
+    const afterWrongShape = try published()
+    const complete = try tickWithReply(completeReply, startMs + 60 * 60_000)
+    const afterComplete = try published()
+    const titles = try queryRows("SELECT title FROM feed_articles WHERE related_market_id IS NULL AND published_at >= $1", [startMs])
+    try check(() => {
+      assert.deepStrictEqual(
+        {
+          cutOffFailed: cutOff._tag === "Failure",
+          afterCutOff,
+          wrongShapeFailed: wrongShape._tag === "Failure",
+          afterWrongShape,
+          completeSucceeded: complete._tag === "Success",
+          afterComplete,
+          titles: titles.map((row) => toText(row.title)),
+        },
+        {
+          cutOffFailed: true,
+          afterCutOff: { articles: 0, orgPosts: 0, status: "error" },
+          wrongShapeFailed: true,
+          afterWrongShape: { articles: 0, orgPosts: 0, status: "error" },
+          completeSucceeded: true,
+          afterComplete: { articles: 1, orgPosts: 1, status: "ok" },
+          titles: ["Desks Reprice the Compute Trade"],
+        },
+      )
+    })
+  })
+}))
