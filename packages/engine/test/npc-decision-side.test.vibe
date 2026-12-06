@@ -1,0 +1,46 @@
+// spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"
+import { assert, it } from "@effect/vitest"
+import { validateNpcTradingDecision } from "../src/index.vibe"
+
+it.effect(
+  'NPC trade decisions keep uppercase sides and drop invalid sides instead of flipping direction (spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds")',
+  () => effect {
+    const decisions = validateNpcTradingDecision(
+      {
+        actions: [
+          { kind: "SPOT_TRADE", ticker: "NVDAI", side: "SELL", quoteCents: 1000 },
+          { kind: "PERP_TRADE", ticker: "NVDAI", side: "SHORT", collateralCents: 2500, leverage: 3 },
+          { kind: "PREDICTION_TRADE", marketId: "seed-market-1", side: "NO", amountCents: 2000 },
+          { kind: "SELL_PREDICTION", marketId: "seed-market-1", side: "NO", shares: 200 },
+        ],
+      },
+      4,
+      ["NVDAI"],
+      ["seed-market-1"],
+      [],
+      [],
+      [],
+      ["seed-market-1:no"],
+    )
+    assert.deepStrictEqual(decisions, [
+      { kind: "SPOT_TRADE", ticker: "NVDAI", side: "sell", quoteCents: 1000 },
+      { kind: "PERP_TRADE", ticker: "NVDAI", side: "short", collateralCents: 2500, leverage: 3 },
+      { kind: "PREDICTION_TRADE", marketId: "seed-market-1", side: "no", amountCents: 2000 },
+      { kind: "SELL_PREDICTION", marketId: "seed-market-1", side: "no", shares: 200 },
+    ])
+
+    const invalid = validateNpcTradingDecision(
+      {
+        actions: [
+          { kind: "SPOT_TRADE", ticker: "NVDAI", side: "banana", quoteCents: 1000 },
+          { kind: "PERP_TRADE", ticker: "NVDAI", collateralCents: 2500, leverage: 3 },
+          { kind: "PREDICTION_TRADE", marketId: "seed-market-1", side: "maybe", amountCents: 2000 },
+        ],
+      },
+      4,
+      ["NVDAI"],
+      ["seed-market-1"],
+    )
+    assert.deepStrictEqual(invalid, [])
+  },
+)
