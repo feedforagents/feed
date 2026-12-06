@@ -997,6 +997,8 @@ it.effect(
     const sseFailClosedBrokenStorePost = try canDeliverRealtimeEventToViewer(brokenStore, postEvent, "alice")
     const sseFailClosedBrokenStoreChat = try canDeliverRealtimeEventToViewer(brokenStore, chatEvent, "alice")
     const sseFailClosedMissingStoreChat = try canDeliverRealtimeEventToViewer(undefined, chatEvent, "alice")
+    const malformedRecipientEvent = { type: "chat.updated", chatId: group.id, action: "deleted", actorId: "bob", recipientIds: "alice-bob" } as unknown as FeedRealtimeEvent
+    const sseMalformedRecipientDenied = try canDeliverRealtimeEventToViewer(store, malformedRecipientEvent, "ali")
     const userPerpEvent = (actorId: string): FeedRealtimeEvent => ({ ...perpEvent, actorId })
     try blockAccount("alice", "carol")
     try muteAccount("alice", "bob")
@@ -1139,7 +1141,8 @@ it.effect(
         sseInviteRightViewerAllowed,
         sseFailClosedBrokenStorePost,
         sseFailClosedBrokenStoreChat,
-        sseFailClosedMissingStoreChat
+      sseFailClosedMissingStoreChat,
+      sseMalformedRecipientDenied
       ],
       perpStream,
       perpFrames,
@@ -1184,6 +1187,7 @@ it.effect(
         false,
         false,
         true,
+        false,
         false,
         false,
         false
