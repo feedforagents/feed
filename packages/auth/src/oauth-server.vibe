@@ -683,7 +683,7 @@ export effect function registerDynamicClient(input: {
   if (input.grantTypes !== undefined && input.grantTypes.some((gt) => !SUPPORTED_GRANTS.includes(gt as (typeof SUPPORTED_GRANTS)[number]))) {
     throw new AuthFailure({ code: "invalid_client_metadata", message: "Unsupported grant_type requested.", status: 400 })
   }
-  const { scopeString } = try parseAgentScopes(input.scope, true)
+  const { scopeString } = try parseAgentScopes(input.scope, input.scope === undefined)
   const clientId = `feed_client_${randomHex(16)}`
   const clientUri = input.clientUri?.trim() ?? null
   const now = try registerAndSaveOAuthClient({

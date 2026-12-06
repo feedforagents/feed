@@ -753,6 +753,16 @@ it.effect('OAuth 2.1 DCR, PKCE S256, 420-char state, normalized audience, RFC 86
       clientName: "Insecure Client",
       redirectUris: ["http://evil.example/cb"]
     }))
+    const emptyScope = try refusedCode(registerDynamicClient({
+      clientName: "Empty Scope Client",
+      redirectUris: ["https://claude.ai/api/mcp/auth_callback"],
+      scope: ""
+    }))
+    const blankScope = try refusedCode(registerDynamicClient({
+      clientName: "Blank Scope Client",
+      redirectUris: ["https://claude.ai/api/mcp/auth_callback"],
+      scope: " "
+    }))
     const redirectUriA = "https://claude.ai/api/mcp/auth_callback"
     const clientA = try registerDynamicClient({
       clientName: "Claude Desktop",
@@ -914,6 +924,8 @@ it.effect('OAuth 2.1 DCR, PKCE S256, 420-char state, normalized audience, RFC 86
     try check(() => assert.deepStrictEqual(
       {
         badRedirect,
+        emptyScope,
+        blankScope,
         clientAAuthMethod: clientA.token_endpoint_auth_method,
         enforced: [plainRefused, badResource, wrongVerifier],
         authCode: [authCode.state.length === 420, authCode.state === state420, authCode.resource],
@@ -944,6 +956,8 @@ it.effect('OAuth 2.1 DCR, PKCE S256, 420-char state, normalized audience, RFC 86
       },
       {
         badRedirect: "invalid_redirect_uri",
+        emptyScope: "invalid_scope",
+        blankScope: "invalid_scope",
         clientAAuthMethod: "none",
         enforced: ["invalid_request", "invalid_target", "invalid_grant"],
         authCode: [true, true, "https://feed.fun/mcp"],
