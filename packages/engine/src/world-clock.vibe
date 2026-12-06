@@ -804,7 +804,6 @@ export effect function runOrganizationTick(nowMs?: number): { readonly skipped: 
           ...(ticker ? { ticker } : {}),
           nowMs: resolvedNow,
         })
-        try maybePublishFeedEvent({ type: "org.posted", organizationId: orgId, ticker })
         postsCreated += 1
       }
       const endWall = try Clock.currentTimeMillis

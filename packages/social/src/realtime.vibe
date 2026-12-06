@@ -129,11 +129,6 @@ export type FeedRealtimeEvent =
       readonly recipientIds?: ReadonlyArray<string>
     }
   | {
-      readonly type: "org.posted"
-      readonly organizationId: string
-      readonly ticker: string
-    }
-  | {
       readonly type: "article.published"
       readonly articleId: string
       readonly organizationId: string
@@ -200,7 +195,6 @@ const VALID_REALTIME_EVENT_TYPES = new Set<string>([
   "market.clue",
   "market.resolved",
   "alpha.invite",
-  "org.posted",
   "article.published"
 ])
 
@@ -541,8 +535,6 @@ export effect function canDeliverRealtimeEventToViewer(
     case "market.resolved":
     case "article.published":
       return true
-    case "org.posted":
-      return viewerId === undefined ? true : try isAuthorVisibleInStore(store, viewerId, event.organizationId)
     case "market.clue":
       return viewerId === undefined ? true : try isAuthorVisibleInStore(store, viewerId, event.actorId)
     case "market.spot":
