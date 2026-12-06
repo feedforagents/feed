@@ -2081,15 +2081,20 @@ export async function selectChat(chatId: string): Promise<void> {
 export async function startDirectChat(targetHandleOrId: string): Promise<boolean> {
   if (!requireAuthOrQueue({ kind: "dm", handle: targetHandleOrId, label: `message @${targetHandleOrId}` })) return false;
   const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
+  const resetsAtStart = accountResetSeq;
   const res = await requestJson("/api/chats/direct", {
     method: "POST",
     body: { targetHandleOrId, recipientHandleOrId: targetHandleOrId },
     parse: (raw) => decodeChats([isRecord(raw) && raw.chat ? raw.chat : raw], viewerId),
   });
+  const viewerStillCurrent = (getStoreSnapshot().viewer?.accountId ?? "") === viewerId;
   if (!res.ok) {
-    setErrorNotice(res.message);
+    if (viewerStillCurrent && resetsAtStart === accountResetSeq) {
+      setErrorNotice(res.message);
+    }
     return false;
   }
+  if (!viewerStillCurrent || resetsAtStart !== accountResetSeq) return true;
   const createdId = res.data[0]?.id ?? null;
   const current = getStoreSnapshot();
   if (current.route !== "Chats") {
@@ -2123,15 +2128,20 @@ function decodeResponseChat(data: unknown, viewerId: string) {
 export async function createGroupChat(title: string, memberHandles: ReadonlyArray<string>): Promise<boolean> {
   const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
   if (!viewerId) return false;
+  const resetsAtStart = accountResetSeq;
   const res = await requestJson("/api/chats/group", {
     method: "POST",
     body: { title, memberHandles },
     parse: passThrough,
   });
+  const viewerStillCurrent = getStoreSnapshot().viewer?.accountId === viewerId;
   if (!res.ok) {
-    setErrorNotice(res.message);
+    if (viewerStillCurrent && resetsAtStart === accountResetSeq) {
+      setErrorNotice(res.message);
+    }
     return false;
   }
+  if (!viewerStillCurrent || resetsAtStart !== accountResetSeq) return true;
   const rec = isRecord(res.data) ? (isRecord(res.data.chat) ? res.data.chat : res.data) : {};
   const chatId = optStr(rec.id);
   const created = decodeChats([rec], viewerId)[0] ?? null;
