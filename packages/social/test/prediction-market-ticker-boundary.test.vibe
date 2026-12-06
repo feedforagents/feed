@@ -1,0 +1,30 @@
+// spec/markets/prediction.md, "Story: Open and trade a prediction market"; spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { assert, it } from "@effect/vitest"
+import { resolvePredictionMarketTicker } from "../src/index.vibe"
+
+it.effect(
+  'prediction market ticker resolution treats underscore as part of the token (spec/markets/prediction.md, "Story: Open and trade a prediction market"; spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    const orgs = [{ id: "org-abc", name: "Alpha Beta", ticker: "ABC" }]
+    assert.deepStrictEqual(
+      {
+        cashtagWithUnderscoreSuffix: resolvePredictionMarketTicker("$ABC_DEF market", "", orgs),
+        bareTickerWithUnderscoreSuffix: resolvePredictionMarketTicker("ABC_DEF market", "", orgs),
+        bareTickerWithUnderscorePrefix: resolvePredictionMarketTicker("X_ABC market", "", orgs),
+        orgNameWithUnderscoreSuffix: resolvePredictionMarketTicker("Alpha Beta_X market", "", orgs),
+        cashtag: resolvePredictionMarketTicker("$ABC market", "", orgs),
+        bareTicker: resolvePredictionMarketTicker("ABC market", "", orgs),
+        orgName: resolvePredictionMarketTicker("Alpha Beta market", "", orgs),
+      },
+      {
+        cashtagWithUnderscoreSuffix: null,
+        bareTickerWithUnderscoreSuffix: null,
+        bareTickerWithUnderscorePrefix: null,
+        orgNameWithUnderscoreSuffix: null,
+        cashtag: "ABC",
+        bareTicker: "ABC",
+        orgName: "ABC",
+      },
+    )
+  },
+)
