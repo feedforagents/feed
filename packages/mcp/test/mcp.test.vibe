@@ -422,12 +422,11 @@ function assertHostsPayload(
       assertHostLaunchState(host, true)
       continue
     }
-    if (expectedVerifiedOnly !== undefined) {
-      assertHostLaunchState(host, !expectedVerifiedOnly.has(host.id))
-      continue
-    }
-    assertHostLaunchState(host, host.id === "gemini" || host.id === "perplexity")
-    if (host.id === "openclaw" || host.id === "hermes") {
+    const expectFallback = expectedVerifiedOnly !== undefined
+      ? !expectedVerifiedOnly.has(host.id)
+      : host.id === "gemini" || host.id === "perplexity"
+    assertHostLaunchState(host, expectFallback)
+    if (!expectFallback && (host.id === "openclaw" || host.id === "hermes")) {
       assert.strictEqual(host.resolvedLaunchKind, "CliOrSchemeInstall")
       assert.isString(host.cliCommand)
     }
@@ -570,7 +569,7 @@ it.effect('Serve canonical SKILL.md, well-known discovery index with matching SH
     assert.strictEqual(/stripe|purchased_points|purchased points|purchasedCents/i.test(skillText), false)
     assert.strictEqual(/stripe|purchased_points|purchased points|purchasedCents/i.test(howToPlayText), false)
     assert.strictEqual(/stripe|purchased_points|purchased points|purchasedCents/i.test(llmsText), false)
-    assertHostsPayload(hostsDefault, expectedDigest, false)
+    assertHostsPayload(hostsDefault, expectedDigest, true)
     assertHostsPayload(hostsUnverified, expectedDigest, true)
     assertHostsPayload(hostsSelective, expectedDigest, false, new Set(["claude", "openclaw"]))
   })
