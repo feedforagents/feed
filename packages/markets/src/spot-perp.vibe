@@ -47,6 +47,7 @@ export const MAX_POSITIONS_PER_USER = 50
 export const MIN_PERP_MARKET_ORDER_LIMIT_CENTS = 1_000_000
 
 export function getPerpMarketOrderSizeLimitCents(openInterestCents: number): number {
+  if (!Number.isFinite(openInterestCents)) return MIN_PERP_MARKET_ORDER_LIMIT_CENTS
   return Math.max(Math.floor(Math.max(0, openInterestCents) * 0.1), MIN_PERP_MARKET_ORDER_LIMIT_CENTS)
 }
 
