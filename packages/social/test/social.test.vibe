@@ -1351,6 +1351,27 @@ it.effect(
 )
 
 it.effect(
+  'trending counts every tagged post inside the 24h window, not only the newest 250 (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
+  () => withSocialWorld(effect {
+    for (let i = 0; i < 5; i += 1) {
+      try createPost({ authorId: "openagi", authorKind: "org", content: `Morning wire ${i + 1} #pulsewire` })
+    }
+    try TestClock.adjust(Duration.hours(2))
+    for (let i = 0; i < 260; i += 1) {
+      try createPost({ authorId: "openagi", authorKind: "org", content: `Desk note ${i + 1} #chatterwire $WIREX` })
+    }
+
+    const trending = try listTrending(50, "game")
+    const postCountOf = (tag: string) => trending.find((t) => t.tag === tag)?.postCount ?? 0
+
+    try check(() => assert.deepStrictEqual(
+      { pulse: postCountOf("#pulsewire"), chatter: postCountOf("#chatterwire"), ticker: postCountOf("$WIREX") },
+      { pulse: 5, chatter: 260, ticker: 260 }
+    ))
+  })
+)
+
+it.effect(
   'paginates older For You fallback posts without changing the recent window (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
   () => effect {
     try TestClock.setTime(1_760_000_000_000)

@@ -1942,7 +1942,7 @@ export effect function listTrending(
   const socialSuffix = mode === "social" ? ` AND ${socialModeMarketExclusionSql("p")}` : ""
   const store = try Store
   const rows = try store.transaction((tx) => tx.query(
-    `SELECT p.content, p.ticker, p.like_count, p.repost_count, p.reply_count, p.created_at FROM feed_posts p WHERE p.deleted_at IS NULL AND p.created_at >= $1${socialSuffix}${visibilitySuffix} ORDER BY p.created_at DESC LIMIT 250`,
+    `SELECT p.content, p.ticker, p.like_count, p.repost_count, p.reply_count, p.created_at FROM feed_posts p WHERE p.deleted_at IS NULL AND p.created_at >= $1 AND (p.ticker IS NOT NULL OR strpos(p.content, '#') > 0 OR strpos(p.content, '$') > 0)${socialSuffix}${visibilitySuffix} ORDER BY p.created_at DESC`,
     viewer === undefined ? [cutoff] : [cutoff, viewer]
   ))
   const aggregates = new Map<string, TrendingView>()
