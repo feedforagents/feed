@@ -57,3 +57,17 @@ it('A hashtag longer than the indexed limit stays plain text (spec/app/navigatio
   const { labels } = renderText(`#${"a".repeat(41)} ok`);
   expect(labels).toEqual([]);
 });
+
+it('A quoted URL links without the closing quote (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
+  renderText('see "https://example.com/path" now');
+  const anchor = harness.container?.querySelector("a");
+  expect(anchor?.getAttribute("href")).toBe("https://example.com/path");
+  expect(harness.container?.textContent).toBe('see "https://example.com/path" now');
+});
+
+it('A curly-quoted URL links without the closing quote (spec/app/navigation.md, "Story: Browse public world content without a login wall")', () => {
+  renderText("see “https://example.com/path” now");
+  const anchor = harness.container?.querySelector("a");
+  expect(anchor?.getAttribute("href")).toBe("https://example.com/path");
+  expect(harness.container?.textContent).toBe("see “https://example.com/path” now");
+});
