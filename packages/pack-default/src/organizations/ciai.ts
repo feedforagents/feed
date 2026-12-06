@@ -56,7 +56,6 @@ const organization = {
     "Some say we overthrow governments. We say we provide consulting services for democratic transitions. The invoice says \"consulting.\"",
     "The operation was successful. The statement is ready. The denial is scheduled. Please do not ask follow-up questions."
   ],
-  "initialPrice": 0,
   "pfpDescription": "Official midnight-navy and gold-trimmed intelligence compass-rose seal with geometric shield and \"CIAI\" emblem.",
   "bannerDescription": "A sleek HQ where regime changes are pitched like startups. PowerPoint slides say \"PLAUSIBLE DENIABILITY,\" and a hotline sign reads \"COUP SUPPORT.\" The background is mostly redacted, but the margins are immaculate.",
   "originalName": "CIA",

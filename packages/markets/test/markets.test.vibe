@@ -1953,3 +1953,36 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('Seeded world: ticker organizations get a spot pool and a perp market at the default initial price (spec/markets/spotPerp.md, "Story: NPC spot trades drive the index price")', () => effect {
+  try TestClock.setTime(Date.UTC(2026, 10, 19, 1, 0, 0))
+  try runWithSeededDb(effect {
+    const store = try Store
+    const markets = try listPerpMarkets()
+    const ciaPerp = markets.find((m) => m.ticker === "CIA")
+    const dowPerp = markets.find((m) => m.ticker === "DOW")
+    const spotPriceFor = (ticker: string) => store.transaction((tx: Tx) =>
+      tx.query("SELECT index_price_cents FROM feed_spot_pools WHERE ticker = $1", [ticker])
+    )
+    const ciaSpot = try spotPriceFor("CIA")
+    const dowSpot = try spotPriceFor("DOW")
+    try check(() => assert.deepStrictEqual(
+      {
+        hasCiaPerp: ciaPerp !== undefined,
+        hasDowPerp: dowPerp !== undefined,
+        ciaPerpPrice: ciaPerp?.indexPriceCents ?? 0,
+        dowPerpPrice: dowPerp?.indexPriceCents ?? 0,
+        ciaSpotPrice: toInt(ciaSpot[0]?.index_price_cents),
+        dowSpotPrice: toInt(dowSpot[0]?.index_price_cents)
+      },
+      {
+        hasCiaPerp: true,
+        hasDowPerp: true,
+        ciaPerpPrice: 10_000,
+        dowPerpPrice: 10_000,
+        ciaSpotPrice: 10_000,
+        dowSpotPrice: 10_000
+      }
+    ))
+  })
+})
