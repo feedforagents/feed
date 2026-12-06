@@ -48,7 +48,7 @@ export type AvatarProps = Omit<ComponentProps<typeof AvatarPrimitive.Root>, "chi
 
 /** A circular account avatar with automatic fallback image and initials. */
 export function Avatar({ name, src, fallbackSrc, seed, size, decorative = true, className, ...props }: AvatarProps) {
-  const initial = name.trim().replace(/^@/, "").slice(0, 1).toUpperCase() || "?";
+  const initial = ([...name.trim().replace(/^@/, "")][0] ?? "").toUpperCase() || "?";
   const secondarySrc = fallbackSrc ?? (seed ? getDefaultAvatarUrl(seed) : src ? getDefaultAvatarUrl(name) : undefined);
   const key = `${src ?? ""}|${secondarySrc ?? ""}`;
   const [fallbackState, setFallbackState] = useState<{ key: string; stage: number }>({ key, stage: 0 });
