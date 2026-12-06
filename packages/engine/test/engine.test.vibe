@@ -50,6 +50,7 @@ import {
   validateNpcTradingDecision,
 } from "../src/index.vibe"
 import { actors as packActors } from "@repo/pack-default"
+import { stripLeadingSelfPrefix } from "../src/shared.vibe"
 
 module nodeEnv {
   import process from "node:process"
@@ -1052,6 +1053,9 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.strictEqual(trimmedSentence, "Cybercab v14 shipped today. Orderbook looks wild!")
       assert.strictEqual(cleanedSlugText, "Sources close to Glenn GreenAIwald and PolitAIco confirmed the leak.")
       assert.strictEqual(scrubbedNarrative, "OpenAGI and AIlon Musk spoke to BloombAIrg about NVIDAI")
+      assert.strictEqual(stripLeadingSelfPrefix("PolitAIco-backed fund raises again", "PolitAIco", "politaico"), "PolitAIco-backed fund raises again")
+      assert.strictEqual(stripLeadingSelfPrefix("PolitAIco: markets rally", "PolitAIco", "politaico"), "markets rally")
+      assert.strictEqual(stripLeadingSelfPrefix("PolitAIco - markets rally", "PolitAIco", "politaico"), "markets rally")
       assert.isFalse(isRuntimeNpcActor("org-bloombairg"))
       assert.isFalse(isRuntimeNpcActor("org-openagi"))
       assert.isTrue(isRuntimeNpcActor("sam-ailtman"))

@@ -98,7 +98,7 @@ export function stripLeadingSelfPrefix(text: string, actorName: string, actorHan
   let out = text.trim()
   const candidates = [actorName.trim(), actorHandle.trim(), `@${actorHandle.trim()}`].filter((c) => c.length >= 2)
   for (const candidate of candidates) {
-    const prefixPattern = new RegExp(`^@?${escapeSlugRegExp(candidate)}\\s*[:—–-]\\s*`, "i")
+    const prefixPattern = new RegExp(`^@?${escapeSlugRegExp(candidate)}(?:\\s*:\\s*|\\s*[—–]\\s*|\\s+-\\s+)`, "i")
     out = out.replace(prefixPattern, "")
   }
   return out.trim()
