@@ -23,14 +23,30 @@ it.effect(
         content: "morning #caféé",
         nowMs: 1_760_000_700_100
       })
+      const trailingMark = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "morning #café́",
+        nowMs: 1_760_000_700_200
+      })
+      const leadingMark = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "café#café",
+        nowMs: 1_760_000_700_300
+      })
 
       const byTag = try listPostsByTag({ tag: "café" })
       assert.deepStrictEqual(byTag.map((p) => p.id), [exact.id])
+      assert.ok(!byTag.some((p) => p.id === trailingMark.id))
+      assert.ok(!byTag.some((p) => p.id === leadingMark.id))
       const byLongerTag = try listPostsByTag({ tag: "caféé" })
       assert.deepStrictEqual(byLongerTag.map((p) => p.id), [longer.id])
 
       const searched = try searchWorld({ query: "#café" })
       assert.deepStrictEqual(searched.posts.map((p) => p.id), [exact.id])
+      assert.ok(!searched.posts.some((p) => p.id === trailingMark.id))
+      assert.ok(!searched.posts.some((p) => p.id === leadingMark.id))
     }
   },
 )

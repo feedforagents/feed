@@ -313,6 +313,8 @@ function escapeRegExp(raw: string): string {
   return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
+const tagBoundaryMarkRanges = "\u0300-\u036f\u0483-\u0489\u0591-\u05bd\u05bf\u05c1-\u05c2\u05c4-\u05c5\u05c7\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06dc\u06df-\u06e4\u06e7-\u06e8\u06ea-\u06ed\u0711\u0730-\u074a\u07a6-\u07b0\u0816-\u0819\u081b-\u0823\u0825-\u0827\u0829-\u082d\u0859-\u085b\u08d3-\u08e1\u0900-\u0902\u093a\u093c\u0941-\u0948\u094d\u0951-\u0957\u0962-\u0963\u1ab0-\u1add\u1dc0-\u1dff\u20d0-\u20f0\ufe00-\ufe0f\ufe20-\ufe2f"
+
 function matchOrgTickerInText(text: string, orgs: ReadonlyArray<OrgTickerRef>): string | null {
   if (text.trim() === "" || orgs.length === 0) return null
   for (const org of orgs) {
@@ -1713,8 +1715,8 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
     if ((isHashtagQuery || isCashtagQuery) && entityQuery !== "") {
       const escapedTag = escapeRegExp(entityQuery)
       const tagRegex = isHashtagQuery
-        ? `(^|[^[:alnum:]_])#${escapedTag}([^[:alnum:]_]|$)`
-        : `(^|[^[:alnum:]_$])\\$${escapedTag}([^[:alnum:]_]|$)`
+        ? `(^|[^[:alnum:]_${tagBoundaryMarkRanges}])#${escapedTag}([^[:alnum:]_${tagBoundaryMarkRanges}]|$)`
+        : `(^|[^[:alnum:]_$${tagBoundaryMarkRanges}])\\$${escapedTag}([^[:alnum:]_${tagBoundaryMarkRanges}]|$)`
       const tagConditions: string[] = ["p.deleted_at IS NULL"]
       const tagParams: unknown[] = [tagRegex]
       if (isCashtagQuery && mode === "game") {
@@ -1814,10 +1816,10 @@ export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray
     if (mode === "social") conditions.push(socialModeMarketExclusionSql("p"))
     const params: unknown[] = []
     if (isTicker) {
-      params.push(`(^|[^[:alnum:]_$])\\$${escaped}([^[:alnum:]_]|$)`, cleaned.toUpperCase())
+      params.push(`(^|[^[:alnum:]_$${tagBoundaryMarkRanges}])\\$${escaped}([^[:alnum:]_${tagBoundaryMarkRanges}]|$)`, cleaned.toUpperCase())
       conditions.push("(p.content ~* $1 OR upper(COALESCE(p.ticker, '')) = $2)")
     } else {
-      params.push(`(^|[^[:alnum:]_])#${escaped}([^[:alnum:]_]|$)`)
+      params.push(`(^|[^[:alnum:]_${tagBoundaryMarkRanges}])#${escaped}([^[:alnum:]_${tagBoundaryMarkRanges}]|$)`)
       conditions.push("p.content ~* $1")
     }
     if (viewerId !== undefined) {
