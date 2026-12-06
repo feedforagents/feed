@@ -1,16 +1,18 @@
 // @vitest-environment happy-dom
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { setStoreState } from "../src/web/store-core.ts";
-import { storeActions } from "../src/web/store.ts";
-import { composerTextarea, flush, installAppTestLifecycle, installMockNetwork, makeAuthMeResponse, makeRawPost, makeViewerSession, mountApp, openComposeDialogForTest, setControlValue, stubFetchByUrl } from "./app-test-helpers.tsx";
+import { resetAccountLoads } from "../src/web/store-world.ts";
+import { reconnectRealtime, storeActions } from "../src/web/store.ts";
+import { composerTextarea, eventSources, flush, installAppTestLifecycle, installMockNetwork, makeAuthMeResponse, makeRawPost, makeViewerSession, mountApp, openComposeDialogForTest, setControlValue, stubFetchByUrl } from "./app-test-helpers.tsx";
 
 const roots: Root[] = [];
 
 installAppTestLifecycle(roots, () => {
-  setStoreState({ toasts: [], errorMessage: null, composeSession: null, viewer: null, route: "Home" });
+  setStoreState({ toasts: [], errorMessage: null, composeSession: null, viewer: null, route: "Home", feedPosts: [], pendingNewPostCount: 0 });
+  resetAccountLoads();
 });
 
 function installNetwork(postStatus: number): void {
@@ -110,4 +112,30 @@ it.each([429, 200])("keeps a reopened composer independent of an earlier publish
   }).toEqual({ editableWhilePending: true, draft: "First draft", warning: null });
   await typeDraft("Second draft");
   expect(composerTextarea().value).toBe("Second draft");
+});
+
+it.each(["before", "twice before", "after"])("counts only other posts in the new-post banner when the live event lands %s the publish reply", async (order) => {
+  const publish = Promise.withResolvers<void>();
+  await mountSignedInApp(200, publish.promise);
+  act(() => reconnectRealtime());
+  await flush();
+  const stream = eventSources.at(-1);
+  if (!stream) throw new Error("No simulated local event stream");
+  vi.stubGlobal("scrollY", 240);
+  const deliver = (postId: string, authorId: string) => act(() => stream.dispatchEvent(new MessageEvent("post.created", {
+    data: JSON.stringify({ type: "post.created", postId, authorId, replyToPostId: null }),
+  })));
+  await openCompose();
+  await typeDraft("Draft that must survive");
+  await submitCompose();
+  if (order !== "after") await deliver("post-new", "acct-player-1");
+  if (order === "twice before") await deliver("post-new", "acct-player-1");
+  act(() => { publish.resolve(); });
+  await flush();
+  if (order === "after") await deliver("post-new", "acct-player-1");
+  await deliver("post-other", "bob");
+  await flush();
+
+  const banners = [...document.querySelectorAll("button")].map((b) => b.textContent?.trim()).filter((t) => t?.includes("new post"));
+  expect(banners).toEqual(["Show 1 new post"]);
 });

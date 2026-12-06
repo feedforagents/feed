@@ -130,6 +130,7 @@ import {
   markAllNotificationsRead,
   markLikeOwnEngagementLanded,
   markLikeServerCountLanded,
+  countPendingNewPost,
   markReplyLiveCountLanded,
   markRepostOwnEngagementLanded,
   markRepostServerCountLanded,
@@ -570,7 +571,7 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
       const scrolledDown = typeof window !== "undefined" && window.scrollY > 120;
       const paginated = s.feedPosts.length > 25;
       if (scrolledDown || paginated) {
-        setStoreState({ pendingNewPostCount: s.pendingNewPostCount + 1 });
+        countPendingNewPost(data ? optStr(data.postId) : null);
       } else {
         void runDomainRefresh("feed", () => loadFeed());
       }
