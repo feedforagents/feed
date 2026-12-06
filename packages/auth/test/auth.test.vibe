@@ -1917,3 +1917,40 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('Phone onboarding keeps an emoji whole when bio and displayName hit their truncation limits (spec/auth/phone.md, "Onboarding requires username, 18+ self-attestation, and Terms, and issues 100 pts once per verified phone")', () => effect {
+  try TestClock.setTime(Date.now())
+  try withFeedStore(effect {
+    const phone = "+14155550199"
+    try startPhoneVerification({ phoneE164: phone, config: localnetConfig })
+    const code = getLoopbackCode(phone, localnetConfig)
+    if (code === undefined) {
+      return try Effect.die(`Missing loopback code for ${phone}`)
+    }
+    const verified = try verifyPhoneCode({ phoneE164: phone, code, config: localnetConfig })
+    if (!verified.needsOnboarding) {
+      return try Effect.die("Expected needsOnboarding=true")
+    }
+    const bio = `${"a".repeat(279)}😀${"b".repeat(50)}`
+    const displayName = `${"a".repeat(79)}😀${"b".repeat(10)}`
+    const onboarded = try completePhoneOnboarding({
+      pendingToken: verified.pendingToken,
+      username: "emojiuser",
+      bio,
+      displayName,
+      accepted18Plus: true,
+      acceptedTerms: true,
+      config: localnetConfig
+    })
+    try check(() => assert.deepStrictEqual(
+      {
+        bio: onboarded.account.bio,
+        displayName: onboarded.account.displayName
+      },
+      {
+        bio: `${"a".repeat(279)}😀`,
+        displayName: `${"a".repeat(79)}😀`
+      }
+    ))
+  })
+}, 60_000)
