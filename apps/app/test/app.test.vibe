@@ -4,7 +4,7 @@ import { migrateFeedSchema, seedFeedWorld, Store, toInt, type Tx } from "@repo/d
 import { localStoreLayer } from "@repo/db/node"
 import { realtimeBusLayer } from "@repo/social"
 import { TestClock } from "effect/testing"
-import { parseAppServerConfig, type AppServerConfig } from "../src/server/config.vibe"
+import { missingRequiredSecrets, parseAppServerConfig, type AppServerConfig } from "../src/server/config.vibe"
 import { handleFeedRequest, runScheduledTicks, runWorkerCronLane, workerCronLanes } from "../src/server/router.vibe"
 
 module node {
@@ -244,6 +244,24 @@ effect function connectAgentOAuthPkce(cookie: string, clientName: string) {
   try check(() => assert.strictEqual(tokenRes.status, 200))
   return try readJson(tokenRes)
 }
+
+it.effect("parseAppServerConfig normalizes public URL scheme and host case before classifying the deployment", effect () => {
+  const prod = parseAppServerConfig({
+    PUBLIC_APP_URL: "HTTPS://FEED.FUN/",
+    PUBLIC_API_URL: "HTTPS://API.FEED.FUN/"
+  })
+  try check(() => assert.deepStrictEqual(
+    [prod.deploymentEnv, prod.publicAppUrl, prod.publicApiUrl, prod.auth.publicAppUrl, prod.auth.smsMode, prod.auth.emailMode, prod.auth.digestKey, prod.auth.oauthSigningSecret],
+    ["production", "https://feed.fun", "https://api.feed.fun", "https://feed.fun", "twilio", "disabled", "", ""]
+  ))
+  try check(() => assert.deepStrictEqual(missingRequiredSecrets(prod), ["AUTH_DIGEST_KEY", "OAUTH_SIGNING_SECRET"]))
+
+  const staging = parseAppServerConfig({ PUBLIC_APP_URL: "HTTPS://STAGING.EXAMPLE.COM/App/" })
+  try check(() => assert.deepStrictEqual(
+    [staging.deploymentEnv, staging.publicAppUrl],
+    ["staging", "https://staging.example.com/App"]
+  ))
+})
 
 it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app/gameplayJourney.md, "Story: Walk the full Feed gameplay loop from visitor to settlement")', effect () => {
   provide appLayer() {
