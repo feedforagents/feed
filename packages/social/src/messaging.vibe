@@ -25,6 +25,7 @@ import { type FeedRealtimeEvent } from "./realtime.vibe"
 import {
   clampLimit,
   consumeHourlyRateLimitTx,
+  countChars,
   emitAfterCommit,
   freshId,
   insertNotificationTx,
@@ -573,7 +574,7 @@ export effect function createDirectChat(
 
 effect function normalizeGroupTitle(title: string): string!SocialFailure {
   const cleanTitle = title.trim()
-  if (cleanTitle === "" || cleanTitle.length > 100) {
+  if (cleanTitle === "" || countChars(cleanTitle) > 100) {
     throw new SocialFailure({ code: "InvalidInput", message: "Group title must be between 1 and 100 characters" })
   }
   return cleanTitle
@@ -721,7 +722,7 @@ export effect function createUserGroupChat(
 }
 
 export effect function sendChatMessage(input: SendChatMessageInput): ChatMessageView!(SocialFailure | StoreFailure)!Store {
-  if (input.content.trim() === "" || input.content.length > maxMessageChars) {
+  if (input.content.trim() === "" || countChars(input.content) > maxMessageChars) {
     throw new SocialFailure({
       code: "InvalidInput",
       message: `Message content must be between 1 and ${maxMessageChars} characters`
@@ -784,7 +785,7 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
       blocks: specBlocks,
       lastChatId: 1
     }
-    if (!canSendMessage(specState, 1, input.content.length, sender.id)) {
+    if (!canSendMessage(specState, 1, countChars(input.content), sender.id)) {
       throw new SocialFailure({ code: "Forbidden", message: "Message refused by messaging rules" })
     }
     const messageId = freshId()
@@ -906,7 +907,7 @@ effect function mutateMessageReaction(
   mode: "toggle" | "remove"
 ): ReactToMessageResult!(SocialFailure | StoreFailure)!Store {
   const emoji = input.emoji.trim()
-  if (emoji === "" || emoji.length > 32) {
+  if (emoji === "" || countChars(emoji) > 32) {
     throw new SocialFailure({ code: "InvalidInput", message: "Emoji must be between 1 and 32 characters" })
   }
   if (input.messageId.trim() === "") {
@@ -984,7 +985,7 @@ effect function mutateMessageReaction(
       id: 1,
       chatId: 1,
       senderId: toText(msgRow.sender_id) ?? account.id,
-      textLen: Math.max(1, (toText(msgRow.body) ?? "x").length)
+      textLen: Math.max(1, countChars(toText(msgRow.body) ?? "x"))
     }
     const specState: MessagingState = {
       ...initialMessagingState,

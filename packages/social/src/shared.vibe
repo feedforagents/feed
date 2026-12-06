@@ -146,6 +146,10 @@ export function normalizeOptionalText(value: string | undefined): string | null 
   return trimmed === "" ? null : trimmed
 }
 
+export function countChars(value: string): number {
+  return Array.from(value).length
+}
+
 export function canonicalHandle(raw: string | undefined, fallback = ""): string {
   const cleaned = (raw ?? "").trim().replace(/^@+/, "")
   return (cleaned === "" ? fallback.trim().replace(/^@+/, "") : cleaned).toLowerCase()

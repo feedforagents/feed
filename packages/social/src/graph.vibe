@@ -24,6 +24,7 @@ import { socialModeMarketExclusionSql } from "./posts.vibe"
 import { type FeedRealtimeEvent } from "./realtime.vibe"
 import {
   clampLimit,
+  countChars,
   emitAfterCommit,
   freshId,
   insertNotificationTx,
@@ -697,7 +698,7 @@ function rowToReportView(row: Row): ReportView {
 
 export effect function reportTarget(input: ReportTargetInput): ReportView!(SocialFailure | StoreFailure)!Store {
   const reason = input.reason.trim()
-  if (reason === "" || reason.length > 1000) {
+  if (reason === "" || countChars(reason) > 1000) {
     throw new SocialFailure({ code: "InvalidInput", message: "Report reason must be between 1 and 1000 characters" })
   }
   const category = normalizeReportCategory(input.category)
