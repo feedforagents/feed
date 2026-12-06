@@ -16,10 +16,12 @@ export function filterChartPointsByRange<T extends { readonly time: number }>(
   timeRange: MarketTimeRange,
 ): T[] {
   if (points.length === 0 || timeRange === "ALL") return [...points];
-  const latestMs = points.reduce((max, pt) => Math.max(max, toMs(pt.time)), 0);
+  const finite = points.filter((pt) => Number.isFinite(pt.time));
+  if (finite.length === 0) return [];
+  const latestMs = finite.reduce((max, pt) => Math.max(max, toMs(pt.time)), 0);
   const cutoff = latestMs - RANGE_MS[timeRange];
-  const filtered = points.filter((pt) => toMs(pt.time) >= cutoff);
+  const filtered = finite.filter((pt) => toMs(pt.time) >= cutoff);
   if (filtered.length >= 2) return filtered;
-  const prior = points.filter((pt) => toMs(pt.time) < cutoff).at(-1);
+  const prior = finite.filter((pt) => toMs(pt.time) < cutoff).at(-1);
   return prior === undefined ? filtered : [prior, ...filtered];
 }
