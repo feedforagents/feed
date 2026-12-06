@@ -1,0 +1,12 @@
+// spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only"
+import { assert, it } from "@effect/vitest"
+import { isDisallowedRemoteHost } from "../src/index.vibe"
+
+it.effect('isDisallowedRemoteHost rejects IPv6 literals outside the global unicast range 2000::/3 while keeping global IPv6 allowed (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
+  for (const host of ["[4000::1]", "[5f00::1]", "[6000::1]"]) {
+    assert.strictEqual(isDisallowedRemoteHost(host), true, `expected disallowed: ${host}`)
+  }
+  for (const host of ["[2606:4700:4700::1111]", "2001:4860:4860::8888"]) {
+    assert.strictEqual(isDisallowedRemoteHost(host), false, `expected allowed: ${host}`)
+  }
+})
