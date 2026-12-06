@@ -12,7 +12,7 @@ export effect function executeHttpJson(
   const run = effect {
     const response = try HttpClient.execute(request)
     const text = try response.text
-    if (text.length > maxBytes) {
+    if (new TextEncoder().encode(text).length > maxBytes) {
       throw new AuthFailure({ code: errorCode, message: "Upstream response exceeded size limit.", status: 502 })
     }
     let parsed: unknown = undefined

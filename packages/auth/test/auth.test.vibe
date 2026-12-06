@@ -52,6 +52,8 @@ import {
   type CloudflareEmailMessage
 } from "../src/index.vibe"
 import { insertCloudAccountTx } from "../src/phone-auth.vibe"
+import { executeHttpJson } from "../src/http.vibe"
+import { HttpClientRequest } from "effect/http"
 
 module node {
   import { createHash, createHmac } from "node:crypto"
@@ -67,6 +69,13 @@ module node {
     return createHmac("sha256", key).update(input, "utf8").digest("hex")
   }
 
+  export function installJsonFetchStub(body: string): () => void {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async () => new Response(body, { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch
+    return () => {
+      globalThis.fetch = originalFetch
+    }
+  }
   export function installTwilioFetchStub(onFirstVerify: () => Promise<void>): () => void {
     const originalFetch = globalThis.fetch
     let firstVerifyDone = false
@@ -114,7 +123,7 @@ module node {
     }
   }
 }
-import { hmacSha256Hex, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
+import { hmacSha256Hex, installJsonFetchStub, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
 
 const localnetConfig: AuthRuntimeConfig = {
   digestKey: "dev-digest-key-change-in-production-32-bytes",
@@ -1917,3 +1926,15 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('Upstream JSON size limit counts UTF-8 bytes, not UTF-16 code units (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
+  const restoreFetch = try Effect.try(() => installJsonFetchStub(JSON.stringify({ pad: "é".repeat(40_000) })))
+  const result = try refusedStatusAndCode(executeHttpJson(
+    HttpClientRequest.get("https://client.example/client.json"),
+    "invalid_client",
+    "Unable to fetch client metadata document.",
+    "error"
+  ))
+  try Effect.try(() => restoreFetch())
+  try check(() => assert.strictEqual(result, "502:invalid_client"))
+})
