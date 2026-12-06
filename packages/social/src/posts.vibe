@@ -1713,8 +1713,8 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
     if ((isHashtagQuery || isCashtagQuery) && entityQuery !== "") {
       const escapedTag = escapeRegExp(entityQuery)
       const tagRegex = isHashtagQuery
-        ? `(^|[^a-zA-Z0-9_])#${escapedTag}([^a-zA-Z0-9_]|$)`
-        : `(^|[^a-zA-Z0-9_$])\\$${escapedTag}([^a-zA-Z0-9_]|$)`
+        ? `(^|[^[:alnum:]_])#${escapedTag}([^[:alnum:]_]|$)`
+        : `(^|[^[:alnum:]_$])\\$${escapedTag}([^[:alnum:]_]|$)`
       const tagConditions: string[] = ["p.deleted_at IS NULL"]
       const tagParams: unknown[] = [tagRegex]
       if (isCashtagQuery && mode === "game") {
@@ -1814,10 +1814,10 @@ export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray
     if (mode === "social") conditions.push(socialModeMarketExclusionSql("p"))
     const params: unknown[] = []
     if (isTicker) {
-      params.push(`(^|[^a-zA-Z0-9_$])\\$${escaped}([^a-zA-Z0-9_]|$)`, cleaned.toUpperCase())
+      params.push(`(^|[^[:alnum:]_$])\\$${escaped}([^[:alnum:]_]|$)`, cleaned.toUpperCase())
       conditions.push("(p.content ~* $1 OR upper(COALESCE(p.ticker, '')) = $2)")
     } else {
-      params.push(`(^|[^a-zA-Z0-9_])#${escaped}([^a-zA-Z0-9_]|$)`)
+      params.push(`(^|[^[:alnum:]_])#${escaped}([^[:alnum:]_]|$)`)
       conditions.push("p.content ~* $1")
     }
     if (viewerId !== undefined) {

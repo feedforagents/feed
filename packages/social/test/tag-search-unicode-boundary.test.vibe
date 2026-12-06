@@ -1,0 +1,36 @@
+// spec/social/posts.md, "Story: Like, repost, follow, and block enforcement"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { createPost, listPostsByTag, searchWorld } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'tag search matches only whole unicode hashtags (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
+  () => effect {
+    try TestClock.setTime(1_760_000_700_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["alice", "Alice Player"]])
+
+      const exact = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "morning #café",
+        nowMs: 1_760_000_700_000
+      })
+      const longer = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "morning #caféé",
+        nowMs: 1_760_000_700_100
+      })
+
+      const byTag = try listPostsByTag({ tag: "café" })
+      assert.deepStrictEqual(byTag.map((p) => p.id), [exact.id])
+      const byLongerTag = try listPostsByTag({ tag: "caféé" })
+      assert.deepStrictEqual(byLongerTag.map((p) => p.id), [longer.id])
+
+      const searched = try searchWorld({ query: "#café" })
+      assert.deepStrictEqual(searched.posts.map((p) => p.id), [exact.id])
+    }
+  },
+)
