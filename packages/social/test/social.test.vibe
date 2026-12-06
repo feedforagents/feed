@@ -1388,6 +1388,20 @@ it.effect(
 )
 
 it.effect(
+  'rejects feed cursors with empty or non-decimal numeric fields (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
+  () => withSocialWorld(effect {
+    const emptyScore = try expectSocialCode(listFeedPosts({ tab: "top", cursor: ":1760000000000:post-1" }))
+    const emptyCreatedAt = try expectSocialCode(listFeedPosts({ tab: "top", cursor: "5::post-1" }))
+    const hexCreatedAt = try expectSocialCode(listFeedPosts({ tab: "latest", cursor: "0x10:post-1" }))
+    try check(() => {
+      assert.strictEqual(emptyScore, "InvalidInput")
+      assert.strictEqual(emptyCreatedAt, "InvalidInput")
+      assert.strictEqual(hexCreatedAt, "InvalidInput")
+    })
+  })
+)
+
+it.effect(
   'chat read state, reaction toggle/remove, NPC DM refusal, user-group consent invites, alpha decline cooldown, and group management (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
   () => withSocialWorld(effect {
     try seedChatParticipants()
