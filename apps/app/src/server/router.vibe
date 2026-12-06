@@ -1242,7 +1242,7 @@ effect function updateOwnAccountProfile(
       return try badRequest("invalid_display_name", "displayName must be a string.")
     }
     const trimmed = data.displayName.trim()
-    if (trimmed.length < 1 || trimmed.length > 60) {
+    if (trimmed.length < 1 || Array.from(trimmed).length > 60) {
       return try badRequest("invalid_display_name", "displayName must be between 1 and 60 characters.")
     }
     nextDisplayName = trimmed
@@ -1253,7 +1253,7 @@ effect function updateOwnAccountProfile(
       return try badRequest("invalid_bio", "bio must be a string.")
     }
     const trimmed = data.bio.trim()
-    if (trimmed.length > 280) {
+    if (Array.from(trimmed).length > 280) {
       return try badRequest("invalid_bio", "bio must be at most 280 characters.")
     }
     nextBio = trimmed
