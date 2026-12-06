@@ -1099,7 +1099,9 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
       const sharesOrSize = num(entry.sharesOrSize ?? entry.shares_or_size, 0);
       const createdAt = num(entry.createdAt ?? entry.created_at, 0);
-      const bullish = rawSide.includes("long") || rawSide.includes("yes") || rawSide === "buy";
+      const longOrYes = rawSide.includes("long") || rawSide.includes("yes");
+      const exit = /^(?:sell|close|reduce|liquidate)_/u.test(rawSide);
+      const bullish = rawSide === "buy" || (longOrYes !== exit && (longOrYes || exit));
       const actionLabel = rawSide.replace(/_/gu, " ").toUpperCase();
       const priceLabel = marketKind === "prediction"
         ? `${Math.max(1, Math.min(99, Math.round(priceCents)))}%`
