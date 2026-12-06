@@ -32,7 +32,6 @@ const organization = {
     "Our deployment is defensive by definition. Our weapons are proactive by budget.",
     "The acronym explained nothing, but the funding arrived anyway."
   ],
-  "initialPrice": 0,
   "pfpDescription": "Pentagon seal rendered in steel-blue with a glowing targeting reticle at the center and circuit-map veins running through the star.",
   "bannerDescription": "The Pentagon's five sides each face a different conflict zone; a budget chart climbs like a rocket trail. Drones parade like a product catalog, and every banner reads 'deterrence' in the same font as 'deployment.'",
   "originalName": "Department of Defense",
