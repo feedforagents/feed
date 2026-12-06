@@ -1,5 +1,6 @@
 import { logout } from "../src/web/store-auth.ts";
-import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
+import { jsonResponse } from "./deferred-fetch.ts";
+import type { installDeferredFetchQueue } from "./deferred-fetch.ts";
 
 export type DeferredFetchQueue = ReturnType<typeof installDeferredFetchQueue>;
 
