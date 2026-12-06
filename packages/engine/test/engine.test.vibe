@@ -31,6 +31,7 @@ import {
   parseLlmJsonRecord,
   realityGroundingContent,
   reconcileStaleUncertainSpend,
+  renderTemplate,
   replaceActorSlugsWithNames,
   reserveLlmBudget,
   resolveClockMode,
@@ -1061,6 +1062,8 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.strictEqual(orgPromptIdForType("vc"), "orgVcPost")
       assert.strictEqual(orgPromptIdForType("financial"), "orgFinancialPost")
       assert.strictEqual(orgPromptIdForType("organization"), "orgFoundationPost")
+      assert.strictEqual(renderTemplate("Hi {{constructor}} {{name}}", { name: "Ada" }), "Hi  Ada")
+      assert.strictEqual(renderTemplate("{{__proto__}}", {}), "")
       assert.isTrue(PromptCatalog.orgMediaPost.system.includes("THIRD-PERSON"))
       assert.isTrue(PromptCatalog.orgMediaPost.system.includes("NEVER use 'I', 'me', 'my'"))
       assert.isTrue(realityGroundingContent.includes("Sim Cook"))
