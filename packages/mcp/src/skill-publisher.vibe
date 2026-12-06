@@ -151,7 +151,7 @@ export function resolvePublishedHosts(
 ): ReadonlyArray<PublishedAgentHost> {
   return buildAgentLinks(origin).map((link) => {
     const specHost = SPEC_HOST_BY_ID[link.id]
-    const verifiedOnDevice = verifiedHosts === undefined ? link.href !== null : verifiedHosts.has(link.id)
+    const verifiedOnDevice = verifiedHosts !== undefined && verifiedHosts.has(link.id)
     const resolvedLaunchKind = resolvedHostLaunch(specHost, verifiedOnDevice)
     const degraded = resolvedLaunchKind === "CopyPromptFallback"
     return {
