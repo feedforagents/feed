@@ -148,7 +148,8 @@ export function normalizeOptionalText(value: string | undefined): string | null 
 
 export function truncateChars(value: string, max: number): string {
   if (max <= 0) return ""
-  return Array.from(value).slice(0, max).join("")
+  const segments = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(value)]
+  return segments.slice(0, max).map((segment) => segment.segment).join("")
 }
 
 export function canonicalHandle(raw: string | undefined, fallback = ""): string {

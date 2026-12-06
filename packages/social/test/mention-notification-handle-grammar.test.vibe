@@ -100,3 +100,19 @@ it.effect(
     assert.deepStrictEqual(body, `${"a".repeat(119)}😀`)
   },
 )
+
+it.effect(
+  'a reply notification keeps a ZWJ emoji sequence whole when the 120-character preview cuts through it (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    const body = try replyNotificationBody(`${"a".repeat(119)}👨‍👩‍👧${"b".repeat(50)}`)
+    assert.deepStrictEqual(body, `${"a".repeat(119)}👨‍👩‍👧`)
+  },
+)
+
+it.effect(
+  'a reply notification keeps a flag emoji whole when the 120-character preview cuts through it (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    const body = try replyNotificationBody(`${"a".repeat(119)}🇮🇩${"b".repeat(50)}`)
+    assert.deepStrictEqual(body, `${"a".repeat(119)}🇮🇩`)
+  },
+)
