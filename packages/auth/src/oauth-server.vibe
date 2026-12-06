@@ -282,6 +282,7 @@ function isDisallowedIpv6(host: string): boolean {
   const uniqueLocal = (g0 & 0xfe00) === 0xfc00
   const linkOrSiteLocal = (g0 & 0xffc0) === 0xfe80 || (g0 & 0xffc0) === 0xfec0
   const multicast = (g0 & 0xff00) === 0xff00
+  const nonGlobalUnicast = (g0 & 0xe000) !== 0x2000
   return (
     allFirstSixZero ||
     ipv4Mapped ||
@@ -293,7 +294,8 @@ function isDisallowedIpv6(host: string): boolean {
     sixToFour ||
     uniqueLocal ||
     linkOrSiteLocal ||
-    multicast
+    multicast ||
+    nonGlobalUnicast
   )
 }
 
