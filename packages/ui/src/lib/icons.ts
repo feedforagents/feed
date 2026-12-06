@@ -1,5 +1,6 @@
 export {
   ArrowLeft as ArrowLeftIcon,
+  Bell as BellIcon,
   HelpCircle as HelpIcon,
   LogOut as LogOutIcon,
   MessageSquarePlus as MessagePlusIcon,

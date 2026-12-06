@@ -33,6 +33,7 @@ import {
 import { useMachine as useNavMachine } from "../../gen/app__navigation.react.ts";
 import { GlobalDialogs } from "./GlobalDialogs.tsx";
 import {
+  BellIcon,
   HelpIcon,
   LogOutIcon,
   MonitorIcon,
@@ -260,6 +261,21 @@ function MobileDrawer({
             >
               <UserIcon className="size-4" />
               Profile
+            </button>
+          ) : null}
+          {s.viewer ? (
+            <button
+              type="button"
+              onClick={() => go("/notifications")}
+              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-foreground hover:bg-accent"
+            >
+              <BellIcon className="size-4" />
+              Notifications
+              {s.unreadNotifications > 0 ? (
+                <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-feed-brand px-1 text-[10px] leading-none font-bold text-feed-brand-foreground tabular-nums">
+                  {s.unreadNotifications > 99 ? "99+" : String(s.unreadNotifications)}
+                </span>
+              ) : null}
             </button>
           ) : null}
           {mode === "GameMode" ? (
