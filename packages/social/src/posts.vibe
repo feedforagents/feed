@@ -321,12 +321,12 @@ function matchOrgTickerInText(text: string, orgs: ReadonlyArray<OrgTickerRef>): 
     }
   }
   for (const org of orgs) {
-    if (org.name.length >= 3 && new RegExp(`(?:^|[^a-zA-Z0-9])${escapeRegExp(org.name)}(?:$|[^a-zA-Z0-9])`, "i").test(text)) {
+    if (org.name.length >= 3 && new RegExp(`(?:^|[^a-zA-Z0-9_])${escapeRegExp(org.name)}(?:$|[^a-zA-Z0-9_])`, "i").test(text)) {
       return org.ticker
     }
   }
   for (const org of orgs) {
-    if (org.ticker.length >= 3 && new RegExp(`(?:^|[^a-zA-Z0-9])${escapeRegExp(org.ticker)}(?:$|[^a-zA-Z0-9])`, "i").test(text)) {
+    if (org.ticker.length >= 3 && new RegExp(`(?:^|[^a-zA-Z0-9_])${escapeRegExp(org.ticker)}(?:$|[^a-zA-Z0-9_])`, "i").test(text)) {
       return org.ticker
     }
   }
