@@ -1690,3 +1690,72 @@ it.effect('MCP close_perp rejects sizeCents together with closePct (spec/markets
     })
   })
 )
+
+it.effect('MCP close_perp refuses below-minimum close sizes at the schema boundary (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")', () =>
+  withSeededWorld(effect (authConfig) => {
+    const { token: aliceToken, ticker } = try setupPerpTrader(
+      authConfig,
+      "+14155550223",
+      "alice_close_minimum",
+      "Alice Close Minimum",
+      "close_minimum",
+      211
+    )
+    const openedPerp = unwrapToolPayload(try callMcpTool(
+      212,
+      "open_perp",
+      { ticker, side: "long", collateralPts: 10, leverage: 3 },
+      authConfig,
+      aliceToken
+    ))
+    const positionId = String(openedPerp.positionId ?? "")
+    const tooSmallCents = try callMcpTool(
+      213,
+      "close_perp",
+      { positionId, sizeCents: 500 },
+      authConfig,
+      aliceToken
+    )
+    const tooSmallPts = try callMcpTool(
+      214,
+      "close_perp",
+      { positionId, sizePts: 5 },
+      authConfig,
+      aliceToken
+    )
+    const tooSmallPct = try callMcpTool(
+      215,
+      "close_perp",
+      { positionId, closePct: 0.5 },
+      authConfig,
+      aliceToken
+    )
+    const partialClose = unwrapToolPayload(try callMcpTool(
+      216,
+      "close_perp",
+      { positionId, sizeCents: 1000 },
+      authConfig,
+      aliceToken
+    ))
+    const fullClose = unwrapToolPayload(try callMcpTool(
+      217,
+      "close_perp",
+      { positionId, closePct: 100 },
+      authConfig,
+      aliceToken
+    ))
+    try check(() => {
+      assert.notStrictEqual(ticker, "")
+      assert.notStrictEqual(positionId, "")
+      for (const res of [tooSmallCents, tooSmallPts, tooSmallPct]) {
+        assert.strictEqual(res.status, 400)
+        assert.strictEqual((res.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      }
+      assert.match((tooSmallCents.body.error as { readonly message?: string } | undefined)?.message ?? "", /sizeCents/)
+      assert.match((tooSmallPts.body.error as { readonly message?: string } | undefined)?.message ?? "", /sizePts/)
+      assert.match((tooSmallPct.body.error as { readonly message?: string } | undefined)?.message ?? "", /closePct/)
+      assert.strictEqual(partialClose.positionId, positionId)
+      assert.strictEqual(fullClose.positionId, positionId)
+    })
+  })
+)
