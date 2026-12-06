@@ -107,7 +107,7 @@ const pendingNewPostIds = new Set<string>();
 export function countPendingNewPost(postId: string | null): void {
   const s = getStoreSnapshot();
   if (postId !== null) {
-    if (s.feedPosts.some((p) => p.card.id === postId)) return;
+    if (pendingNewPostIds.has(postId) || s.feedPosts.some((p) => p.card.id === postId)) return;
     pendingNewPostIds.add(postId);
   }
   setStoreState({ pendingNewPostCount: s.pendingNewPostCount + 1 });

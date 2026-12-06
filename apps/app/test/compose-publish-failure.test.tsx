@@ -4,13 +4,15 @@ import { expect, it, vi } from "vitest";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { setStoreState } from "../src/web/store-core.ts";
+import { resetAccountLoads } from "../src/web/store-world.ts";
 import { reconnectRealtime, storeActions } from "../src/web/store.ts";
 import { composerTextarea, eventSources, flush, installAppTestLifecycle, installMockNetwork, makeAuthMeResponse, makeRawPost, makeViewerSession, mountApp, openComposeDialogForTest, setControlValue, stubFetchByUrl } from "./app-test-helpers.tsx";
 
 const roots: Root[] = [];
 
 installAppTestLifecycle(roots, () => {
-  setStoreState({ toasts: [], errorMessage: null, composeSession: null, viewer: null, route: "Home", pendingNewPostCount: 0 });
+  setStoreState({ toasts: [], errorMessage: null, composeSession: null, viewer: null, route: "Home", feedPosts: [], pendingNewPostCount: 0 });
+  resetAccountLoads();
 });
 
 function installNetwork(postStatus: number): void {
@@ -112,7 +114,7 @@ it.each([429, 200])("keeps a reopened composer independent of an earlier publish
   expect(composerTextarea().value).toBe("Second draft");
 });
 
-it.each(["before", "after"])("counts only other posts in the new-post banner when the live event lands %s the publish reply", async (order) => {
+it.each(["before", "twice before", "after"])("counts only other posts in the new-post banner when the live event lands %s the publish reply", async (order) => {
   const publish = Promise.withResolvers<void>();
   await mountSignedInApp(200, publish.promise);
   act(() => reconnectRealtime());
@@ -126,7 +128,8 @@ it.each(["before", "after"])("counts only other posts in the new-post banner whe
   await openCompose();
   await typeDraft("Draft that must survive");
   await submitCompose();
-  if (order === "before") await deliver("post-new", "acct-player-1");
+  if (order !== "after") await deliver("post-new", "acct-player-1");
+  if (order === "twice before") await deliver("post-new", "acct-player-1");
   act(() => { publish.resolve(); });
   await flush();
   if (order === "after") await deliver("post-new", "acct-player-1");
