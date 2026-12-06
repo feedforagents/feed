@@ -432,6 +432,23 @@ it.effect(
       targetId: "bob",
       reason: "Harassment"
     })
+    const bobPost2 = try createPost({
+      authorId: "bob",
+      authorKind: "user",
+      content: "Bob follow-up note"
+    })
+    const emojiReasonReport = try reportTarget({
+      reporterId: "alice",
+      targetKind: "post",
+      targetId: bobPost2.id,
+      reason: "😀".repeat(1000)
+    })
+    const emojiReasonOverLimitCode = try expectSocialCode(reportTarget({
+      reporterId: "alice",
+      targetKind: "post",
+      targetId: bobPost2.id,
+      reason: "😀".repeat(1001)
+    }))
 
     const dmBeforeBlock = try createDirectChat("alice", "bob")
     try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dmBeforeBlock.id, content: "Before block" })
@@ -496,8 +513,10 @@ it.effect(
       reports: [
         [postReport.status, postReport.targetKind, postReport.targetId],
         [accountReport.status, accountReport.targetKind, accountReport.targetId],
+        [emojiReasonReport.status, emojiReasonReport.targetKind, emojiReasonReport.targetId],
         duplicateReportCode,
-        selfReportCode
+        selfReportCode,
+        emojiReasonOverLimitCode
       ],
       blocking: [
         blocked.blocked,
@@ -532,7 +551,9 @@ it.effect(
       reports: [
         ["open", "post", bobPost.id],
         ["open", "account", "bob"],
+        ["open", "post", bobPost2.id],
         "Conflict",
+        "InvalidInput",
         "InvalidInput"
       ],
       blocking: [true, 0, 0, 0, 0, false, false, "Blocked", "Blocked", true, "Blocked", "Blocked", 0, false, true]
