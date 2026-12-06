@@ -1,0 +1,24 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { createPost } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'a post with non-ASCII hashtags keeps the full hashtag text (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_000_700_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["alice", "Alice Player"]])
+
+      const post = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "morning #café #naïve #ai",
+        nowMs: 1_760_000_700_000
+      })
+
+      assert.deepStrictEqual(post.hashtags, ["café", "naïve", "ai"])
+    }
+  },
+)
