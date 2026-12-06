@@ -1918,9 +1918,9 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
   })
 }, 60_000)
 
-it.effect('Phone onboarding keeps an emoji whole when bio and displayName hit their truncation limits (spec/auth/phone.md, "Onboarding requires username, 18+ self-attestation, and Terms, and issues 100 pts once per verified phone")', () => effect {
+effect function onboardWithBioAndDisplayName(bio: string, displayName: string) {
   try TestClock.setTime(Date.now())
-  try withFeedStore(effect {
+  return try withFeedStore(effect {
     const phone = "+14155550199"
     try startPhoneVerification({ phoneE164: phone, config: localnetConfig })
     const code = getLoopbackCode(phone, localnetConfig)
@@ -1931,8 +1931,6 @@ it.effect('Phone onboarding keeps an emoji whole when bio and displayName hit th
     if (!verified.needsOnboarding) {
       return try Effect.die("Expected needsOnboarding=true")
     }
-    const bio = `${"a".repeat(279)}😀${"b".repeat(50)}`
-    const displayName = `${"a".repeat(79)}😀${"b".repeat(10)}`
     const onboarded = try completePhoneOnboarding({
       pendingToken: verified.pendingToken,
       username: "emojiuser",
@@ -1942,15 +1940,16 @@ it.effect('Phone onboarding keeps an emoji whole when bio and displayName hit th
       acceptedTerms: true,
       config: localnetConfig
     })
-    try check(() => assert.deepStrictEqual(
-      {
-        bio: onboarded.account.bio,
-        displayName: onboarded.account.displayName
-      },
-      {
-        bio: `${"a".repeat(279)}😀`,
-        displayName: `${"a".repeat(79)}😀`
-      }
-    ))
+    return { bio: onboarded.account.bio, displayName: onboarded.account.displayName }
   })
+}
+
+it.effect('Phone onboarding keeps an emoji whole when bio and displayName hit their truncation limits (spec/auth/phone.md, "Onboarding requires username, 18+ self-attestation, and Terms, and issues 100 pts once per verified phone")', () => effect {
+  const stored = try onboardWithBioAndDisplayName(`${"a".repeat(279)}😀${"b".repeat(50)}`, `${"a".repeat(79)}😀${"b".repeat(10)}`)
+  try check(() => assert.deepStrictEqual(stored, { bio: `${"a".repeat(279)}😀`, displayName: `${"a".repeat(79)}😀` }))
+}, 60_000)
+
+it.effect('Phone onboarding keeps a ZWJ sequence and a flag whole when bio and displayName hit their truncation limits (spec/auth/phone.md, "Onboarding requires username, 18+ self-attestation, and Terms, and issues 100 pts once per verified phone")', () => effect {
+  const stored = try onboardWithBioAndDisplayName(`${"a".repeat(279)}👨‍👩‍👧${"b".repeat(50)}`, `${"a".repeat(79)}🇮🇩${"b".repeat(10)}`)
+  try check(() => assert.deepStrictEqual(stored, { bio: `${"a".repeat(279)}👨‍👩‍👧`, displayName: `${"a".repeat(79)}🇮🇩` }))
 }, 60_000)

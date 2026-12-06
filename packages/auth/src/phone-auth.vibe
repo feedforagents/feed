@@ -653,7 +653,8 @@ export interface CompleteOnboardingInput {
 }
 
 function truncateChars(value: string, max: number): string {
-  return Array.from(value).slice(0, max).join("")
+  const segments = [...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(value)]
+  return segments.slice(0, max).map((segment) => segment.segment).join("")
 }
 
 effect function parseOnboardingInputAndVerifyJwt<C>(
