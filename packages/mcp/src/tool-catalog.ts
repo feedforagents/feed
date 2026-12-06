@@ -159,6 +159,7 @@ type PropFieldSpec =
       readonly kind: "number"
       readonly description: string
       readonly required?: boolean
+      readonly minimum?: number
       readonly exclusiveMinimum?: number
       readonly maximum?: number
     }
@@ -199,6 +200,7 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
     }
     case "number": {
       let n = z.number().finite()
+      if (field.minimum !== undefined) n = n.min(field.minimum)
       if (field.exclusiveMinimum !== undefined) n = n.gt(field.exclusiveMinimum)
       if (field.maximum !== undefined) n = n.max(field.maximum)
       inner = n
@@ -250,6 +252,7 @@ function buildFieldJsonSchema(field: PropFieldSpec): JsonSchemaProperty {
       return {
         type: "number",
         description: field.description,
+        ...(field.minimum === undefined ? {} : { minimum: field.minimum }),
         ...(field.exclusiveMinimum === undefined ? {} : { exclusiveMinimum: field.exclusiveMinimum }),
         ...(field.maximum === undefined ? {} : { maximum: field.maximum })
       }
@@ -1474,21 +1477,21 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
       },
       sizePts: {
         kind: "number",
-        exclusiveMinimum: 0,
+        minimum: 10,
         maximum: 10000000,
-        description: "Optional notional size in virtual points (pts) for a partial close."
+        description: "Optional notional size in virtual points (pts) for a partial close (minimum 10 pts = 1000 cents; the market rejects smaller partial closes)."
       },
       sizeCents: {
         kind: "integer",
-        minimum: 1,
+        minimum: 1000,
         maximum: 1000000000,
-        description: "Optional notional size in integer cents for a partial close."
+        description: "Optional notional size in integer cents for a partial close (minimum 1000 cents; the market rejects smaller partial closes)."
       },
       closePct: {
         kind: "number",
-        exclusiveMinimum: 0,
+        minimum: 1,
         maximum: 100,
-        description: "Optional percentage (0-100] of the open position to close. Mutually exclusive with sizePts and sizeCents; provide only one of sizeCents/sizePts/closePct."
+        description: "Optional percentage [1-100] of the open position to close. Mutually exclusive with sizePts and sizeCents; provide only one of sizeCents/sizePts/closePct."
       },
       maxSlippageBps: {
         kind: "integer",
