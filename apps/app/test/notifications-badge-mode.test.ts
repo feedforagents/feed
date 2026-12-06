@@ -1,7 +1,7 @@
 // spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadNotifications, markNotificationRead } from "../src/web/store-world.ts";
+import { clearNotifications, loadNotifications, markNotificationRead } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
 
@@ -90,5 +90,29 @@ describe("notifications badge in SocialMode", () => {
       unreadCount: 1,
     };
     expect(await runMergeScenario("game", gamePayloadAfterRead)).toBe(1);
+  });
+});
+
+describe("clearing notifications", () => {
+  it('a game-only notification that arrives during a clear is not counted once the mode is Social (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const queue = installDeferredFetchQueue();
+    const seeded = decodeNotifications(gameEraPayload);
+    setStoreState({ viewer: viewerWithMode("game"), localUiMode: "game", notifications: seeded.items, unreadNotifications: 2 });
+
+    const clearing = clearNotifications();
+    const arrived = decodeNotifications({
+      notifications: [
+        { id: "notif-market-2", kind: "market_resolved", marketId: "seed-market-2", title: "Market resolved", read: false, createdAt: Date.now() - 5_000 },
+      ],
+      unreadCount: 1,
+    });
+    setStoreState({ notifications: arrived.items });
+    setStoreState({ viewer: viewerWithMode("social"), localUiMode: "social" });
+
+    queue.resolveOldest("DELETE /api/notifications", jsonResponse({}));
+    await clearing;
+
+    expect(getStoreSnapshot().notifications.map((n) => n.item.id)).toEqual(["notif-market-2"]);
+    expect(getStoreSnapshot().unreadNotifications).toBe(0);
   });
 });
