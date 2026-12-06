@@ -652,6 +652,10 @@ export interface CompleteOnboardingInput {
   readonly config: AuthRuntimeConfig
 }
 
+function truncateChars(value: string, max: number): string {
+  return Array.from(value).slice(0, max).join("")
+}
+
 effect function parseOnboardingInputAndVerifyJwt<C>(
   input: CompleteOnboardingInput,
   expiredMessage: string,
@@ -686,8 +690,8 @@ effect function parseOnboardingInputAndVerifyJwt<C>(
   if (claims === undefined) {
     throw new AuthFailure({ code: "invalid_onboarding_token", message: "Invalid onboarding token.", status: 401 })
   }
-  const bio = (input.bio ?? "").trim().slice(0, 280)
-  const displayName = (input.displayName?.trim() ?? "") !== "" ? input.displayName!.trim().slice(0, 80) : username
+  const bio = truncateChars((input.bio ?? "").trim(), 280)
+  const displayName = (input.displayName?.trim() ?? "") !== "" ? truncateChars(input.displayName!.trim(), 80) : username
   return { username, bio, displayName, claims }
 }
 
