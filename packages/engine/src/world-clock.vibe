@@ -866,15 +866,16 @@ export effect function runArticleTick(nowMs?: number): { readonly skipped: boole
         actorId: orgId,
       })
       const parsed = parseLlmJsonRecord(completion.text)
-      const title = sanitizeNarrativeText(typeof parsed?.title === "string" ? parsed.title : `${orgName} Market Dispatch`, 180)
-      const summary = sanitizeNarrativeText(typeof parsed?.summary === "string" ? parsed.summary : "Inside the latest spot and prediction market shifts.", 340)
-      const body = scrubRealWorldNames(
-        replaceActorSlugsWithNames(
-          typeof parsed?.body === "string" && parsed.body.trim().length > 0
-            ? parsed.body.trim()
-            : `${orgName} analysts tracked heightened orderflow across rolling Feed markets and leveraged perpetuals.`,
-        ),
-      )
+      const title = sanitizeNarrativeText(typeof parsed?.title === "string" ? parsed.title : "", 180)
+      const summary = sanitizeNarrativeText(typeof parsed?.summary === "string" ? parsed.summary : "", 340)
+      const rawBody = typeof parsed?.body === "string" ? parsed.body.trim() : ""
+      if (title.length === 0 || summary.length === 0 || rawBody.length === 0) {
+        throw new EngineFailure({
+          code: "LLM_UNAVAILABLE",
+          message: `Article reply from ${completion.provider} lacked a title, summary or body; nothing was published.`,
+        })
+      }
+      const body = scrubRealWorldNames(replaceActorSlugsWithNames(rawBody))
       const articleId = newEngineId("art")
       try store.transaction(effect (tx: Tx) => {
         try tx.query(
