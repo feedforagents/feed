@@ -1372,6 +1372,26 @@ it.effect(
 )
 
 it.effect(
+  'trending reads at most 500 tagged posts per window hour and keeps the newest (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
+  () => withSocialWorld(effect {
+    try TestClock.adjust(Duration.minutes(1))
+    const now = try Clock.currentTimeMillis
+    try queryStore(
+      "INSERT INTO feed_posts (id, author_id, author_kind, content, like_count, repost_count, reply_count, created_at) SELECT 'cap-' || g, 'openagi', 'org', CASE WHEN g <= 500 THEN 'Newer #capnewer' ELSE 'Older #capolder' END, 0, 0, 0, $1::bigint - g FROM generate_series(1, 505) g",
+      [now]
+    )
+
+    const trending = try listTrending(50, "game", undefined, 1)
+    const postCountOf = (tag: string) => trending.find((t) => t.tag === tag)?.postCount ?? 0
+
+    try check(() => assert.deepStrictEqual(
+      { newer: postCountOf("#capnewer"), older: postCountOf("#capolder") },
+      { newer: 500, older: 0 }
+    ))
+  })
+)
+
+it.effect(
   'paginates older For You fallback posts without changing the recent window (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
   () => effect {
     try TestClock.setTime(1_760_000_000_000)
