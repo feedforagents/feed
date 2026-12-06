@@ -1,0 +1,11 @@
+// spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"
+import { assert, it } from "@effect/vitest"
+import { MIN_PERP_MARKET_ORDER_LIMIT_CENTS, getPerpMarketOrderSizeLimitCents } from "../src/index.vibe"
+
+it.effect('getPerpMarketOrderSizeLimitCents falls back to the minimum limit for non-finite open interest (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () => effect {
+  assert.strictEqual(getPerpMarketOrderSizeLimitCents(Number.NaN), MIN_PERP_MARKET_ORDER_LIMIT_CENTS)
+  assert.strictEqual(getPerpMarketOrderSizeLimitCents(Number.POSITIVE_INFINITY), MIN_PERP_MARKET_ORDER_LIMIT_CENTS)
+  assert.strictEqual(getPerpMarketOrderSizeLimitCents(Number.NEGATIVE_INFINITY), MIN_PERP_MARKET_ORDER_LIMIT_CENTS)
+  assert.strictEqual(getPerpMarketOrderSizeLimitCents(0), MIN_PERP_MARKET_ORDER_LIMIT_CENTS)
+  assert.strictEqual(getPerpMarketOrderSizeLimitCents(50_000_000), 5_000_000)
+})
