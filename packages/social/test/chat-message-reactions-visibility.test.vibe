@@ -1,5 +1,6 @@
 // spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
 import {
+  SocialFailure,
   blockAccount,
   createDirectChat,
   createNpcAlphaInvite,
@@ -30,28 +31,32 @@ effect function registerSocialUser(userId: string, label: string) {
   )
 }
 
+effect function seedReactionDm(content: string, bobLabel: string) {
+  try migrateFeedSchema()
+  try seedFeedWorld()
+  try registerSocialUser("alice", "Alice Viewer")
+  try registerSocialUser("bob", bobLabel)
+  const dm = try createDirectChat("alice", "bob")
+  const dmMsg = try sendChatMessage({
+    senderId: "alice",
+    senderKind: "user",
+    chatId: dm.id,
+    content
+  })
+  return { dm, dmMsg }
+}
+
 it.effect(
   'group and alpha chat message reactions omit blocked, blocking, and muted reactors while preserving direct history (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
   () => effect {
     try TestClock.setTime(1_760_500_000_000)
     provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
-      try migrateFeedSchema()
-      try seedFeedWorld()
+      const { dm, dmMsg } = try seedReactionDm("Direct message before block", "Bob Blocked")
+      try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "wave" })
 
-      try registerSocialUser("alice", "Alice Viewer")
-      try registerSocialUser("bob", "Bob Blocked")
       try registerSocialUser("carol", "Carol Blocker")
       try registerSocialUser("dave", "Dave Muted")
       try registerSocialUser("erin", "Erin Visible")
-
-      const dm = try createDirectChat("alice", "bob")
-      const dmMsg = try sendChatMessage({
-        senderId: "alice",
-        senderKind: "user",
-        chatId: dm.id,
-        content: "Direct message before block"
-      })
-      try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "wave" })
 
       const group = try createUserGroupChat("alice", "Reaction Filter Room", ["bob", "carol", "dave", "erin"])
       for (const peer of ["bob", "carol", "dave", "erin"]) {
@@ -139,6 +144,35 @@ it.effect(
         assert.deepStrictEqual(alphaRestoredItem.reactions, [
           { emoji: "rocket", count: 1, reactedByViewer: false }
         ])
+      })
+    }
+  }
+)
+
+it.effect(
+  'a reaction emoji string counts in characters, not UTF-16 units (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_760_500_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      const { dm, dmMsg } = try seedReactionDm("React with a long emoji string", "Bob Reactor")
+
+      const seventeenEmoji = "😀".repeat(17)
+      const threeFamilies = "👨‍👩‍👧".repeat(3)
+      const thirtyThreeEmoji = "😀".repeat(33)
+      const seventeenResult = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: seventeenEmoji })
+      const threeFamiliesResult = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: threeFamilies })
+      const overLimitCode = (reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: thirtyThreeEmoji }) catch effect (err) => err instanceof SocialFailure ? err.code : "other")
+
+      const view = try getChatMessages("alice", dm.id)
+      const item = view.find((m) => m.id === dmMsg.id)
+      try Effect.try(() => {
+        assert.strictEqual(seventeenResult.added, true)
+        assert.strictEqual(threeFamiliesResult.added, true)
+        assert.strictEqual(overLimitCode, "InvalidInput")
+        assert.isDefined(item)
+        assert.strictEqual(item?.reactions.find((r) => r.emoji === seventeenEmoji)?.count, 1)
+        assert.strictEqual(item?.reactions.find((r) => r.emoji === threeFamilies)?.count, 1)
+        assert.strictEqual(item?.reactions.find((r) => r.emoji === thirtyThreeEmoji), undefined)
       })
     }
   }

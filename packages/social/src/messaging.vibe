@@ -906,7 +906,7 @@ effect function mutateMessageReaction(
   mode: "toggle" | "remove"
 ): ReactToMessageResult!(SocialFailure | StoreFailure)!Store {
   const emoji = input.emoji.trim()
-  if (emoji === "" || emoji.length > 32) {
+  if (emoji === "" || Array.from(emoji).length > 32) {
     throw new SocialFailure({ code: "InvalidInput", message: "Emoji must be between 1 and 32 characters" })
   }
   if (input.messageId.trim() === "") {
