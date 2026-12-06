@@ -210,6 +210,8 @@ function parseRealtimeEventJson(raw: string): FeedRealtimeEvent | undefined {
     if (typeof parsed !== "object" || parsed === null) return undefined
     const eventType = (parsed as { readonly type?: unknown }).type
     if (typeof eventType !== "string" || !VALID_REALTIME_EVENT_TYPES.has(eventType)) return undefined
+    const recipientIds = (parsed as { readonly recipientIds?: unknown }).recipientIds
+    if (recipientIds !== undefined && (!Array.isArray(recipientIds) || recipientIds.some((id) => typeof id !== "string"))) return undefined
     return parsed as FeedRealtimeEvent
   } catch {
     return undefined
@@ -305,7 +307,7 @@ function normalizeViewerId(viewerAccountId: string | null | undefined): string |
 }
 
 function recipientListAllows(recipientIds: ReadonlyArray<string> | undefined, viewerId: string): boolean {
-  return recipientIds === undefined || recipientIds.includes(viewerId)
+  return recipientIds === undefined || (Array.isArray(recipientIds) && recipientIds.includes(viewerId))
 }
 
 effect function runFailClosedLookup(lookup: boolean!unknown!never): boolean!! {
