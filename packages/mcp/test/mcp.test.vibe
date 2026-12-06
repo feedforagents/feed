@@ -1690,3 +1690,33 @@ it.effect('MCP close_perp rejects sizeCents together with closePct (spec/markets
     })
   })
 )
+
+it.effect('MCP update_profile counts displayName and bio length in characters, not UTF-16 units (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules"; spec/mcp/tools.md, "All MCP tools enforce directory annotations, strict schemas, no secrets, and D-30")', () =>
+  withSeededWorld(effect (authConfig) => {
+    const { token: aliceToken } = try setupPerpTrader(
+      authConfig,
+      "+14155550231",
+      "alice_emoji_profile",
+      "Alice Emoji Profile",
+      "emoji_profile",
+      301
+    )
+    const emojiName = "😀".repeat(31)
+    const emojiBio = "😀".repeat(141)
+    const updatedRes = try callMcpTool(302, "update_profile", { displayName: emojiName, bio: emojiBio }, authConfig, aliceToken)
+    const updated = unwrapToolPayload(updatedRes)
+    const overNameRes = try callMcpTool(303, "update_profile", { displayName: "😀".repeat(61) }, authConfig, aliceToken)
+    const overBioRes = try callMcpTool(304, "update_profile", { bio: "😀".repeat(281) }, authConfig, aliceToken)
+    try check(() => {
+      assert.strictEqual(updated.displayName, emojiName)
+      assert.strictEqual(updated.bio, emojiBio)
+      assert.strictEqual(Array.from(String(updated.displayName ?? "")).length, 31)
+      assert.strictEqual(overNameRes.status, 400)
+      assert.strictEqual((overNameRes.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual((overNameRes.body.error as { readonly message?: string } | undefined)?.message, "displayName: Too big: expected string to have <=60 characters")
+      assert.strictEqual(overBioRes.status, 400)
+      assert.strictEqual((overBioRes.body.error as { readonly code?: number } | undefined)?.code, -32602)
+      assert.strictEqual((overBioRes.body.error as { readonly message?: string } | undefined)?.message, "bio: Too big: expected string to have <=280 characters")
+    })
+  })
+)

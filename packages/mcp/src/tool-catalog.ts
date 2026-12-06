@@ -177,14 +177,36 @@ type PropFieldSpec =
       readonly maxItems?: number
     }
 
+function countChars(value: string): number {
+  return Array.from(value).length
+}
+
+function withCharLengthBounds(
+  s: z.ZodString,
+  minLength: number | undefined,
+  maxLength: number | undefined
+): z.ZodType<string> {
+  let out: z.ZodType<string> = s
+  if (minLength !== undefined) {
+    const min = minLength
+    out = out.refine((value) => countChars(value) >= min, {
+      message: `Too small: expected string to have >=${min} characters`
+    })
+  }
+  if (maxLength !== undefined) {
+    const max = maxLength
+    out = out.refine((value) => countChars(value) <= max, {
+      message: `Too big: expected string to have <=${max} characters`
+    })
+  }
+  return out
+}
+
 function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
   let inner: z.ZodType<unknown>
   switch (field.kind) {
     case "string": {
-      let s = z.string()
-      if (field.minLength !== undefined) s = s.min(field.minLength)
-      if (field.maxLength !== undefined) s = s.max(field.maxLength)
-      inner = s
+      inner = withCharLengthBounds(z.string(), field.minLength, field.maxLength)
       break
     }
     case "enum":
@@ -208,13 +230,9 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
       inner = z.boolean()
       break
     case "stringArray": {
-      let item = field.enumValues === undefined ? z.string() : z.enum(field.enumValues)
-      if (field.enumValues === undefined) {
-        let s = z.string()
-        if (field.minLength !== undefined) s = s.min(field.minLength)
-        if (field.maxLength !== undefined) s = s.max(field.maxLength)
-        item = s
-      }
+      const item = field.enumValues === undefined
+        ? withCharLengthBounds(z.string(), field.minLength, field.maxLength)
+        : z.enum(field.enumValues)
       let arr = z.array(item)
       if (field.maxItems !== undefined) arr = arr.max(field.maxItems)
       inner = arr
