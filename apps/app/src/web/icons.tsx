@@ -1,6 +1,7 @@
 // spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"
 export {
   ArrowLeftIcon,
+  BellIcon,
   HelpIcon,
   LogOutIcon,
   MessagePlusIcon,
