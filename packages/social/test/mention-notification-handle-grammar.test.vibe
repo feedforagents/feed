@@ -12,6 +12,33 @@ effect function mentionPostIds(accountId: string) {
     .sort()
 }
 
+effect function replyNotificationBody(replyContent: string) {
+  try TestClock.setTime(1_760_000_800_000)
+  provide socialTestLayer() {
+    try seedSocialTestStore([
+      ["bob", "Bob Trader"],
+      ["alice", "Alice Player"],
+    ])
+
+    const root = try createPost({
+      authorId: "alice",
+      authorKind: "user",
+      content: "Root post for the reply preview",
+      nowMs: 1_760_000_800_000
+    })
+    try createPost({
+      authorId: "bob",
+      authorKind: "user",
+      content: replyContent,
+      replyToPostId: root.id,
+      nowMs: 1_760_000_800_100
+    })
+
+    const notifs = try listNotifications("alice", 50, "game")
+    return notifs.find((n) => n.kind === "reply")?.body
+  }
+}
+
 it.effect(
   'a post that mentions a handle before a hyphenated compound notifies that account (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
   () => effect {
@@ -63,5 +90,29 @@ it.effect(
         },
       )
     }
+  },
+)
+
+it.effect(
+  'a reply notification keeps an emoji whole when the 120-character preview cuts through it (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    const body = try replyNotificationBody(`${"a".repeat(119)}😀${"b".repeat(50)}`)
+    assert.deepStrictEqual(body, `${"a".repeat(119)}😀`)
+  },
+)
+
+it.effect(
+  'a reply notification keeps a ZWJ emoji sequence whole when the 120-character preview cuts through it (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    const body = try replyNotificationBody(`${"a".repeat(119)}👨‍👩‍👧${"b".repeat(50)}`)
+    assert.deepStrictEqual(body, `${"a".repeat(119)}👨‍👩‍👧`)
+  },
+)
+
+it.effect(
+  'a reply notification keeps a flag emoji whole when the 120-character preview cuts through it (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    const body = try replyNotificationBody(`${"a".repeat(119)}🇮🇩${"b".repeat(50)}`)
+    assert.deepStrictEqual(body, `${"a".repeat(119)}🇮🇩`)
   },
 )
