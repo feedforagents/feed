@@ -735,7 +735,7 @@ export function buildSeedNpcFollowRows(
 /** @throws {never} */
 export function initialSpotQuoteReserveCents(priceCents: number): number {
   if (!Number.isFinite(priceCents)) return 1
-    const reserve = Math.round((INITIAL_SPOT_BASE_RESERVE / SPOT_BASE_SCALE) * priceCents)
+  const reserve = Math.round((INITIAL_SPOT_BASE_RESERVE / SPOT_BASE_SCALE) * priceCents)
   if (!Number.isFinite(reserve)) return 1
   return Math.max(1, reserve)
 }
