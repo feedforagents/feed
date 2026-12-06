@@ -733,28 +733,35 @@ effect function hydratePostRowsTx(
   })
 }
 
+function cursorInteger(raw: string): number | undefined {
+  if (!/^-?\d+$/.test(raw)) return undefined
+  const value = Number(raw)
+  return Number.isSafeInteger(value) ? value : undefined
+}
+
 function parseCursor(cursor: string | undefined, requireScore: boolean): ParsedCursor | undefined {
   if (cursor === undefined || cursor.trim() === "") return undefined
   if (requireScore) {
     const parts = cursor.split(":")
     if (parts.length < 3) return undefined
-    const score = Number(parts[0])
-    const createdAt = Number(parts[1])
+    const score = cursorInteger(parts[0] ?? "")
+    const createdAt = cursorInteger(parts[1] ?? "")
+    if (score === undefined || createdAt === undefined) return undefined
     if (parts.length >= 4 && /^\d+$/.test(parts[2] ?? "")) {
       const snapshotNow = Number(parts[2])
       const id = parts.slice(3).join(":")
-      if (!Number.isFinite(score) || !Number.isFinite(createdAt) || !Number.isFinite(snapshotNow) || id === "") return undefined
+      if (!Number.isSafeInteger(snapshotNow) || id === "") return undefined
       return { score, createdAt, snapshotNow, id }
     }
     const id = parts.slice(2).join(":")
-    if (!Number.isFinite(score) || !Number.isFinite(createdAt) || id === "") return undefined
+    if (id === "") return undefined
     return { score, createdAt, snapshotNow: undefined, id }
   }
   const sep = cursor.indexOf(":")
   if (sep <= 0) return undefined
-  const createdAt = Number(cursor.slice(0, sep))
+  const createdAt = cursorInteger(cursor.slice(0, sep))
   const id = cursor.slice(sep + 1)
-  if (!Number.isFinite(createdAt) || id === "") return undefined
+  if (createdAt === undefined || id === "") return undefined
   return { score: undefined, createdAt, snapshotNow: undefined, id }
 }
 
