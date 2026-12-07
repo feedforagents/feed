@@ -822,6 +822,15 @@ it.effect('RSS headlines decode decimal and hexadecimal character references bef
   assert.deepStrictEqual(headlines, [{ title: "OpenAGI & MetAI ’ the — deal", sourceUrl: "https://example.test/feed.xml" }])
 })
 
+it.effect('RSS headlines keep encoded angle brackets and decode entities only once (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', () => effect {
+  const xml = `<rss version="2.0"><channel><item><title>Inflation &lt; 3% while growth &gt; 2% in June</title></item><item><title>It&apos;s &amp;lt;not a tag&amp;gt; in this headline</title></item></channel></rss>`
+  const headlines = extractRssHeadlinesFromXml(xml, "https://example.test/feed.xml")
+  assert.deepStrictEqual(headlines, [
+    { title: "Inflation < 3% while growth > 2% in June", sourceUrl: "https://example.test/feed.xml" },
+    { title: "It's &lt;not a tag&gt; in this headline", sourceUrl: "https://example.test/feed.xml" },
+  ])
+})
+
 it.effect('An exhausted LLM budget defers clues without failing the markets tick, so price snapshots still record (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
   const liveNow = try TestClock.withLive(Clock.currentTimeMillis)
   try withSeededEngine(liveNow, effect {
