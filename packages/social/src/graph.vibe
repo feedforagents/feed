@@ -413,7 +413,7 @@ export effect function getProfile(
       const openPreds = safeInt((try tx.query("SELECT count(*) AS count FROM feed_prediction_positions WHERE holder_id = $1 AND settled_at IS NULL AND shares > 0", [target.id]))[0]?.count, 0)
       openPositionCount = openPerps + openPreds
     }
-    const isParody = target.kind !== "user"
+    const isParody = target.kind === "npc"
     return {
       id: target.id,
       kind: target.kind,
@@ -832,7 +832,7 @@ interface HydratedNotificationMeta {
 function rowToNotification(row: Row, meta: HydratedNotificationMeta): NotificationView {
   const readAt = row.read_at === null || row.read_at === undefined ? null : safeInt(row.read_at, 0)
   const kind = toText(row.kind) ?? ""
-  const actorIsParody = meta.actor !== undefined && meta.actor.kind !== "user"
+  const actorIsParody = meta.actor !== undefined && meta.actor.kind === "npc"
   return {
     id: toText(row.id) ?? "",
     kind,
@@ -1230,7 +1230,7 @@ effect function hydratePeerEntriesTx(
     bio: bioMap.get(`${resolved.kind}:${resolved.id}`) ?? "",
     avatarUrl: resolved.avatarUrl,
     viewerFollows: viewerFollowedSet.has(resolved.id),
-    isParody: resolved.kind !== "user"
+    isParody: resolved.kind === "npc"
   }))
 }
 

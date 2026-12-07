@@ -360,7 +360,7 @@ function makeSpecPost(
     id,
     authorId,
     viaClientName: viaClientName ?? "",
-    isNpcParody: authorKind !== "user",
+    isNpcParody: authorKind === "npc",
     textLen: Math.max(1, Math.min(maxPostChars, content.length)),
     quotePostId: quotePostId === null ? 0 : 1,
     replyToPostId: replyToPostId === null ? 0 : 1,
