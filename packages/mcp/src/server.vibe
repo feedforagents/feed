@@ -136,6 +136,7 @@ import {
   parseProtocolVersion,
   ptsToWholeCents,
   rateLimitedResponse,
+  readMcpRequestBody,
   shareUnitsToShares,
   sharesToShareUnits,
   toPtsNumber,
@@ -1951,11 +1952,14 @@ export effect function handleMcpRequest(input: {
     })
   }
 
-  const rawText = try tryPromise({
-    try: () => input.request.text(),
+  const bodyRead = try tryPromise({
+    try: () => readMcpRequestBody(input.request),
     catch: (cause) => new McpFailure({ code: "INVALID_REQUEST", message: "Unable to read HTTP request body.", cause })
   })
-  const parsed = parseJsonRpcBody(rawText)
+  if (!bodyRead.ok) {
+    return jsonRpcErrorResponse({ id: null, status: 413, code: -32600, message: "MCP request body too large." })
+  }
+  const parsed = parseJsonRpcBody(bodyRead.text)
   if (!parsed.ok) {
     return jsonRpcErrorResponse({ id: null, status: 400, code: -32700, message: parsed.message })
   }
