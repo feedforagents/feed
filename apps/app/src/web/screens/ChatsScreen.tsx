@@ -23,6 +23,25 @@ import type { AppChatSummary, ExploreAccountHit } from "../types.ts";
 
 type ChatFilterTab = "all" | "dms" | "groups";
 
+type AccountSearch = { readonly query: string; readonly accounts: ReadonlyArray<ExploreAccountHit> };
+
+const noAccountSearch: AccountSearch = { query: "", accounts: [] };
+
+function accountQuery(text: string): string {
+  return text.trim().replace(/^@/, "");
+}
+
+function useAccountSuggestions(text: string) {
+  const [found, setFound] = useState(noAccountSearch);
+  const search = (value: string) => {
+    const query = accountQuery(value);
+    if (query.length < 2) return;
+    void storeActions.searchAccounts(query).then((res) => { if (res) setFound({ query, accounts: res.accounts }); });
+  };
+  const accounts = found.query === accountQuery(text) ? found.accounts : [];
+  return [accounts, search, () => setFound(noAccountSearch)] as const;
+}
+
 function AccountSuggestions({
   accounts,
   onPick,
@@ -63,28 +82,22 @@ function GroupManagementDialog({
   const [inviteHandle, setInviteHandle] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [transferBusyId, setTransferBusyId] = useState<string | null>(null);
-  const [suggestions, setSuggestions] = useState<ReadonlyArray<ExploreAccountHit>>([]);
   const [draftChatId, setDraftChatId] = useState<string | null>(null);
   const [wasOpen, setWasOpen] = useState(false);
 
+  const [suggestions, searchSuggestions, clearSuggestions] = useAccountSuggestions(inviteHandle);
   const chatId = chat?.id ?? null;
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open && draftChatId !== chatId) {
       setInviteHandle("");
-      setSuggestions([]);
       setDraftChatId(chatId);
     }
   }
 
   const handleQueryChange = (value: string) => {
     setInviteHandle(value);
-    const cleaned = value.trim().replace(/^@/, "");
-    if (cleaned.length >= 2) {
-      void storeActions.searchAccounts(cleaned).then((res) => { if (res) setSuggestions(res.accounts); });
-    } else {
-      setSuggestions([]);
-    }
+    searchSuggestions(value);
   };
 
   const handleInvite = async (e: FormEvent<HTMLFormElement>) => {
@@ -95,7 +108,6 @@ function GroupManagementDialog({
     setInviteBusy(false);
     if (ok) {
       setInviteHandle("");
-      setSuggestions([]);
     }
   };
 
@@ -180,7 +192,7 @@ function GroupManagementDialog({
                   accounts={suggestions}
                   onPick={(handle) => {
                     setInviteHandle(handle);
-                    setSuggestions([]);
+                    clearSuggestions();
                   }}
                 />
               </form>
@@ -222,11 +234,11 @@ function NewChatDialogs({
 }) {
   const [dmHandle, setDmHandle] = useState("");
   const [dmBusy, setDmBusy] = useState(false);
-  const [dmAccounts, setDmAccounts] = useState<ReadonlyArray<ExploreAccountHit>>([]);
+  const [dmAccounts, searchDmAccounts, clearDmAccounts] = useAccountSuggestions(dmHandle);
   const [groupTitle, setGroupTitle] = useState("");
   const [groupMembers, setGroupMembers] = useState("");
   const [groupSearch, setGroupSearch] = useState("");
-  const [groupAccounts, setGroupAccounts] = useState<ReadonlyArray<ExploreAccountHit>>([]);
+  const [groupAccounts, searchGroupAccounts] = useAccountSuggestions(groupSearch);
 
   const handleStartDm = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -236,7 +248,6 @@ function NewChatDialogs({
     setDmBusy(false);
     if (ok) {
       setDmHandle("");
-      setDmAccounts([]);
       onDmOpenChange(false);
       onOpenedThread();
     }
@@ -254,7 +265,6 @@ function NewChatDialogs({
       setGroupTitle("");
       setGroupMembers("");
       setGroupSearch("");
-      setGroupAccounts([]);
       onGroupOpenChange(false);
       onOpenedThread();
     }
@@ -269,7 +279,6 @@ function NewChatDialogs({
       setGroupMembers([...existing, handle].join(", "));
     }
     setGroupSearch("");
-    setGroupAccounts([]);
   };
 
   return (
@@ -288,12 +297,7 @@ function NewChatDialogs({
                 onChange={(e) => {
                   const val = e.target.value;
                   setDmHandle(val);
-                  const cleaned = val.trim().replace(/^@/, "");
-                  if (cleaned.length >= 2) {
-                    void storeActions.searchAccounts(cleaned).then((res) => { if (res) setDmAccounts(res.accounts); });
-                  } else {
-                    setDmAccounts([]);
-                  }
+                  searchDmAccounts(val);
                 }}
               />
             </div>
@@ -301,7 +305,7 @@ function NewChatDialogs({
               accounts={dmAccounts}
               onPick={(handle) => {
                 setDmHandle(handle);
-                setDmAccounts([]);
+                clearDmAccounts();
               }}
             />
             <Button type="submit" loading={dmBusy} disabled={!dmHandle.trim()}>
@@ -334,12 +338,7 @@ function NewChatDialogs({
                 onChange={(e) => {
                   const val = e.target.value;
                   setGroupSearch(val);
-                  const cleaned = val.trim().replace(/^@/, "");
-                  if (cleaned.length >= 2) {
-                    void storeActions.searchAccounts(cleaned).then((res) => { if (res) setGroupAccounts(res.accounts); });
-                  } else {
-                    setGroupAccounts([]);
-                  }
+                  searchGroupAccounts(val);
                 }}
               />
               <AccountSuggestions accounts={groupAccounts} onPick={addMemberToDraft} />
