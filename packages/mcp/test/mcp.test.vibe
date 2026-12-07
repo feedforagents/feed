@@ -1690,3 +1690,19 @@ it.effect('MCP close_perp rejects sizeCents together with closePct (spec/markets
     })
   })
 )
+
+it.effect('MCP rejects oversized request bodies with 413 before JSON-RPC dispatch (spec/mcp/tools.md, "All MCP tools enforce directory annotations, strict schemas, no secrets, and D-30")', () => withSeededWorld(effect (authConfig) => {
+      const res = try callMcp(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "about_feed", arguments: {}, padding: "x".repeat(70_000) }
+        },
+        authConfig
+      )
+      try check(() => {
+        assert.strictEqual(res.status, 413)
+        assert.strictEqual((res.body.error as { readonly code?: number } | undefined)?.code, -32600)
+  })
+  }))
