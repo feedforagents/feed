@@ -23,11 +23,13 @@ import {
   codeLifetimeMs,
   completeOnboarding,
   countryAllowed,
+  currentDaySends,
   currentHourSends,
   declassifyPhoneLast2,
   deleteAccount,
   initial,
   maxCodeAttempts,
+  maxSendsPerDay,
   maxSendsPerHour,
   phoneCooldownMs,
   recentSignInWindowMs,
@@ -601,6 +603,16 @@ export function buildSendRateState<T extends {
   }
 }
 
+export function longestSendLimitWait(
+  limits: ReadonlyArray<{ readonly broken: boolean; readonly message: string; readonly waitMs: number }>
+): { readonly message: string; readonly retryAfterSeconds: number } {
+  let longest = { message: "", waitMs: 0 }
+  for (const limit of limits) {
+    if (limit.broken && (longest.message === "" || limit.waitMs > longest.waitMs)) longest = limit
+  }
+  return { message: longest.message, retryAfterSeconds: Math.max(1, Math.ceil(longest.waitMs / 1000)) }
+}
+
 export effect function requireTurnstilePassed(input: {
   readonly token?: string | undefined
   readonly ipAddress?: string | undefined
@@ -1033,16 +1045,14 @@ effect function sendPhoneChallenge(input: {
     const sentTimestamps = recentRows.map((row) => toInt(row.sent_at)).filter((ts) => Number.isSafeInteger(ts))
     const rateState = buildSendRateState(baseState, sentTimestamps, now)
     if (!withinSendRateLimits(rateState)) {
-      if (!resendGapOk(rateState)) {
-        const retryAfterSeconds = Math.max(1, Math.ceil((rateState.lastSentAt + resendGapMs - now) / 1000))
-        throw new RateLimited({ message: "Wait 30 seconds before requesting another code.", retryAfterSeconds, action: "sms_send" })
-      }
-      if (currentHourSends(rateState) >= maxSendsPerHour) {
-        const retryAfterSeconds = Math.max(1, Math.ceil((rateState.hourWindowStart + HOUR_MS - now) / 1000))
-        throw new RateLimited({ message: "Hourly verification code limit reached.", retryAfterSeconds, action: "sms_send" })
-      }
-      const retryAfterSeconds = Math.max(1, Math.ceil((rateState.dayWindowStart + DAY_MS - now) / 1000))
-      throw new RateLimited({ message: "Daily verification code limit reached.", retryAfterSeconds, action: "sms_send" })
+      throw new RateLimited({
+        ...longestSendLimitWait([
+          { broken: !resendGapOk(rateState), message: "Wait 30 seconds before requesting another code.", waitMs: rateState.lastSentAt + resendGapMs - now },
+          { broken: currentHourSends(rateState) >= maxSendsPerHour, message: "Hourly verification code limit reached.", waitMs: rateState.hourWindowStart + HOUR_MS - now },
+          { broken: currentDaySends(rateState) >= maxSendsPerDay, message: "Daily verification code limit reached.", waitMs: rateState.dayWindowStart + DAY_MS - now }
+        ]),
+        action: "sms_send"
+      })
     }
     if (ipScopeKey !== undefined) {
       try consumeRateLimitWindowInTx(tx, {
