@@ -791,14 +791,26 @@ export effect function recoverExpiredMarkets(nowMs?: number): RecoveryRunResult!
       jsonMode: true,
       allowOfflineFallback,
       nowMs: resolvedNow,
-    }) catch effect () => null
+    }) catch effect (err) => (err instanceof EngineFailure && err.code === "BUDGET_EXCEEDED" ? "budget_exceeded" : null)
+    const retryDelayMs = Math.min(300_000, 15_000 * Math.pow(2, attempts))
+    if (completion === "budget_exceeded") {
+      try store.transaction(effect (tx: Tx) => {
+        try tx.query(
+          `UPDATE feed_prediction_resolution_work
+           SET last_error = $2, next_retry_at = $3, updated_at = $4
+           WHERE market_id = $1`,
+          [marketId, "LLM budget exhausted", resolvedNow + retryDelayMs, resolvedNow],
+        )
+      })
+      retried += 1
+      continue
+    }
     const parsed = completion ? parseLlmJsonRecord(completion.text) : null
     const title = typeof parsed?.title === "string" && parsed.title.trim().length > 0 ? parsed.title.trim() : ""
     const summary = typeof parsed?.summary === "string" && parsed.summary.trim().length > 0 ? parsed.summary.trim() : ""
     const body = typeof parsed?.body === "string" && parsed.body.trim().length > 0 ? parsed.body.trim() : ""
     const auditTag = declassifyResolution(secretSpec, draft)
     if (!title || !summary || !body || (auditTag !== "proof-yes" && auditTag !== "proof-no")) {
-      const retryDelayMs = Math.min(300_000, 15_000 * Math.pow(2, attempts))
       const failureOutcome = try recordRecoveryFailure(
         store,
         marketId,

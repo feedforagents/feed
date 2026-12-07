@@ -841,6 +841,38 @@ it.effect('An exhausted LLM budget defers clues without failing the markets tick
   })
 }))
 
+it.effect('An exhausted LLM budget keeps an expired market awaiting proof instead of manual hold, and it settles after the UTC day rolls over (spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  const startMs = Date.UTC(2026, 10, 27, 23, 50, 0)
+  const marketId = "seed-market-1"
+  try withSeededEngine(startMs, effect {
+    const spent = try reserveLlmBudget({ attemptId: "exhaust-recovery-budget", estimatedMicros: 100_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: startMs })
+    try confirmLlmSpend({ attemptId: spent.attemptId, actualMicros: 100_000_000, nowMs: startMs })
+    try queryRows(
+      "UPDATE feed_prediction_markets SET status = 'expired', phase = 'expired', secret_outcome = 'YES', expires_at = $2 WHERE id = $1",
+      [marketId, startMs - 10_000],
+    )
+    const readState = effect () => {
+      const [market] = try queryRows("SELECT status FROM feed_prediction_markets WHERE id = $1", [marketId])
+      const [work] = try queryRows("SELECT attempts FROM feed_prediction_resolution_work WHERE market_id = $1", [marketId])
+      return [toText(market?.status), work === undefined ? null : toInt(work.attempts)]
+    }
+    const states: unknown[] = []
+    for (const offsetMs of [0, 60_000, 120_000, 180_000]) {
+      try runMarketsRecovery(startMs + offsetMs)
+      states.push(try readState())
+    }
+    try runMarketsRecovery(Date.UTC(2026, 10, 28, 0, 5, 0))
+    states.push(try readState())
+    try check(() => assert.deepStrictEqual(states, [
+      ["awaiting_proof", 0],
+      ["awaiting_proof", 0],
+      ["awaiting_proof", 0],
+      ["awaiting_proof", 0],
+      ["resolved", null],
+    ]))
+  })
+}))
+
 it.effect('RSS refresh ingests unseen headlines when five minute indices have passed (spec/engine/worldClock.md, "RSS ingestion and parody generation have one scheduled owner at 5-minute cadence")', () => scoped(effect {
   const firstMs = Date.UTC(2026, 10, 27, 10, 0, 30)
   const headlines = Array.from({ length: 7 }, (_, i) => `Cadence headline ${i + 1}`)
