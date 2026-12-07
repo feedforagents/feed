@@ -1,5 +1,5 @@
 // spec/app/index.md, "Story: Connect and revoke the account's single AI agent"; spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown"; spec/auth/email.md, "Story: Onboard once, link or change email, sign out everywhere, or delete after cooldown"
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   AgentConnectCard,
   AlertDialog,
@@ -75,12 +75,14 @@ function PhoneChangeDialog({ open, onOpenChange }: { readonly open: boolean; rea
   const [newPhone, setNewPhone] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const closeCountRef = useRef(0);
   const { activeTurnstileKey, turnstileToken, turnstileResetKey, turnstileRef, consumeToken } = useTurnstileChallenge(s.turnstileSiteKey);
 
   const formattedPhone = storeActions.formatPhoneToE164("US", newPhone);
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
+      closeCountRef.current += 1;
       setStep("phone");
       setNewPhone("");
       setCode("");
@@ -93,10 +95,11 @@ function PhoneChangeDialog({ open, onOpenChange }: { readonly open: boolean; rea
     if (!newPhone.trim()) return;
     if (activeTurnstileKey && !turnstileToken) return;
     const token = consumeToken();
+    const closesAtStart = closeCountRef.current;
     setBusy(true);
     const ok = await storeActions.startPhoneChange(formattedPhone, token);
     setBusy(false);
-    if (ok) setStep("code");
+    if (ok && closesAtStart === closeCountRef.current) setStep("code");
   };
 
   const handleConfirm = async (e: FormEvent<HTMLFormElement>) => {

@@ -2,8 +2,10 @@
 // spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown"
 import { act } from "react";
 import type { Root } from "react-dom/client";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { hydrateAuth } from "../src/web/store-auth.ts";
 import { setStoreState } from "../src/web/store-core.ts";
+import { fetchRequest } from "./deferred-fetch.ts";
 import { findButtonByText, flush, installAppTestLifecycle, installMockNetwork, makeAuthMeResponse, mountApp, setControlValue } from "./app-test-helpers.tsx";
 
 const opened: Root[] = [];
@@ -57,9 +59,9 @@ async function submitPhoneForm(): Promise<void> {
   await flush();
 }
 
-it('reopening the phone change dialog after closing it starts over at an empty phone step (spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown")', async () => {
-  installMockNetwork(respond);
+async function requestCodeInNewDialog(): Promise<void> {
   await mountApp(opened);
+  await act(() => hydrateAuth());
   await flush();
 
   await openPhoneDialog();
@@ -67,6 +69,11 @@ it('reopening the phone change dialog after closing it starts over at an empty p
   if (!input) throw new Error("phone input missing");
   await setControlValue(input, "+14155550199");
   await submitPhoneForm();
+}
+
+it('reopening the phone change dialog after closing it starts over at an empty phone step (spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown")', async () => {
+  installMockNetwork(respond);
+  await requestCodeInNewDialog();
   expect(codeInput()).not.toBeNull();
 
   await closeDialog();
@@ -81,6 +88,32 @@ it('reopening the phone change dialog after closing it starts over at an empty p
   await closeDialog();
   await clickChangePhone();
 
+  expect(phoneInput()?.value).toBe("");
+  await closeDialog();
+});
+
+it('closing the phone change dialog while the code request is pending keeps the reopened dialog at the phone step (spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown")', async () => {
+  installMockNetwork(respond);
+  const network = globalThis.fetch;
+  let releaseStart = () => {};
+  const startHeld = new Promise<void>((resolve) => {
+    releaseStart = resolve;
+  });
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (fetchRequest(input, init).url.pathname === "/api/auth/phone/change/start") await startHeld;
+    return network(input, init);
+  });
+  await requestCodeInNewDialog();
+  await closeDialog();
+
+  await act(async () => {
+    releaseStart();
+    await startHeld;
+  });
+  await flush();
+  await clickChangePhone();
+
+  expect(codeInput()).toBeNull();
   expect(phoneInput()?.value).toBe("");
   await closeDialog();
 });
