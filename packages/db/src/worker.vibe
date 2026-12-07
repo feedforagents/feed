@@ -65,13 +65,13 @@ export service Store {
 
 export function toInt(value: unknown): number {
   if (value === null || value === undefined) return 0
-  return typeof value === "number"
-    ? value
-    : typeof value === "bigint"
-      ? Number(value)
-      : typeof value === "string" && /^-?\d+$/.test(value)
+  const parsed =
+    typeof value === "number"
+      ? value
+      : typeof value === "bigint" || (typeof value === "string" && /^-?\d+$/.test(value))
         ? Number(value)
         : Number.NaN
+  return Number.isSafeInteger(parsed) ? parsed : Number.NaN
 }
 
 export function toText(value: unknown): string | undefined {
