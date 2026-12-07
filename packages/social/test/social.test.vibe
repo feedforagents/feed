@@ -2337,3 +2337,47 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'organization authors are not NPC parody in posts, profiles, follow lists, and quote previews (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => withSocialWorld(effect {
+    try seedAccount("alice", "alice", "Alice Player", 12_500, "game")
+    try seedAccount("bob", "bob", "Bob Trader", 20_000, "game")
+
+    const orgPost = try createPost({ authorId: "openagi", authorKind: "org", content: "OpenAGI official release $OPENAGI", ticker: "OPENAGI" })
+    const npcPost = try createPost({ authorId: "sam-ailtman", authorKind: "npc", content: "Pricing curve meetings ran late again tonight.", marketId: "seed-market-1" })
+    const quotingOrgPost = try createPost({ authorId: "bob", authorKind: "user", content: "Quoting the org desk", quotePostId: orgPost.id })
+
+    const feed = try listFeedPosts({ tab: "latest", mode: "game", limit: 50 })
+    const orgInFeed = feed.items.find((p) => p.id === orgPost.id)
+    const npcInFeed = feed.items.find((p) => p.id === npcPost.id)
+    const quotingInFeed = feed.items.find((p) => p.id === quotingOrgPost.id)
+
+    const orgProfile = try getProfile("openagi", "alice", "game")
+    const npcProfile = try getProfile("ailon-musk", "alice", "game")
+
+    try followAccount("alice", "openagi")
+    try followAccount("alice", "ailon-musk")
+    const following = try listFollowing("alice", "alice")
+    const orgFollowEntry = following.find((f) => f.id === "openagi")
+    const npcFollowEntry = following.find((f) => f.id === "ailon-musk")
+
+    try check(() => assert.deepStrictEqual({
+      orgPostIsParody: orgInFeed?.isParody,
+      npcPostIsParody: npcInFeed?.isParody,
+      quotedOrgIsParody: quotingInFeed?.quotePost?.isParody,
+      orgProfileIsParody: orgProfile.isParody,
+      npcProfileIsParody: npcProfile.isParody,
+      orgFollowIsParody: orgFollowEntry?.isParody,
+      npcFollowIsParody: npcFollowEntry?.isParody
+    }, {
+      orgPostIsParody: false,
+      npcPostIsParody: true,
+      quotedOrgIsParody: false,
+      orgProfileIsParody: false,
+      npcProfileIsParody: true,
+      orgFollowIsParody: false,
+      npcFollowIsParody: true
+    }))
+  })
+)
