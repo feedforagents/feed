@@ -245,6 +245,28 @@ effect function connectAgentOAuthPkce(cookie: string, clientName: string) {
   return try readJson(tokenRes)
 }
 
+it.effect('parseAppServerConfig keeps SMS loopback codes localnet-only (spec/auth/phone.md, "Codes expire in 10 minutes, lock after 5 wrong attempts, and verify without leaking secrets")', effect () => {
+  const prod = parseAppServerConfig({
+    DEPLOYMENT_ENV: "production",
+    PUBLIC_APP_URL: "https://feed.fun",
+    SMS_MODE: "loopback"
+  })
+  const staging = parseAppServerConfig({
+    DEPLOYMENT_ENV: "staging",
+    PUBLIC_APP_URL: "https://staging.feed.fun",
+    SMS_MODE: "loopback"
+  })
+  const local = parseAppServerConfig({
+    DEPLOYMENT_ENV: "localnet",
+    PUBLIC_APP_URL: APP_ORIGIN,
+    SMS_MODE: "loopback"
+  })
+  try check(() => assert.deepStrictEqual(
+    [prod.auth.smsMode, staging.auth.smsMode, local.auth.smsMode],
+    ["twilio", "twilio", "loopback"]
+  ))
+})
+
 it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app/gameplayJourney.md, "Story: Walk the full Feed gameplay loop from visitor to settlement")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
