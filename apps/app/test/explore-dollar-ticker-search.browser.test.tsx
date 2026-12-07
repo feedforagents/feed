@@ -3,6 +3,7 @@ import { act } from "react";
 import type { Root } from "react-dom/client";
 import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { setStoreState } from "../src/web/store-core.ts";
 import {
   installAppTestLifecycle,
   installMockNetwork,
@@ -13,7 +14,7 @@ import { storeActions } from "../src/web/store.ts";
 const opened: Root[] = [];
 installAppTestLifecycle(opened);
 
-it('A $ticker search shows the matching prediction market in the Top tab instead of "No results" (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+it('A $ticker search shows the matching market in the Top tab (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
   installMockNetwork((path) => {
     if (path === "/api/auth/me") return { authenticated: false, viewer: null };
     if (path === "/api/explore") {
@@ -45,6 +46,11 @@ it('A $ticker search shows the matching prediction market in the Top tab instead
   });
 
   await mountApp(opened);
+  await act(async () => {
+    window.localStorage.removeItem("feed:ui-mode");
+    setStoreState({ localUiMode: "game" });
+    await Promise.resolve();
+  });
   const main = page.getByRole("main");
   await act(() => storeActions.navigate("/explore"));
 
