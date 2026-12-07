@@ -9,6 +9,7 @@ import {
   installAppTestLifecycle,
   installMockNetwork,
   makeViewerSession,
+  stubFetchByUrl,
 } from "./app-test-helpers.tsx";
 
 const opened: Root[] = [];
@@ -64,33 +65,34 @@ async function setValue(el: HTMLInputElement, value: string): Promise<void> {
   await flush();
 }
 
-it('an invite draft belongs to the group it was typed for (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
-  installMockNetwork(() => undefined);
-
+async function mountGroups(chats: ReadonlyArray<ReturnType<typeof ownedGroup>>): Promise<HTMLElement> {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   opened.push(root);
   await act(() => Promise.resolve(root.render(<ChatsScreen />)));
   await flush();
-
   act(() => {
-    setStoreState({
-      viewer,
-      chats: [ownedGroup("group-a", "Garden club"), ownedGroup("group-b", "Market watch")],
-      selectedChatId: null,
-      chatMessages: [],
-      alphaInvites: [],
-      chatsLoading: false,
-    });
+    setStoreState({ viewer, chats, selectedChatId: null, chatMessages: [], alphaInvites: [], chatsLoading: false });
   });
   await flush();
+  return container;
+}
 
-  expect(container.textContent).toContain("Garden club");
-
-  await act(() => Promise.resolve(chatButton(container, "Garden club").click()));
+async function openInviteDialog(container: HTMLElement, title: string): Promise<void> {
+  await act(() => Promise.resolve(chatButton(container, title).click()));
   await flush();
   await act(() => Promise.resolve(inviteButton(container).click()));
   await flush();
+}
+
+it('an invite draft belongs to the group it was typed for (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")', async () => {
+  installMockNetwork(() => undefined);
+
+  const container = await mountGroups([ownedGroup("group-a", "Garden club"), ownedGroup("group-b", "Market watch")]);
+
+  expect(container.textContent).toContain("Garden club");
+
+  await openInviteDialog(container, "Garden club");
   await setValue(inviteInput(), "@bob");
   expect(inviteInput().value).toBe("@bob");
 
@@ -99,9 +101,30 @@ it('an invite draft belongs to the group it was typed for (spec/social/messaging
   await act(() => Promise.resolve(close.click()));
   await flush();
 
-  await act(() => Promise.resolve(chatButton(container, "Market watch").click()));
-  await flush();
-  await act(() => Promise.resolve(inviteButton(container).click()));
-  await flush();
+  await openInviteDialog(container, "Market watch");
   expect(inviteInput().value).toBe("");
+});
+
+it('clearing the invite search drops the suggestions of a search still in flight (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")', async () => {
+  const held: Array<(res: Response) => void> = [];
+  stubFetchByUrl((url) =>
+    url.pathname === "/api/users/search"
+      ? new Promise<Response>((resolve) => { held.push(resolve); })
+      : Promise.resolve(Response.json({})));
+
+  const container = await mountGroups([ownedGroup("group-a", "Garden club")]);
+
+  await openInviteDialog(container, "Garden club");
+  await setValue(inviteInput(), "al");
+  await setValue(inviteInput(), "");
+  expect(held).toHaveLength(1);
+
+  await act(async () => {
+    held[0]?.(Response.json({ items: [{ id: "albert-1", kind: "user", handle: "albert", displayName: "Albert Trader" }] }));
+    await flush();
+  });
+  await flush();
+
+  expect(inviteInput().value).toBe("");
+  expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain("@albert");
 });
