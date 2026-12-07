@@ -201,3 +201,96 @@ it.effect(
   }),
   60_000,
 )
+
+it.effect(
+  'Markets tick releases the clue claim when the post write fails with a store error so a later tick can publish (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Clues require a matching active phase and a persisted unique clue key")',
+  () => scoped(effect {
+    const hour1Ms = Date.UTC(2026, 10, 28, 12, 10, 0)
+
+    try TestClock.setTime(hour1Ms)
+    try acquireRelease(
+      sync(() => swapClueEnv(BASE_CLUE_ENV)),
+      (saved) => sync(() => resetClueEnv(saved)),
+    )
+
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      const store = try Store
+
+      try store.transaction(effect (tx: Tx) => {
+        try tx.query(
+          `UPDATE feed_prediction_markets
+           SET status = 'open', phase = 'opening', created_at = $1, expires_at = $2`,
+          [hour1Ms - 60_000, hour1Ms + 12 * 3_600_000],
+        )
+        try tx.query(
+          `UPDATE feed_prediction_markets
+           SET question = 'Will AIlon Musk host a midnight orbital stream?',
+               description = 'Solo creator timing check',
+               category = 'culture',
+               expires_at = $1
+           WHERE id = 'seed-market-1'`,
+          [hour1Ms + 6 * 3_600_000],
+        )
+        try tx.query(
+          `INSERT INTO feed_npc_market_clues (clue_key, market_id, actor_id, phase, post_id, created_at)
+           SELECT id || ':opening', id, 'sam-ailtman', 'opening', 'seed-post-1', $1
+           FROM feed_prediction_markets
+           WHERE id <> 'seed-market-1'`,
+          [hour1Ms - 30_000],
+        )
+        try tx.query(
+          `CREATE OR REPLACE FUNCTION fail_clue_post_insert() RETURNS trigger AS $$
+           BEGIN
+             RAISE EXCEPTION 'clue post write failed';
+           END;
+           $$ LANGUAGE plpgsql`,
+        )
+        try tx.query(
+          `CREATE TRIGGER fail_clue_post_insert_trigger
+           BEFORE INSERT ON feed_posts
+           FOR EACH ROW
+           WHEN (NEW.market_id = 'seed-market-1')
+           EXECUTE FUNCTION fail_clue_post_insert()`,
+        )
+      })
+
+      const failedTick = runMarketsTick(hour1Ms) catch effect () => null
+      const afterFailureClues = try store.transaction((tx: Tx) =>
+        tx.query("SELECT clue_key, post_id FROM feed_npc_market_clues WHERE clue_key = 'seed-market-1:opening'"),
+      )
+
+      try store.transaction((tx: Tx) =>
+        tx.query("DROP TRIGGER fail_clue_post_insert_trigger ON feed_posts"),
+      )
+      const retryTick = try runMarketsTick(hour1Ms)
+      const afterRetryClues = try store.transaction((tx: Tx) =>
+        tx.query("SELECT clue_key, post_id FROM feed_npc_market_clues WHERE clue_key = 'seed-market-1:opening'"),
+      )
+
+      try Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            failedTick,
+            afterFailureCount: afterFailureClues.length,
+            retrySkipped: retryTick.skipped,
+            retryPublished: retryTick.cluesPublished,
+            afterRetry: [
+              toText(afterRetryClues[0]?.clue_key),
+              Boolean(toText(afterRetryClues[0]?.post_id)),
+            ],
+          },
+          {
+            failedTick: null,
+            afterFailureCount: 0,
+            retrySkipped: false,
+            retryPublished: 1,
+            afterRetry: ["seed-market-1:opening", true],
+          },
+        )
+      })
+    }
+  }),
+  60_000,
+)
