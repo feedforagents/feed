@@ -288,7 +288,8 @@ export function readPersistedPendingAction(): PendingAction | null {
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return null;
     const savedAt = typeof parsed.savedAt === "number" ? parsed.savedAt : 0;
-    if (Date.now() - savedAt > PENDING_ACTION_TTL_MS) {
+    const ageMs = Date.now() - savedAt;
+    if (!Number.isFinite(savedAt) || ageMs < 0 || ageMs > PENDING_ACTION_TTL_MS) {
       localStorage.removeItem(PENDING_ACTION_STORAGE_KEY);
       return null;
     }
