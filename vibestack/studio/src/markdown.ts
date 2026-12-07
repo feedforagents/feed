@@ -85,7 +85,9 @@ export function textOf(o: Outline, tidy = false): string {
     text += line;
   };
   for (const s of o.stories) {
-    heading(`## ${s.title}\n`);
+    // The story outlineOf makes for rules before the first story has no heading on disk (no title, no origin),
+    // so writing one back would make an unedited spec look changed; a heading that is on disk has an origin.
+    if (s.title || s.origin) heading(`## ${s.title}\n`);
     text += s.body;
     for (const r of s.rules) { heading(`### ${r.title}\n`); text += r.body; }
   }
