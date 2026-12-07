@@ -245,6 +245,21 @@ effect function connectAgentOAuthPkce(cookie: string, clientName: string) {
   return try readJson(tokenRes)
 }
 
+it.effect('SMS allowed countries accept bare dialing codes', effect () => {
+  try check(() =>
+    assert.deepStrictEqual(
+      parseAppServerConfig({ SMS_ALLOWED_COUNTRIES: "1,44,353" }).auth.allowedCountries,
+      ["+1", "+44", "+353"],
+    ),
+  )
+  try check(() =>
+    assert.deepStrictEqual(
+      parseAppServerConfig({ SMS_ALLOWED_COUNTRIES: "+1, 61, 0044, 1" }).auth.allowedCountries,
+      ["+1", "+61", "+44"],
+    ),
+  )
+})
+
 it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app/gameplayJourney.md, "Story: Walk the full Feed gameplay loop from visitor to settlement")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())

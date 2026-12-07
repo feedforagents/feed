@@ -68,10 +68,20 @@ function parsePort(raw: string | undefined): number {
 function parseAllowedCountries(raw: string | undefined): ReadonlyArray<string> {
   const value = trimmed(raw)
   if (value === undefined) return DEFAULT_ALLOWED_COUNTRIES
-  const parsed = value
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter((entry) => entry !== "")
+  const parsed = [
+    ...new Set(
+      value
+        .split(",")
+        .map((entry) => {
+          const trimmedEntry = entry.trim()
+          if (/^(?:00)?[1-9]\d*$/.test(trimmedEntry)) {
+            return `+${trimmedEntry.startsWith("00") ? trimmedEntry.slice(2) : trimmedEntry}`
+          }
+          return trimmedEntry
+        })
+        .filter((entry) => entry !== ""),
+    ),
+  ]
   return parsed.length > 0 ? parsed : DEFAULT_ALLOWED_COUNTRIES
 }
 
