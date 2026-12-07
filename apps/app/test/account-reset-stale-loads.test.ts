@@ -2,10 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
+import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, openThread, resetAccountLoads } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
-import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
+import { aliceViewer, makeProfileBundle, postRaw } from "./moderation-fixtures.ts";
 
 type Pending = ReturnType<typeof installDeferredFetch>;
 
@@ -32,6 +32,31 @@ async function signOutWhileLoading(route: "Home" | "Explore", start: () => Promi
   pending.delete(held);
   resolveRest(pending, { items: [], nextCursor: null });
   await Promise.all([load, signingOut]);
+}
+
+async function signOutDuringThreadLoad(): Promise<{ queue: ReturnType<typeof installDeferredFetchQueue>; load: ReturnType<typeof openThread> }> {
+  const queue = installDeferredFetchQueue();
+  setStoreState({
+    viewer: aliceViewer,
+    route: "PostDetail",
+    activeThread: null,
+    activePostId: null,
+    threadLoading: false,
+    threadLoadFailed: false,
+    errorMessage: null,
+    statusMessage: null,
+    toasts: [],
+  });
+  const load = openThread("post-1", "newest");
+  await settle();
+  const signingOut = logout();
+  queue.resolveOldest("POST /api/auth/logout", jsonResponse({}));
+  await settle();
+  queue.resolveOldest("GET /api/feed?tab=latest&mode=game", jsonResponse({ items: [], nextCursor: null }));
+  await signingOut;
+  await settle();
+  expect(getStoreSnapshot().viewer).toBeNull();
+  return { queue, load };
 }
 
 async function expectNoPositionsForSignedOutVisitor(): Promise<void> {
@@ -344,5 +369,36 @@ describe("loads in flight when the account session ends", () => {
     await nextLoads;
     const s = getStoreSnapshot();
     expect({ economy: s.economy, ledger: s.ledger, closedPositions: s.closedPositions }).toEqual({ economy: null, ledger: [], closedPositions: [] });
+  });
+
+  it('a thread load in flight at sign-out does not install the signed-out account thread (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    const { queue, load } = await signOutDuringThreadLoad();
+    queue.resolveOldest("GET /api/posts/post-1?sort=newest", jsonResponse({
+      post: postRaw({ id: "post-1", likedByViewer: true }),
+      parentPost: null,
+      ancestors: [],
+      replies: [],
+    }));
+    await load;
+    await settle();
+    const s = getStoreSnapshot();
+    expect(s.activeThread).toBeNull();
+    expect(s.activePostId).toBeNull();
+    expect(s.threadLoading).toBe(false);
+    expect(s.statusMessage).toBe("Signed out.");
+    expect(s.errorMessage).toBeNull();
+  });
+
+  it('a thread load failure in flight at sign-out does not write the signed-out account error (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async () => {
+    const { queue, load } = await signOutDuringThreadLoad();
+    queue.resolveOldest("GET /api/posts/post-1?sort=newest", jsonResponse({ message: "Thread unavailable" }, 500));
+    await load;
+    await settle();
+    const s = getStoreSnapshot();
+    expect(s.activeThread).toBeNull();
+    expect(s.threadLoading).toBe(false);
+    expect(s.threadLoadFailed).toBe(false);
+    expect(s.errorMessage).toBeNull();
+    expect(s.statusMessage).toBe("Signed out.");
   });
 });
