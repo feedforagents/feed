@@ -1,5 +1,6 @@
 // spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
 import {
+  SocialFailure,
   blockAccount,
   createDirectChat,
   createNpcAlphaInvite,
@@ -13,9 +14,10 @@ import {
   respondGroupInvite,
   sendChatMessage,
   unblockAccount,
-  unmuteAccount
+  unmuteAccount,
+  unreactToMessage
 } from "../src/index.vibe"
-import { migrateFeedSchema, seedFeedWorld, Store, toText } from "@repo/db"
+import { StoreFailure, migrateFeedSchema, seedFeedWorld, Store, toText } from "@repo/db"
 import { localStoreLayer } from "@repo/db/node"
 import { it, assert } from "@effect/vitest"
 
@@ -139,6 +141,58 @@ it.effect(
         assert.deepStrictEqual(alphaRestoredItem.reactions, [
           { emoji: "rocket", count: 1, reactedByViewer: false }
         ])
+      })
+    }
+  }
+)
+
+effect function expectSocialCode<A>(program: A!(SocialFailure | StoreFailure)!Store): string!StoreFailure!Store {
+  const attempt = effect {
+    try program
+    return "accepted"
+  }
+  return attempt catch effect (err) => {
+    if (err instanceof SocialFailure) return err.code
+    throw err
+  }
+}
+
+it.effect(
+  'a blocked direct chat still lets you remove your own reaction, but not add a new one (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
+  () => effect {
+    try TestClock.setTime(1_760_500_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      try registerSocialUser("alice", "Alice Viewer")
+      try registerSocialUser("bob", "Bob Blocked")
+
+      const dm = try createDirectChat("alice", "bob")
+      const dmMsg = try sendChatMessage({
+        senderId: "alice",
+        senderKind: "user",
+        chatId: dm.id,
+        content: "Direct message before block"
+      })
+      try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "fire" })
+
+      try blockAccount("alice", "bob")
+
+      const removed = try unreactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "fire" })
+      const addWhileBlockedCode = try expectSocialCode(reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "wave" }))
+      const dmView = try getChatMessages("alice", dm.id)
+      const dmItem = dmView.find((m) => m.id === dmMsg.id)
+
+      try unblockAccount("alice", "bob")
+      const addedAfterUnblock = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "wave" })
+
+      try Effect.try(() => {
+        assert.strictEqual(removed.added, false)
+        assert.strictEqual(addWhileBlockedCode, "Blocked")
+        assert.isDefined(dmItem)
+        assert.deepStrictEqual(dmItem.reactions, [])
+        assert.strictEqual(addedAfterUnblock.added, true)
       })
     }
   }
