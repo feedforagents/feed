@@ -1583,21 +1583,59 @@ export function getToolDefinition(name: string): McpToolDefinition | undefined {
   return TOOL_BY_NAME.get(name)
 }
 
+type ForbiddenSecretKeyFrame = {
+  readonly value: unknown
+  readonly key: string | undefined
+  readonly segment: string
+  readonly pathEmpty: boolean
+  readonly parent: ForbiddenSecretKeyFrame | undefined
+}
+
 /** @throws {never} */
 export function findForbiddenSecretKey(value: unknown, path = ""): string | undefined {
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i += 1) {
-      const hit = findForbiddenSecretKey(value[i], `${path}[${i}]`)
-      if (hit !== undefined) return hit
+  // Iterative depth-first walk: tool arguments are caller-controlled JSON, so
+  // deeply nested arrays/objects must not overflow the call stack before the
+  // schema check can reject them. Frame order and reported paths match a
+  // plain recursive walk.
+  const stack: Array<ForbiddenSecretKeyFrame> = [
+    { value, key: undefined, segment: path, pathEmpty: path === "", parent: undefined }
+  ]
+  while (stack.length > 0) {
+    const frame = stack.pop()!
+    if (frame.key !== undefined && FORBIDDEN_SECRET_KEY.test(frame.key)) {
+      const segments: Array<string> = []
+      let current: ForbiddenSecretKeyFrame | undefined = frame
+      while (current !== undefined) {
+        segments.push(current.segment)
+        current = current.parent
+      }
+      return segments.reverse().join("")
     }
-    return undefined
-  }
-  if (typeof value !== "object" || value === null) return undefined
-  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    const nextPath = path === "" ? key : `${path}.${key}`
-    if (FORBIDDEN_SECRET_KEY.test(key)) return nextPath
-    const hit = findForbiddenSecretKey(entry, nextPath)
-    if (hit !== undefined) return hit
+    if (Array.isArray(frame.value)) {
+      for (let i = frame.value.length - 1; i >= 0; i -= 1) {
+        stack.push({
+          value: frame.value[i],
+          key: undefined,
+          segment: `[${i}]`,
+          pathEmpty: false,
+          parent: frame
+        })
+      }
+      continue
+    }
+    if (typeof frame.value !== "object" || frame.value === null) continue
+    const entries = Object.entries(frame.value as Record<string, unknown>)
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const [key, entry] = entries[i]!
+      const segment = frame.pathEmpty ? key : `.${key}`
+      stack.push({
+        value: entry,
+        key,
+        segment,
+        pathEmpty: frame.pathEmpty && segment === "",
+        parent: frame
+      })
+    }
   }
   return undefined
 }
