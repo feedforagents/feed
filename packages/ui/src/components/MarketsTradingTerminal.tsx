@@ -463,6 +463,33 @@ function closeLegPnlPts(market: TerminalPerpMarket, position: ExistingPerpPositi
   return (pricePnlAt(exitMarkCents) - fundingPaidCents) / 100;
 }
 
+function closeExitEstimate(
+  market: TerminalPerpMarket,
+  position: ExistingPerpPosition,
+): { markPrice: number; unrealizedPnlPts: number; unrealizedPnlPct: number } {
+  const fallback = {
+    markPrice: position.markPrice,
+    unrealizedPnlPts: position.unrealizedPnlPts,
+    unrealizedPnlPct: position.unrealizedPnlPct,
+  };
+  const sizeCents = Math.round(position.notionalPts * 100);
+  const entryCents = Math.round(position.entryPrice * 100);
+  if (sizeCents <= 0 || entryCents <= 0) return fallback;
+  const exitMarkCents = postOrderMarkCents(
+    market,
+    position.side === "long" ? "short" : "long",
+    0,
+    sizeCents,
+  );
+  const pnlCents = Math.round(closeLegPnlPts(market, position) * 100);
+  const marginCents = Math.round(position.marginPts * 100);
+  return {
+    markPrice: exitMarkCents / 100,
+    unrealizedPnlPts: pnlCents / 100,
+    unrealizedPnlPct: marginCents > 0 ? (pnlCents / marginCents) * 100 : position.unrealizedPnlPct,
+  };
+}
+
 function blendEntryCents(
   prevSizeCents: number,
   prevEntryCents: number,
@@ -945,12 +972,9 @@ function RebalancePerpForm({
     nextLiqPrice !== undefined ? calcLiquidationDistancePct(fillPriceCents / 100, nextLiqPrice, nextSide) : undefined;
 
   const applyPreset = (ratio: number) => {
-    if (mode === "reduce") {
-      setInputValue(floorCents(existingPosition.notionalPts * ratio).toFixed(2));
-      return;
-    }
-    const maxMargin = calcMaxMarginPts(availableForModePts, activeLeverage, feeBps);
-    setInputValue(floorCents(maxMargin * ratio).toFixed(2));
+    const basePts =
+      mode === "reduce" ? existingPosition.notionalPts : calcMaxMarginPts(availableForModePts, activeLeverage, feeBps);
+    setInputValue(floorCents(basePts * ratio).toFixed(2));
   };
 
   const execute = () => {
@@ -990,6 +1014,7 @@ function RebalancePerpForm({
     }
     setPendingPosition({ id: existingPosition.id, side: existingPosition.side, notionalPts: existingPosition.notionalPts });
     if (mode === "close" || reduceExceedsSize) {
+      const exitEstimate = closeExitEstimate(market, existingPosition);
       setPendingConfirm({
         kind: "close-perp",
         ticker: market.ticker,
@@ -997,10 +1022,10 @@ function RebalancePerpForm({
         notionalPts: existingPosition.notionalPts,
         leverage: existingPosition.leverage,
         entryPrice: existingPosition.entryPrice,
-        markPrice: market.currentPrice,
+        markPrice: exitEstimate.markPrice,
         estimatedFeePts: calcFeePts(existingPosition.notionalPts, feeBps),
-        unrealizedPnlPts: existingPosition.unrealizedPnlPts,
-        unrealizedPnlPct: existingPosition.unrealizedPnlPct,
+        unrealizedPnlPts: exitEstimate.unrealizedPnlPts,
+        unrealizedPnlPct: exitEstimate.unrealizedPnlPct,
       });
       return;
     }
@@ -1863,12 +1888,14 @@ export function PredictionOrderPanel({
 function PositionsSidebarList({
   perpPositions,
   predictionPositions,
+  perpMarket,
   onClosePerp,
   confirmBeforeSubmit,
   submitting,
 }: {
   perpPositions: readonly ExistingPerpPosition[];
   predictionPositions: readonly ExistingPredictionHolding[];
+  perpMarket?: TerminalPerpMarket | null;
   onClosePerp?: (id: string) => void;
   confirmBeforeSubmit: boolean;
   submitting: boolean;
@@ -1886,6 +1913,10 @@ function PositionsSidebarList({
       onClosePerp?.(pos.id);
       return;
     }
+    const exitEstimate =
+      perpMarket && perpMarket.ticker.toLowerCase() === pos.ticker.toLowerCase()
+        ? closeExitEstimate(perpMarket, pos)
+        : { markPrice: pos.markPrice, unrealizedPnlPts: pos.unrealizedPnlPts, unrealizedPnlPct: pos.unrealizedPnlPct };
     setPendingClose({
       positionId: pos.id,
       side: pos.side,
@@ -1898,10 +1929,10 @@ function PositionsSidebarList({
         notionalPts: pos.notionalPts,
         leverage: pos.leverage,
         entryPrice: pos.entryPrice,
-        markPrice: pos.markPrice,
+        markPrice: exitEstimate.markPrice,
         estimatedFeePts: calcFeePts(pos.notionalPts, 10),
-        unrealizedPnlPts: pos.unrealizedPnlPts,
-        unrealizedPnlPct: pos.unrealizedPnlPct,
+        unrealizedPnlPts: exitEstimate.unrealizedPnlPts,
+        unrealizedPnlPct: exitEstimate.unrealizedPnlPct,
       },
     });
   };
@@ -2167,6 +2198,17 @@ export function MarketsTradingTerminal({
 
   const totalPositions = perpPositions.length + predictionPositions.length;
 
+  const positionsSidebar = (
+    <PositionsSidebarList
+      perpPositions={perpPositions}
+      predictionPositions={predictionPositions}
+      perpMarket={market.kind === "perp" ? market.data : null}
+      onClosePerp={onClosePerp}
+      confirmBeforeSubmit={confirmBeforeSubmit}
+      submitting={submitting}
+    />
+  );
+
   return (
     <div
       className={cn(
@@ -2208,13 +2250,7 @@ export function MarketsTradingTerminal({
               {socialNode}
             </TabsContent>
             <TabsContent value="positions" className="mt-0 min-h-0 flex-1 overflow-auto p-4 pb-20">
-              <PositionsSidebarList
-                perpPositions={perpPositions}
-                predictionPositions={predictionPositions}
-                onClosePerp={onClosePerp}
-                confirmBeforeSubmit={confirmBeforeSubmit}
-                submitting={submitting}
-              />
+              {positionsSidebar}
             </TabsContent>
             <TabsContent value="trades" className="mt-0 min-h-0 flex-1 overflow-auto p-4 pb-20">
               <AssetTradesFeed trades={trades} loading={tradesLoading} />
@@ -2248,13 +2284,7 @@ export function MarketsTradingTerminal({
               <AssetTradesFeed trades={trades} loading={tradesLoading} />
             </TabsContent>
             <TabsContent value="positions" className="mt-0 min-h-0 flex-1 overflow-auto p-4">
-              <PositionsSidebarList
-                perpPositions={perpPositions}
-                predictionPositions={predictionPositions}
-                onClosePerp={onClosePerp}
-                confirmBeforeSubmit={confirmBeforeSubmit}
-                submitting={submitting}
-              />
+              {positionsSidebar}
             </TabsContent>
           </Tabs>
         </div>
@@ -2270,13 +2300,7 @@ export function MarketsTradingTerminal({
                 <h2 className="text-sm font-semibold text-foreground">Positions</h2>
                 <Badge variant="secondary" className="font-mono tabular-nums">{totalPositions}</Badge>
               </div>
-              <PositionsSidebarList
-                perpPositions={perpPositions}
-                predictionPositions={predictionPositions}
-                onClosePerp={onClosePerp}
-                confirmBeforeSubmit={confirmBeforeSubmit}
-                submitting={submitting}
-              />
+              {positionsSidebar}
             </div>
           </aside>
         ) : null}
