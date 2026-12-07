@@ -1371,6 +1371,8 @@ it.effect(
       const oldContinuation = try listFeedPosts({ tab: "top", cursor: oldFirst.nextCursor ?? undefined, limit: 25 })
       const recentFirst = try listFeedPosts({ tab: "top", limit: 25 })
       const recentSecond = try listFeedPosts({ tab: "top", cursor: recentFirst.nextCursor ?? undefined, limit: 25 })
+      const emptyScoreCode = try expectSocialCode(listFeedPosts({ tab: "top", cursor: ":1760000000000:post-1", limit: 25 }))
+      const emptyCreatedCode = try expectSocialCode(listFeedPosts({ tab: "top", cursor: "5::post-1", limit: 25 }))
       try check(() => {
         assert.lengthOf(oldFirst.items, 25)
         assert.isString(oldFirst.nextCursor)
@@ -1382,6 +1384,7 @@ it.effect(
         assert.lengthOf(recentSecond.items, 2)
         assert.isNull(recentSecond.nextCursor)
         assert.isTrue(recentSecond.items.every((p) => p.content.startsWith("Fresh garden notice")))
+        assert.deepStrictEqual([emptyScoreCode, emptyCreatedCode], ["InvalidInput", "InvalidInput"])
       })
     }
   }
