@@ -21,10 +21,10 @@ interface HomeScreenProps {
 }
 
 function toFeedMarketStatus(status: string): FeedMarketStatus {
-  const lower = status.toLowerCase();
+  const lower = status.toLowerCase().replaceAll("_", "");
   if (lower === "cancelled") return "cancelled";
   if (lower === "resolved") return "resolved";
-  if (lower === "expired" || lower === "awaiting_proof" || lower === "manual_hold") return "expired";
+  if (lower === "expired" || lower === "awaitingproof" || lower === "manualhold" || lower === "manualreviewhold") return "expired";
   return "active";
 }
 
