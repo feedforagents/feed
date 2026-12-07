@@ -105,10 +105,11 @@ function PhoneChangeDialog({ open, onOpenChange }: { readonly open: boolean; rea
   const handleConfirm = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (code.trim().length !== 6) return;
+    const closesAtStart = closeCountRef.current;
     setBusy(true);
     const ok = await storeActions.confirmPhoneChange(formattedPhone, code.trim());
     setBusy(false);
-    if (ok) {
+    if (ok && closesAtStart === closeCountRef.current) {
       setNewPhone("");
       setCode("");
       setStep("phone");

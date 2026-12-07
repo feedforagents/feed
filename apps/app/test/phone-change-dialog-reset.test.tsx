@@ -17,6 +17,7 @@ installAppTestLifecycle(opened, () => {
 function respond(path: string): unknown {
   if (path === "/api/auth/me") return makeAuthMeResponse();
   if (path === "/api/auth/phone/change/start") return {};
+  if (path === "/api/auth/phone/change/confirm") return {};
   return undefined;
 }
 
@@ -71,6 +72,26 @@ async function requestCodeInNewDialog(): Promise<void> {
   await submitPhoneForm();
 }
 
+function holdReply(path: string): () => Promise<void> {
+  installMockNetwork(respond);
+  const network = globalThis.fetch;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (fetchRequest(input, init).url.pathname === path) await held;
+    return network(input, init);
+  });
+  return async () => {
+    await act(async () => {
+      release();
+      await held;
+    });
+    await flush();
+  };
+}
+
 it('reopening the phone change dialog after closing it starts over at an empty phone step (spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown")', async () => {
   installMockNetwork(respond);
   await requestCodeInNewDialog();
@@ -93,27 +114,36 @@ it('reopening the phone change dialog after closing it starts over at an empty p
 });
 
 it('closing the phone change dialog while the code request is pending keeps the reopened dialog at the phone step (spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown")', async () => {
-  installMockNetwork(respond);
-  const network = globalThis.fetch;
-  let releaseStart = () => {};
-  const startHeld = new Promise<void>((resolve) => {
-    releaseStart = resolve;
-  });
-  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (fetchRequest(input, init).url.pathname === "/api/auth/phone/change/start") await startHeld;
-    return network(input, init);
-  });
+  const releaseStart = holdReply("/api/auth/phone/change/start");
   await requestCodeInNewDialog();
   await closeDialog();
 
-  await act(async () => {
-    releaseStart();
-    await startHeld;
-  });
-  await flush();
+  await releaseStart();
   await clickChangePhone();
 
   expect(codeInput()).toBeNull();
   expect(phoneInput()?.value).toBe("");
+  await closeDialog();
+});
+
+it('closing the phone change dialog while the confirm request is pending keeps the reopened dialog open with its input (spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown")', async () => {
+  const releaseConfirm = holdReply("/api/auth/phone/change/confirm");
+  await requestCodeInNewDialog();
+  const code = codeInput();
+  if (!code) throw new Error("code input missing");
+  await setControlValue(code, "123456");
+  act(() => {
+    code.closest("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await flush();
+  await closeDialog();
+  await clickChangePhone();
+  const reopened = phoneInput();
+  if (!reopened) throw new Error("phone input missing after reopen");
+  await setControlValue(reopened, "+14155550123");
+
+  await releaseConfirm();
+
+  expect(phoneInput()?.value).toBe("+14155550123");
   await closeDialog();
 });
