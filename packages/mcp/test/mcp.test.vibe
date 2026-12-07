@@ -1690,3 +1690,24 @@ it.effect('MCP close_perp rejects sizeCents together with closePct (spec/markets
     })
   })
 )
+
+it.effect('MCP tools/call rejects deeply nested arguments instead of overflowing the secret-key scan (spec/mcp/tools.md, "All MCP tools enforce directory annotations, strict schemas, no secrets, and D-30")', () => {
+  withSeededWorld(effect (authConfig) => {
+    const depth = 20_000
+    const nestedArguments = `${"[".repeat(depth)}${"]".repeat(depth)}`
+    const request = makeWebRequest(`${TEST_ORIGIN}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream"
+      },
+      body: `{"jsonrpc":"2.0","id":401,"method":"tools/call","params":{"name":"about_feed","arguments":${nestedArguments}}}`
+    })
+    const response = try handleMcpRequest({ request, origin: TEST_ORIGIN, authConfig })
+    const parsed = (try tryPromise(() => response.json() as Promise<unknown>)) as Record<string, unknown>
+    try check(() => {
+      assert.strictEqual(response.status, 400)
+      assert.strictEqual((parsed.error as { readonly code?: number } | undefined)?.code, -32602)
+    })
+  })
+)
