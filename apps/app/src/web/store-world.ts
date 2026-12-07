@@ -1445,6 +1445,7 @@ export function resetAccountLoads(): void {
   moderationChangeSeq += 1;
   economyLoadCount += 1;
   closedPositionsLoadCount += 1;
+  leaderboardRequestSeq += 1;
   pnlHistoryRequestSeq += 1;
   pnlHistoryEverLoaded = false;
   feedLoadedTab = "latest";

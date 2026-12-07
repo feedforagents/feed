@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hydrateAuth, logout } from "../src/web/store-auth.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
+import { loadChats, loadClosedPositions, loadEconomy, loadExplore, loadLeaderboard, loadMarkets, loadNotifications, loadPositionsSilent, loadProfileTrades, markAllNotificationsRead, markNotificationRead, resetAccountLoads } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { installDeferredFetch, installDeferredFetchQueue, jsonResponse, marketsResponse } from "./deferred-fetch.ts";
 import { aliceViewer, makeProfileBundle } from "./moderation-fixtures.ts";
@@ -311,6 +311,53 @@ describe("loads in flight when the account session ends", () => {
     expect(s.selectedChatId).toBeNull();
     expect(s.chatMessages).toEqual([]);
     expect(s.chatsLoading).toBe(false);
+  });
+
+  it('a leaderboard load in flight at sign-out does not write the signed-out account rank back (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({ viewer: aliceViewer, route: "Leaderboard", leaderboard: [], leaderboardCurrentUser: null });
+    const load = loadLeaderboard();
+    await settle();
+    const signingOut = logout();
+    pending.get("POST /api/auth/logout")?.resolve(jsonResponse({}));
+    await settle();
+    pending.get("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25")?.resolve(jsonResponse({
+      scope: "players",
+      metric: "net_profit",
+      entries: [{
+        rank: 1,
+        accountId: "bob",
+        handle: "bob",
+        displayName: "Bob",
+        netProfitCents: 900,
+        balanceCents: 10900,
+        positionValueCents: 0,
+        equityCents: 10900,
+        startingGrantCents: 10000,
+      }],
+      page: 1,
+      pageSize: 25,
+      totalCount: 60,
+      totalPages: 3,
+      currentUser: {
+        rank: 7,
+        accountId: "alice",
+        handle: "alice",
+        displayName: "Alice Player",
+        netProfitCents: 500,
+        balanceCents: 10500,
+        positionValueCents: 0,
+        equityCents: 10500,
+        startingGrantCents: 10000,
+      },
+    }));
+    pending.delete("GET /api/leaderboard?scope=players&metric=net_profit&page=1&pageSize=25");
+    resolveRest(pending, { items: [], nextCursor: null });
+    await Promise.all([load, signingOut]);
+    const s = getStoreSnapshot();
+    expect(s.viewer).toBeNull();
+    expect(s.leaderboardCurrentUser).toBeNull();
+    expect(s.leaderboardLoading).toBe(false);
   });
 
   it('wallet loads in flight at sign-out do not show the signed-out account balance, ledger or closed positions to the next account (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
