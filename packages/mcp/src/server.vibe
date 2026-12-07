@@ -45,7 +45,7 @@ import {
 import {
   SocialFailure,
   blockAccount,
-  createDirectChat,
+  createDirectChatAndSendMessage,
   createPost,
   createUserGroupChat,
   deletePost,
@@ -1330,15 +1330,14 @@ effect function executeProtectedMessagingTool(
     case "send_dm": {
       const recipientHandleOrId = asOptionalString(args.recipientHandleOrId) ?? ""
       const content = String(args.content ?? "")
-      const chat = try createDirectChat(caller.accountId, recipientHandleOrId)
-      const message = try sendChatMessage({
+      const sent = try createDirectChatAndSendMessage({
         senderId: caller.accountId,
         senderKind: "user",
-        chatId: chat.id,
+        targetHandleOrId: recipientHandleOrId,
         content,
         viaClientName: caller.clientName
       })
-      return { chatId: chat.id, message, viaClientName: caller.clientName }
+      return { chatId: sent.chat.id, message: sent.message, viaClientName: caller.clientName }
     }
     case "send_message": {
       const chatId = asOptionalString(args.chatId) ?? ""

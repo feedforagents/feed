@@ -17,7 +17,7 @@ import {
   verifyPhoneCode,
   type AuthRuntimeConfig
 } from "@repo/auth"
-import { RealtimeBus, createPost, listFeedPosts, type FeedRealtimeEvent } from "@repo/social"
+import { RealtimeBus, createDirectChat, createPost, listChats, listFeedPosts, sendChatMessage, type FeedRealtimeEvent } from "@repo/social"
 import {
   getSkillDiscoveryIndex,
   handleMcpRequest,
@@ -1690,3 +1690,31 @@ it.effect('MCP close_perp rejects sizeCents together with closePct (spec/markets
     })
   })
 )
+
+it.effect('MCP send_dm at the 60/hr DM budget leaves no empty DM thread when the send is refused (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules"; spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP")', () => withSeededWorld(effect (authConfig) => {
+  const alice = try onboardPhoneUser("+14155550301", "alice_dmrate", "Alice Dmrate", authConfig)
+  const bob = try onboardPhoneUser("+14155550302", "bob_dmrate", "Bob Dmrate", authConfig)
+  const charlie = try onboardPhoneUser("+14155550303", "charlie_dmrate", "Charlie Dmrate", authConfig)
+  const aliceToken = (try connectOAuthGrant({
+    accountId: alice.account.accountId,
+    clientName: "Rate Probe Agent",
+    redirectUri: "http://127.0.0.1:4103/callback",
+    scope: "read social:write messages trade",
+    state: "state_dmrate",
+    verifier: "pkce_verifier_dmrate_agent_0123456789abcdef0123456789",
+    authConfig
+  })).access_token
+  const dm = try createDirectChat(alice.account.accountId, bob.account.accountId)
+  for (let i = 0; i < 60; i += 1) {
+    try sendChatMessage({ senderId: alice.account.accountId, senderKind: "user", chatId: dm.id, content: `DM budget burn ${i}` })
+  }
+  const res = try callMcpTool(201, "send_dm", { recipientHandleOrId: "charlie_dmrate", content: "Hello Charlie, this DM should be refused" }, authConfig, aliceToken)
+  const aliceChats = try listChats(alice.account.accountId)
+  const charlieChats = try listChats(charlie.account.accountId)
+  try check(() => {
+    assert.strictEqual(res.status, 429)
+    assert.strictEqual((res.body.error as { readonly data?: { readonly error?: string } } | undefined)?.data?.error, "rate_limited")
+    assert.isFalse(aliceChats.some((chat) => chat.members.some((member) => member.memberId === charlie.account.accountId)))
+    assert.isFalse(charlieChats.some((chat) => chat.members.some((member) => member.memberId === alice.account.accountId)))
+  })
+}))
