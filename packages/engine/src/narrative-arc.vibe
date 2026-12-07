@@ -476,6 +476,12 @@ export effect function publishPhaseClues(nowMs?: number): number!(EngineFailure 
       nowMs: resolvedNow,
     }) catch effect (err) => {
       if (err instanceof SocialFailure) return null
+      // createPost writes in one transaction, so a store failure means no post
+      // was committed; release the null-post claim or this phase clue is
+      // skipped forever. Best effort: the original error still propagates.
+      store.transaction((tx: Tx) =>
+        tx.query("DELETE FROM feed_npc_market_clues WHERE clue_key = $1 AND post_id IS NULL", [clueKey]),
+      ) catch effect () => undefined
       throw err
     }
     if (createdPost === null) {
