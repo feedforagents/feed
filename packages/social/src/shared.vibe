@@ -124,7 +124,7 @@ export effect function validateProfileImageUrl(
   }
   if (trimmed.startsWith("/assets/") || trimmed.startsWith("/images/")) {
     const hasEncodedParentSegment = trimmed
-      .split("/")
+      .split(/[/\\]/u)
       .some((segment) => /^(?:\.|%2e)(?:\.|%2e)$/iu.test(segment))
     if (trimmed.includes("..") || hasEncodedParentSegment) {
       throw new SocialFailure({ code: "InvalidInput", message: `${fieldLabel} path cannot contain parent traversal` })
