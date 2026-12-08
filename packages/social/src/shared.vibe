@@ -123,7 +123,10 @@ export effect function validateProfileImageUrl(
     throw new SocialFailure({ code: "InvalidInput", message: `${fieldLabel} contains invalid characters` })
   }
   if (trimmed.startsWith("/assets/") || trimmed.startsWith("/images/")) {
-    if (trimmed.includes("..")) {
+    const hasEncodedParentSegment = trimmed
+      .split("/")
+      .some((segment) => /^(?:\.|%2e)(?:\.|%2e)$/iu.test(segment))
+    if (trimmed.includes("..") || hasEncodedParentSegment) {
       throw new SocialFailure({ code: "InvalidInput", message: `${fieldLabel} path cannot contain parent traversal` })
     }
     return trimmed
