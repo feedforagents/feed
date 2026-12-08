@@ -1,0 +1,38 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { SocialFailure, validateProfileImageUrl } from "../src/index.vibe"
+
+effect function expectInvalid(raw: string): string {
+  const attempt = effect {
+    try validateProfileImageUrl(raw, "avatarUrl")
+    return "accepted"
+  }
+  return attempt catch effect (err) => {
+    if (err instanceof SocialFailure) return err.code
+    throw err
+  }
+}
+
+it.effect(
+  'profile image paths refuse percent-encoded parent segments (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    assert.deepStrictEqual(
+      {
+        plain: try validateProfileImageUrl("/assets/user-pfps/pfp-007.jpg", "avatarUrl"),
+        encodedDotInName: try validateProfileImageUrl("/assets/a%2eb.png", "avatarUrl"),
+        encodedParent: try expectInvalid("/assets/%2e%2e/secret.png"),
+        mixedParent: try expectInvalid("/assets/.%2e/secret.png"),
+        upperParent: try expectInvalid("/images/%2E./secret.png"),
+        literalParent: try expectInvalid("/assets/../secret.png"),
+      },
+      {
+        plain: "/assets/user-pfps/pfp-007.jpg",
+        encodedDotInName: "/assets/a%2eb.png",
+        encodedParent: "InvalidInput",
+        mixedParent: "InvalidInput",
+        upperParent: "InvalidInput",
+        literalParent: "InvalidInput",
+      },
+    )
+  },
+)
