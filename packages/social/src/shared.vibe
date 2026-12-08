@@ -77,7 +77,7 @@ module web {
   export function isValidHttpsUrl(raw: string): boolean {
     try {
       const parsed = new URL(raw)
-      return parsed.protocol === "https:" && parsed.hostname !== ""
+      return parsed.protocol === "https:" && parsed.hostname !== "" && parsed.username === "" && parsed.password === ""
     } catch {
       return false
     }
