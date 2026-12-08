@@ -104,13 +104,24 @@ export function stripLeadingSelfPrefix(text: string, actorName: string, actorHan
   return out.trim()
 }
 
+function sliceWithoutSplittingSurrogatePair(input: string, end: number): string {
+  if (end > 0 && end < input.length) {
+    const before = input.charCodeAt(end - 1)
+    const after = input.charCodeAt(end)
+    if (before >= 0xd800 && before <= 0xdbff && after >= 0xdc00 && after <= 0xdfff) {
+      return input.slice(0, end - 1)
+    }
+  }
+  return input.slice(0, end)
+}
+
 export function trimToWordBoundary(input: string, maxLen: number): string {
   const collapsed = input.replace(/\s+/g, " ").trim()
   if (collapsed.length <= maxLen) {
     return collapsed.replace(/\s+#[a-zA-Z0-9_]{0,2}\.\.\.$/, "").trimEnd()
   }
-  if (maxLen <= 3) return collapsed.slice(0, maxLen)
-  const window = collapsed.slice(0, maxLen)
+  if (maxLen <= 3) return sliceWithoutSplittingSurrogatePair(collapsed, maxLen)
+  const window = sliceWithoutSplittingSurrogatePair(collapsed, maxLen)
   const minSentenceCut = Math.floor(maxLen * 0.55)
   let sentenceCut = -1
   for (let i = window.length - 1; i >= minSentenceCut; i--) {
@@ -127,14 +138,14 @@ export function trimToWordBoundary(input: string, maxLen: number): string {
     return window.slice(0, sentenceCut).replace(/\s+#[a-zA-Z0-9_]{0,2}\.\.\.$/, "").trimEnd()
   }
   const budget = maxLen - 3
-  const slice = collapsed.slice(0, budget + 1)
+  const slice = sliceWithoutSplittingSurrogatePair(collapsed, budget + 1)
   const lastSpace = slice.lastIndexOf(" ")
   const minWordCut = Math.floor(budget * 0.4)
-  let prefix = lastSpace >= minWordCut ? slice.slice(0, lastSpace) : collapsed.slice(0, budget)
+  let prefix = lastSpace >= minWordCut ? slice.slice(0, lastSpace) : sliceWithoutSplittingSurrogatePair(collapsed, budget)
   prefix = prefix.replace(/(?:\s+#[a-zA-Z0-9_]*|\s+[@$])+$/, "")
   prefix = prefix.replace(/[,;:\-–—(\s]+$/, "").trimEnd()
   if (prefix.length === 0) {
-    prefix = collapsed.slice(0, budget).trimEnd()
+    prefix = sliceWithoutSplittingSurrogatePair(collapsed, budget).trimEnd()
   }
   if (/[.!?]$/.test(prefix)) return prefix
   return `${prefix}...`
