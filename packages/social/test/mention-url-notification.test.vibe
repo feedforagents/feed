@@ -1,0 +1,32 @@
+import assert from "node:assert/strict"
+import { describe, test } from "node:test"
+import { createHarness, createSocial } from "./harness.vibe"
+
+async function seed() {
+  const harness = await createHarness()
+  const social = createSocial(harness)
+  const alice = await social.createUser({ handle: "alice", displayName: "Alice" })
+  const bob = await social.createUser({ handle: "bob", displayName: "Bob" })
+  return { harness, social, alice, bob }
+}
+
+async function notificationsFor(harness, userId: string) {
+  const result = await harness.call("notifications", "list", { userId })
+  return result.notifications
+}
+
+describe("mention notifications and URLs", () => {
+  test("a mention inside a URL does not notify, a plain mention after a URL does", async () => {
+    const { harness, social, alice, bob } = await seed()
+    await social.createPost({ actorId: bob.id, text: "profile https://example.com/@alice" })
+    assert.deepStrictEqual(
+      (await notificationsFor(harness, alice.id)).map((n) => n.type).includes("mention"),
+      false,
+    )
+    await social.createPost({ actorId: bob.id, text: "see https://example.com/path @alice" })
+    assert.deepStrictEqual(
+      (await notificationsFor(harness, alice.id)).map((n) => n.type).includes("mention"),
+      true,
+    )
+  })
+})
