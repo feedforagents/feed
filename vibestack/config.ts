@@ -64,7 +64,10 @@ function normalizeRelativeDir(value: unknown, field: string, source: string): st
   if (!posix || posix.startsWith("/") || posix.split("/").includes("..")) {
     throw new Error(`${source}: ${field} must stay within the project root`);
   }
-  return posix;
+  // Collapse empty and "." segments ("././/." -> ".", "cache//." -> "cache")
+  // so spellings that resolve to the same directory normalize identically.
+  const segments = posix.split("/").filter((segment) => segment !== "" && segment !== ".");
+  return segments.length > 0 ? segments.join("/") : ".";
 }
 
 function readJsonFile(file: string): unknown {

@@ -6324,7 +6324,7 @@ assert.equal((await other).status, 0);
   test("vibestack.json spec.exclude, link, upgrade, doctor, conformance and explore commands work end-to-end", async () => {
     // A cacheDir naming the project root itself would make cache garbage
     // collection prune the project, so it is refused at load time.
-    for (const cacheDir of [".", "./.", "././."]) {
+    for (const cacheDir of [".", "./.", "././.", "././/."]) {
       const rootCache = scratch({ "vibestack.json": JSON.stringify({ cacheDir }) });
       assert.throws(() => loadConfig(rootCache), /cacheDir must name a subdirectory of the project root/, `cacheDir ${JSON.stringify(cacheDir)} is refused`);
     }
