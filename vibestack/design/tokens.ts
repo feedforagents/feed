@@ -79,10 +79,11 @@ export const palette = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|li
  * Names Tailwind v4's own utilities already give a meaning outside the group's namespace, so a token of that name would
  * make a class ambiguous: a color `sm` would be `text-sm` and `shadow-sm` too, a font weight `mono` would be `font-mono`.
  * A word followed by `(?:-.*)?` reserves the family it heads, such as `bg-linear-to-r` and `border-x-2`. A color also
- * may not take the name of another token's custom property in tokens.css (`--radius`, `--font-sans`).
+ * may not take the name of another token's custom property in tokens.css or theme.css (`--radius`, `--font-sans`,
+ * `--text-body`, `--blur-frost`, `--z-index-overlay`): the property would be written twice, once per meaning.
  */
 const taken: [group: string, utilities: string, names: RegExp][] = [
-  ["color.light", "bg-, text-, border-, outline-, ring-, shadow-, divide- or decoration-", new RegExp(`^(?:auto|balance|base|center|collapse|contain|cover|current|dashed|dotted|double|ellipsis|end|fixed|from-font|hidden|inherit|initial|inner|inset|justify|left|lg|local|md|no-repeat|none|nowrap|pretty|right|scroll|separate|sm|solid|start|transparent|wavy|wrap|xl|xs|(?:b|be|bs|e|l|r|s|t|x|y|blend|bottom|clip|conic|duration|ease|font|gradient|linear|offset|origin|radial|radius|repeat|shadow|spacing|top)(?:-.*)?)$`)],
+  ["color.light", "bg-, text-, border-, outline-, ring-, shadow-, divide- or decoration-", new RegExp(`^(?:auto|balance|base|center|collapse|contain|cover|current|dashed|dotted|double|ellipsis|end|fixed|from-font|hidden|inherit|initial|inner|inset|justify|left|lg|local|md|no-repeat|none|nowrap|pretty|right|scroll|separate|sm|solid|start|transparent|wavy|wrap|xl|xs|(?:b|be|bs|e|l|r|s|t|x|y|animate|blend|blur|bottom|breakpoint|clip|conic|drop-shadow|duration|ease|font|gradient|leading|linear|offset|origin|radial|radius|repeat|safe|shadow|spacing|text|top|tracking|transition|z-index)(?:-.*)?)$`)],
   ["text", "text-", new RegExp(`^(?:balance|center|clip|ellipsis|end|justify|left|nowrap|pretty|right|start|wrap|white|black|current|inherit|transparent|(?:${palette})-\\d+|shadow(?:-.*)?)$`)],
   ["shadow", "shadow-", new RegExp(`^(?:initial|none|white|black|current|inherit|transparent|(?:${palette})-\\d+)$`)],
   ["font", "font-", /^(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black|stretch(?:-.*)?)$/],
