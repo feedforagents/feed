@@ -1702,6 +1702,8 @@ export function PredictionOrderPanel({
   };
 
   const isBuyYes = action === "buy" && side === "YES";
+  const yesOddsRounded = Math.round(market.yesOddsPct);
+  const noOddsRounded = 100 - yesOddsRounded;
 
   return (
     <div className="flex flex-col gap-4 bg-background text-foreground">
@@ -1731,8 +1733,8 @@ export function PredictionOrderPanel({
             value={side}
             disabled={submitting}
             onChange={setSide}
-            positiveOption={{ value: "YES", label: `YES ${market.yesOddsPct.toFixed(0)}%` }}
-            negativeOption={{ value: "NO", label: `NO ${(100 - market.yesOddsPct).toFixed(0)}%` }}
+            positiveOption={{ value: "YES", label: `YES ${yesOddsRounded}%` }}
+            negativeOption={{ value: "NO", label: `NO ${noOddsRounded}%` }}
           />
 
           <div className="flex flex-col gap-2">
