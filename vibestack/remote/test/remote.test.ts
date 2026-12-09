@@ -1126,6 +1126,8 @@ describe("providers", () => {
     expect(normalizeOrigin("git@github.com:lalalune/vibestack.git")).toEqual({ key: "github.com/lalalune/vibestack", https: "https://github.com/lalalune/vibestack" });
     expect(normalizeOrigin("https://x-access-token:abc@github.com/a/b.git")).toEqual({ key: "github.com/a/b", https: "https://github.com/a/b" });
     expect(normalizeOrigin("ssh://git@github.com/a/b")).toEqual({ key: "github.com/a/b", https: "https://github.com/a/b" });
+    expect(normalizeOrigin("ssh://git@ssh.github.com:443/lalalune/vibestack.git")).toEqual({ key: "ssh.github.com/lalalune/vibestack", https: "https://ssh.github.com/lalalune/vibestack" });
+    expect(normalizeOrigin("ssh://git@git.example.com:2222/group/repo.git")).toEqual({ key: "git.example.com/group/repo", https: "https://git.example.com/group/repo" });
   });
 });
 
