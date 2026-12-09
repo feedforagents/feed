@@ -212,8 +212,10 @@ function shelled(root: string): Set<string> {
     const found = cachedFileData<string[]>(path.join(root, file), "shelled", (bytes) => {
       if (!bytes.includes(".effect.vibe")) return [];
       const out: string[] = [];
-      for (const [, imported, name] of bytes.toString("utf8").matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*["'][^"']*\bgen\/(\w+)\.effect\.vibe["']/g)) {
-        if (imported.split(",").some((part) => /^apply\b/.test(part.trim()))) out.push(name);
+      const text = bytes.toString("utf8");
+      for (const [, imported, alias, name] of text.matchAll(/\bimport\s*(?:\{([^}]*)\}|\*\s+as\s+(\w+))\s*from\s*["'][^"']*\bgen\/(\w+)\.effect\.vibe["']/g)) {
+        if (imported !== undefined && imported.split(",").some((part) => /^apply\b/.test(part.trim()))) out.push(name);
+        else if (alias !== undefined && new RegExp(`\\b${alias}\\.apply\\b`).test(text)) out.push(name);
       }
       return out;
     });
