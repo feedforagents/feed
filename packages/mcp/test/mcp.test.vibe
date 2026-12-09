@@ -1382,6 +1382,27 @@ it.effect('list_markets with status resolved returns no perp markets', () =>
 )
 
 it.effect(
+  'MCP rejects a request whose id is not a string or integer instead of executing it with id null (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
+  () => withSeededWorld(effect (authConfig) => {
+    const invalidIds: ReadonlyArray<unknown> = [true, {}, [], null, 1.5]
+    const rejected: Array<{ readonly status: number; readonly code: unknown }> = []
+    for (const id of invalidIds) {
+      const res = try callMcp({ jsonrpc: "2.0", id, method: "ping" }, authConfig)
+      rejected.push({ status: res.status, code: (res.body.error as { readonly code?: unknown } | undefined)?.code })
+    }
+    const stringId = try callMcp({ jsonrpc: "2.0", id: "req-1", method: "ping" }, authConfig)
+    const integerId = try callMcp({ jsonrpc: "2.0", id: 7, method: "ping" }, authConfig)
+    try check(() => {
+      assert.deepStrictEqual(rejected, invalidIds.map(() => ({ status: 400, code: -32600 })))
+      assert.strictEqual(stringId.status, 200)
+      assert.strictEqual(stringId.body.id, "req-1")
+      assert.strictEqual(integerId.status, 200)
+      assert.strictEqual(integerId.body.id, 7)
+    })
+  })
+)
+
+it.effect(
   'get_market returns a related article older than the 50 newest articles (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
   () => withSeededWorld(effect (authConfig) => {
     try runSeededTx(effect (tx, now) => {
