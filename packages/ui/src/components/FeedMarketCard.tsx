@@ -54,7 +54,7 @@ function clampPct(value: number): number {
 }
 
 function formatVolume(volumePts: number): string {
-  if (volumePts >= 1_000_000) return `${(volumePts / 1_000_000).toFixed(1)}M pts`;
+  if (volumePts >= 999_950) return `${(volumePts / 1_000_000).toFixed(1)}M pts`;
   if (volumePts >= 1_000) return `${(volumePts / 1_000).toFixed(1)}k pts`;
   return `${Math.round(volumePts)} pts`;
 }
