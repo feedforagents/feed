@@ -134,7 +134,7 @@ export function GlobalDialogs() {
     const reason = reportDetails.trim() ? `${reportCategory}: ${reportDetails.trim()}` : reportCategory;
     setReportBusy(true);
     setReportError(null);
-    const ok = await storeActions.submitReport(s.reportTarget.kind, s.reportTarget.id, reason);
+    const ok = await storeActions.submitReport(s.reportTarget.kind, s.reportTarget.id, reason, reportCategory);
     setReportBusy(false);
     if (ok) {
       closeReport();

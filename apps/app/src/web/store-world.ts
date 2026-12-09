@@ -3177,14 +3177,14 @@ export function toggleMute(handle: string, currentMuted?: boolean): Promise<void
   return toggleModeration("mute", handle, currentMuted);
 }
 
-export async function submitReport(targetKind: "account" | "post", targetId: string, reason: string): Promise<boolean> {
+export async function submitReport(targetKind: "account" | "post", targetId: string, reason: string, category: string): Promise<boolean> {
   if (!getStoreSnapshot().viewer) {
     setErrorNotice("You must be signed in to submit a report.");
     return false;
   }
   const res = await requestJson("/api/reports", {
     method: "POST",
-    body: { targetKind, targetId, reason },
+    body: { targetKind, targetId, reason, category },
     parse: passThrough,
   });
   if (!res.ok) {
