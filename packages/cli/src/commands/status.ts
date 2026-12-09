@@ -18,7 +18,12 @@ interface WorkspaceStatus {
 
 function readJsonRecord(filePath: string): Record<string, unknown> | undefined {
   if (!fs.existsSync(filePath)) return undefined;
-  const parsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  } catch {
+    return undefined;
+  }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
   return parsed as Record<string, unknown>;
 }
