@@ -1905,3 +1905,8 @@ export function parseJsonRpcBody(rawText: string): {
     return { ok: false, message: "Invalid JSON request body." }
   }
 }
+
+/** A JSON-RPC request id a client can correlate a response with: a string or an integer, never null. @throws {never} */
+export function isValidJsonRpcId(raw: unknown): raw is string | number {
+  return typeof raw === "string" || (typeof raw === "number" && Number.isInteger(raw))
+}
