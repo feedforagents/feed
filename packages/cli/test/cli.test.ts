@@ -306,4 +306,35 @@ describe("project CLI", () => {
     expect(seen).toContain("POST /api/cron/minute-tick");
     expect(seen).toContain("POST /api/cron/npc-tick");
   });
+
+  test("combined short help flag shows help without running the command", async () => {
+    let ran = false;
+    const deploy = defineCommand({
+      name: "deploy",
+      summary: "Deploy",
+      flags: { stage: { kind: "string", short: "s", description: "Target stage" } },
+      run: () => {
+        ran = true;
+        return { ok: true, data: {}, lines: ["RAN"] };
+      },
+    });
+    const recorded = createRecorder();
+    expect(await runCli({ argv: ["deploy", "-hs", "prod"], commands: [deploy], rootDir: templateRoot, cwd: templateRoot, io: recorded.io })).toBe(0);
+    expect(ran).toBe(false);
+    expect(recorded.out()).toContain("Usage: pnpm cli deploy [options]");
+
+    const upper = defineCommand({
+      name: "echo",
+      summary: "Echo input",
+      flags: { upper: { kind: "boolean", short: "u", description: "Uppercase output" } },
+      run: () => {
+        ran = true;
+        return { ok: true, data: {}, lines: ["RAN"] };
+      },
+    });
+    const clustered = createRecorder();
+    expect(await runCli({ argv: ["echo", "-uh"], commands: [upper], rootDir: templateRoot, cwd: templateRoot, io: clustered.io })).toBe(0);
+    expect(ran).toBe(false);
+    expect(clustered.out()).toContain("Usage: pnpm cli echo [options]");
+  });
 });
