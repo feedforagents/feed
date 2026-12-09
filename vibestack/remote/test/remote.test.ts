@@ -6,7 +6,7 @@ import path from "node:path";
 import { zstdCompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentDigest, agentFiles } from "../agent.ts";
-import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
+import { addressOf, boatProvider, boatTypeFor, boatTypesToTry, findKey, jsonValues } from "../boat.ts";
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
@@ -1089,6 +1089,11 @@ describe("providers", () => {
     expect(boatTypeFor(8 * 1024 ** 3, 4)).toBe("large");
     expect(boatTypeFor(16 * 1024 ** 3, 4)).toBe("xlarge");
     expect(boatTypeFor(64 * 1024 ** 3, 4, "large")).toBe("large");
+    // The plan offering only larger types never lifts the cap: there is nothing to try.
+    expect(boatTypesToTry("small", ["default", "large"])).toEqual([]);
+    expect(boatTypesToTry("default", ["xlarge"])).toEqual([]);
+    expect(boatTypesToTry("large", ["small", "default", "xlarge"])).toEqual(["default"]);
+    expect(boatTypesToTry("xlarge", [])).toEqual(["xlarge", "large", "default"]);
   });
 
   it("has a boat box keep itself on for its idle time, renewed at a third of it, and leaves an ssh box alone", () => {
