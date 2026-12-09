@@ -1199,7 +1199,7 @@ describe("depot", () => {
     write(dir, "package.json", "{\"dependencies\":{\"leftpad\":\"1\"}}\n");
     code = 1;
     ran.length = 0;
-    for (const argv of [["pnpm", "install"], ["pnpm", "--filter", "web", "install"], ["pnpm", "-C", "apps/web", "add", "leftpad"]]) {
+    for (const argv of [["pnpm", "install"], ["pnpm", "--filter", "web", "install"], ["pnpm", "-C", "apps/web", "add", "leftpad"], ["pnpm", "--store-dir", "/tmp/store", "install"], ["pnpm", "--registry", "https://registry.example.com/", "add", "leftpad"], ["pnpm", "--cache-dir", "/tmp/cache", "--use-node-version", "22.0.0", "update"]]) {
       expect({ argv, code: await run(argv) }).toEqual({ argv, code: 0 });
     }
     expect(ran).toEqual([]);
