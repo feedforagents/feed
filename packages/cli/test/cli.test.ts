@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
@@ -125,7 +127,25 @@ describe("project CLI", () => {
     expect(missingParsed.error).toContain("@repo/missing");
   });
 
-  test("returns exit code 2 on unknown commands and unknown flags", async () => {
+  test("status skips a workspace package with malformed package.json", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "feed-cli-status-"));
+  try {
+    fs.mkdirSync(path.join(root, "packages", "good"), { recursive: true });
+    fs.mkdirSync(path.join(root, "packages", "bad"), { recursive: true });
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "fixture-root" }));
+    fs.writeFileSync(path.join(root, "packages", "good", "package.json"), JSON.stringify({ name: "@fixture/good" }));
+    fs.writeFileSync(path.join(root, "packages", "bad", "package.json"), "{");
+    const recorded = createRecorder();
+    expect(await runCli({ argv: ["status", "--json"], commands, rootDir: root, cwd: root, io: recorded.io })).toBe(0);
+    const parsed = parseJson(recorded.out()) as { readonly ok: boolean; readonly data: { readonly packages: readonly { readonly name: string }[] } };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.data.packages.map((pkg) => pkg.name)).toEqual(["@fixture/good"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("returns exit code 2 on unknown commands and unknown flags", async () => {
     const unknownCmd = createRecorder();
     expect(await runCli({ argv: ["nope"], commands, rootDir: templateRoot, cwd: templateRoot, io: unknownCmd.io })).toBe(2);
     expect(unknownCmd.err()).toContain('Unknown command "nope"');
