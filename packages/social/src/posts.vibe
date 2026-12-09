@@ -313,24 +313,44 @@ function escapeRegExp(raw: string): string {
   return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
+function earliestOrgTicker(
+  text: string,
+  candidates: ReadonlyArray<{ readonly ticker: string; readonly pattern: RegExp; readonly length: number }>
+): string | null {
+  let best: { readonly ticker: string; readonly index: number; readonly length: number } | null = null
+  for (const candidate of candidates) {
+    const match = candidate.pattern.exec(text)
+    if (match === null) continue
+    if (best === null || match.index < best.index || (match.index === best.index && candidate.length > best.length)) {
+      best = { ticker: candidate.ticker, index: match.index, length: candidate.length }
+    }
+  }
+  return best?.ticker ?? null
+}
+
 function matchOrgTickerInText(text: string, orgs: ReadonlyArray<OrgTickerRef>): string | null {
   if (text.trim() === "" || orgs.length === 0) return null
-  for (const org of orgs) {
-    if (new RegExp(`\\$${escapeRegExp(org.ticker)}(?:$|[^a-zA-Z0-9_])`, "i").test(text)) {
-      return org.ticker
-    }
-  }
-  for (const org of orgs) {
-    if (org.name.length >= 3 && new RegExp(`(?:^|[^a-zA-Z0-9])${escapeRegExp(org.name)}(?:$|[^a-zA-Z0-9])`, "i").test(text)) {
-      return org.ticker
-    }
-  }
-  for (const org of orgs) {
-    if (org.ticker.length >= 3 && new RegExp(`(?:^|[^a-zA-Z0-9])${escapeRegExp(org.ticker)}(?:$|[^a-zA-Z0-9])`, "i").test(text)) {
-      return org.ticker
-    }
-  }
-  return null
+  const cashtag = earliestOrgTicker(text, orgs.map((org) => ({
+    ticker: org.ticker,
+    pattern: new RegExp(`(?<![a-zA-Z0-9_$])\\$${escapeRegExp(org.ticker)}(?![a-zA-Z0-9_])`, "i"),
+    length: org.ticker.length,
+  })))
+  if (cashtag !== null) return cashtag
+  const byName = earliestOrgTicker(text, orgs
+    .filter((org) => org.name.length >= 3)
+    .map((org) => ({
+      ticker: org.ticker,
+      pattern: new RegExp(`(?<![a-zA-Z0-9])${escapeRegExp(org.name)}(?![a-zA-Z0-9])`, "i"),
+      length: org.name.length,
+    })))
+  if (byName !== null) return byName
+  return earliestOrgTicker(text, orgs
+    .filter((org) => org.ticker.length >= 3)
+    .map((org) => ({
+      ticker: org.ticker,
+      pattern: new RegExp(`(?<![a-zA-Z0-9$])${escapeRegExp(org.ticker)}(?![a-zA-Z0-9])`, "i"),
+      length: org.ticker.length,
+    })))
 }
 
 export function resolvePredictionMarketTicker(
