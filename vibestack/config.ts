@@ -64,7 +64,10 @@ function normalizeRelativeDir(value: unknown, field: string, source: string): st
   if (!posix || posix.startsWith("/") || posix.split("/").includes("..")) {
     throw new Error(`${source}: ${field} must stay within the project root`);
   }
-  return posix;
+  // Collapse empty and "." segments ("././/." -> ".", "cache//." -> "cache")
+  // so spellings that resolve to the same directory normalize identically.
+  const segments = posix.split("/").filter((segment) => segment !== "" && segment !== ".");
+  return segments.length > 0 ? segments.join("/") : ".";
 }
 
 function readJsonFile(file: string): unknown {
@@ -108,6 +111,12 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
   }
   if (raw.cacheDir !== undefined) {
     parsed.cacheDir = normalizeRelativeDir(raw.cacheDir, "cacheDir", source);
+    // Cache garbage collection prunes every unrecognized entry in this
+    // directory, so it must never be the project root itself ("." and
+    // spellings like "./." resolve there).
+    if (parsed.cacheDir.split("/").every((segment) => segment === ".")) {
+      throw new Error(`${source}: cacheDir must name a subdirectory of the project root, not the root itself`);
+    }
   }
   if (raw.spec !== undefined) {
     if (!isRecord(raw.spec)) throw new Error(`${source}: spec must be an object`);

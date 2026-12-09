@@ -39,6 +39,7 @@ import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, dangl
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
 import { checkAlchemy } from "./doctor.ts";
 import { GITIGNORE_ENTRIES } from "./upgrade.ts";
+import { loadConfig } from "./config.ts";
 
 const project = path.join(import.meta.dirname, "..");
 isolatedInstalls();
@@ -6321,6 +6322,12 @@ assert.equal((await other).status, 0);
   });
 
   test("vibestack.json spec.exclude, link, upgrade, doctor, conformance and explore commands work end-to-end", async () => {
+    // A cacheDir naming the project root itself would make cache garbage
+    // collection prune the project, so it is refused at load time.
+    for (const cacheDir of [".", "./.", "././.", "././/."]) {
+      const rootCache = scratch({ "vibestack.json": JSON.stringify({ cacheDir }) });
+      assert.throws(() => loadConfig(rootCache), /cacheDir must name a subdirectory of the project root/, `cacheDir ${JSON.stringify(cacheDir)} is refused`);
+    }
     const cli = path.join(project, "vibestack/spec.ts");
     const brownfield = scratch({
       "package.json": JSON.stringify({ name: "brownfield", type: "module", scripts: { test: "node -e 0" } }),
