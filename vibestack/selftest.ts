@@ -2721,12 +2721,18 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     fs.writeFileSync(path.join(oracleRoot, "package.json"), JSON.stringify({ ...pkg, imports: { "#oracle": "./gen/index.ts" } }));
     const missing = copyOfProject();
     fs.rmSync(path.join(missing, "test/drivers/index.ts"));
-    const [oracle, unchecked, scaffolded] = await Promise.all([
+    const namespaceMissing = copyOfProject("src/app.vibe", (s) => s
+      .replace("apply, decodeEvent", "decodeEvent")
+      .replace('from "../gen/index.effect.vibe"', 'from "../gen/index.effect.vibe"\nimport * as Index from "../gen/index.effect.vibe"')
+      .replace("try apply(", "try Index.apply("));
+    fs.rmSync(path.join(namespaceMissing, "test/drivers/index.ts"));
+    const [oracle, unchecked, scaffolded, namespaceScaffolded] = await Promise.all([
       // Values of the generated module, imported or re-exported, would compare the spec with itself; its types are the contract.
       run(oracleRoot),
       // A book that takes its input on trust: the probes send each kind of event malformed.
       run(copyOfProject("src/app.vibe", (s) => s.replace("{ type Order,", "{ type Event, type Order,").replace("const event = try decodeEvent(input)", "const event = input as Event"))),
       run(missing),
+      run(namespaceMissing),
     ]);
     assert.deepEqual(oracle.failed, ["tests"], oracle.text);
     const forbidden: [number, string][] = [[5, "../../gen/index.ts"], [6, "../../gen/index.effect.vibe"], [8, "../../gen/index.ts"], [9, "../../gen/index.ts"], [10, "../../gen/index.ts"], [12, "../../gen/index.ts"], [13, "../../gen/index.ts"], [15, "../../gen/index.ts"], [16, "#oracle"]];
@@ -2737,6 +2743,9 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     // src/ keeps the order's state with `apply`, so check writes the driver it lacks, which fails until it is filled in, and never again.
     assert.deepEqual(scaffolded.failed, ["traces"], scaffolded.text);
     assert.ok(scaffolded.said("traces", /^test\/drivers\/index\.ts: the run did not get as far as comparing\n +test\/drivers\/index\.ts: fill in reset, dispatch and observe$/), scaffolded.text);
+    // The same shell through a namespace import is shelled too: it gets the same driver to fill in.
+    assert.deepEqual(namespaceScaffolded.failed, ["traces"], namespaceScaffolded.text);
+    assert.ok(namespaceScaffolded.said("traces", /^test\/drivers\/index\.ts: the run did not get as far as comparing\n +test\/drivers\/index\.ts: fill in reset, dispatch and observe$/), namespaceScaffolded.text);
     fs.appendFileSync(path.join(missing, "test/drivers/index.ts"), "// begun\n");
     const kept = await run(missing);
     assert.deepEqual(kept.failed, ["traces"], kept.text);
