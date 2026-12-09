@@ -402,7 +402,7 @@ export function MarketsDashboard({
     }
   };
 
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = query.trim().toLowerCase().replace(/^\$(?=.)/, "");
 
   const visiblePerps = useMemo(() => {
     const filtered = perpMarkets.filter((m) => {
