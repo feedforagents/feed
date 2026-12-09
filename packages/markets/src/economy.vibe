@@ -280,7 +280,7 @@ function metricValueFor(entry: UnrankedLeaderboardRow, metric: LeaderboardMetric
     case "return_pct":
       return entry.returnBps
     case "win_rate":
-      return entry.winRatePct
+      return entry.winRate
     case "volume":
       return entry.volumeCents
     case "net_profit":
