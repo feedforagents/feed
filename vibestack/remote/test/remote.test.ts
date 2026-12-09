@@ -309,6 +309,9 @@ describe("wire", () => {
     expect(() => decodeToBox(JSON.stringify({ t: "hello", seen: -1, client: "c1" }))).toThrow();
     expect(() => decodeToBox(JSON.stringify({ t: "hello", seen: 0 }))).toThrow();
     expect(() => decodeFromBox(JSON.stringify({ t: "gone" }))).toThrow();
+    // A run id the box names becomes shell text and a path on this machine, so it is a name or nothing, as in `attached`.
+    expect(() => decodeFromBox(encode({ t: "ack", n: 2, run: "../../.ssh" }))).toThrow();
+    expect(() => decodeFromBox(encode({ t: "ack", n: 2, run: "x;touch /tmp/pwn" }))).toThrow();
     expect(() => decodeFromBox(encode({ t: "phase", phase: "bogus" as "setup", detail: "" }, 1))).toThrow();
   });
 });
