@@ -194,6 +194,32 @@ describe("applyDelta", () => {
     expect(read(dir, "gen/b.ts")).toBe("b-edited-locally\n");
     expect(keptContent.get("gen/b.ts")?.toString()).toBe("b2-from-box\n");
   });
+
+  it("never writes or deletes through a symlinked ancestor directory", async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-outside-"));
+    dirs.push(outside);
+    const dir = repo({ "seed.txt": "seed\n" });
+    const index = path.join(dir, ".git", "vsr.index");
+    const base = (await snapshot({ worktree: dir, indexFile: index }, opts)).commit;
+    write(dir, "link/evil.txt", "evil\n");
+    const target = (await snapshot({ worktree: dir, indexFile: index }, opts)).commit;
+    fs.rmSync(path.join(dir, "link"), { recursive: true });
+    fs.symlinkSync(outside, path.join(dir, "link"));
+    await applyDelta(dir, base, target, "target-wins");
+    expect(fs.readdirSync(outside)).toEqual([]);
+    expect(fs.lstatSync(path.join(dir, "link")).isDirectory()).toBe(true);
+    expect(read(dir, "link/evil.txt")).toBe("evil\n");
+
+    const dir2 = repo({ "seed.txt": "seed\n", "link/victim.txt": "victim\n" });
+    const index2 = path.join(dir2, ".git", "vsr.index");
+    const base2 = (await snapshot({ worktree: dir2, indexFile: index2 }, opts)).commit;
+    fs.rmSync(path.join(dir2, "link"), { recursive: true });
+    const target2 = (await snapshot({ worktree: dir2, indexFile: index2 }, opts)).commit;
+    write(outside, "victim.txt", "outside\n");
+    fs.symlinkSync(outside, path.join(dir2, "link"));
+    await applyDelta(dir2, base2, target2, "target-wins");
+    expect(read(outside, "victim.txt")).toBe("outside\n");
+  });
 });
 
 describe("safePath", () => {
