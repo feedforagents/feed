@@ -46,7 +46,10 @@ export interface RegisteredCommand {
   readonly summary: string;
   readonly usage?: string;
   readonly flags: FlagSpecs;
-  readonly execute: (argv: readonly string[], ctx: CliContext) => Promise<CommandResult>;
+  readonly execute: (
+    argv: readonly string[],
+    ctx: CliContext,
+  ) => Promise<CommandResult | { readonly help: true }>;
 }
 
 export interface RunCliOptions {
@@ -107,6 +110,7 @@ export function defineCommand<const F extends FlagSpecs = Record<never, never>>(
         const message = error instanceof Error ? error.message : String(error);
         return { ok: false, message, exitCode: 2 };
       }
+      if (parsed.values.help === true) return { help: true };
       try {
         return await spec.run(
           {
@@ -164,6 +168,14 @@ function formatCommandHelp(command: RegisteredCommand): string {
     "",
   ];
   return lines.join("\n");
+}
+
+function emitCommandHelp(io: CliIo, json: boolean, command: RegisteredCommand): void {
+  if (json) {
+    emitJson(io, { ok: true, command: "help", data: commandManifest(command) });
+  } else {
+    io.writeOut(formatCommandHelp(command));
+  }
 }
 
 function commandManifest(command: RegisteredCommand) {
@@ -256,11 +268,7 @@ export async function runCli(options: RunCliOptions): Promise<number> {
   }
 
   if (help) {
-    if (json) {
-      emitJson(options.io, { ok: true, command: "help", data: commandManifest(command) });
-    } else {
-      options.io.writeOut(formatCommandHelp(command));
-    }
+    emitCommandHelp(options.io, json, command);
     return 0;
   }
 
@@ -271,6 +279,10 @@ export async function runCli(options: RunCliOptions): Promise<number> {
     io: options.io,
   };
   const result = await command.execute(tail, ctx);
+  if ("help" in result) {
+    emitCommandHelp(options.io, json, command);
+    return 0;
+  }
   if (!result.ok) {
     emitFailure(options.io, json, command.name, result.message, result.data);
     return result.exitCode ?? 1;
