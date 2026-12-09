@@ -221,6 +221,23 @@ describe("project CLI", () => {
     });
   });
 
+  test("verify-live rejects --stage combined with --url instead of silently ignoring the stage", async () => {
+    for (const stage of ["produciton", "production"]) {
+      const { exitCode, output } = await runJsonCommand([
+        "verify-live",
+        `--stage=${stage}`,
+        "--url=http://127.0.0.1:9",
+        "--json",
+      ]);
+      expect(exitCode).toBe(2);
+      expect(parseJson(output)).toEqual({
+        ok: false,
+        command: "verify-live",
+        error: "Cannot combine --stage and --url. Pass one or the other.",
+      });
+    }
+  });
+
   test("verify-live checks Feed endpoints against a fake fetch transport", async () => {
     const { buildFeedVerificationChecks, verifyFeedDeployment } = await import("../src/index.ts");
     const checks = buildFeedVerificationChecks({ cronSecret: "test-cron-secret" });

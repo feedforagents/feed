@@ -228,6 +228,9 @@ type ResolvedVerifyLiveUrls =
   | { readonly ok: false; readonly message: string };
 
 function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | undefined): ResolvedVerifyLiveUrls {
+  if (stage !== undefined && explicitUrl) {
+    return { ok: false, message: "Cannot combine --stage and --url. Pass one or the other." };
+  }
   if (explicitUrl) {
     return { ok: true, primaryUrl: explicitUrl, secondaryUrls: [] };
   }
