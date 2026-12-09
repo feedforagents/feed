@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { defineCommand } from "../runner.ts";
+import { defineCommand, type CliIo } from "../runner.ts";
 
 interface PackageSummary {
   readonly name: string;
@@ -16,15 +16,48 @@ interface WorkspaceStatus {
   readonly packages: readonly PackageSummary[];
 }
 
-function readJsonRecord(filePath: string): Record<string, unknown> | undefined {
-  if (!fs.existsSync(filePath)) return undefined;
-  let parsed: unknown;
+function pathExists(filePath: string): boolean {
   try {
-    parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    fs.lstatSync(filePath);
+    return true;
   } catch {
+    return false;
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function readJsonRecord(
+  filePath: string,
+  io: CliIo,
+  warnOnParseFailure = false,
+): Record<string, unknown> | undefined {
+  let raw: string;
+  try {
+    raw = fs.readFileSync(filePath, "utf8");
+  } catch (error) {
+    const code = (error as { readonly code?: unknown }).code;
+    if (code === "ENOENT" && !pathExists(filePath)) return undefined;
+    io.writeErr(`Warning: could not read ${filePath}: ${errorMessage(error)}\n`);
     return undefined;
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    if (warnOnParseFailure) {
+      io.writeErr(`Warning: could not parse ${filePath}: ${errorMessage(error)}\n`);
+    }
+    return undefined;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    if (warnOnParseFailure) {
+      io.writeErr(`Warning: ${filePath} is not a JSON object.\n`);
+    }
+    return undefined;
+  }
   return parsed as Record<string, unknown>;
 }
 
@@ -43,7 +76,7 @@ function listSpecs(rootDir: string): readonly string[] {
     .sort();
 }
 
-function listWorkspacePackages(rootDir: string): readonly PackageSummary[] {
+function listWorkspacePackages(rootDir: string, io: CliIo): readonly PackageSummary[] {
   const results: PackageSummary[] = [];
   for (const container of ["apps", "packages"] as const) {
     const containerDir = path.join(rootDir, container);
@@ -54,7 +87,7 @@ function listWorkspacePackages(rootDir: string): readonly PackageSummary[] {
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       const pkgDir = path.join(containerDir, entry.name);
-      const manifest = readJsonRecord(path.join(pkgDir, "package.json"));
+      const manifest = readJsonRecord(path.join(pkgDir, "package.json"), io);
       if (!manifest) continue;
       const relPath = `${container}/${entry.name}`;
       const name = typeof manifest.name === "string" && manifest.name.length > 0 ? manifest.name : relPath;
@@ -94,9 +127,9 @@ export const statusCommand = defineCommand({
     },
   },
   run: ({ flags }, ctx) => {
-    const rootManifest = readJsonRecord(path.join(ctx.rootDir, "package.json"));
+    const rootManifest = readJsonRecord(path.join(ctx.rootDir, "package.json"), ctx.io, true);
     const project = typeof rootManifest?.name === "string" ? rootManifest.name : path.basename(ctx.rootDir);
-    const allPackages = listWorkspacePackages(ctx.rootDir);
+    const allPackages = listWorkspacePackages(ctx.rootDir, ctx.io);
     const packages = flags.package
       ? allPackages.filter((pkg) => pkg.name === flags.package || pkg.path === flags.package)
       : allPackages;
