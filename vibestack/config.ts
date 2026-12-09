@@ -97,8 +97,20 @@ function parseOwnersRecord(value: unknown, field: string, source: string): Recor
   return owners;
 }
 
+/** `remote` is read by vibestack/remote, `tokens` and `design` by the studio preview; the rest is this file's. */
+const ROOT_KEYS = new Set(["mode", "spec", "cacheDir", "stages", "signOff", "remote", "tokens", "design"]);
+const SPEC_KEYS = new Set(["dir", "exclude", "owners"]);
+const STAGES_KEYS = new Set(["types", "tests", "explore"]);
+
+function rejectUnknownKeys(record: Record<string, unknown>, known: Set<string>, source: string, prefix = ""): void {
+  for (const key of Object.keys(record)) {
+    if (!known.has(key)) throw new Error(`${source}: unknown key "${prefix}${key}"`);
+  }
+}
+
 function parseRawConfig(raw: unknown, source: string): VibestackConfig {
   if (!isRecord(raw)) throw new Error(`${source}: configuration must be a JSON object`);
+  rejectUnknownKeys(raw, ROOT_KEYS, source);
   const parsed: VibestackConfig = {};
   if (raw.mode !== undefined) {
     if (typeof raw.mode !== "string" || !MODES.has(raw.mode)) {
@@ -111,6 +123,7 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
   }
   if (raw.spec !== undefined) {
     if (!isRecord(raw.spec)) throw new Error(`${source}: spec must be an object`);
+    rejectUnknownKeys(raw.spec, SPEC_KEYS, source, "spec.");
     const spec: VibestackSpecConfig = {};
     if (raw.spec.dir !== undefined) spec.dir = normalizeRelativeDir(raw.spec.dir, "spec.dir", source);
     if (raw.spec.exclude !== undefined) {
@@ -130,6 +143,7 @@ function parseRawConfig(raw: unknown, source: string): VibestackConfig {
   }
   if (raw.stages !== undefined) {
     if (!isRecord(raw.stages)) throw new Error(`${source}: stages must be an object`);
+    rejectUnknownKeys(raw.stages, STAGES_KEYS, source, "stages.");
     const stages: VibestackStagesConfig = {};
     if (raw.stages.types !== undefined) {
       if (typeof raw.stages.types !== "string" || !TYPES_MODES.has(raw.stages.types)) {
