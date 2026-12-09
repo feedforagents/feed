@@ -1094,6 +1094,9 @@ describe("providers", () => {
     expect(boatTypesToTry("default", ["xlarge"])).toEqual([]);
     expect(boatTypesToTry("large", ["small", "default", "xlarge"])).toEqual(["default"]);
     expect(boatTypesToTry("xlarge", [])).toEqual(["xlarge", "large", "default"]);
+    // But a larger available type within the cap is still tried: preferred is not the cap.
+    expect(boatTypesToTry("default", ["large"], "large")).toEqual(["large"]);
+    expect(boatTypesToTry("default", ["large", "xlarge"], "large")).toEqual(["large"]);
   });
 
   it("has a boat box keep itself on for its idle time, renewed at a third of it, and leaves an ssh box alone", () => {
