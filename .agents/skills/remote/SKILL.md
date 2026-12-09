@@ -98,7 +98,8 @@ it runs:
 | `detachHours` | 12 | how long a watched dev server outlives a silent client |
 
 - Scripts named `dev`, `start`, `serve`, `preview`, `studio`, `storybook` or
-  `watch` are watched: no timeout, live sync, a 2 GB reservation.
+  `watch` are watched: no timeout, live sync, a 2 GB reservation. A build of
+  one (`storybook:build`) is not: it ends with its result.
 - A run reserves at most 2 GB to be admitted unless its command names its own
   `memoryGb`, which it then reserves in full. The box is sized for the
   largest command, with 25% headroom.
