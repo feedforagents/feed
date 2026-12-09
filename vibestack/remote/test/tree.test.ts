@@ -59,4 +59,33 @@ describe("expandInclude", () => {
       ".env", "dist/.env", "packages/a/.env",
     ]);
   });
+
+  it("skips an included ignored file over the size cap, as it skips an untracked one, but never a tracked one", async () => {
+    const capped = repo("capped", { ".gitignore": ".env\ngen/\n", "gen/tracked.bin": "small" });
+    git(capped, "add", "-f", "gen/tracked.bin");
+    git(capped, "commit", "-qm", "tracked output");
+    fs.writeFileSync(path.join(capped, ".env"), "x".repeat(5000));
+    fs.writeFileSync(path.join(capped, "gen/big.bin"), "y".repeat(5000));
+    fs.writeFileSync(path.join(capped, "big.bin"), "z".repeat(5000));
+    fs.writeFileSync(path.join(capped, "gen/tracked.bin"), "t".repeat(5000));
+    const result = await snapshot({ worktree: capped, indexFile: path.join(root, "index-capped") },
+      { include: ["**/.env", "gen/**"], maxFileBytes: 1024 });
+    expect(result.skipped).toEqual([".env", "big.bin", "gen/big.bin"]);
+    expect(git(capped, "ls-tree", "-r", "--name-only", result.tree).split("\n")).toEqual([
+      ".gitignore", "gen/tracked.bin",
+    ]);
+    expect(git(capped, "cat-file", "-s", `${result.tree}:gen/tracked.bin`)).toBe("5000");
+
+    // The same file, sent while it was small, is held once it grows: the private index an earlier
+    // snapshot left behind does not make it tracked.
+    fs.writeFileSync(path.join(capped, ".env"), "small");
+    const sent = await snapshot({ worktree: capped, indexFile: path.join(root, "index-capped") },
+      { include: ["**/.env", "gen/**"], maxFileBytes: 1024 });
+    expect(git(capped, "ls-tree", "-r", "--name-only", sent.tree).split("\n")).toContain(".env");
+    fs.writeFileSync(path.join(capped, ".env"), "x".repeat(5000));
+    const held = await snapshot({ worktree: capped, indexFile: path.join(root, "index-capped") },
+      { include: ["**/.env", "gen/**"], maxFileBytes: 1024 });
+    expect(held.skipped).toContain(".env");
+    expect(git(capped, "ls-tree", "-r", "--name-only", held.tree).split("\n")).not.toContain(".env");
+  });
 });

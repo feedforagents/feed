@@ -19,7 +19,7 @@ export interface Snapshot {
   readonly commit: Sha;
   readonly tree: Sha;
   readonly head: Sha | null;
-  /** Untracked files over the size cap: reported, never sent. */
+  /** Untracked or included files over the size cap: reported, never sent. A tracked file always travels. */
   readonly skipped: readonly string[];
 }
 
@@ -119,12 +119,28 @@ export async function snapshot(repo: Repo, options: SnapshotOptions): Promise<Sn
       expandIncludeAsync(worktree, options.include),
     ]);
     const untracked = untrackedBuf.toString().split(NUL).filter(Boolean);
-    const skipped = untracked.filter((file) => {
+    const overCap = (file: string) => {
       try { return fs.lstatSync(path.join(worktree, file)).size > options.maxFileBytes; } catch { return false; }
-    });
+    };
+    // An included file travels only because a glob named it, so the cap holds it as it holds an untracked
+    // one; a tracked file is the worktree's own and travels whatever its size.
+    const includedOver = includedAll.filter(overCap);
+    // Tracked in the worktree's own index, not the private one: that one holds every included file an
+    // earlier snapshot sent, however it has grown since.
+    const tracked = includedOver.length
+      ? new Set((await git(worktree, ["ls-files", "-z", "-c", "--", ...includedOver.map((file) => `:(literal)${file}`)]))
+        .toString().split(NUL).filter(Boolean))
+      : new Set<string>();
+    const skipped = [...new Set([...untracked.filter(overCap), ...includedOver.filter((file) => !tracked.has(file))])].sort();
     const skippedSet = new Set(skipped);
-    const pathspec = [".", ...skipped.map((file) => `:(exclude,literal)${file}`)];
+    // Only an untracked file needs excluding from the add: an ignored one is simply never force-added,
+    // and naming it in a pathspec would make git refuse the add for naming an ignored path.
+    const untrackedSet = new Set(untracked);
+    const pathspec = [".", ...skipped.filter((file) => untrackedSet.has(file)).map((file) => `:(exclude,literal)${file}`)];
     await git(worktree, ["-c", "core.untrackedCache=true", "add", "-A", "--", ...pathspec], { env });
+    // A skipped file an earlier snapshot sent sits in the private index, and the add above just refreshed
+    // it there; take it out, or it travels after all.
+    if (skipped.length) await git(worktree, ["rm", "-q", "--cached", "-f", "--ignore-unmatch", "--", ...skipped.map((file) => `:(literal)${file}`)], { env });
     const included = includedAll.filter((file) => !skippedSet.has(file));
     if (included.length) await git(worktree, ["add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], { env, input: included.join(NUL) });
     const tree = await text(worktree, ["write-tree"], env);
