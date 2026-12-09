@@ -6520,6 +6520,9 @@ assert.equal((await other).status, 0);
     assert.deepEqual(planned.worktrees.filter((w: { does: string }) => w.does === "remove").map((w: { path: string }) => path.basename(w.path)).sort(), ["cherry", "merged", "pruned", "squash"]);
     assert.deepEqual(planned.orphans.map((o: { path: string }) => o.path), [path.dirname(orphan)]);
     assert.equal(git(repo, "worktree", "list", "--porcelain"), listed, "a dry run changes nothing");
+    const refused = await exec(process.execPath, [cli, "clean", "--apply=false", "--json"], at("here"), env);
+    assert.notEqual(refused.status, 0, "a flag given a value is refused, never read as the flag itself");
+    assert.equal(git(repo, "worktree", "list", "--porcelain"), listed, "--apply=false removes nothing");
     assert.match((await exec(process.execPath, [cli, "doctor"], at("here"), env)).stdout, /worktrees\s+4 stale worktrees/);
 
     const applied = JSON.parse(await vibestack(at("here"), "clean", "--apply", "--orphans", "--json"));
