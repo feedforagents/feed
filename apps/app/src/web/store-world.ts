@@ -206,6 +206,8 @@ let closedPositionsLoadCount = 0;
 let economyLoadCount = 0;
 let moderationLoadCount = 0;
 let moderationChangeSeq = 0;
+let perpPreviewRequestSeq = 0;
+let perpPreviewSettledSeq = 0;
 let accountResetSeq = 0;
 
 function appendUniquePosts(
@@ -1569,8 +1571,11 @@ export async function previewPerpOrder(
   marginPts: number,
   leverage: number,
   mode?: PerpOrderMode,
+  keepQuoteOnFailure = false,
 ): Promise<void> {
+  const reqSeq = ++perpPreviewRequestSeq;
   if (!Number.isFinite(marginPts) || marginPts <= 0 || !Number.isFinite(leverage) || leverage < 1) {
+    perpPreviewSettledSeq = reqSeq;
     setStoreState({ perpPreview: null });
     return;
   }
@@ -1588,8 +1593,11 @@ export async function previewPerpOrder(
     },
     parse: decodePerpPreview,
   });
+  if (reqSeq !== perpPreviewRequestSeq) return;
+  perpPreviewSettledSeq = reqSeq;
   const latest = getStoreSnapshot();
   if (latest.selectedMarketKind !== "perp" || latest.selectedMarketId?.toUpperCase() !== ticker.toUpperCase()) return;
+  if (!res.ok && keepQuoteOnFailure) return;
   setStoreState({ perpPreview: res.ok ? res.data : null });
 }
 
@@ -1683,10 +1691,10 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
 function refreshPerpPreview(ticker: string): void {
   const order = lastPerpPreviewOrder;
   const quote = getStoreSnapshot().perpPreview;
-  if (!order || !quote) return;
+  if (!order || !quote || perpPreviewSettledSeq !== perpPreviewRequestSeq) return;
   const key = ticker.toUpperCase();
   if (order.ticker.toUpperCase() !== key || quote.ticker.toUpperCase() !== key) return;
-  void previewPerpOrder(order.ticker, order.side, order.marginPts, order.leverage, order.mode);
+  void previewPerpOrder(order.ticker, order.side, order.marginPts, order.leverage, order.mode, true);
 }
 
 export async function loadMarkets(): Promise<void> {
