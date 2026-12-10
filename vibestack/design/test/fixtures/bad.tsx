@@ -19,5 +19,11 @@ export const Bad = () => (
     <p style={{ background: "color-mix(in oklch, var(--primary), var(--card))" }}>o</p>
     <p className="[box-shadow:0_0_0_4px_var(--primary)]">d</p>
     <p className="drop-shadow-[0_8px_18px_var(--primary)]">e</p>
+    <p className="shadow-(--brand-shadow)">f</p>
+    <p className="inset-shadow-(--brand-shadow)">f2</p>
+    <p className="inset-shadow-[0_1px_2px_var(--primary)]">f3</p>
+    <p className="rounded-(--brand-radius)">g</p>
+    <p className="drop-shadow-(--brand-shadow)">h</p>
+    <p className="font-['Arial']">i</p>
   </div>
 )

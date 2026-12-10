@@ -227,7 +227,8 @@ test("a build rewrites only what changed and returns those files, and the ESLint
   const [restricted, literal] = ["better-tailwindcss/no-restricted-classes", "design-system/no-literal-colors"]
   expect((await lint("bad.tsx")).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId])).toEqual([
     [1, literal], [3, restricted], [4, restricted], [5, literal], [6, literal],
-    ...Array.from({ length: 10 }, (_, i) => [8 + i, restricted]), [18, literal], [19, literal], [20, restricted], [21, restricted],
+    ...Array.from({ length: 10 }, (_, i) => [8 + i, restricted]), [18, literal], [19, literal],
+    ...Array.from({ length: 8 }, (_, i) => [20 + i, restricted]),
   ])
   const pick = (scale: Record<string, unknown>, prefix: string, fallback: string) => {
     const names = Object.keys(scale)
