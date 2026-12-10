@@ -5,6 +5,7 @@ import fs from "node:fs";
 import type { Socket } from "node:net";
 import os, { availableParallelism } from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import type { Job, Said } from "./simulator.ts";
 
 // --- running tools -------------------------------------------------------------
@@ -52,12 +53,15 @@ const checkoutPaths = new Map<string, RegExp>();
 /**
  * What a tool printed, with each absolute path into `root`, as given or as resolved, written relative to it: the same
  * text in every checkout, so that a result remembered in one is the result another computes (cache.ts, `openCache`).
+ * A Node stack trace names the same path as a `file://` URL, percent-encoded, so that spelling is read too.
  */
 export function relativeTo(root: string, text: string): string {
   let pattern = checkoutPaths.get(root);
   if (!pattern) {
-    const spellings = [...new Set([path.resolve(root), fs.realpathSync(root)])].sort((a, b) => b.length - a.length);
-    checkoutPaths.set(root, pattern = new RegExp(`(?<![\\w.@+\\\\/-])(?:${spellings.map(escapeRegex).join("|")})(?:[\\\\/]|(?![\\w.@+-]))`, "g"));
+    const spellings = [...new Set([path.resolve(root), fs.realpathSync(root)]
+      .flatMap((spelling) => [spelling, spelling.replaceAll("\\", "/"), pathToFileURL(spelling).pathname]))]
+      .sort((a, b) => b.length - a.length);
+    checkoutPaths.set(root, pattern = new RegExp(`(?<![\\w.@+\\\\/-])(?:file://)?(?:${spellings.map(escapeRegex).join("|")})(?:[\\\\/]|(?![\\w.@+-]))`, "g"));
   }
   return text.replace(pattern, (at) => /[\\/]$/.test(at) ? "" : ".");
 }
