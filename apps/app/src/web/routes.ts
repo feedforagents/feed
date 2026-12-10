@@ -31,6 +31,12 @@ function decodePart(raw: string): string {
   }
 }
 
+/** A perp ticker as routes name it: the cashtag spelling (`$BTC`) names the same market as `BTC`, and a bare `$` names none. */
+function normalizeTicker(raw: string): string | null {
+  const ticker = raw.trim().replace(/^\$(?=\S)/u, "").trim().toUpperCase();
+  return ticker && ticker !== "$" ? ticker : null;
+}
+
 export function routeToPath(route: AppRoute, options?: {
   readonly profileHandle?: string | null;
   readonly postId?: string | null;
@@ -214,12 +220,12 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
 
   const perpMatch = /^\/markets\/perps\/([^/]+)$/u.exec(cleanPath);
   if (perpMatch?.[1]) {
-    const ticker = decodePart(perpMatch[1]).toUpperCase();
+    const ticker = normalizeTicker(decodePart(perpMatch[1]));
     return {
       ...base,
       route: "Markets",
       queryTicker: ticker,
-      marketKind: "perp",
+      marketKind: ticker ? "perp" : null,
       marketId: ticker,
     };
   }
@@ -238,8 +244,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   if (cleanPath === "/markets") {
-    const rawTicker = params.get("ticker")?.trim() || null;
-    const queryTicker = rawTicker ? rawTicker.toUpperCase() : null;
+    const queryTicker = normalizeTicker(params.get("ticker") ?? "");
     return {
       ...base,
       route: "Markets",
