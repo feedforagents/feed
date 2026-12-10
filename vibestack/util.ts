@@ -440,8 +440,26 @@ export function appScript(root: string): "start" | "dev" | undefined {
 
 /** A terminal colour code, which development servers print around their address. */
 export const COLOUR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
-/** The address a development server says it serves at, in a line it printed. @throws {never} */
-export const servedAt = (line: string) => line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+[^\s]*/)?.[0];
+/** The address a development server says it serves at, in a line it printed: the first local URL in it, without the sentence punctuation around it. @throws {never} */
+export function servedAt(line: string): string | undefined {
+  for (const match of line.replace(COLOUR, "").matchAll(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+[^\s]*/gi)) {
+    let candidate = match[0];
+    for (;;) {
+      if (/[.,;:!?'"`]$/.test(candidate)) { candidate = candidate.slice(0, -1); continue; }
+      const close = candidate.at(-1);
+      const open = close === ")" ? "(" : close === "]" ? "[" : close === "}" ? "{" : undefined;
+      if (open && close && candidate.split(close).length > candidate.split(open).length) {
+        candidate = candidate.slice(0, -1); continue;
+      }
+      break;
+    }
+    try {
+      const url = new URL(candidate);
+      if (!url.username && !url.password && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return url.href;
+    } catch { continue; }
+  }
+  return undefined;
+}
 
 /** `run()`, or what it returned the last time for the same fingerprint, if `keep` kept it then (cache.ts). */
 export type Remember = <T>(fingerprint: string, run: () => Promise<T>, keep: (result: T) => boolean) => Promise<T>;
