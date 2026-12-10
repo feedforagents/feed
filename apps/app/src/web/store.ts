@@ -567,6 +567,7 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
       return;
     }
     if (s.route === "Home" && replyToPostId === null) {
+      if (s.feedTab === "following" && data?.isFollowingAuthor === false) return;
       const scrolledDown = typeof window !== "undefined" && window.scrollY > 120;
       const paginated = s.feedPosts.length > 25;
       if (scrolledDown || paginated) {

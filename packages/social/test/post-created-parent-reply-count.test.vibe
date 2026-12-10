@@ -4,6 +4,7 @@ import { Store } from "@repo/db"
 import { TestClock } from "effect/testing"
 import {
   createPost,
+  followAccount,
   muteAccount,
   personalizePostDeletedEvent,
   type FeedRealtimeEvent,
@@ -67,6 +68,51 @@ it.effect(
           alice: 1,
           bob: 2,
           anon: 2,
+        },
+      )
+    }
+  },
+)
+
+it.effect(
+  'personalizePostDeletedEvent marks whether the viewer follows the author of a top-level post.created (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_000_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["alice", "Alice Player"],
+        ["bob", "Bob Trader"],
+        ["carol", "Carol Analyst"],
+      ])
+      try followAccount("alice", "bob")
+
+      const created: FeedRealtimeEvent = {
+        type: "post.created",
+        postId: "live-top-level-event",
+        authorId: "bob",
+        authorKind: "user",
+        replyToPostId: null,
+        quotePostId: null,
+        createdAt: 1_760_000_800_000
+      }
+      const store = try Store
+      const following = (viewer: string | null) => effect {
+        const event = try personalizePostDeletedEvent(store, created, viewer)
+        return event.type === "post.created" ? event.isFollowingAuthor : "wrong type"
+      }
+
+      assert.deepStrictEqual(
+        {
+          alice: try following("alice"),
+          carol: try following("carol"),
+          bob: try following("bob"),
+          anon: try following(null),
+        },
+        {
+          alice: true,
+          carol: false,
+          bob: undefined,
+          anon: undefined,
         },
       )
     }
