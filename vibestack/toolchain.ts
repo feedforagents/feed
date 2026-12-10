@@ -45,6 +45,28 @@ export function sameParsed(entries: readonly ParsedStamp[], follow: boolean): bo
 
 export const sameFiles = (files: Stamps, links: Stamps) => sameParsed(parseStamps(files), true) && sameParsed(parseStamps(links), false);
 
+/**
+ * Whether two spellings name the same cache endpoint: scheme and host case, a default port, and trailing
+ * slashes on the path do not change the endpoint, so `https://cache.example/` in turbo.json still matches
+ * credentials recorded for `https://cache.example`. Anything carrying userinfo, a query, or a fragment is
+ * only ever itself, never a respelling of the bare endpoint, so a lookalike cannot borrow the token.
+ */
+function sameCacheEndpoint(endpoint: string | undefined, apiUrl: string): boolean {
+  if (endpoint === apiUrl) return true;
+  if (endpoint === undefined) return false;
+  const bare = (value: string): string | undefined => {
+    try {
+      const url = new URL(value);
+      if (url.username || url.password || url.search || url.hash) return undefined;
+      return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, "")}`;
+    } catch {
+      return undefined;
+    }
+  };
+  const left = bare(endpoint);
+  return left !== undefined && left === bare(apiUrl);
+}
+
 /** `credentials` is turbo-cache.json: a box's copy holds a `boxToken` in place of the machine's `writeToken`. */
 export function cacheCredentials(env: NodeJS.ProcessEnv, args: string[], declared: string | undefined, credentials: { apiUrl: string; writeToken?: string; boxToken?: string }): NodeJS.ProcessEnv {
   const token = credentials.writeToken ?? credentials.boxToken;
@@ -55,7 +77,7 @@ export function cacheCredentials(env: NodeJS.ProcessEnv, args: string[], declare
     if (arg === "--api") endpoint = options[index + 1];
     else if (arg.startsWith("--api=")) endpoint = arg.slice("--api=".length);
   }
-  return { ...env, ...token !== undefined && env.TURBO_TOKEN === undefined && !supplied("--token") && endpoint === credentials.apiUrl
+  return { ...env, ...token !== undefined && env.TURBO_TOKEN === undefined && !supplied("--token") && sameCacheEndpoint(endpoint, credentials.apiUrl)
     ? { TURBO_API: credentials.apiUrl, TURBO_TOKEN: token } : {} };
 }
 

@@ -3914,12 +3914,23 @@ function eachCheck() {
       [{}, ["--api=https://other-cache.example", `--api=${credentials.apiUrl}`], undefined, trusted],
       [{}, [`--api=${credentials.apiUrl}`, "--api=https://other-cache.example"], undefined, {}],
       [{}, ["--", "--api=https://other-cache.example"], credentials.apiUrl, trusted],
+      [{}, [], `${credentials.apiUrl}/`, trusted],
+      [{ TURBO_API: `${credentials.apiUrl}/` }, [], undefined, trusted],
+      [{}, ["--api", `${credentials.apiUrl}/`], undefined, trusted],
+      [{}, [], "https://trusted-cache.example:443", trusted],
+      [{}, [], "https://TRUSTED-CACHE.example", trusted],
+      [{}, [], "https://trusted-cache.example@evil.example", {}],
+      [{}, [], "http://trusted-cache.example", {}],
+      [{}, [], `${credentials.apiUrl}/?team=other`, {}],
+      [{}, [], `${credentials.apiUrl}/other`, {}],
     ];
     for (const [env, args, declared, expected] of cases) assert.deepEqual(cacheCredentials(env, args, declared, credentials), expected, JSON.stringify({ env, args, declared }));
     const boxCopy = { apiUrl: credentials.apiUrl, boxToken: "test-only-box" };
     assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, boxCopy), { TURBO_API: credentials.apiUrl, TURBO_TOKEN: boxCopy.boxToken }, "a box's copy of the credentials holds a box token and no write token");
     assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { ...credentials, ...boxCopy }), trusted, "the machine that holds the write token publishes with it");
     assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { apiUrl: credentials.apiUrl }), {}, "credentials without a token supply none");
+    const slashed = { apiUrl: `${credentials.apiUrl}/cache/`, writeToken: credentials.writeToken };
+    assert.deepEqual(cacheCredentials({}, [], `${credentials.apiUrl}/cache`, slashed), { TURBO_API: slashed.apiUrl, TURBO_TOKEN: slashed.writeToken }, "credentials recorded with a trailing slash match the bare declared endpoint");
     const root = scratch({});
     const names = ["first", "moved", "changed", "assemblies"];
     for (const name of names) {
