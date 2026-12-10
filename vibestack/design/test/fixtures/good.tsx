@@ -4,6 +4,6 @@ export const Good = () => (
     {/* eslint-disable-next-line design-system/no-literal-colors -- chart series */}
     <svg fill="#4f46e5" />
     <a href="#feed" className="z-50 text-inherit leading-none font-medium tracking-tight">Order #1042</a>
-    <p className="rounded-xl bg-card/50 font-mono shadow-lg hover:bg-accent!" style={{ color: "var(--primary)" }}>a</p>
+    <p className="rounded-xl bg-card/50 font-mono shadow-lg duration-fast ease-standard hover:bg-accent!" style={{ color: "var(--primary)" }}>a</p>
   </div>
 )

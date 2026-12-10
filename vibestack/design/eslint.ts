@@ -85,6 +85,18 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
       { pattern: `${variants}${utility}-(?!(?:${own.join("|")})${opacity})(?:${builtIn.join("|")})${opacity}`, message: `"$0" is a ${what} the tokens do not define. ${use}` },
     ]
   })
+  const motion = ([
+    ["duration", tokens.motion.duration, "duration", ["\\d+(?:\\.\\d+)?"]],
+    ["ease", tokens.motion.ease, "easing", ["linear", "in", "out", "in-out"]],
+  ] as const).flatMap(([utility, group, what, builtIn]) => {
+    const own = Object.keys(group)
+    if (!own.length) return []
+    const use = `Use a ${what} token: ${own.map((name) => `${utility}-${name}`).join(", ")}.`
+    return [
+      { pattern: `${variants}${utility}-[[(].+[\\])]${opacity}`, message: `"$0" is an arbitrary ${what}. ${use}` },
+      { pattern: `${variants}${utility}-(?!(?:${own.join("|")})${opacity})(?:${builtIn.join("|")})${opacity}`, message: `"$0" is a ${what} the tokens do not define. ${use}` },
+    ]
+  })
   const shadow = `Use a shadow token: ${names(tokens.shadow, "shadow-")}.`
   const extraRadii = besides(radii)
   const extraShadows = besides(Object.keys(tokens.shadow))
@@ -98,6 +110,7 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
     ...("serif" in tokens.font ? [] : [{ pattern: `${variants}font-serif!?$`, message: `"$0" is a font the tokens do not define. Use a font token: ${names(tokens.font, "font-")}.` }]),
     { pattern: `${variants}(?:drop-shadow-\\[.+\\]|\\[(?:box-shadow|filter):.+\\])$`, message: `"$0" is an arbitrary shadow or filter. Use a token: ${names(tokens.shadow, "shadow-")}, ${names(tokens.dropShadow, "drop-shadow-")}.` },
     ...declared,
+    ...motion,
   ]
   return [{
     files: ["**/*.tsx", "**/cn.ts"],
