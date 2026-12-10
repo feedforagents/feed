@@ -1388,6 +1388,33 @@ it.effect(
 )
 
 it.effect(
+  'chat unread count includes a message sent in the same millisecond as mark-read (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => withSocialWorld(effect {
+    try seedChatParticipants()
+    const dm = try createDirectChat("alice", "bob")
+    try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "First" })
+    try TestClock.adjust(Duration.seconds(1))
+    const markedRead = try markChatRead("bob", dm.id)
+    // No clock advance: this send lands in the same millisecond Bob marked
+    // the chat read, and must still count as unread for Bob.
+    const second = try sendChatMessage({
+      senderId: "alice",
+      senderKind: "user",
+      chatId: dm.id,
+      content: "Same millisecond as mark-read"
+    })
+    const bobChats = try listChats("bob")
+    const aliceChats = try listChats("alice")
+    try check(() => {
+      assert.strictEqual(markedRead.unreadCount, 0)
+      assert.isTrue(second.createdAt > markedRead.lastReadAt)
+      assert.strictEqual(bobChats.find((c) => c.id === dm.id)?.unreadCount, 1)
+      assert.strictEqual(aliceChats.find((c) => c.id === dm.id)?.unreadCount, 0)
+    })
+  })
+)
+
+it.effect(
   'chat read state, reaction toggle/remove, NPC DM refusal, user-group consent invites, alpha decline cooldown, and group management (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
   () => withSocialWorld(effect {
     try seedChatParticipants()

@@ -788,11 +788,22 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
       throw new SocialFailure({ code: "Forbidden", message: "Message refused by messaging rules" })
     }
     const messageId = freshId()
-    const lastCreatedRows = try tx.query(
-      "SELECT MAX(created_at) AS max_created FROM feed_messages WHERE chat_id = $1",
-      [input.chatId]
+    // Unread counts compare created_at > last_read_at, and mark-read/join
+    // paths stamp last_read_at with the wall clock. A message sent in that
+    // same millisecond must still land after every other member's read
+    // boundary, or it is counted as already read.
+    const boundaryRows = try tx.query(
+      `SELECT
+         (SELECT MAX(created_at) FROM feed_messages WHERE chat_id = $1) AS max_created,
+         (SELECT MAX(last_read_at) FROM feed_chat_members
+           WHERE chat_id = $1 AND member_id <> $2) AS max_last_read`,
+      [input.chatId, sender.id]
     )
-    const messageCreatedAt = Math.max(now, safeInt(lastCreatedRows[0]?.max_created, 0) + 1)
+    const messageCreatedAt = Math.max(
+      now,
+      safeInt(boundaryRows[0]?.max_created, 0) + 1,
+      safeInt(boundaryRows[0]?.max_last_read, 0) + 1
+    )
     try tx.query(
       "INSERT INTO feed_messages (id, chat_id, sender_id, sender_kind, via_client_name, body, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
       [messageId, input.chatId, sender.id, input.senderKind, viaClientName, input.content, messageCreatedAt]
