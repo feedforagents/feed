@@ -12,5 +12,8 @@ export const Scales = () => (
     <p className="z-[60]">j</p>
     <p className="z-50">k</p>
     <p className="md:-z-20">l</p>
+    <p className="outline-4">m</p>
+    <p className="outline-offset-4">n</p>
+    <p className="-outline-offset-2">o</p>
   </div>
 )
