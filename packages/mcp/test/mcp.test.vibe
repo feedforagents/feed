@@ -1325,11 +1325,13 @@ it.effect(
     })
     const explicit = try getRelatedMarketArticles(201, { marketId: "OPENAGI", kind: "perp" }, authConfig)
     const inferred = try getRelatedMarketArticles(202, { marketId: "OPENAGI" }, authConfig)
+    const wrongKind = unwrapToolError(try callMcpTool(203, "get_market", { marketId: "OPENAGI", kind: "prediction" }, authConfig))
     try check(() => {
       assert.deepStrictEqual(
         [explicit, inferred].map((articles) => articles.some((a) => a.id === "perp-related-article")),
         [true, true]
       )
+      assert.strictEqual(wrongKind.error, "MARKET_NOT_FOUND")
     })
   })
 )

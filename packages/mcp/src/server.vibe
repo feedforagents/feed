@@ -949,6 +949,9 @@ effect function executePublicMarketTool(
           resolutionArticle
         }
       }
+      if (kind === "prediction") {
+        throw new MarketFailure({ code: "MARKET_NOT_FOUND", message: `Prediction market not found: ${marketId}` })
+      }
       const perpFallback = try getPerpMarket(marketId.toUpperCase())
       const relatedPosts = try listFeedPosts({ tab: "latest", ticker: perpFallback.ticker, viewerId: viewer.viewerId, mode: viewer.playMode, limit: 20 })
       const recentTrades = try listMarketTrades("perp", perpFallback.ticker, tradesLimit, viewer.viewerId)
