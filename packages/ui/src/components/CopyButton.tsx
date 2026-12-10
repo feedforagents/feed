@@ -27,7 +27,7 @@ const visibleText = (labels: CopyLabels, status: CopyStatus) => (status === "Cop
 
 const statusMessage = (status: CopyStatus) => (status === "Copied" ? "Copied" : status === "CopyFailed" ? "Copy failed. Select and copy the text." : "");
 
-/** Copies text to the clipboard and clears the copied indicator cleanly on blur or text change. */
+/** Copies text to the clipboard and clears the copied indicator cleanly on blur or text change; a failed copy is tied to the text that failed, so it also clears when the text changes. */
 export function CopyButton({
   text,
   onCopy = (value) => navigator.clipboard.writeText(value),
@@ -42,8 +42,9 @@ export function CopyButton({
   className,
   ...props
 }: CopyButtonProps) {
-  const [state, setState] = useState<{ status: CopyStatus; copiedText: string | null }>({ status: "Ready", copiedText: null });
-  const activeStatus: CopyStatus = state.status === "Copied" && state.copiedText !== text ? "Ready" : state.status;
+  const [state, setState] = useState<{ status: CopyStatus; statusText: string | null }>({ status: "Ready", statusText: null });
+  const activeStatus: CopyStatus =
+    (state.status === "Copied" || state.status === "CopyFailed") && state.statusText !== text ? "Ready" : state.status;
   const copied = activeStatus === "Copied";
   const failed = activeStatus === "CopyFailed";
   const copying = activeStatus === "Copying";
@@ -51,16 +52,16 @@ export function CopyButton({
 
   const handlePress = async () => {
     if (disabled || copying) return;
-    setState({ status: "Copying", copiedText: null });
+    setState({ status: "Copying", statusText: text });
     const written = await Promise.resolve(text).then(onCopy).then(
       () => true,
       () => false,
     );
-    setState(written ? { status: "Copied", copiedText: text } : { status: "CopyFailed", copiedText: null });
+    setState(written ? { status: "Copied", statusText: text } : { status: "CopyFailed", statusText: text });
   };
 
   const handleBlur = (event: FocusEvent<HTMLButtonElement>) => {
-    if (state.status === "Copied") setState({ status: "Ready", copiedText: null });
+    if (state.status === "Copied") setState({ status: "Ready", statusText: null });
     onBlur?.(event);
   };
 
