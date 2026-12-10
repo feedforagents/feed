@@ -48,7 +48,11 @@ export async function requestJson<T>(
       try {
         parsed = JSON.parse(text) as unknown;
       } catch {
-        parsed = { message: text };
+        const plain = text.trim();
+        parsed =
+          plain !== "" && !plain.startsWith("<") && !plain.includes("\n") && plain.length <= 200
+            ? { message: plain }
+            : null;
       }
     }
     if (!response.ok) {
