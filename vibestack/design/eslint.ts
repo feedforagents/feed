@@ -86,6 +86,8 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
     return [
       { pattern: `${variants}${utility}-[[(].+[\\])]${opacity}`, message: `"$0" is an arbitrary ${what}. ${use}` },
       { pattern: `${variants}${utility}-(?!(?:${own.join("|")})${opacity})(?:${builtIn.join("|")})${opacity}`, message: `"$0" is ${article} ${what} the tokens do not define. ${use}` },
+      // Tailwind's bare `blur`/`backdrop-blur` apply its default value, so they bypass declared blur tokens too.
+      ...(group === "blur" ? [{ pattern: `${variants}${utility}!?$`, message: `"$0" is ${article} ${what} the tokens do not define. ${use}` }] : []),
     ]
   })
   const shadow = `Use a shadow token: ${names(tokens.shadow, "shadow-")}.`

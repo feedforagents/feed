@@ -15,6 +15,8 @@ export const Scales = () => (
     <p className="blur-[8px]">m</p>
     <p className="blur-sm">n</p>
     <p className="backdrop-blur-md">o</p>
+    <p className="blur">o2</p>
+    <p className="backdrop-blur">o3</p>
     <p className="animate-[spin_1s_linear_infinite]">p</p>
     <p className="animate-spin">q</p>
   </div>
