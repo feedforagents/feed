@@ -86,8 +86,10 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
     ]
   })
   const shadow = `Use a shadow token: ${names(tokens.shadow, "shadow-")}.`
+  const dropShadow = `Use a drop-shadow token: ${names(tokens.dropShadow, "drop-shadow-")}.`
   const extraRadii = besides(radii)
   const extraShadows = besides(Object.keys(tokens.shadow))
+  const extraDropShadows = besides(Object.keys(tokens.dropShadow))
   const restrict = [
     { pattern: `${variants}[a-z-]+-(?:(?:${palette})-\\d{2,3}|white|black)${opacity}`, message: `"$0" is a palette color. ${colors}` },
     { pattern: `${variants}[a-z-]+-\\[(?:[^\\]]*(?:#[\\da-fA-F]{3,8}|${functional})[^\\]]*|(?:color:)?${named})\\]${opacity}`, message: `"$0" is an arbitrary color. ${colors}` },
@@ -97,6 +99,7 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
     ...(extraShadows ? [{ pattern: `${variants}shadow-(?:${extraShadows})!?$`, message: `"$0" is a shadow the tokens do not define. ${shadow}` }] : []),
     ...("serif" in tokens.font ? [] : [{ pattern: `${variants}font-serif!?$`, message: `"$0" is a font the tokens do not define. Use a font token: ${names(tokens.font, "font-")}.` }]),
     { pattern: `${variants}(?:drop-shadow-\\[.+\\]|\\[(?:box-shadow|filter):.+\\])$`, message: `"$0" is an arbitrary shadow or filter. Use a token: ${names(tokens.shadow, "shadow-")}, ${names(tokens.dropShadow, "drop-shadow-")}.` },
+    ...(extraDropShadows ? [{ pattern: `${variants}drop-shadow-(?:${extraDropShadows})!?$`, message: `"$0" is a drop shadow the tokens do not define. ${dropShadow}` }] : []),
     ...declared,
   ]
   return [{
