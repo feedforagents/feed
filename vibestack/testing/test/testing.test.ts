@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { loadConfigFromFile } from "vite";
 import { deterministic, effectDriver, encodesStably, fuzz, holds, idempotent, invariant, inverse, planModel, roundTrips, runModel } from "../index.ts";
 import { generateTests } from "../generate.ts";
-import { testInputs, testReceipt } from "../../util.ts";
+import { servedAt, testInputs, testReceipt } from "../../util.ts";
 import { Lamps, lamps } from "./fixture/good/src/lamps.ts";
 import { Shape, Tree, User, UserId } from "./fixture/good/src/user.schema.ts";
 
@@ -420,4 +420,20 @@ it.effect("uses the selected profile", () => Effect.gen(function* () {
       expect(fs.existsSync(receipt)).toBe(false);
     }
   }, 120_000);
+});
+
+describe("servedAt", () => {
+  it("reads the local address a dev server prints, without sentence punctuation", () => {
+    expect(servedAt("  Local:   http://localhost:5173/")).toBe("http://localhost:5173/");
+    expect(servedAt("Server running at http://localhost:3000.")).toBe("http://localhost:3000/");
+    expect(servedAt("ready on (http://127.0.0.1:8080/app)")).toBe("http://127.0.0.1:8080/app");
+    expect(servedAt("listening at http://localhost:4000/dashboard, open it")).toBe("http://localhost:4000/dashboard");
+    expect(servedAt("http://localhost:5173/a_(b)")).toBe("http://localhost:5173/a_(b)");
+    expect(servedAt("http://[::1]:5173/")).toBe("http://[::1]:5173/");
+  });
+  it("refuses lookalike addresses and keeps scanning the line", () => {
+    expect(servedAt("proxy http://localhost:3000@evil.example/ then http://localhost:3001/")).toBe("http://localhost:3001/");
+    expect(servedAt("http://localhost:99999/ is not a port")).toBeUndefined();
+    expect(servedAt("no address here")).toBeUndefined();
+  });
 });
