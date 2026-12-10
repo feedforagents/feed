@@ -6944,6 +6944,13 @@ assert.equal((await other).status, 0);
     assert.equal(hashed1.directory, hashed1.path);
     fs.writeFileSync(path.join(assetRoot, "b.txt"), "gamma");
     assert.notEqual(hashAssetDirectory(assetRoot).hash, hashed1.hash);
+    const linkedAsset = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "linked-asset-")), "linked.txt");
+    fs.writeFileSync(linkedAsset, "one");
+    fs.symlinkSync(linkedAsset, path.join(assetRoot, "linked.txt"), "file");
+    const withLink = hashAssetDirectory(assetRoot);
+    assert.equal(withLink.fileCount, 3);
+    fs.writeFileSync(linkedAsset, "two!!");
+    assert.notEqual(hashAssetDirectory(assetRoot).hash, withLink.hash);
 
     let verifyAttempts = 0;
     let seenRedirect: RequestRedirect | undefined;

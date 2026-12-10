@@ -322,7 +322,8 @@ function collectAssetFiles(rootDir: string, relDir = "", out: string[] = []): st
     if (entry.isDirectory()) {
       if (ASSET_SKIP_DIRS.has(entry.name)) continue;
       collectAssetFiles(rootDir, rel, out);
-    } else if (entry.isFile()) {
+    } else if (entry.isFile() || (entry.isSymbolicLink() && fs.statSync(path.join(current, entry.name)).isFile())) {
+      // A symlinked asset is served under its link name, so its bytes count.
       out.push(rel);
     }
   }
