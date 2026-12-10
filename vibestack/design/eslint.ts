@@ -85,9 +85,9 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
       { pattern: `${variants}${utility}-(?!(?:${own.join("|")})${opacity})(?:${builtIn.join("|")})${opacity}`, message: `"$0" is a ${what} the tokens do not define. ${use}` },
     ]
   })
-  // The focus ring's width and offset are tokens once declared; Tailwind's numeric and arbitrary outlines bypass them.
+  // The focus ring's width and offset are tokens once declared; Tailwind's bare, numeric and arbitrary outlines bypass them.
   const focus = [
-    ...(tokens.focus?.width === undefined ? [] : [{ pattern: `${variants}outline-(?:\\d+|\\[.+\\]|\\(.+\\))!?$`, message: `"$0" is an outline width the tokens do not define. Use the focus token: outline-focus.` }]),
+    ...(tokens.focus?.width === undefined ? [] : [{ pattern: `${variants}outline(?:-(?:\\d+|\\[.+\\]|\\(.+\\)))?!?$`, message: `"$0" is an outline width the tokens do not define. Use the focus token: outline-focus.` }]),
     ...(tokens.focus?.offset === undefined ? [] : [{ pattern: `${variants}-?outline-offset-(?:\\d+|\\[.+\\]|\\(.+\\))!?$`, message: `"$0" is an outline offset the tokens do not define. Use the focus token: outline-offset-focus.` }]),
   ]
   const shadow = `Use a shadow token: ${names(tokens.shadow, "shadow-")}.`
