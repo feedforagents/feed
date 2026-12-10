@@ -93,8 +93,8 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
     { pattern: `${variants}[a-z-]+-\\[(?:[^\\]]*(?:#[\\da-fA-F]{3,8}|${functional})[^\\]]*|(?:color:)?${named})\\]${opacity}`, message: `"$0" is an arbitrary color. ${colors}` },
     { pattern: `${variants}rounded(?:-[a-z]{1,2})?-(?:\\[.+\\]|\\(.+\\))!?$`, message: `"$0" is an arbitrary radius. ${radius}` },
     ...(extraRadii ? [{ pattern: `${variants}rounded(?:-[a-z]{1,2})?-(?:${extraRadii})!?$`, message: `"$0" is a radius the tokens do not define. ${radius}` }] : []),
-    { pattern: `${variants}shadow-(?:\\[.+\\]|\\(.+\\))${opacity}`, message: `"$0" is an arbitrary shadow. ${shadow}` },
-    ...(extraShadows ? [{ pattern: `${variants}shadow-(?:${extraShadows})!?$`, message: `"$0" is a shadow the tokens do not define. ${shadow}` }] : []),
+    { pattern: `${variants}(?:inset-)?shadow-(?:\\[.+\\]|\\(.+\\))${opacity}`, message: `"$0" is an arbitrary shadow. ${shadow}` },
+    ...(extraShadows ? [{ pattern: `${variants}(?:inset-)?shadow-(?:${extraShadows})!?$`, message: `"$0" is a shadow the tokens do not define. ${shadow}` }] : []),
     ...("serif" in tokens.font ? [] : [{ pattern: `${variants}font-serif!?$`, message: `"$0" is a font the tokens do not define. Use a font token: ${names(tokens.font, "font-")}.` }]),
     { pattern: `${variants}(?:drop-shadow-(?:\\[.+\\]|\\(.+\\))|\\[(?:box-shadow|filter):.+\\])${opacity}`, message: `"$0" is an arbitrary shadow or filter. Use a token: ${names(tokens.shadow, "shadow-")}, ${names(tokens.dropShadow, "drop-shadow-")}.` },
     // Font families are always declared (sans/mono at least); a declared weight scale already refuses every arbitrary font- value.
