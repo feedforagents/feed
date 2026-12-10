@@ -1553,6 +1553,16 @@ export async function setMarketTimeRange(range: MarketTimeRange): Promise<void> 
 
 export type PerpOrderMode = "open" | "add" | "reduce" | "flip";
 
+type PerpPreviewOrder = {
+  readonly ticker: string;
+  readonly side: "long" | "short";
+  readonly marginPts: number;
+  readonly leverage: number;
+  readonly mode?: PerpOrderMode;
+};
+
+let lastPerpPreviewOrder: PerpPreviewOrder | null = null;
+
 export async function previewPerpOrder(
   ticker: string,
   side: "long" | "short",
@@ -1564,6 +1574,7 @@ export async function previewPerpOrder(
     setStoreState({ perpPreview: null });
     return;
   }
+  lastPerpPreviewOrder = { ticker, side, marginPts, leverage, ...(mode ? { mode } : {}) };
   const collateralCents = Math.max(1, Math.round(marginPts * 100));
   const res = await requestJson("/api/markets/perp/preview", {
     method: "POST",
@@ -1663,9 +1674,19 @@ function applyMarketsResponse(mktRes: ApiResult<unknown>): boolean {
         : predictions.some((p) => p.card.id === selectedMarketId);
     if (exists) {
       void loadMarketDetails(selectedMarketKind, selectedMarketId);
+      if (selectedMarketKind === "perp" && mktRes.ok) refreshPerpPreview(selectedMarketId);
     }
   }
   return mktRes.ok && isRecord(mktRes.data);
+}
+
+function refreshPerpPreview(ticker: string): void {
+  const order = lastPerpPreviewOrder;
+  const quote = getStoreSnapshot().perpPreview;
+  if (!order || !quote) return;
+  const key = ticker.toUpperCase();
+  if (order.ticker.toUpperCase() !== key || quote.ticker.toUpperCase() !== key) return;
+  void previewPerpOrder(order.ticker, order.side, order.marginPts, order.leverage, order.mode);
 }
 
 export async function loadMarkets(): Promise<void> {
