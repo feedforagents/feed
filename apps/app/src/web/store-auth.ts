@@ -545,7 +545,7 @@ export async function requestSmsCode(country: string, phone: string, turnstileTo
   if (!res.ok) {
     sendOnboarding({ type: "requestSmsCode", phoneAllowed: false, notVoip: false });
     sendApp({ type: "requestPhoneSms", phoneAllowed: false, notVoip: false });
-    setStoreState({ joinLoading: false, joinPhoneStep: "entry", joinError: res.message });
+    setStoreState({ joinLoading: false, joinError: res.message });
     return false;
   }
   sendOnboarding({ type: "requestSmsCode", phoneAllowed: true, notVoip: true });
