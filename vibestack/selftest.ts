@@ -6930,6 +6930,8 @@ assert.equal((await other).status, 0);
       () => assertStageGuard(devStage, { domains: ["https://vibestack.fun/"], productionDomains: ["vibestack.fun"] }),
       StageGuardError,
     );
+    for (const domain of ["https://user@vibestack.fun:443/", "vibestack.fun.", "//vibestack.fun"])
+      assert.throws(() => assertStageGuard(devStage, { domains: [domain], productionDomains: ["vibestack.fun"] }), StageGuardError);
     assert.doesNotThrow(() => assertStageGuard(prodStage, { domains: ["vibestack.fun"], productionDomains: ["vibestack.fun"] }));
 
     const assetRoot = scratch({

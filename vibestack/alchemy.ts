@@ -280,7 +280,8 @@ export function resolveStage(options: ResolveStageOptions = {}): StageTarget {
 }
 
 function normalizeHost(raw: string): string {
-  return raw.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const authority = raw.trim().toLowerCase().replace(/^(?:https?:)?\/\//, "").replace(/[/?#].*$/, "");
+  return authority.slice(authority.lastIndexOf("@") + 1).replace(/:\d+$/, "").replace(/\.+$/, "");
 }
 
 export function assertStageGuard(target: StageTarget, input: StageGuardInput): void {
