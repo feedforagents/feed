@@ -1861,21 +1861,25 @@ export effect function accruePerpFunding(nowMs?: number): FundingAccrualSummary!
       )
       for (const row of posRows) {
         const specPos = toSpecPerpPosition(row)
-        if (period <= specPos.openedPeriod || period <= specPos.lastFundingPeriod) continue
+        const firstPeriod = Math.max(specPos.openedPeriod, specPos.lastFundingPeriod, cutoverPeriod - 1) + 1
+        if (period < firstPeriod) continue
         const delta = fundingDeltaForPosition(specPos, premBps)
         const claimed = try tx.query(
           `INSERT INTO feed_perp_funding_periods (position_id, period_index, funding_delta_cents, created_at)
-           VALUES ($1, $2, $3, $4)
+           SELECT $1, claim_period, $4, $5
+           FROM generate_series($2::bigint, $3::bigint) AS claim_period
            ON CONFLICT (position_id, period_index) DO NOTHING
-           RETURNING position_id`,
-          [requiredText(row.id), period, delta, now]
+           RETURNING period_index`,
+          [requiredText(row.id), firstPeriod, period, delta, now]
         )
         if (claimed.length === 0) continue
+        const lastClaimedPeriod = Math.max(...claimed.map((claim) => toInt(claim.period_index)))
         try tx.query(
           `UPDATE feed_perp_positions
-           SET accrued_funding_cents = accrued_funding_cents + $2, last_funding_period = $3
+           SET accrued_funding_cents = accrued_funding_cents + $2,
+               last_funding_period = GREATEST(last_funding_period, $3)
            WHERE id = $1`,
-          [requiredText(row.id), delta, period]
+          [requiredText(row.id), delta * claimed.length, lastClaimedPeriod]
         )
         accruedCount += 1
       }
