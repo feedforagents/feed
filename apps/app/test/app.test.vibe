@@ -1650,3 +1650,32 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
     ))
   }
 }, 180_000)
+
+
+it.effect('seed: re-seeding restores a drifted spot pool to canonical reserves (spec/markets/spotPerp.md, "Spot reserves and prices stay positive, and open interest is non-negative and matches positions")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+    const store = try Store
+    const poolRows = try store.transaction((tx: Tx) =>
+      tx.query("SELECT ticker, base_reserve, quote_reserve_cents, index_price_cents FROM feed_spot_pools WHERE index_price_cents >= 100 ORDER BY ticker ASC LIMIT 1")
+    )
+    const pool = poolRows[0]
+    try check(() => assert.notStrictEqual(pool, undefined))
+    const ticker = String(pool?.ticker ?? "")
+    const price = toInt(pool?.index_price_cents)
+    try check(() => assert.ok(ticker !== "" && price >= 100))
+    try store.transaction((tx: Tx) =>
+      tx.query("UPDATE feed_spot_pools SET base_reserve = 40000, quote_reserve_cents = $2, updated_at = $3 WHERE ticker = $1", [ticker, 400 * price, Date.now()])
+    )
+    try seedFeedWorld()
+    const restoredRows = try store.transaction((tx: Tx) =>
+      tx.query("SELECT base_reserve, quote_reserve_cents FROM feed_spot_pools WHERE ticker = $1", [ticker])
+    )
+    const restored = restoredRows[0]
+    try check(() => assert.deepStrictEqual(
+      [toInt(restored?.base_reserve), toInt(restored?.quote_reserve_cents)],
+      [50_000, 500 * price]
+    ))
+  }
+}, 180_000)
