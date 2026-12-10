@@ -511,7 +511,7 @@ function refreshActiveRouteIfStale(minGapMs: number): void {
 
 function refreshExploreFromRealtime(): Promise<void> {
   const { route, activeTrendingTag } = getStoreSnapshot();
-  return route === "Explore" && !activeTrendingTag ? loadExplore() : loadTrending();
+  return route === "Explore" && !activeTrendingTag ? loadExplore(undefined, { live: true }) : loadTrending();
 }
 
 function handleSseEvent(eventType: string, rawData: unknown): void {

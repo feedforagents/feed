@@ -1324,6 +1324,35 @@ it('A published article does not replace a trending tag list (spec/app/navigatio
   await expect.element(page.getByText(article.title, { exact: true })).toBeInTheDocument();
 });
 
+it('A live market update keeps Explore search results on screen (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  const result = { ...SAMPLE_POSTS[0], id: "harbor-result", content: "Harbor ferry schedule changes", marketId: null, ticker: null, marketBadge: null, cashtags: [] };
+  let releaseRefresh = () => {};
+  let holdExplore = false;
+  let heldRequests = 0;
+  await mountCustomMockApp({
+    handle(path) {
+      if (path !== "/api/explore") return undefined;
+      const body = Response.json({ trending: [], articles: [], search: { posts: [result] } });
+      if (!holdExplore) return Promise.resolve(body);
+      heldRequests += 1;
+      return new Promise((resolve) => { releaseRefresh = () => resolve(body); });
+    },
+  });
+  act(() => { reconnectRealtime(); });
+  await act(() => storeActions.navigate("/explore?q=harbor"));
+  await expect.element(page.getByText(result.content, { exact: true })).toBeInTheDocument();
+
+  holdExplore = true;
+  act(() => { liveEventSources.at(-1)?.dispatchEvent(new Event("market.spot")); });
+  await vi.waitFor(() => expect(heldRequests).toBe(1));
+
+  await expect.element(page.getByText(result.content, { exact: true })).toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Search", exact: true })).toBeEnabled();
+  act(() => { releaseRefresh(); });
+  await vi.waitFor(() => expect(getStoreSnapshot().exploreLoading).toBe(false));
+  await expect.element(page.getByText(result.content, { exact: true })).toBeInTheDocument();
+});
+
 it('Publishes a pasted post whose trimmed text fits the limit (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")', async () => {
   const text = "Garden club plant swap this Saturday. ".repeat(8).slice(0, 279) + ".";
   const submitted: string[] = [];

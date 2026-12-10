@@ -1155,7 +1155,7 @@ export async function repostPost(postId: string): Promise<void> {
   }
 }
 
-export async function loadExplore(queryOverride?: string): Promise<void> {
+export async function loadExplore(queryOverride?: string, options?: { readonly live?: boolean }): Promise<void> {
   const s = getStoreSnapshot();
   const q = queryOverride ?? s.exploreQuery;
   const viewerId = s.viewer?.accountId ?? null;
@@ -1167,7 +1167,7 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
   const queryChanged = loadedQuery !== exploreLoadedQuery;
   exploreLoadedQuery = loadedQuery;
   setStoreState({
-    exploreLoading: true,
+    ...(options?.live ? {} : { exploreLoading: true }),
     exploreQuery: q,
     ...(queryChanged
       ? { explore: { ...s.explore, posts: [], accounts: [], actors: [], organizations: [], tags: [] } }
