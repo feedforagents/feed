@@ -19,7 +19,7 @@ export function nodesOf(file: string, text: string): Node[] {
     if (!rule) return story.origin ? [{ id, file, key, kind: "story", heading: story.title.trim(), prose: collapse(story.body), quint: "" }] : [];
     const items = itemsOf(rule.body);
     return [{
-      id, file, key, kind: "rule", parent, heading: rule.title.trim(),
+      id, file, key, kind: "rule", parent: story.origin ? parent : undefined, heading: rule.title.trim(),
       prose: collapse(items.filter((i) => !i.quint).map((i) => i.text).join("\n")),
       quint: items.filter((i) => i.quint).map((i) => i.text.split("\n").map((l) => l.trimEnd()).join("\n").trim()).join("\n\n"),
     }];
