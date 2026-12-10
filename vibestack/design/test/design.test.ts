@@ -24,6 +24,7 @@ const scaled = parseTokens({
   leading: { snug: "1.3", 6: "1.6" },
   tracking: { wide: "0.08em" },
   z: { overlay: "40", 10: "10" },
+  blur: { frost: "20px" }, animate: { blink: "blink 1s step-end infinite" },
   focus: { width: "3px", offset: "-2px" },
 })
 const primary = { path: "color.light.primary", value: "oklch(0.45 0.2 277)", reason: "deeper accent" }
@@ -245,5 +246,5 @@ test("a build rewrites only what changed and returns those files, and the ESLint
   const withSerif = linter("serif", JSON.stringify({ ...tokens, font: { ...tokens.font, serif: "Georgia, serif" } }))
   expect(await lint("good.tsx", withSerif, 'export const S = () => <p className="font-serif">x</p>\n')).toEqual([])
   expect((await lint("scales.tsx", withScales)).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId]))
-    .toEqual(Array.from({ length: 12 }, (_, i) => [3 + i, restricted]))
+    .toEqual(Array.from({ length: 19 }, (_, i) => [3 + i, restricted]))
 }, 60_000)
