@@ -1134,6 +1134,11 @@ export effect function respondGroupInvite(input: RespondGroupInviteInput): Group
     if (input.accept && blocked) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot accept invite from a blocked account" })
     }
+    if (input.accept && isAlpha) {
+      // Serialize accepts per account so the cap count below cannot be read
+      // concurrently by two transactions that both pass under the cap.
+      try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`alpha-accept:${account.id}`])
+    }
     const activeAlphaCount = isAlpha
       ? safeInt((try tx.query(
           "SELECT count(*) AS count FROM feed_chat_members m INNER JOIN feed_chats c ON c.id = m.chat_id WHERE m.member_id = $1 AND c.kind = 'npc_alpha'",
