@@ -38,6 +38,7 @@ import { harnessFiles, search, simulate, simulation } from "./simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "./pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
 import { checkAlchemy } from "./doctor.ts";
+import { formatBytes } from "./worktrees.ts";
 import { GITIGNORE_ENTRIES } from "./upgrade.ts";
 
 const project = path.join(import.meta.dirname, "..");
@@ -588,6 +589,15 @@ pure def finish(entry: Entry): Entry = match entry {
     for (const output of ["Error: browser disconnected", "Test stopped after the browser stalled!", "Error: could not read trace"]) {
       assert.equal(explored(1, "", output, true).kind, "failed");
     }
+  });
+
+  test("a size just under a unit boundary is promoted instead of reading 1024.0 of the smaller unit", () => {
+    assert.equal(formatBytes(512), "512 B");
+    assert.equal(formatBytes(1024), "1.0 KB");
+    assert.equal(formatBytes(1536), "1.5 KB");
+    assert.equal(formatBytes(1048575), "1.0 MB");
+    assert.equal(formatBytes(1073740800), "1.0 GB");
+    assert.equal(formatBytes(1099511627776), "1.0 TB");
   });
 
   test("transitions return effects and step rules inspect their order", async () => {
