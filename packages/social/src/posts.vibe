@@ -1614,7 +1614,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
   return try store.transaction(effect (tx: Tx) => {
     const mode = input.mode ?? (try readViewerUiModeTx(tx, viewerId))
     const accountWhere = "is_reviewer = false AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.key = feed_accounts.account_id AND a.status <> 'active') AND (lower(handle) LIKE $1 ESCAPE '\\' OR lower(display_name) LIKE $1 ESCAPE '\\' OR replace(replace(lower(display_name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\')"
-    const accountOrder = "CASE WHEN lower(handle) = $3 OR lower(display_name) = $3 THEN 0 WHEN lower(handle) LIKE $4 ESCAPE '\\' OR lower(display_name) LIKE $4 ESCAPE '\\' THEN 1 ELSE 2 END ASC, created_at DESC"
+    const accountOrder = "CASE WHEN lower(handle) = $3 OR lower(display_name) = $3 THEN 0 WHEN lower(handle) LIKE $4 ESCAPE '\\' OR lower(display_name) LIKE $4 ESCAPE '\\' THEN 1 ELSE 2 END ASC, created_at DESC, account_id DESC"
     const accountRows = viewerId === undefined
       ? try tx.query(
           `SELECT account_id, handle, display_name, bio, avatar_url FROM feed_accounts WHERE ${accountWhere} ORDER BY ${accountOrder} LIMIT $5`,
@@ -1625,7 +1625,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
           [entityLikePattern, compactLikePattern, entityQuery, entityPrefixPattern, viewerId, limit]
         )
     const actorWhere = "id NOT LIKE 'test-%' AND id NOT LIKE 'org-%' AND (lower(username) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $1 ESCAPE '\\' OR lower(id) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' OR replace(replace(lower(id), '-', ''), '_', '') LIKE $2 ESCAPE '\\' OR lower(description) LIKE $1 ESCAPE '\\')"
-    const actorOrder = "CASE WHEN lower(username) = $3 OR lower(name) = $3 OR lower(id) = $3 THEN 0 WHEN lower(username) LIKE $4 ESCAPE '\\' OR lower(name) LIKE $4 ESCAPE '\\' OR lower(id) LIKE $4 ESCAPE '\\' THEN 1 WHEN lower(username) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $1 ESCAPE '\\' OR lower(id) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' OR replace(replace(lower(id), '-', ''), '_', '') LIKE $2 ESCAPE '\\' THEN 2 ELSE 3 END ASC, CASE tier WHEN 'S_TIER' THEN 0 WHEN 'A_TIER' THEN 1 WHEN 'B_TIER' THEN 2 WHEN 'C_TIER' THEN 3 ELSE 4 END ASC, name ASC"
+    const actorOrder = "CASE WHEN lower(username) = $3 OR lower(name) = $3 OR lower(id) = $3 THEN 0 WHEN lower(username) LIKE $4 ESCAPE '\\' OR lower(name) LIKE $4 ESCAPE '\\' OR lower(id) LIKE $4 ESCAPE '\\' THEN 1 WHEN lower(username) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $1 ESCAPE '\\' OR lower(id) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' OR replace(replace(lower(id), '-', ''), '_', '') LIKE $2 ESCAPE '\\' THEN 2 ELSE 3 END ASC, CASE tier WHEN 'S_TIER' THEN 0 WHEN 'A_TIER' THEN 1 WHEN 'B_TIER' THEN 2 WHEN 'C_TIER' THEN 3 ELSE 4 END ASC, name ASC, id ASC"
     const actorRows = viewerId === undefined
       ? try tx.query(
           `SELECT id, username, name, tier, description, profile_image_url FROM feed_actors WHERE ${actorWhere} ORDER BY ${actorOrder} LIMIT $5`,
@@ -1639,8 +1639,8 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
       ? "lower(name) LIKE $1 ESCAPE '\\' OR lower(id) LIKE $1 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' OR lower(description) LIKE $1 ESCAPE '\\'"
       : "lower(name) LIKE $1 ESCAPE '\\' OR lower(id) LIKE $1 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $1 ESCAPE '\\' OR lower(COALESCE(ticker, '')) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' OR lower(description) LIKE $1 ESCAPE '\\'"
     const orgOrder = mode === "social"
-      ? "CASE WHEN lower(id) = $3 OR lower(COALESCE(username, '')) = $3 OR lower(name) = $3 THEN 0 WHEN lower(id) LIKE $4 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $4 ESCAPE '\\' OR lower(name) LIKE $4 ESCAPE '\\' THEN 1 WHEN lower(id) LIKE $1 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' THEN 2 ELSE 3 END ASC, name ASC"
-      : "CASE WHEN lower(COALESCE(ticker, '')) = $3 OR lower(id) = $3 OR lower(COALESCE(username, '')) = $3 OR lower(name) = $3 THEN 0 WHEN lower(COALESCE(ticker, '')) LIKE $4 ESCAPE '\\' OR lower(id) LIKE $4 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $4 ESCAPE '\\' OR lower(name) LIKE $4 ESCAPE '\\' THEN 1 WHEN lower(COALESCE(ticker, '')) LIKE $1 ESCAPE '\\' OR lower(id) LIKE $1 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' THEN 2 ELSE 3 END ASC, name ASC"
+      ? "CASE WHEN lower(id) = $3 OR lower(COALESCE(username, '')) = $3 OR lower(name) = $3 THEN 0 WHEN lower(id) LIKE $4 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $4 ESCAPE '\\' OR lower(name) LIKE $4 ESCAPE '\\' THEN 1 WHEN lower(id) LIKE $1 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' THEN 2 ELSE 3 END ASC, name ASC, id ASC"
+      : "CASE WHEN lower(COALESCE(ticker, '')) = $3 OR lower(id) = $3 OR lower(COALESCE(username, '')) = $3 OR lower(name) = $3 THEN 0 WHEN lower(COALESCE(ticker, '')) LIKE $4 ESCAPE '\\' OR lower(id) LIKE $4 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $4 ESCAPE '\\' OR lower(name) LIKE $4 ESCAPE '\\' THEN 1 WHEN lower(COALESCE(ticker, '')) LIKE $1 ESCAPE '\\' OR lower(id) LIKE $1 ESCAPE '\\' OR lower(COALESCE(username, '')) LIKE $1 ESCAPE '\\' OR lower(name) LIKE $1 ESCAPE '\\' OR replace(replace(lower(name), ' ', ''), '-', '') LIKE $2 ESCAPE '\\' THEN 2 ELSE 3 END ASC, name ASC, id ASC"
     const orgRows = viewerId === undefined
       ? try tx.query(
           `SELECT id, username, name, ticker, org_type, description, image_url, initial_price_cents FROM feed_organizations WHERE ${orgMatch} ORDER BY ${orgOrder} LIMIT $5`,
@@ -1732,7 +1732,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
       }
       tagParams.push(limit)
       postRows = try tx.query(
-        `SELECT p.* FROM feed_posts p WHERE ${tagConditions.join(" AND ")} ORDER BY p.created_at DESC LIMIT $${tagParams.length}`,
+        `SELECT p.* FROM feed_posts p WHERE ${tagConditions.join(" AND ")} ORDER BY p.created_at DESC, p.id DESC LIMIT $${tagParams.length}`,
         tagParams
       )
       tagCountRows = try tx.query(
@@ -1755,7 +1755,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
       }
       postParams.push(limit)
       postRows = try tx.query(
-        `SELECT p.* FROM feed_posts p WHERE ${plainWhere} ORDER BY p.created_at DESC LIMIT $${postParams.length}`,
+        `SELECT p.* FROM feed_posts p WHERE ${plainWhere} ORDER BY p.created_at DESC, p.id DESC LIMIT $${postParams.length}`,
         postParams
       )
       tagCountRows = try tx.query(
@@ -1786,7 +1786,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
         }
       }
     }
-    const tags = [...tagCounts.values()].sort((a, b) => b.postCount - a.postCount).slice(0, limit)
+    const tags = [...tagCounts.values()].sort((a, b) => b.postCount - a.postCount || a.tag.localeCompare(b.tag)).slice(0, limit)
     return { posts, accounts, actors, organizations, tags }
   })
 }
@@ -1942,7 +1942,7 @@ export effect function listTrending(
   const socialSuffix = mode === "social" ? ` AND ${socialModeMarketExclusionSql("p")}` : ""
   const store = try Store
   const rows = try store.transaction((tx) => tx.query(
-    `SELECT p.content, p.ticker, p.like_count, p.repost_count, p.reply_count, p.created_at FROM feed_posts p WHERE p.deleted_at IS NULL AND p.created_at >= $1${socialSuffix}${visibilitySuffix} ORDER BY p.created_at DESC LIMIT 250`,
+    `SELECT p.content, p.ticker, p.like_count, p.repost_count, p.reply_count, p.created_at FROM feed_posts p WHERE p.deleted_at IS NULL AND p.created_at >= $1${socialSuffix}${visibilitySuffix} ORDER BY p.created_at DESC, p.id DESC LIMIT 250`,
     viewer === undefined ? [cutoff] : [cutoff, viewer]
   ))
   const aggregates = new Map<string, TrendingView>()
