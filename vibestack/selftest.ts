@@ -37,7 +37,7 @@ import { explore, explored, pageInputs } from "./explore.ts";
 import { harnessFiles, search, simulate, simulation } from "./simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "./pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
-import { checkAlchemy } from "./doctor.ts";
+import { checkAlchemy, checkSkillLinks } from "./doctor.ts";
 import { GITIGNORE_ENTRIES } from "./upgrade.ts";
 
 const project = path.join(import.meta.dirname, "..");
@@ -7137,6 +7137,35 @@ assert.equal((await other).status, 0);
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
     assert.equal(alchemyOffline?.status, "warn");
+
+    const skillsRoot = scratch({
+      ".agents/skills/demo/SKILL.md": "# Demo\n",
+      "AGENTS.md": "# Agents\n",
+    });
+    fs.symlinkSync("missing-agents.md", path.join(skillsRoot, "CLAUDE.md"));
+    for (const alias of harnessSkillPaths) {
+      const dest = path.join(skillsRoot, alias);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      if (alias === ".claude/skills") fs.writeFileSync(dest, "not a link\n");
+      else if (alias === ".codex/skills") fs.symlinkSync("../missing-skills", dest);
+      else fs.mkdirSync(dest);
+    }
+    const brokenSkills = checkSkillLinks(skillsRoot);
+    assert.equal(brokenSkills.status, "warn", "doctor does not call broken or non-link skill destinations present");
+    for (const alias of [...harnessSkillPaths, "CLAUDE.md"]) assert.ok(brokenSkills.detail.includes(alias), brokenSkills.detail);
+    for (const alias of harnessSkillPaths) {
+      const dest = path.join(skillsRoot, alias);
+      fs.rmSync(dest, { recursive: true, force: true });
+      if (alias === ".claude/skills") {
+        fs.mkdirSync(dest, { recursive: true });
+        fs.symlinkSync(path.join(skillsRoot, ".agents/skills/demo"), path.join(dest, "demo"), "dir");
+      } else {
+        fs.symlinkSync(path.join(skillsRoot, ".agents/skills"), dest, "dir");
+      }
+    }
+    fs.rmSync(path.join(skillsRoot, "CLAUDE.md"));
+    fs.symlinkSync("AGENTS.md", path.join(skillsRoot, "CLAUDE.md"));
+    assert.equal(checkSkillLinks(skillsRoot).status, "ok");
   });
 }
 
