@@ -210,22 +210,42 @@ async function checkChromium(): Promise<DoctorCheck> {
   }
 }
 
-function checkSkillLinks(root: string): DoctorCheck {
+export function checkSkillLinks(root: string): DoctorCheck {
   const canonical = path.join(root, ".agents/skills");
-  if (!fs.existsSync(canonical)) {
+  if (!fs.statSync(canonical, { throwIfNoEntry: false })?.isDirectory()) {
     return { name: "skills", status: "warn", detail: ".agents/skills not present (run `vibestack init`)" };
   }
+  const resolvesTo = (destination: string, source: string): boolean => {
+    try {
+      return fs.realpathSync(destination) === fs.realpathSync(source);
+    } catch {
+      return false;
+    }
+  };
+  const skills = fs.readdirSync(canonical, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".")
+      && fs.statSync(path.join(canonical, entry.name, "SKILL.md"), { throwIfNoEntry: false })?.isFile())
+    .map((entry) => entry.name);
   const missing: string[] = [];
   for (const agent of GENERATED_AGENT_DIRECTORIES) {
     const dest = path.join(root, agent, "skills");
-    if (!fs.lstatSync(dest, { throwIfNoEntry: false })) missing.push(`${agent}/skills`);
+    const entry = fs.lstatSync(dest, { throwIfNoEntry: false });
+    const linked = entry?.isSymbolicLink()
+      ? resolvesTo(dest, canonical)
+      : entry?.isDirectory()
+        ? skills.every((name) => fs.lstatSync(path.join(dest, name), { throwIfNoEntry: false })?.isSymbolicLink()
+          && resolvesTo(path.join(dest, name), path.join(canonical, name)))
+        : false;
+    if (!linked) missing.push(`${agent}/skills`);
   }
+  const agentsMd = path.join(root, "AGENTS.md");
   const claudeMd = path.join(root, "CLAUDE.md");
-  if (fs.existsSync(path.join(root, "AGENTS.md")) && !fs.lstatSync(claudeMd, { throwIfNoEntry: false })) {
+  const claudeEntry = fs.lstatSync(claudeMd, { throwIfNoEntry: false });
+  if (fs.existsSync(agentsMd) && !(claudeEntry?.isFile() || (claudeEntry?.isSymbolicLink() && resolvesTo(claudeMd, agentsMd)))) {
     missing.push("CLAUDE.md");
   }
   if (missing.length) {
-    return { name: "skills", status: "warn", detail: `missing links: ${missing.join(", ")} (run \`vibestack link\`)` };
+    return { name: "skills", status: "warn", detail: `missing or broken links: ${missing.join(", ")} (run \`vibestack link\`)` };
   }
   return { name: "skills", status: "ok", detail: `all ${GENERATED_AGENT_DIRECTORIES.length} agent skill links present` };
 }
