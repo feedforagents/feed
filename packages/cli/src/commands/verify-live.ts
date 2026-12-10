@@ -285,6 +285,9 @@ export const verifyLiveCommand = defineCommand({
     },
   },
   run: async ({ flags }) => {
+    if (flags.commit !== undefined && flags.commit.trim() === "") {
+      return { ok: false, message: "--commit must not be empty.", exitCode: 2 };
+    }
     const resolved = resolveDefaultUrls(flags.stage, flags.url);
     if (!resolved.ok) {
       return { ok: false, message: resolved.message, exitCode: 2 };
