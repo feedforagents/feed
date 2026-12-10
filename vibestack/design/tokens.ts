@@ -55,6 +55,10 @@ const text: [RegExp, string] = [/\S/, "a value"]
 const length: [RegExp, string] = [/^\d*\.?\d+(?:rem|px)$/, "a length in rem or px"]
 const leading: [RegExp, string] = [/^\d*\.?\d+(?:rem|px)?$/, "a line height: a number, or a length in rem or px"]
 const tracking: [RegExp, string] = [/^(?:0|-?\d*\.?\d+em)$/, "a letter spacing in em"]
+// A stop is `from`, `to` or a percentage of the animation; a selector that is none of those is dropped by the
+// browser, so the keyframes would silently never run. A stop with no declarations animates nothing either.
+const stop = String.raw`(?:from|to|(?:0*(?:\d{1,2}(?:\.\d+)?|100(?:\.0+)?)|\.\d+)%)`
+const keyframes: [RegExp, string] = [new RegExp(String.raw`^(?:\s*${stop}(?:\s*,\s*${stop})*\s*\{[^{}]*\S[^{}]*\}\s*)+$`, "i"), "keyframe stops, such as 50%{opacity:0}"]
 /** What each token path holds; `*` is a name the project chooses, `#` one that may also start with a digit (`2xl`, `10`). */
 const kinds: [path: string, [RegExp, string]][] = [
   ["color.(?:light|dark).*", [/^oklch\((?:0|1|0?\.\d+) (?:0|0?\.\d+) \d{1,3}(?:\.\d+)?\)$/, "oklch(L C H), opaque, with L from 0 to 1"]],
@@ -65,7 +69,7 @@ const kinds: [path: string, [RegExp, string]][] = [
   ["weight.#", [/^(?:[1-9]\d{0,2}|1000)$/, "a font weight from 1 to 1000"]], ["leading.#", leading], ["tracking.#", tracking],
   ["z.#", [/^-?(?:0|[1-9]\d{0,8})$/, "an integer z-index"]], ["focus.width", length], ["focus.offset", [/^-?\d*\.?\d+(?:rem|px)$/, "a length in rem or px"]],
   ["safe.top", text], ["safe.bottom", text], ["safe.left", text], ["safe.right", text],
-  ["keyframes.*", [/^(?:[^{}]*\{[^{}]*\})+$/, "keyframe stops, such as 50%{opacity:0}"]], ["animate.*", text],
+  ["keyframes.*", keyframes], ["animate.*", text],
 ]
 const tokenPath = (pattern: string) => new RegExp(`^${pattern.replaceAll(".", "\\.").replace("*", "[a-z][a-z0-9-]*").replace("#", "[a-z0-9][a-z0-9-]*")}$`)
 const tokenKinds = kinds.map(([pattern, kind]) => ({ path: tokenPath(pattern), kind }))
