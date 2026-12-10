@@ -245,5 +245,5 @@ test("a build rewrites only what changed and returns those files, and the ESLint
   const withSerif = linter("serif", JSON.stringify({ ...tokens, font: { ...tokens.font, serif: "Georgia, serif" } }))
   expect(await lint("good.tsx", withSerif, 'export const S = () => <p className="font-serif">x</p>\n')).toEqual([])
   expect((await lint("scales.tsx", withScales)).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId]))
-    .toEqual(Array.from({ length: 12 }, (_, i) => [3 + i, restricted]))
+    .toEqual(Array.from({ length: 16 }, (_, i) => [3 + i, restricted]))
 }, 60_000)

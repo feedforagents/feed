@@ -85,6 +85,11 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
       { pattern: `${variants}${utility}-(?!(?:${own.join("|")})${opacity})(?:${builtIn.join("|")})${opacity}`, message: `"$0" is a ${what} the tokens do not define. ${use}` },
     ]
   })
+  // The focus ring's width and offset are tokens once declared; Tailwind's bare, numeric and arbitrary outlines bypass them.
+  const focus = [
+    ...(tokens.focus?.width === undefined ? [] : [{ pattern: `${variants}outline(?:-(?:\\d+|\\[.+\\]|\\(.+\\)))?!?$`, message: `"$0" is an outline width the tokens do not define. Use the focus token: outline-focus.` }]),
+    ...(tokens.focus?.offset === undefined ? [] : [{ pattern: `${variants}-?outline-offset-(?:\\d+|\\[.+\\]|\\(.+\\))!?$`, message: `"$0" is an outline offset the tokens do not define. Use the focus token: outline-offset-focus.` }]),
+  ]
   const shadow = `Use a shadow token: ${names(tokens.shadow, "shadow-")}.`
   const extraRadii = besides(radii)
   const extraShadows = besides(Object.keys(tokens.shadow))
@@ -97,6 +102,7 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
     ...(extraShadows ? [{ pattern: `${variants}shadow-(?:${extraShadows})!?$`, message: `"$0" is a shadow the tokens do not define. ${shadow}` }] : []),
     ...("serif" in tokens.font ? [] : [{ pattern: `${variants}font-serif!?$`, message: `"$0" is a font the tokens do not define. Use a font token: ${names(tokens.font, "font-")}.` }]),
     { pattern: `${variants}(?:drop-shadow-\\[.+\\]|\\[(?:box-shadow|filter):.+\\])$`, message: `"$0" is an arbitrary shadow or filter. Use a token: ${names(tokens.shadow, "shadow-")}, ${names(tokens.dropShadow, "drop-shadow-")}.` },
+    ...focus,
     ...declared,
   ]
   return [{
