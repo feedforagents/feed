@@ -1503,9 +1503,10 @@ export async function loadMarketDetails(
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
+  const keepLoaded = s.selectedMarketKind === kind && s.selectedMarketId === id;
   setStoreState({
-    marketHistoryLoading: true,
-    marketTradesLoading: true,
+    marketHistoryLoading: !keepLoaded || range !== s.marketTimeRange || s.marketHistory.length === 0,
+    marketTradesLoading: !keepLoaded || s.marketTrades.length === 0,
     marketTimeRange: range,
     ...(range !== s.marketTimeRange ? { marketHistory: [] } : {}),
   });
@@ -1526,7 +1527,6 @@ export async function loadMarketDetails(
   if (reqSeq !== marketDetailsRequestSeq) return;
   const latest = getStoreSnapshot();
   if (latest.selectedMarketKind !== kind || latest.selectedMarketId !== id) return;
-  const keepLoaded = s.selectedMarketKind === kind && s.selectedMarketId === id;
   setStoreState({
     ...(range === latest.marketTimeRange
       ? { marketHistory: histRes.ok ? histRes.data : keepLoaded ? latest.marketHistory : [] }
