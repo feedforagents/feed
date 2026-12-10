@@ -6333,6 +6333,10 @@ assert.equal((await other).status, 0);
     assert.equal(initRes.status, 0, initRes.stdout + initRes.stderr);
     assert.deepEqual(JSON.parse(read("vibestack.json", brownfield)), { mode: "typescript", spec: { exclude: ["models", "product"] } });
     assert.equal(JSON.parse(read("tsconfig.json", brownfield)).compilerOptions.noEmit, true, "existing tsconfig.json is preserved");
+    const badExclude = await runCli(cli, brownfield, "init", "--exclude", "../outside", "--yes");
+    assert.notEqual(badExclude.status, 0, "an exclude outside the project root is refused, not written into a configuration no later command can load");
+    assert.match(badExclude.stdout + badExclude.stderr, /spec\.exclude\[0\] must stay within the project root/);
+    assert.deepEqual(JSON.parse(read("vibestack.json", brownfield)), { mode: "typescript", spec: { exclude: ["models", "product"] } }, "a refused exclude writes nothing");
 
     const pkgBeforeLink = read("package.json", brownfield);
     for (const alias of [...harnessSkillPaths, "CLAUDE.md"]) fs.unlinkSync(path.join(brownfield, alias));

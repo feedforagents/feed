@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { choosesSignOff, loadConfig, type VibestackConfig, type VibestackMode } from "./config.ts";
+import { choosesSignOff, loadConfig, normalizeRelativeDir, type VibestackConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
@@ -238,18 +238,20 @@ function addMissingScripts(json: Record<string, any>, mode: VibestackMode, isWor
 
 export function initProject(root: string, options: InitOptions = {}): string[] {
   const warn = options.warn ?? ((message: string) => console.warn(`note: ${message}`));
+  // Refused before anything is written: an exclude the configuration loader rejects would leave every later command failing on the file init just wrote.
+  const exclude = options.exclude?.map((entry, index) => normalizeRelativeDir(entry, `spec.exclude[${index}]`, "init"));
   const assets = resolvePackageAssets();
   const mode = options.mode ?? detectMode(root);
   const done: string[] = [];
   const isWorkspace = fs.existsSync(path.join(root, "pnpm-workspace.yaml"));
 
-  if (mode !== "vibelang" || (options.exclude && options.exclude.length > 0)) {
+  if (mode !== "vibelang" || (exclude && exclude.length > 0)) {
     const configPath = path.join(root, "vibestack.json");
     const existing: VibestackConfig = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, "utf8")) : {};
     const nextConfig: VibestackConfig = {
       ...existing,
       mode,
-      ...(options.exclude?.length ? { spec: { ...(existing.spec ?? {}), exclude: [...new Set([...(existing.spec?.exclude ?? []), ...options.exclude])] } } : {}),
+      ...(exclude?.length ? { spec: { ...(existing.spec ?? {}), exclude: [...new Set([...(existing.spec?.exclude ?? []), ...exclude])] } } : {}),
     };
     writeWhole(configPath, JSON.stringify(nextConfig, null, 2) + "\n");
     done.push("vibestack.json");
