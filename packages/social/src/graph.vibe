@@ -1252,11 +1252,11 @@ effect function listFollowEdges(
     const matchCol = direction === "followers" ? "f.target_id" : "f.follower_id"
     const rows = viewer === undefined
       ? try tx.query(
-          `SELECT ${peerCol} AS peer_id FROM feed_follows f WHERE ${matchCol} = $1 ORDER BY f.created_at DESC LIMIT $2`,
+          `SELECT ${peerCol} AS peer_id FROM feed_follows f WHERE ${matchCol} = $1 ORDER BY f.created_at DESC, ${peerCol} DESC LIMIT $2`,
           [subject.id, effectiveLimit]
         )
       : try tx.query(
-          `SELECT ${peerCol} AS peer_id FROM feed_follows f WHERE ${matchCol} = $1 AND NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $2 AND b.blocked_id = ${peerCol}) OR (b.blocker_id = ${peerCol} AND b.blocked_id = $2)) ORDER BY f.created_at DESC LIMIT $3`,
+          `SELECT ${peerCol} AS peer_id FROM feed_follows f WHERE ${matchCol} = $1 AND NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $2 AND b.blocked_id = ${peerCol}) OR (b.blocker_id = ${peerCol} AND b.blocked_id = $2)) ORDER BY f.created_at DESC, ${peerCol} DESC LIMIT $3`,
           [subject.id, viewer, effectiveLimit]
         )
     const peerIds = rows.map((r) => toText(r.peer_id) ?? "").filter(Boolean)

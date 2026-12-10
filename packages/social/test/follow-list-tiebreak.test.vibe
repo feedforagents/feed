@@ -1,0 +1,64 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import { listFollowers, listFollowing, realtimeBusLayer } from "../src/index.vibe"
+
+effect function execTx(sql: string, params: ReadonlyArray<unknown> = []) {
+  const store = try Store
+  return try store.transaction((tx: Tx) => tx.query(sql, params))
+}
+
+it.effect(
+  'listFollowers and listFollowing order same-millisecond follows deterministically by peer id instead of leaving the limit cut to the query planner (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_000_700_000)
+    provide Layer.merge(
+      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+      Layer.fresh(realtimeBusLayer),
+    ) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      try execTx(
+        `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
+         VALUES
+           ('flt-target', 'flt_target', 'Target', '', 'game', 10000, $1, $1),
+           ('flt-aaa', 'flt_aaa', 'Aaa', '', 'game', 10000, $1, $1),
+           ('flt-bbb', 'flt_bbb', 'Bbb', '', 'game', 10000, $1, $1),
+           ('flt-ccc', 'flt_ccc', 'Ccc', '', 'game', 10000, $1, $1)`,
+        [1_760_000_700_000],
+      )
+      try execTx(
+        `INSERT INTO feed_follows (follower_id, target_id, target_kind, created_at)
+         VALUES
+           ('flt-aaa', 'flt-target', 'user', $1),
+           ('flt-bbb', 'flt-target', 'user', $1),
+           ('flt-ccc', 'flt-target', 'user', $1),
+           ('flt-target', 'flt-aaa', 'user', $1),
+           ('flt-target', 'flt-bbb', 'user', $1),
+           ('flt-target', 'flt-ccc', 'user', $1)`,
+        [1_760_000_700_000],
+      )
+
+      const followers = try listFollowers("flt_target", undefined, 2)
+      const following = try listFollowing("flt_target", "flt-target", 2)
+
+      try orDie(
+        Effect.try(() => {
+          assert.deepStrictEqual(
+            {
+              followerIds: followers.map((entry) => entry.id),
+              followingIds: following.map((entry) => entry.id),
+            },
+            {
+              followerIds: ["flt-ccc", "flt-bbb"],
+              followingIds: ["flt-ccc", "flt-bbb"],
+            },
+          )
+        }),
+      )
+    }
+  },
+  60_000,
+)
