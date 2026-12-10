@@ -63,6 +63,8 @@ const scales = {
   leading: { utility: "leading", what: "line height", builtIn: ["none", "tight", "snug", "normal", "relaxed", "loose", "px", "\\d+(?:\\.\\d+)?"] },
   tracking: { utility: "-?tracking", what: "letter spacing", builtIn: ["tighter", "tight", "normal", "wide", "wider", "widest"] },
   z: { utility: "-?z", what: "z-index", builtIn: ["\\d+"] },
+  blur: { utility: "(?:backdrop-)?blur", what: "blur", builtIn: ["none", "xs", "sm", "md", "lg", "xl", "[2-9]xl", "\\d+(?:\\.\\d+)?"] },
+  animate: { utility: "animate", what: "animation", builtIn: ["none", "spin", "ping", "pulse", "bounce"] },
 }
 
 /**
@@ -79,10 +81,11 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
   const declared = Object.entries(scales).flatMap(([group, { utility, what, builtIn }]) => {
     const own = Object.keys(tokens[group as keyof typeof scales])
     if (!own.length) return []
-    const use = `Use a ${what} token: ${own.map((name) => `${utility.replace("-?", "")}-${name}`).join(", ")}.`
+    const article = /^[aeiou]/.test(what) ? "an" : "a"
+    const use = `Use ${article} ${what} token: ${own.map((name) => `${utility.replace(/^-?\?|\(\?:[^)]*\)\?/g, "")}-${name}`).join(", ")}.`
     return [
       { pattern: `${variants}${utility}-[[(].+[\\])]${opacity}`, message: `"$0" is an arbitrary ${what}. ${use}` },
-      { pattern: `${variants}${utility}-(?!(?:${own.join("|")})${opacity})(?:${builtIn.join("|")})${opacity}`, message: `"$0" is a ${what} the tokens do not define. ${use}` },
+      { pattern: `${variants}${utility}-(?!(?:${own.join("|")})${opacity})(?:${builtIn.join("|")})${opacity}`, message: `"$0" is ${article} ${what} the tokens do not define. ${use}` },
     ]
   })
   const shadow = `Use a shadow token: ${names(tokens.shadow, "shadow-")}.`

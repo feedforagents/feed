@@ -1,5 +1,5 @@
 export const Scales = () => (
-  <div>{["z-overlay", "z-10", "z-auto", "text-body", "text-display/snug", "font-strong", "font-mono", "leading-snug", "leading-6", "tracking-wide", "outline-focus", "outline-offset-focus"].map((name) => <i key={name} className={name} />)}
+  <div>{["z-overlay", "z-10", "z-auto", "text-body", "text-display/snug", "font-strong", "font-mono", "leading-snug", "leading-6", "tracking-wide", "outline-focus", "outline-offset-focus", "blur-frost", "backdrop-blur-frost", "animate-blink"].map((name) => <i key={name} className={name} />)}
     <p className="text-[13px]">a</p>
     <p className="text-sm">b</p>
     <p className="font-[650]">c</p>
@@ -12,5 +12,10 @@ export const Scales = () => (
     <p className="z-[60]">j</p>
     <p className="z-50">k</p>
     <p className="md:-z-20">l</p>
+    <p className="blur-[8px]">m</p>
+    <p className="blur-sm">n</p>
+    <p className="backdrop-blur-md">o</p>
+    <p className="animate-[spin_1s_linear_infinite]">p</p>
+    <p className="animate-spin">q</p>
   </div>
 )
