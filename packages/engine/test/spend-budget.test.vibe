@@ -144,3 +144,41 @@ it.effect('A reservation its worker never settled turns uncertain after the TTL 
     )
   }
 }))
+
+it.effect('A late confirm after reconciliation released the reservation still books the actual spend (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs } = spendDays()
+    const late = try reserveLlmBudget({ attemptId: "late-a", estimatedMicros: 10_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs })
+    try markLlmSpendUncertain({ attemptId: late.attemptId, nowMs: dayMs + 1 })
+    const reconcileMs = dayMs + UNCERTAIN_RESERVATION_TTL_MS + 60_000
+    const reconciled = try reconcileStaleUncertainSpend(reconcileMs)
+    assert.strictEqual(reconciled.reconciledCount, 1)
+    const released = try getDailySpendStatus(reconcileMs)
+    assert.strictEqual(released.committedMicros, 0)
+    try confirmLlmSpend({ attemptId: late.attemptId, actualMicros: 4_000_000, nowMs: reconcileMs + 1 })
+    const booked = try getDailySpendStatus(reconcileMs + 2)
+    assert.strictEqual(booked.committedMicros, 4_000_000)
+    assert.strictEqual(booked.confirmedCents, 400)
+    assert.strictEqual(booked.activeReservations, 0)
+    assert.strictEqual(booked.uncertainReservations, 0)
+  }
+}))
+
+it.effect('A late confirm after reconciliation is capped at the remaining headroom and refused beyond it (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs } = spendDays()
+    const late = try reserveLlmBudget({ attemptId: "late-b", estimatedMicros: 10_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs })
+    try markLlmSpendUncertain({ attemptId: late.attemptId, nowMs: dayMs + 1 })
+    const reconcileMs = dayMs + UNCERTAIN_RESERVATION_TTL_MS + 60_000
+    try reconcileStaleUncertainSpend(reconcileMs)
+    try reserveLlmBudget({ attemptId: "late-filler", estimatedMicros: 95_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: reconcileMs + 1 })
+    const failure = try Effect.flip(confirmLlmSpend({ attemptId: late.attemptId, actualMicros: 10_000_000, nowMs: reconcileMs + 2 }))
+    assert.strictEqual(failureCode(failure), "BUDGET_EXCEEDED")
+    const after = try getDailySpendStatus(reconcileMs + 3)
+    assert.strictEqual(after.committedMicros, 100_000_000)
+    assert.strictEqual(after.confirmedCents, 500)
+    assert.strictEqual(after.activeReservations, 1)
+  }
+}))

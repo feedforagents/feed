@@ -1,6 +1,6 @@
 // spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation"
 import { readEnv } from "@elizaos/core"
-import { Store, type StoreFailure, type Tx, toInt } from "@repo/db"
+import { Store, type StoreFailure, type Tx, toInt, toText } from "@repo/db"
 import {
   baseNpcBatch,
   budgetMicros,
@@ -235,12 +235,32 @@ export effect function confirmLlmSpend(input: ConfirmSpendInput): void!(EngineFa
   const store = try Store
   const refused = try store.transaction(effect (tx: Tx) => {
     try tx.query("SELECT pg_advisory_xact_lock(2525001)")
-    const open = try tx.query(
-      `SELECT reserved_micros FROM feed_llm_spend_reservations
-       WHERE attempt_id = $1 AND status IN ('reserved', 'uncertain')`,
+    const existing = try tx.query(
+      `SELECT reserved_micros, actual_micros, status FROM feed_llm_spend_reservations
+       WHERE attempt_id = $1`,
       [input.attemptId.trim()],
     )
-    const reservedMicros = open[0] === undefined ? undefined : Math.max(0, toInt(open[0].reserved_micros))
+    const existingRow = existing[0]
+    if (existingRow !== undefined && toText(existingRow.status) === "settled") {
+      const bookedAlreadyMicros = Math.max(0, toInt(existingRow.actual_micros))
+      if (actualMicros <= bookedAlreadyMicros) {
+        return undefined
+      }
+      const status = try querySpendStatusTx(tx, utcDay)
+      const headroomMicros = Math.max(0, status.budgetMicros - status.committedMicros)
+      const bookedMicros = Math.min(actualMicros, bookedAlreadyMicros + headroomMicros)
+      try tx.query(
+        `UPDATE feed_llm_spend_reservations
+         SET actual_micros = $2, updated_at = $3
+         WHERE attempt_id = $1 AND status = 'settled'`,
+        [input.attemptId.trim(), bookedMicros, resolvedNow],
+      )
+      if (bookedMicros < actualMicros) {
+        return { reservedMicros: Math.max(0, toInt(existingRow.reserved_micros)), bookedMicros }
+      }
+      return undefined
+    }
+    const reservedMicros = existingRow === undefined ? undefined : Math.max(0, toInt(existingRow.reserved_micros))
     if (reservedMicros !== undefined && actualMicros > reservedMicros) {
       const status = try querySpendStatusTx(tx, utcDay)
       const headroomMicros = Math.max(0, status.budgetMicros - status.committedMicros + reservedMicros)
