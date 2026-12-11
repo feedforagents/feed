@@ -84,6 +84,8 @@ const COUNTRY_PREFIX: Record<string, string> = {
 
 let syncedMachineUiMode: "game" | "social" = "game";
 
+let hydrateAuthSeq = 0;
+
 function syncMachineUiMode(targetMode: "game" | "social"): void {
   if (syncedMachineUiMode === targetMode) return;
   syncedMachineUiMode = targetMode;
@@ -113,7 +115,9 @@ export async function loadSkillsHosts(): Promise<void> {
 export async function hydrateAuth(): Promise<void> {
   const prevViewerId = getStoreSnapshot().viewer?.accountId ?? null;
   const prevUiMode = getStoreSnapshot().viewer?.uiMode ?? null;
+  const reqSeq = ++hydrateAuthSeq;
   const res = await requestJson("/api/auth/me", { parse: decodeAuthMe });
+  if (reqSeq !== hydrateAuthSeq) return;
   if (!res.ok) {
     setStoreState({ authLoaded: true });
     return;
@@ -909,6 +913,7 @@ function clearAccountStateKeepingRoute(): void {
 }
 
 function clearAccountState(): void {
+  hydrateAuthSeq += 1;
   clearPersistedPendingAction();
   sendNav({ type: "signOutNav" });
   sendOnboarding({ type: "signOutOnboarding" });
