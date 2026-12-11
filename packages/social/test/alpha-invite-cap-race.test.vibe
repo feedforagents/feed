@@ -1,0 +1,79 @@
+// spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
+import { SocialFailure, respondGroupInvite } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { Store, toText, type Tx } from "@repo/db"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+
+effect function runSql(sql: string, params: ReadonlyArray<unknown> = []) {
+  const store = try Store
+  return try store.transaction((tx: Tx) => tx.query(sql, params))
+}
+
+effect function respondCode(inviteId: string): string!never!Store {
+  const attempt = effect {
+    const view = try respondGroupInvite({ accountId: "acr_alice", inviteId, accept: true })
+    return view.status
+  }
+  return attempt catch effect (err) => {
+    if (err instanceof SocialFailure) return err.code
+    return "other"
+  }
+}
+
+it.effect(
+  'concurrent alpha invite accepts cannot push an account past the active alpha group cap (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
+  () => effect {
+    try TestClock.setTime(1_760_000_700_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["acr_alice", "Alice"]])
+
+      const npcRows = try runSql("SELECT id FROM feed_actors ORDER BY id ASC LIMIT 1")
+      const npcId = toText(npcRows[0]?.id) ?? ""
+
+      for (let i = 0; i < 11; i += 1) {
+        try runSql(
+          `INSERT INTO feed_chats (id, kind, name, created_by, tier, created_at)
+           VALUES ($1, 'npc_alpha', $2, $3, NULL, $4)`,
+          [`acr-chat-${i}`, `Alpha ${i}`, npcId, 1_760_000_700_000],
+        )
+        try runSql(
+          `INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at)
+           VALUES ($1, $2, 'npc', 'owner', $3, $3)`,
+          [`acr-chat-${i}`, npcId, 1_760_000_700_000],
+        )
+        if (i < 9) {
+          try runSql(
+            `INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at)
+             VALUES ($1, 'acr_alice', 'user', 'member', $2, $2)`,
+            [`acr-chat-${i}`, 1_760_000_700_000],
+          )
+        } else {
+          try runSql(
+            `INSERT INTO feed_group_invites (id, chat_id, invited_account_id, invited_by_id, status, created_at, responded_at)
+             VALUES ($1, $2, 'acr_alice', $3, 'pending', $4, NULL)`,
+            [`acr-invite-${i}`, `acr-chat-${i}`, npcId, 1_760_000_700_000],
+          )
+        }
+      }
+
+      const results = try.all([respondCode("acr-invite-9"), respondCode("acr-invite-10")])
+
+      const memberRows = try runSql(
+        `SELECT count(*)::int AS count FROM feed_chat_members m
+         INNER JOIN feed_chats c ON c.id = m.chat_id
+         WHERE m.member_id = 'acr_alice' AND c.kind = 'npc_alpha'`,
+      )
+
+      try orDie(
+        Effect.try(() => {
+          assert.deepStrictEqual(
+            { results: [...results].sort(), activeAlphaGroups: memberRows[0]?.count },
+            { results: ["AlphaLimitReached", "accepted"], activeAlphaGroups: 10 },
+          )
+        }),
+      )
+    }
+  },
+  60_000,
+)
