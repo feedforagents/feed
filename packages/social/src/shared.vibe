@@ -172,7 +172,7 @@ export function escapeLikePattern(raw: string): string {
 
 export function extractHashtags(text: string): string[] {
   const seen = new Set<string>()
-  const pattern = /(?:^|[^a-zA-Z0-9_])#([a-zA-Z0-9_]{2,40})\b/g
+  const pattern = /(?<![a-zA-Z0-9_\p{L}\p{N}\p{M}])#([a-zA-Z0-9_]{2,40})(?![a-zA-Z0-9_\p{L}\p{N}\p{M}])/gu
   for (const match of text.matchAll(pattern)) {
     const tag = match[1]
     if (tag !== undefined) seen.add(tag.toLowerCase())
@@ -185,7 +185,7 @@ export function extractCashtags(text: string, explicitTicker?: string | null): s
   if (explicitTicker !== undefined && explicitTicker !== null && explicitTicker.trim() !== "") {
     seen.add(explicitTicker.trim().toUpperCase())
   }
-  const pattern = /(?:^|[^a-zA-Z0-9_$])\$([a-zA-Z][a-zA-Z0-9_]{0,11})\b/g
+  const pattern = /(?<![a-zA-Z0-9_$\p{L}\p{N}\p{M}])\$([a-zA-Z][a-zA-Z0-9_]{0,11})(?![a-zA-Z0-9_\p{L}\p{N}\p{M}])/gu
   for (const match of text.matchAll(pattern)) {
     const tag = match[1]
     if (tag !== undefined) seen.add(tag.toUpperCase())
@@ -195,7 +195,7 @@ export function extractCashtags(text: string, explicitTicker?: string | null): s
 
 export function extractMentionHandles(text: string): string[] {
   const seen = new Set<string>()
-  const pattern = /(?:^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]{2,32})(?![a-zA-Z0-9_])/g
+  const pattern = /(?<![a-zA-Z0-9_\p{L}\p{N}\p{M}])@([a-zA-Z0-9_]{2,32})(?![a-zA-Z0-9_\p{L}\p{N}\p{M}])/gu
   for (const match of text.matchAll(pattern)) {
     const handle = match[1]
     if (handle !== undefined) seen.add(handle.toLowerCase())
