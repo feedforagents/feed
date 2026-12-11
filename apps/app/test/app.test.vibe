@@ -1588,6 +1588,58 @@ it.effect('REST perp idempotency: same Idempotency-Key replays the open/close re
   }
 }, 180_000)
 
+it.effect('REST trades refuse a malformed body idempotencyKey instead of dropping it (spec/markets/prediction.md, "Story: Open and trade a prediction market"; spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+    disableRssFeeds()
+    const alice = try onboardPhonePlayer("+14155550164", "idem_key_alice")
+    const badBuyRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 500, idempotencyKey: 123 }
+    })
+    const badBuyBody = try readJson(badBuyRes)
+    const goodBuyRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 500, idempotencyKey: "rest-pred-buy-1" }
+    })
+    const omittedBuyRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 500 }
+    })
+    const badOpenRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: 2, idempotencyKey: 123 }
+    })
+    const badOpenBody = try readJson(badOpenRes)
+    const goodOpenRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: 2, idempotencyKey: "rest-perp-open-body-1" }
+    })
+    const goodOpenBody = try readJson(goodOpenRes)
+    const positionId = String(goodOpenBody.positionId ?? "")
+    const badCloseRes = try callApp(`/api/markets/perp/positions/${encodeURIComponent(positionId)}/close`, {
+      cookie: alice.cookie,
+      json: { idempotency_key: { key: "rest-perp-close-body-1" } }
+    })
+    const badCloseBody = try readJson(badCloseRes)
+    const goodCloseRes = try callApp(`/api/markets/perp/positions/${encodeURIComponent(positionId)}/close`, {
+      cookie: alice.cookie,
+      json: { idempotencyKey: "rest-perp-close-body-1" }
+    })
+    try check(() => assert.deepStrictEqual(
+      {
+        statuses: [badBuyRes.status, goodBuyRes.status, omittedBuyRes.status, badOpenRes.status, goodOpenRes.status, badCloseRes.status, goodCloseRes.status],
+        codes: [badBuyBody.code, badOpenBody.code, badCloseBody.code]
+      },
+      {
+        statuses: [400, 200, 200, 400, 201, 400, 200],
+        codes: ["invalid_input", "invalid_input", "invalid_input"]
+      }
+    ))
+  }
+}, 180_000)
+
 it.effect('REST trade routes reject conflicting duplicate unit aliases, matching aliases still succeed (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/markets/prediction.md, "Story: Open and trade a prediction market")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
