@@ -1266,6 +1266,16 @@ it.effect('REST prediction preview rejects shares + amount without an explicit a
       json: { side: "yes", action: "sell", shareUnits: 500, shares: 500 }
     })
 
+    const snakeAmountRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: "buy", amountCents: 1000, amount_cents: 2000 }
+    })
+    const snakeAmountBody = try readJson(snakeAmountRes)
+    const snakeSharesRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: "sell", shareUnits: 500, share_units: 900 }
+    })
+    const snakeSharesBody = try readJson(snakeSharesRes)
     try check(() => assert.deepStrictEqual(
       {
         ambiguous: [ambiguousRes.status, ambiguousBody.code],
@@ -1275,7 +1285,9 @@ it.effect('REST prediction preview rejects shares + amount without an explicit a
         conflictingAmount: [conflictingAmountRes.status, conflictingAmountBody.code],
         conflictingShares: [conflictingSharesRes.status, conflictingSharesBody.code],
         matchingAmount: matchingAmountRes.status,
-        matchingShares: matchingSharesRes.status
+        matchingShares: matchingSharesRes.status,
+        snakeAmount: [snakeAmountRes.status, snakeAmountBody.code],
+        snakeShares: [snakeSharesRes.status, snakeSharesBody.code]
       },
       {
         ambiguous: [400, "conflicting_amount"],
@@ -1285,7 +1297,9 @@ it.effect('REST prediction preview rejects shares + amount without an explicit a
         conflictingAmount: [400, "conflicting_amount"],
         conflictingShares: [400, "conflicting_amount"],
         matchingAmount: 200,
-        matchingShares: 200
+        matchingShares: 200,
+        snakeAmount: [400, "conflicting_amount"],
+        snakeShares: [400, "conflicting_amount"]
       }
     ))
   }
