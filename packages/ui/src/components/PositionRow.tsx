@@ -41,7 +41,7 @@ export type PositionRowProps = Omit<ComponentProps<"div">, "children"> & {
 /** Displays an open prediction or perpetual position with mark-to-market P&L, liquidation level, and close control. */
 export function PositionRow({ position, onClose, loading = false, disabled = false, className, ...props }: PositionRowProps) {
   const bullish = position.side === "YES" || position.side === "Long";
-  const positivePnl = position.pnlPts >= 0;
+  const positivePnl = (Math.abs(position.pnlPts) < 0.005 ? 0 : position.pnlPts) >= 0;
   const blocked = disabled || loading;
 
   return (
