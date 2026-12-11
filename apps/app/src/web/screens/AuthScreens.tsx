@@ -303,7 +303,13 @@ export function LinkScreen() {
       ?? new URLSearchParams(window.location.search).get("user_code")
       ?? ""
     : "";
-  const [userCode, setUserCode] = useState(initialCode.toUpperCase());
+  const urlCode = initialCode.toUpperCase();
+  const [userCode, setUserCode] = useState(urlCode);
+  const [prevUrlCode, setPrevUrlCode] = useState(urlCode);
+  if (urlCode !== prevUrlCode) {
+    setPrevUrlCode(urlCode);
+    setUserCode(urlCode);
+  }
 
   const normalizedCode = userCode.trim().toUpperCase();
   const lookup = s.deviceLookup && s.deviceLookup.userCode.toUpperCase() === normalizedCode
