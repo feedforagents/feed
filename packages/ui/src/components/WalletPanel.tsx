@@ -5,6 +5,7 @@ import { formatPts } from "../lib/hosts.ts";
 import { Alert } from "./Alert.tsx";
 import { Badge } from "./Badge.tsx";
 import { Button } from "./Button.tsx";
+import { EmptyState } from "./EmptyState.tsx";
 import {
   LightweightChartBase,
   type LightweightChartPoint,
@@ -103,12 +104,16 @@ export type WalletPanelProps = Omit<ComponentProps<"div">, "children"> & {
   openPositions: readonly WalletOpenPosition[];
   /** Historical closed positions for Won/Lost filtering. */
   closedPositions: readonly WalletClosedPosition[];
+  /** True when the first closed positions load failed and nothing has loaded yet. */
+  closedPositionsLoadFailed?: boolean;
   /** Account point ledger entries. */
   ledgerEntries: readonly WalletLedgerEntry[];
   /** Invoked when the user clicks Close on an open position. */
   onClosePosition?: (id: string, kind: "perp" | "prediction") => void;
   /** Invoked when the user selects an open position to inspect in the terminal. */
   onSelectPosition?: (id: string, kind: "perp" | "prediction") => void;
+  /** Invoked when the user retries loading closed positions after a failed first load. */
+  onRetryClosedPositions?: () => void;
   /** Items per page for closed positions pagination (defaults to 6). */
   closedPageSize?: number;
   /** Displays skeleton placeholders while loading. */
@@ -265,9 +270,13 @@ function OpenPositionsSection({
 function ClosedPositionsSection({
   positions,
   pageSize,
+  loadFailed,
+  onRetry,
 }: {
   positions: readonly WalletClosedPosition[];
   pageSize: number;
+  loadFailed: boolean;
+  onRetry?: () => void;
 }) {
   const [filter, setFilter] = useState<ClosedOutcomeFilter>("all");
   const [page, setPage] = useState(1);
@@ -314,7 +323,15 @@ function ClosedPositionsSection({
 
       <div className="flex flex-col gap-2">
         {slice.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">No closed positions in this filter.</p>
+          loadFailed && positions.length === 0 ? (
+            <EmptyState title="Couldn't load closed positions">
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                Retry
+              </Button>
+            </EmptyState>
+          ) : (
+            <p className="py-6 text-center text-sm text-muted-foreground">No closed positions in this filter.</p>
+          )
         ) : (
           <ul className="divide-y divide-border">
             {slice.map((pos) => {
@@ -375,9 +392,11 @@ export function WalletPanel({
   onPnlTimeRangeChange,
   openPositions,
   closedPositions,
+  closedPositionsLoadFailed = false,
   ledgerEntries,
   onClosePosition,
   onSelectPosition,
+  onRetryClosedPositions,
   closedPageSize = 6,
   loading = false,
   error,
@@ -485,7 +504,12 @@ export function WalletPanel({
           onSelectPosition={onSelectPosition}
           submitting={submitting}
         />
-        <ClosedPositionsSection positions={closedPositions} pageSize={closedPageSize} />
+        <ClosedPositionsSection
+        positions={closedPositions}
+        pageSize={closedPageSize}
+        loadFailed={closedPositionsLoadFailed}
+        onRetry={onRetryClosedPositions}
+      />
       </aside>
     </div>
   );

@@ -302,6 +302,8 @@ export function WalletScreen() {
             onPnlTimeRangeChange={(range) => { void storeActions.loadPnlHistory(range); }}
             openPositions={walletOpenPositions}
             closedPositions={s.closedPositions}
+  closedPositionsLoadFailed={s.closedPositionsLoadFailed}
+  onRetryClosedPositions={() => { void storeActions.loadClosedPositions(); }}
             ledgerEntries={ledgerEntries}
             loading={s.economyLoading && s.economy === null}
             submitting={s.tradeLoading}
