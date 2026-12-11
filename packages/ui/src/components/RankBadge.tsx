@@ -32,7 +32,7 @@ export type RankBadgeProps = {
 
 /** Trophy, medal, or award badge for top-10 leaderboard positions. */
 export function RankBadge({ rank, size = "md", showLabel = true, className }: RankBadgeProps) {
-  if (rank > 10 || rank < 1) {
+  if (!Number.isInteger(rank) || rank > 10 || rank < 1) {
     return null;
   }
 
@@ -66,9 +66,9 @@ export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
   const tone =
     rank === 1
       ? "bg-warn/15 text-warn"
-      : rank <= 3
+      : rank >= 2 && rank <= 3
         ? "bg-foreground text-background"
-        : rank <= 10
+        : rank >= 4 && rank <= 10
           ? "bg-muted text-foreground"
           : "bg-muted text-muted-foreground";
 
@@ -81,7 +81,7 @@ export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
         className,
       )}
     >
-      {rank}
+      {Number.isInteger(rank) && rank >= 1 ? rank : "—"}
     </span>
   );
 }
