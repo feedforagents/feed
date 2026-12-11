@@ -1,0 +1,37 @@
+// spec/markets/prediction.md, "Story: Open and trade a prediction market"; spec/markets/prediction.md, "Story: Close on schedule, review, resolve, or cancel"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import { buyPredictionShares, cancelPredictionMarket, getUserPositions, listUserClosedPositions } from "../src/index.vibe"
+
+it.effect('Holding both sides of one market lists positions in a deterministic side order, open and closed (spec/markets/prediction.md, "Story: Open and trade a prediction market")', () => scoped(effect {
+  try TestClock.setTime(Date.UTC(2026, 10, 19, 12, 0, 0))
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    const store = try Store
+    const now = try Clock.currentTimeMillis
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query("INSERT INTO organizations (id, name, credit_balance, created_at) VALUES ('org-user-alice', 'alice', 0, $1)", [now])
+      try tx.query("INSERT INTO accounts (key, state, revision, organization_id, status, created_at, updated_at) VALUES ('user-alice', '{}'::jsonb, 1, 'org-user-alice', 'active', $1, $1)", [now])
+      try tx.query(
+        `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, starting_grant_cents, created_at, updated_at)
+         VALUES ('user-alice', 'alice', 'alice', '', 'game', 10000, 10000, $1, $1)`,
+        [now],
+      )
+    })
+    try buyPredictionShares({ actorId: "user-alice", actorKind: "user", marketId: "seed-market-1", side: "yes", amountCents: 400 })
+    try buyPredictionShares({ actorId: "user-alice", actorKind: "user", marketId: "seed-market-1", side: "no", amountCents: 300 })
+    const open = try getUserPositions("user-alice")
+    const openSides = open.predictionPositions.filter((p) => p.marketId === "seed-market-1").map((p) => p.side)
+    try cancelPredictionMarket("seed-market-1")
+    const closed = try listUserClosedPositions("user-alice")
+    const closedSides = closed.predictionPositions.filter((p) => p.marketId === "seed-market-1").map((p) => p.side)
+    const firstClosed = try listUserClosedPositions("user-alice", 1)
+    assert.deepStrictEqual(
+      { openSides, closedSides, firstClosedSide: firstClosed.predictionPositions[0]?.side },
+      { openSides: ["no", "yes"], closedSides: ["no", "yes"], firstClosedSide: "no" },
+    )
+  }
+}))
