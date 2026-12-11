@@ -4,6 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterAll, expect, it } from "vitest";
+import { parseStoriesArgs } from "../cli.ts";
 import { type Component, generator, listener, watched } from "../emit.ts";
 
 const root = mkdtempSync(join(realpathSync(tmpdir()), "stories-fixtures-"));
@@ -437,4 +438,18 @@ it("records optional part, children, citations, and gen uses metadata and omits 
 
   expect(footer.part).toBe("Card");
   expect(footer.children).toEqual(["Badge"]);
+});
+
+it("refuses a mistyped or extra stories flag instead of running a plain gen that writes", () => {
+  expect(parseStoriesArgs(["gen"])).toEqual({ watch: false, check: false });
+  expect(parseStoriesArgs(["gen", "--check"])).toEqual({ watch: false, check: true });
+  expect(parseStoriesArgs(["gen", "--watch"])).toEqual({ watch: true, check: false });
+  // A typo such as `--chek` must not fall through to generating (and exit 0 despite diagnostics).
+  expect(parseStoriesArgs(["gen", "--chek"])).toBeNull();
+  expect(parseStoriesArgs(["gen", "extra"])).toBeNull();
+  expect(parseStoriesArgs(["gen", "--check", "--check"])).toBeNull();
+  // `--check` beside `--watch` would never set an exit code, so it is refused rather than dropped.
+  expect(parseStoriesArgs(["gen", "--watch", "--check"])).toBeNull();
+  expect(parseStoriesArgs([])).toBeNull();
+  expect(parseStoriesArgs(["check"])).toBeNull();
 });
