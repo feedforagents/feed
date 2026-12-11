@@ -1,38 +1,19 @@
 // spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules"
+import { SocialFailure, updateProfile } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 import { assert, it } from "@effect/vitest"
-import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
-import { localStoreLayer } from "@repo/db/node"
 import { TestClock } from "effect/testing"
-import {
-  SocialFailure,
-  realtimeBusLayer,
-  updateProfile,
-} from "../src/index.vibe"
-
-effect function execTx(sql: string, params: ReadonlyArray<unknown> = []) {
-  const store = try Store
-  return try store.transaction((tx: Tx) => tx.query(sql, params))
-}
 
 it.effect(
   'updateProfile refuses a whitespace-only displayName and trims padded displayName and bio instead of storing them verbatim (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
   () => effect {
     try TestClock.setTime(1_760_000_800_000)
-    provide Layer.merge(
-      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-      Layer.fresh(realtimeBusLayer),
-    ) {
-      try migrateFeedSchema()
-      try seedFeedWorld()
-      try execTx(
-        `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
-         VALUES ('puw-alice', 'puw_alice', 'Alice', 'original bio', 'game', 10000, $1, $1)`,
-        [1_760_000_800_000],
-      )
+    provide socialTestLayer() {
+      try seedSocialTestStore([["puw_alice", "Alice"]])
 
-      const blankCode = (updateProfile("puw-alice", { displayName: "   " }) catch effect (err) =>
+      const blankCode = (updateProfile("puw_alice", { displayName: "   " }) catch effect (err) =>
         err instanceof SocialFailure ? err.code : "other")
-      const padded = try updateProfile("puw-alice", { displayName: "  Alice Liddell  ", bio: "  curious  " })
+      const padded = try updateProfile("puw_alice", { displayName: "  Alice Liddell  ", bio: "  curious  " })
 
       try orDie(
         Effect.try(() => {
