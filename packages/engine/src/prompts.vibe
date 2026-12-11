@@ -549,6 +549,11 @@ function asNonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null
 }
 
+function asTradeSide<A extends string, B extends string>(value: unknown, first: A, second: B): A | B | null {
+  const side = asNonEmptyString(value)?.toLowerCase()
+  return side === first ? first : side === second ? second : null
+}
+
 function parseTradeDecision(
   item: Record<string, unknown>,
   kind: string,
@@ -559,14 +564,14 @@ function parseTradeDecision(
 ): NpcDecisionAction | null {
   if (kind === "SPOT_TRADE") {
     const ticker = asNonEmptyString(item.ticker)?.toUpperCase() ?? ""
-    const side = item.side === "sell" ? "sell" : "buy"
-    if (!tickers.has(ticker)) return null
+    const side = asTradeSide(item.side, "buy", "sell")
+    if (side === null || !tickers.has(ticker)) return null
     return { kind: "SPOT_TRADE", ticker, side, quoteCents: asPositiveInt(item.quoteCents, 2_500, 100, 50_000) }
   }
   if (kind === "PERP_TRADE") {
     const ticker = asNonEmptyString(item.ticker)?.toUpperCase() ?? ""
-    const side = item.side === "short" ? "short" : "long"
-    if (!tickers.has(ticker)) return null
+    const side = asTradeSide(item.side, "long", "short")
+    if (side === null || !tickers.has(ticker)) return null
     const leverage = asPositiveInt(item.leverage, 3, 1, 20)
     const minCollateral = Math.max(500, Math.ceil(1_000 / leverage))
     return {
@@ -585,13 +590,14 @@ function parseTradeDecision(
   }
   if (kind === "PREDICTION_TRADE") {
     const marketId = asNonEmptyString(item.marketId) ?? ""
-    const side = item.side === "no" ? "no" : "yes"
-    if (!marketIds.has(marketId)) return null
+    const side = asTradeSide(item.side, "yes", "no")
+    if (side === null || !marketIds.has(marketId)) return null
     return { kind: "PREDICTION_TRADE", marketId, side, amountCents: asPositiveInt(item.amountCents, 2_000, 100, 25_000) }
   }
   if (kind === "SELL_PREDICTION") {
     const marketId = asNonEmptyString(item.marketId) ?? ""
-    const side = item.side === "no" ? "no" : "yes"
+    const side = asTradeSide(item.side, "yes", "no")
+    if (side === null) return null
     const key = `${marketId}:${side}`
     if (!marketId || !marketIds.has(marketId) || !heldPredictionKeys.has(key)) return null
     return { kind: "SELL_PREDICTION", marketId, side, shares: asPositiveInt(item.shares, 100, 100, 1_000_000) }

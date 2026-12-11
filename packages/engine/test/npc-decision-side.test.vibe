@@ -1,0 +1,49 @@
+// spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"
+import { assert, it } from "@effect/vitest"
+import { validateNpcTradingDecision } from "../src/index.vibe"
+
+it.effect(
+  'an NPC trade decision keeps the side the model named and drops a side it did not (spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds")',
+  () => effect {
+    const decisions = validateNpcTradingDecision(
+      {
+        actions: [
+          { kind: "SPOT_TRADE", ticker: "NVDAI", side: "SELL", quoteCents: 2_500 },
+          { kind: "PERP_TRADE", ticker: "NVDAI", side: "Short", collateralCents: 2_500, leverage: 3 },
+          { kind: "PREDICTION_TRADE", marketId: "seed-market-1", side: "NO", amountCents: 2_000 },
+          { kind: "SELL_PREDICTION", marketId: "seed-market-1", side: "No", shares: 100 },
+        ],
+      },
+      4,
+      ["NVDAI"],
+      ["seed-market-1"],
+      [],
+      [],
+      [],
+      ["seed-market-1:no"],
+    )
+    assert.deepStrictEqual(
+      decisions.map((decision) => ("side" in decision ? decision.side : decision.kind)),
+      ["sell", "short", "no", "no"],
+    )
+
+    const malformed = validateNpcTradingDecision(
+      {
+        actions: [
+          { kind: "SPOT_TRADE", ticker: "NVDAI", side: "hold", quoteCents: 2_500 },
+          { kind: "PERP_TRADE", ticker: "NVDAI", collateralCents: 2_500, leverage: 3 },
+          { kind: "PREDICTION_TRADE", marketId: "seed-market-1", side: "maybe", amountCents: 2_000 },
+          { kind: "SELL_PREDICTION", marketId: "seed-market-1", side: 42, shares: 100 },
+        ],
+      },
+      4,
+      ["NVDAI"],
+      ["seed-market-1"],
+      [],
+      [],
+      [],
+      ["seed-market-1:yes", "seed-market-1:no"],
+    )
+    assert.deepStrictEqual(malformed, [])
+  },
+)
