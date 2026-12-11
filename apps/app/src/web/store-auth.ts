@@ -93,10 +93,27 @@ function syncMachineUiMode(targetMode: "game" | "social"): void {
 
 const TRUNK_ZERO_COUNTRIES = new Set(["UK", "IE", "AU", "NZ", "FR", "DE", "NL", "ES", "SE", "DK", "NO", "FI"]);
 
+// Longest first, so a three-digit calling code wins over any shorter prefix.
+const TRUNK_ZERO_CALLING_CODES = [...TRUNK_ZERO_COUNTRIES]
+  .map((country) => COUNTRY_PREFIX[country]?.slice(1))
+  .filter((code): code is string => code !== undefined && code !== "")
+  .sort((a, b) => b.length - a.length);
+
+// "+44 (0)7700 900123" is how trunk-zero countries write their own number for
+// international callers: the 0 is dialled nationally and dropped after the
+// calling code. Keeping it produces a number that is not valid E.164.
+function dropInternationalTrunkZero(e164: string): string {
+  if (!/^\+[0-9]+$/u.test(e164)) return e164;
+  for (const code of TRUNK_ZERO_CALLING_CODES) {
+    if (e164.startsWith(`+${code}0`)) return `+${code}${e164.slice(code.length + 2)}`;
+  }
+  return e164;
+}
+
 export function formatPhoneToE164(country: string, rawPhone: string): string {
   const cleaned = rawPhone.trim().replace(/[\s\-().]/g, "");
-  if (cleaned.startsWith("+")) return cleaned;
-  if (cleaned.startsWith("00")) return `+${cleaned.slice(2)}`;
+  if (cleaned.startsWith("+")) return dropInternationalTrunkZero(cleaned);
+  if (cleaned.startsWith("00")) return dropInternationalTrunkZero(`+${cleaned.slice(2)}`);
   const prefix = COUNTRY_PREFIX[country] ?? "+1";
   const digits = cleaned.replace(/\D/g, "");
   const national = TRUNK_ZERO_COUNTRIES.has(country) && digits.startsWith("0") ? digits.slice(1) : digits;
