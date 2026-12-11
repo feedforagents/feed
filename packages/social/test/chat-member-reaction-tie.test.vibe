@@ -1,0 +1,75 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
+import {
+  createUserGroupChat,
+  getChat,
+  getChatMessages,
+  listPendingGroupInvites,
+  reactToMessage,
+  realtimeBusLayer,
+  respondGroupInvite,
+  sendChatMessage
+} from "../src/index.vibe"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { it, assert } from "@effect/vitest"
+
+effect function registerSocialUser(userId: string, label: string) {
+  const db = try Store
+  const ts = try Clock.currentTimeMillis
+  try db.transaction((tx) =>
+    tx.query(
+      "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
+      [userId, userId, label, `${label} profile`, ts]
+    )
+  )
+}
+
+it.effect(
+  'orders same-millisecond chat members and message reactions deterministically (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_760_500_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      try registerSocialUser("zoe", "Zoe Creator")
+      try registerSocialUser("amy", "Amy Member")
+      try registerSocialUser("mia", "Mia Member")
+
+      const group = try createUserGroupChat("zoe", "Tie Room", ["amy", "mia"])
+      for (const peer of ["amy", "mia"]) {
+        const invites = try listPendingGroupInvites(peer, "user_group")
+        const match = invites.find((item) => item.chatId === group.id)
+        if (match !== undefined) {
+          try respondGroupInvite({ accountId: peer, inviteId: match.id, accept: true })
+        }
+      }
+
+      const anchor = try sendChatMessage({
+        senderId: "zoe",
+        senderKind: "user",
+        chatId: group.id,
+        content: "Anchor message in tie room"
+      })
+      try reactToMessage({ accountId: "zoe", messageId: anchor.id, emoji: "🎉" })
+      try reactToMessage({ accountId: "mia", messageId: anchor.id, emoji: "👀" })
+      try reactToMessage({ accountId: "amy", messageId: anchor.id, emoji: "🔥" })
+
+      const chat = try getChat("zoe", group.id)
+      const messages = try getChatMessages("zoe", group.id)
+      const anchorView = messages.find((m) => m.id === anchor.id)
+
+      try Effect.try(() => {
+        assert.deepStrictEqual(
+          chat.members.map((m) => m.memberId),
+          ["amy", "mia", "zoe"]
+        )
+        assert.isDefined(anchorView)
+        assert.deepStrictEqual(
+          anchorView.reactions.map((r) => r.emoji),
+          ["🔥", "👀", "🎉"]
+        )
+      })
+    }
+  }
+)
