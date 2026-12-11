@@ -80,6 +80,7 @@ function parseDeploymentEnv(raw: string | undefined, publicAppUrl: string): Depl
   if (normalized === "production") return "production"
   if (normalized === "staging") return "staging"
   if (normalized === "localnet" || normalized === "development" || normalized === "dev") return "localnet"
+  if (normalized !== undefined) return "production"
   if (publicAppUrl === "https://feed.fun" || publicAppUrl === "https://www.feed.fun") return "production"
   if (publicAppUrl.startsWith("https://")) return "staging"
   return "localnet"
