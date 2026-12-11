@@ -1905,8 +1905,18 @@ effect function handlePredictionMarketRoute(
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
     const rawAction = strField(data, "action")?.trim().toLowerCase()
-    const rawShares = numField(data, "shareUnits", "share_units", "shares")
-    const rawAmount = numField(data, "amountCents", "amount_cents") ?? (numField(data, "amountPts") !== undefined ? Math.round((numField(data, "amountPts") ?? 0) * 100) : undefined)
+    const explicitAmountCents = numField(data, "amountCents", "amount_cents")
+    const amountPts = numField(data, "amountPts")
+    if (explicitAmountCents !== undefined && amountPts !== undefined && Math.round(amountPts * 100) !== explicitAmountCents) {
+      return try badRequest("conflicting_amount", "amountPts and amountCents disagree; provide only one or matching values.")
+    }
+    const explicitShareUnits = numField(data, "shareUnits", "share_units")
+    const sharesField = numField(data, "shares")
+    if (explicitShareUnits !== undefined && sharesField !== undefined && sharesField !== explicitShareUnits) {
+      return try badRequest("conflicting_amount", "shares and shareUnits disagree; provide only one or matching values.")
+    }
+    const rawShares = explicitShareUnits ?? sharesField
+    const rawAmount = explicitAmountCents ?? (amountPts !== undefined ? Math.round(amountPts * 100) : undefined)
     const isSell = rawAction === "sell" || (rawAction !== "buy" && rawShares !== undefined && rawAmount === undefined)
     if (rawAction !== "buy" && rawAction !== "sell" && rawShares !== undefined && rawAmount !== undefined) {
       return try badRequest("conflicting_amount", "Provide only one of shares/amountCents, or an explicit action.")

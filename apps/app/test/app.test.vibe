@@ -1247,19 +1247,45 @@ it.effect('REST prediction preview rejects shares + amount without an explicit a
       cookie: alice.cookie,
       json: { side: "yes", action: "sell", shares: 500, amountCents: 1000 }
     })
+    const conflictingAmountRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: "buy", amountCents: 1000, amountPts: 20 }
+    })
+    const conflictingAmountBody = try readJson(conflictingAmountRes)
+    const conflictingSharesRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: "sell", shareUnits: 500, shares: 900 }
+    })
+    const conflictingSharesBody = try readJson(conflictingSharesRes)
+    const matchingAmountRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: "buy", amountCents: 1000, amountPts: 10 }
+    })
+    const matchingSharesRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: "sell", shareUnits: 500, shares: 500 }
+    })
 
     try check(() => assert.deepStrictEqual(
       {
         ambiguous: [ambiguousRes.status, ambiguousBody.code],
         sharesOnly: sharesOnlyRes.status,
         amountOnly: amountOnlyRes.status,
-        explicitSell: explicitSellRes.status
+        explicitSell: explicitSellRes.status,
+        conflictingAmount: [conflictingAmountRes.status, conflictingAmountBody.code],
+        conflictingShares: [conflictingSharesRes.status, conflictingSharesBody.code],
+        matchingAmount: matchingAmountRes.status,
+        matchingShares: matchingSharesRes.status
       },
       {
         ambiguous: [400, "conflicting_amount"],
         sharesOnly: 200,
         amountOnly: 200,
-        explicitSell: 200
+        explicitSell: 200,
+        conflictingAmount: [400, "conflicting_amount"],
+        conflictingShares: [400, "conflicting_amount"],
+        matchingAmount: 200,
+        matchingShares: 200
       }
     ))
   }
