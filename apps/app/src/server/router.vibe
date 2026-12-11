@@ -316,6 +316,24 @@ function strField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
+effect function resolveIdempotencyKey(
+  request: Request,
+  data: Readonly<Record<string, unknown>>
+): (string | undefined)!HttpRequestError {
+  const headerKey = request.headers.get("idempotency-key")?.trim()
+  if (headerKey !== undefined && headerKey !== "") return headerKey
+  for (const key of ["idempotencyKey", "idempotency_key"]) {
+    const value = data[key]
+    if (value === undefined || value === null) continue
+    if (typeof value !== "string") {
+      return try badRequest("invalid_input", "idempotencyKey must be a string.")
+    }
+    const trimmed = value.trim()
+    if (trimmed !== "") return trimmed
+  }
+  return undefined
+}
+
 effect function reqStr(obj: Readonly<Record<string, unknown>>, fieldName: string, ...keys: ReadonlyArray<string>): string!HttpRequestError {
   const value = strField(obj, ...keys)?.trim()
   if (value === undefined || value === "") {
@@ -1937,7 +1955,7 @@ effect function handlePredictionMarketRoute(
     const marketId = decodeSegment(predTradeMatch[1] ?? "")
     const action = predTradeMatch[2]
     const { data } = try readParsedBody(request)
-    const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
+    const idempotencyKey = try resolveIdempotencyKey(request, data)
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
     const explicitAmountCents = numField(data, "amountCents", "amount_cents")
@@ -2188,7 +2206,7 @@ effect function handleMarketRoute(
     const session = try requireSession(request, config)
     const ticker = decodeSegment(perpOpenMatch[1] ?? "")
     const { data } = try readParsedBody(request)
-    const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
+    const idempotencyKey = try resolveIdempotencyKey(request, data)
     const order = try parsePerpOrderParams(data)
     const maxSlippageBps = numField(data, "maxSlippageBps", "max_slippage_bps")
     try checkAndConsumeRateLimit({ accountId: session.accountId, action: "trade", surface: "web" })
@@ -2217,7 +2235,7 @@ effect function handleMarketRoute(
   if (method === "POST" && perpCloseMatch !== null) {
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
-    const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
+    const idempotencyKey = try resolveIdempotencyKey(request, data)
     const rawSizePts = numField(data, "sizePts", "size_pts")
     const explicitSizeCents = numField(data, "sizeCents", "size_cents")
     const sizeCents = explicitSizeCents ?? (rawSizePts !== undefined ? Math.round(rawSizePts * 100) : undefined)
