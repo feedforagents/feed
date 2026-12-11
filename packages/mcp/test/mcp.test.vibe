@@ -1360,10 +1360,9 @@ it.effect(
       assert.strictEqual(relatedArticles.some((a) => a.id === "perp-memecoin-article"), false)
       assert.strictEqual(relatedArticles.some((a) => a.id === "seed-article-4"), true)
     })
-    const fallbackArticles = try getRelatedMarketArticles(203, { marketId: "COIN", kind: "prediction" }, authConfig)
+    const wrongKind = unwrapToolError(try callMcpTool(203, "get_market", { marketId: "COIN", kind: "prediction" }, authConfig))
     try check(() => {
-      assert.strictEqual(fallbackArticles.some((a) => a.id === "perp-memecoin-article"), false)
-      assert.strictEqual(fallbackArticles.some((a) => a.id === "seed-article-4"), true)
+      assert.strictEqual(wrongKind.error, "MARKET_NOT_FOUND")
     })
   })
 )
