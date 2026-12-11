@@ -457,8 +457,12 @@ export function MarketsDashboard({
           return mult * (a.yesOddsPct - b.yesOddsPct);
         case "liquidity":
           return mult * (a.liquidityPts - b.liquidityPts);
-        case "timeLeft":
-          return mult * ((a.endsAtMs ?? 0) - (b.endsAtMs ?? 0));
+        case "timeLeft": {
+          // No expiry is the most time left, not the epoch: it sorts last soonest-first, first latest-first.
+          const aEnd = a.endsAtMs ?? Infinity;
+          const bEnd = b.endsAtMs ?? Infinity;
+          return aEnd === bEnd ? 0 : mult * (aEnd < bEnd ? -1 : 1);
+        }
       }
     });
   }, [predictionMarkets, hasClosedPredictions, predStatusFilter, favoritesOnly, normalizedQuery, predSort, predSortDir]);

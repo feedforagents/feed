@@ -86,3 +86,25 @@ it('the closed status filter is labelled Closed because it also holds cancelled 
   expect(container()?.textContent).toContain("Market awaiting proof?");
   expect(container()?.textContent).not.toContain("Open market still trading?");
 });
+
+it('a prediction market with no expiry has the most time left, not the least (spec/markets/prediction.md, "Story: Close on schedule, review, resolve, or cancel")', () => {
+  renderDashboard([
+    predictionRow({ id: "pred-no-expiry", question: "No expiry known?", endsAtLabel: "1d" }),
+    predictionRow({ id: "pred-soon", question: "Closes soon?", endsAtMs: 1_000 }),
+    predictionRow({ id: "pred-later", question: "Closes later?", endsAtMs: 9_000 }),
+  ]);
+  const order = () =>
+    [...(container()?.querySelectorAll("tbody tr") ?? [])].map((row) =>
+      ["No expiry known?", "Closes soon?", "Closes later?"].find((q) => row.textContent?.includes(q)),
+    );
+  const header = [...(container()?.querySelectorAll("button") ?? [])].find((candidate) =>
+    candidate.textContent?.trim().startsWith("Time Left"),
+  );
+  expect(header, 'sort header "Time Left"').toBeDefined();
+
+  act(() => header?.click()); // latest first: no expiry has the most time left
+  expect(order()).toEqual(["No expiry known?", "Closes later?", "Closes soon?"]);
+
+  act(() => header?.click()); // soonest first: no expiry goes last, not to the epoch
+  expect(order()).toEqual(["Closes soon?", "Closes later?", "No expiry known?"]);
+});
