@@ -11,12 +11,25 @@ export type ProgressProps = Omit<ComponentProps<typeof ProgressPrimitive.Root>, 
 
 /** A bar for work whose length is known. Name it with `aria-label`. */
 export function Progress({ value, max = 100, className, ...props }: ProgressProps) {
-  const done = value == null ? null : Math.min(Math.max(value, 0), max);
+  const effectiveMax = Number.isFinite(max) && max > 0 ? max : 100;
+  const fraction =
+    value == null || Number.isNaN(value) || Number.isNaN(max)
+      ? null
+      : value === Number.POSITIVE_INFINITY
+        ? 1
+        : value === Number.NEGATIVE_INFINITY
+          ? 0
+          : max > 0
+            ? Math.min(Math.max(value / max, 0), 1)
+            : value > 0
+              ? 1
+              : 0;
+  const done = fraction === null ? null : fraction * effectiveMax;
   return (
-    <ProgressPrimitive.Root value={done} max={max} className={cn("h-2 w-full overflow-hidden rounded-lg bg-secondary", className)} {...props}>
+    <ProgressPrimitive.Root value={done} max={effectiveMax} className={cn("h-2 w-full overflow-hidden rounded-lg bg-secondary", className)} {...props}>
       <ProgressPrimitive.Indicator
         className={cn("size-full origin-left bg-primary transition-transform", done === null && "animate-pulse")}
-        style={done === null ? undefined : { transform: `scaleX(${done / max})` }}
+        style={fraction === null ? undefined : { transform: `scaleX(${fraction})` }}
       />
     </ProgressPrimitive.Root>
   );
