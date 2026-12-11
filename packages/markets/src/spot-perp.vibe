@@ -1474,7 +1474,7 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
   const sizeCents = try validatePerpOrderInput(input)
   const viaClientName = normalizeViaClient(input.viaClientName)
   const idempotencyKey = try normalizeIdempotencyKey(input.idempotencyKey)
-  const fingerprint = `open:${input.ticker}:${input.side}:${input.collateralCents}:${input.leverage}:${input.mode ?? ""}`
+  const fingerprint = `open:${input.ticker}:${input.side}:${input.collateralCents}:${input.leverage}:${input.mode ?? ""}:${input.maxSlippageBps ?? ""}`
   const store = try Store
   const now = try resolveTradeNowMs(input.nowMs)
   const currentPeriod = fundingPeriodFromSeconds(Math.floor(now / 1000))
@@ -1638,7 +1638,7 @@ export effect function closePerpPosition(input: ClosePerpInput): ClosePerpReceip
   }
   const viaClientName = normalizeViaClient(input.viaClientName)
   const idempotencyKey = try normalizeIdempotencyKey(input.idempotencyKey)
-  const fingerprint = `close:${input.positionId}:${input.sizeCents ?? ""}:${input.closePct ?? ""}`
+  const fingerprint = `close:${input.positionId}:${input.sizeCents ?? ""}:${input.closePct ?? ""}:${input.maxSlippageBps ?? ""}`
   const store = try Store
   const now = try resolveTradeNowMs(input.nowMs)
   return try store.transaction(effect (tx: Tx) => {
