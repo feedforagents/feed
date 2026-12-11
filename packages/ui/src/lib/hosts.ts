@@ -54,12 +54,19 @@ export const formatPts = (pts: number, signed = false) => {
 };
 
 export const splitTextSegments = (text: string, pattern: RegExp): { key: string; text: string; matched: boolean }[] => {
+  // String.split only keeps the matched text when the pattern captures it, and then alternates
+  // unmatched/matched; without a capture group the matches vanish and plain text is flagged as
+  // matched. Walk the matches instead, so any pattern segments the same way.
   const parts: { key: string; text: string; matched: boolean }[] = [];
+  const flags = pattern.flags.replace("y", "");
+  const matches = new RegExp(pattern.source, flags.includes("g") ? flags : `${flags}g`);
   let cursor = 0;
-  for (const part of text.split(pattern)) {
-    const matched = parts.length % 2 === 1;
-    parts.push({ key: `${cursor}:${part.length}`, text: part, matched });
-    cursor += part.length;
+  for (const match of text.matchAll(matches)) {
+    if (!match[0]) continue;
+    parts.push({ key: `${cursor}:${match.index - cursor}`, text: text.slice(cursor, match.index), matched: false });
+    parts.push({ key: `${match.index}:${match[0].length}`, text: match[0], matched: true });
+    cursor = match.index + match[0].length;
   }
+  parts.push({ key: `${cursor}:${text.length - cursor}`, text: text.slice(cursor), matched: false });
   return parts;
 };
