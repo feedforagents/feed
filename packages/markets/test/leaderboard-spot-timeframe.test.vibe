@@ -1,0 +1,86 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import { getFilteredLeaderboardPage } from "../src/index.vibe"
+
+it.effect(
+  'Timeframe character leaderboard counts spot profit earned inside the window (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")',
+  () => effect {
+    const now = Date.UTC(2026, 10, 19, 12, 0, 0)
+    try TestClock.setTime(now)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      const store = try Store
+      try store.transaction(effect (tx) => {
+        try tx.query(
+          `INSERT INTO feed_organizations (id, name, ticker, org_type, description, post_style, can_be_involved, initial_price_cents, created_at)
+           VALUES ('org-spot-window', 'Spot Window Corp', 'SPOTW', 'company', 'Synthetic spot window org', 'neutral', true, 1000, $1)`,
+          [now]
+        )
+        try tx.query(
+          `INSERT INTO feed_spot_pools (ticker, organization_id, base_reserve, quote_reserve_cents, index_price_cents, updated_at)
+           VALUES ('SPOTW', 'org-spot-window', 50000, 1000000, 2000, $1)`,
+          [now]
+        )
+        try tx.query(
+          `INSERT INTO feed_perp_markets (ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps, last_funding_period, updated_at)
+           VALUES ('SPOTW', 2000, 2000, 0, 0, 20, 0, 0, $1)`,
+          [now]
+        )
+        try tx.query(
+          `INSERT INTO feed_actors (id, name, username, tier, description, system_prompt, personality_json, balance_cents, created_at)
+           VALUES
+             ('spot-holder', 'Spot Holder', 'spot_holder', 'C_TIER', '', '', '{}', 5000000, $1),
+             ('spot-buyer', 'Spot Buyer', 'spot_buyer', 'C_TIER', '', '', '{}', 4950000, $1),
+             ('spot-seller', 'Spot Seller', 'spot_seller', 'C_TIER', '', '', '{}', 5100000, $1)`,
+          [now]
+        )
+        try tx.query(
+          `INSERT INTO feed_npc_spot_holdings (actor_id, ticker, base_units, updated_at)
+           VALUES
+             ('spot-holder', 'SPOTW', 10000, $1),
+             ('spot-buyer', 'SPOTW', 5000, $1),
+             ('spot-seller', 'SPOTW', 5000, $1)`,
+          [now]
+        )
+        try tx.query(
+          `INSERT INTO feed_market_price_history (id, market_kind, market_ref, price_cents, yes_price_bps, mark_price_cents, volume_cents, recorded_at)
+           VALUES ('spotw-history-before-window', 'spot', 'SPOTW', 1000, NULL, 1000, 0, $1)`,
+          [now - 48 * 3_600_000]
+        )
+        try tx.query(
+          `INSERT INTO feed_trades (id, trader_id, trader_kind, market_kind, market_ref, side, notional_cents, fee_cents, shares_or_size, price_cents, realized_pnl_cents, created_at)
+           VALUES
+             ('spotw-buy-in-window', 'spot-buyer', 'npc', 'spot', 'SPOTW', 'buy', 50000, 0, 5000, 1000, NULL, $1),
+             ('spotw-sell-in-window', 'spot-seller', 'npc', 'spot', 'SPOTW', 'sell', 100000, 0, 5000, 2000, NULL, $1)`,
+          [now - 3_600_000]
+        )
+      })
+      const allTime = try getFilteredLeaderboardPage({ filter: "npcs", timeframe: "all", pageSize: 200 })
+      const lastDay = try getFilteredLeaderboardPage({ filter: "npcs", timeframe: "24h", pageSize: 200 })
+      const profitOf = (entries: typeof allTime.entries, accountId: string) =>
+        entries.find((entry) => entry.accountId === accountId)?.netProfitCents
+      try Effect.try(() => assert.deepStrictEqual(
+        {
+          holderAllTime: profitOf(allTime.entries, "spot-holder"),
+          buyerAllTime: profitOf(allTime.entries, "spot-buyer"),
+          sellerAllTime: profitOf(allTime.entries, "spot-seller"),
+          holderLastDay: profitOf(lastDay.entries, "spot-holder"),
+          buyerLastDay: profitOf(lastDay.entries, "spot-buyer"),
+          sellerLastDay: profitOf(lastDay.entries, "spot-seller")
+        },
+        {
+          holderAllTime: 100_000,
+          buyerAllTime: 50_000,
+          sellerAllTime: 100_000,
+          holderLastDay: 100_000,
+          buyerLastDay: 50_000,
+          sellerLastDay: 100_000
+        }
+      ))
+    }
+  }
+)
