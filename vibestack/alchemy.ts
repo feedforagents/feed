@@ -550,10 +550,16 @@ function canonicalQueryString(params: readonly [string, string][]): string {
     .join("&");
 }
 
+function decodeNumericEntity(entity: string, code: number): string {
+  return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+    ? String.fromCodePoint(code)
+    : entity;
+}
+
 function decodeXmlEntities(raw: string): string {
   return raw
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number.parseInt(dec, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (entity, hex: string) => decodeNumericEntity(entity, Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (entity, dec: string) => decodeNumericEntity(entity, Number.parseInt(dec, 10)))
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&quot;", '"')

@@ -7115,6 +7115,22 @@ assert.equal((await other).status, 0);
     await s3Client.delete("stack/prod/__lease__.json", leaseEtag);
     assert.equal(await s3Client.read("stack/prod/__lease__.json"), undefined);
 
+    const entityClient = createR2BucketClient({
+      kind: "s3",
+      accountId: "acct123",
+      bucket: "state-bucket",
+      accessKeyId: "AKIAEXAMPLE",
+      secretAccessKey: "SECRETEXAMPLE",
+      fetch: () =>
+        Promise.resolve(
+          new Response(
+            "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>a&#x110000;b</Key></Contents><Contents><Key>c&#1114112;d</Key></Contents><Contents><Key>e&#x2F;f</Key></Contents></ListBucketResult>",
+            { status: 200 },
+          ),
+        ),
+    });
+    assert.deepEqual(await entityClient.listKeys(""), ["a&#x110000;b", "c&#1114112;d", "e/f"]);
+
     const Effect = await import("effect/Effect");
     const wrappedObjects = makeR2BucketObjects(
       {
