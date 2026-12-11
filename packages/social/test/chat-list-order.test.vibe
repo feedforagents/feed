@@ -1,0 +1,62 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
+import { listChats, realtimeBusLayer } from "../src/index.vibe"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { it, assert } from "@effect/vitest"
+
+effect function registerUser(userId: string, ts: number) {
+  const db = try Store
+  try db.transaction((tx) =>
+    tx.query(
+      "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $1, $1, '', 'game', 10000, $2, $2)",
+      [userId, ts]
+    )
+  )
+}
+
+effect function insertChat(chatId: string, peerId: string, ts: number) {
+  const db = try Store
+  try db.transaction((tx) =>
+    tx.query(
+      "INSERT INTO feed_chats (id, kind, name, created_by, tier, created_at) VALUES ($1, 'group', $1, 'alice', NULL, $2)",
+      [chatId, ts]
+    )
+  )
+  try db.transaction((tx) =>
+    tx.query(
+      "INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at) VALUES ($1, $2, 'user', 'member', $3, $3), ($1, 'alice', 'user', 'owner', $3, $3)",
+      [chatId, peerId, ts]
+    )
+  )
+}
+
+it.effect(
+  'chat list orders same-timestamp chats and members deterministically (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    const ts = 1_760_500_000_000
+    try TestClock.setTime(ts)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      for (const userId of ["alice", "bob", "carol", "dave"]) {
+        try registerUser(userId, ts)
+      }
+      try insertChat("chat-a", "bob", ts)
+      try insertChat("chat-b", "carol", ts)
+      try insertChat("chat-c", "dave", ts)
+
+      const chats = try listChats("alice")
+      try Effect.try(() => {
+        assert.deepStrictEqual(
+          chats.map((chat) => chat.id),
+          ["chat-c", "chat-b", "chat-a"]
+        )
+        for (const chat of chats) {
+          const memberIds = chat.members.map((member) => member.memberId)
+          assert.deepStrictEqual(memberIds, [...memberIds].sort())
+        }
+      })
+    }
+  }
+)

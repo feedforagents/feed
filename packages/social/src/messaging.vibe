@@ -297,7 +297,7 @@ effect function hydrateChatsTx(
   if (chatRows.length === 0) return []
   const chatIds = chatRows.map((r) => toText(r.id) ?? "").filter(Boolean)
   const memberRows = try tx.query(
-    "SELECT chat_id, member_id, member_kind, role, joined_at FROM feed_chat_members WHERE chat_id = ANY($1) ORDER BY joined_at ASC",
+    "SELECT chat_id, member_id, member_kind, role, joined_at FROM feed_chat_members WHERE chat_id = ANY($1) ORDER BY joined_at ASC, member_id ASC",
     [chatIds]
   )
   const profiles = try loadParticipantProfilesTx(tx, memberRows)
@@ -387,7 +387,10 @@ effect function hydrateChatsTx(
       createdAt: safeInt(row.created_at, 0)
     })
   }
-  return summaries.sort((a, b) => (b.lastMessageAt ?? b.createdAt) - (a.lastMessageAt ?? a.createdAt))
+  return summaries.sort((a, b) => {
+    const byActivity = (b.lastMessageAt ?? b.createdAt) - (a.lastMessageAt ?? a.createdAt)
+    return byActivity !== 0 ? byActivity : b.id.localeCompare(a.id)
+  })
 }
 
 export effect function listChats(accountId: string): ReadonlyArray<ChatSummaryView>!(SocialFailure | StoreFailure)!Store {
