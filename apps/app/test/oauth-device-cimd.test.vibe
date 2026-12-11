@@ -91,6 +91,31 @@ effect function decodeBody(res: Response) {
   })
 }
 
+const deviceTestLayers = () => Layer.merge(
+  Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+  Layer.fresh(realtimeBusLayer),
+)
+
+effect function seedDeviceWorld() {
+  try migrateFeedSchema()
+  try seedFeedWorld()
+}
+
+effect function signUpDevicePlayer(phone: string, username: string) {
+  try startPhoneVerification({ phoneE164: phone, config: SERVER_CFG.auth })
+  const smsCode = getLoopbackCode(phone, SERVER_CFG.auth) ?? ""
+  const verifiedPhone = try verifyPhoneCode({ phoneE164: phone, code: smsCode, config: SERVER_CFG.auth })
+  if (!verifiedPhone.needsOnboarding) return try Effect.die("expected onboarding")
+  const onboarded = try completePhoneOnboarding({
+    pendingToken: verifiedPhone.pendingToken,
+    username,
+    accepted18Plus: true,
+    acceptedTerms: true,
+    config: SERVER_CFG.auth,
+  })
+  return onboarded.sessionCookieHeader.split(";")[0]?.trim() ?? ""
+}
+
 it.effect('Device authorization enforces CIMD metadata verification on URL client_ids and ignores spoofed client_name values (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only"; spec/auth/oauth.md, "Story: Authorize headless agents through RFC 8628 device flow at `/link`"; spec/auth/oauth.md, "Exchanging an approved device code issues tokens and atomically replaces any prior connected agent")', () => scoped(effect {
   const startNow = Date.now()
   try TestClock.setTime(startNow)
@@ -125,26 +150,10 @@ it.effect('Device authorization enforces CIMD metadata verification on URL clien
     (restore) => sync(restore),
   )
 
-  provide Layer.merge(
-    Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-    Layer.fresh(realtimeBusLayer),
-  ) {
-    try migrateFeedSchema()
-    try seedFeedWorld()
+  provide deviceTestLayers() {
+    try seedDeviceWorld()
 
-    const phone = "+14155550189"
-    try startPhoneVerification({ phoneE164: phone, config: SERVER_CFG.auth })
-    const smsCode = getLoopbackCode(phone, SERVER_CFG.auth) ?? ""
-    const verifiedPhone = try verifyPhoneCode({ phoneE164: phone, code: smsCode, config: SERVER_CFG.auth })
-    if (!verifiedPhone.needsOnboarding) return try Effect.die("expected onboarding")
-    const onboarded = try completePhoneOnboarding({
-      pendingToken: verifiedPhone.pendingToken,
-      username: "cimd_player",
-      accepted18Plus: true,
-      acceptedTerms: true,
-      config: SERVER_CFG.auth,
-    })
-    const sessionCookie = onboarded.sessionCookieHeader.split(";")[0]?.trim() ?? ""
+    const sessionCookie = try signUpDevicePlayer("+14155550189", "cimd_player")
 
     const unownedSpoofRes = try handleFeedRequest(
       buildReq(`${ORIGIN}/oauth/device/code`, "POST", {
@@ -294,6 +303,50 @@ it.effect('Device authorization enforces CIMD metadata verification on URL clien
           otherIpConsent: [200, "Verified Example Agent"],
         },
       )
+    })
+  }
+}), 120_000)
+
+it.effect('Device approval refuses a malformed deny or scopes instead of approving with the requested scopes (spec/auth/oauth.md, "Story: Authorize headless agents through RFC 8628 device flow at `/link`")', () => scoped(effect {
+  try TestClock.setTime(Date.now())
+  provide deviceTestLayers() {
+    try seedDeviceWorld()
+    const sessionCookie = try signUpDevicePlayer("+14155550190", "device_decision_player")
+    const deviceRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/oauth/device/code`, "POST", {
+        client_id: "decision-agent",
+        client_name: "Decision Agent",
+        scope: "read social:write messages trade",
+      }),
+      SERVER_CFG,
+    )
+    const deviceBody = try decodeBody(deviceRes)
+    const userCode = String(deviceBody.user_code ?? "")
+    const malformedDenyRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/device/approve`, "POST", { userCode, deny: "yes" }, sessionCookie),
+      SERVER_CFG,
+    )
+    const malformedDenyBody = try decodeBody(malformedDenyRes)
+    const malformedScopesRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/device/approve`, "POST", { userCode, scopes: ["read", 123] }, sessionCookie),
+      SERVER_CFG,
+    )
+    const malformedScopesBody = try decodeBody(malformedScopesRes)
+    const lookupRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/device/lookup?userCode=${encodeURIComponent(userCode)}`, "GET", undefined, sessionCookie),
+      SERVER_CFG,
+    )
+    const approveRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/device/approve`, "POST", { userCode, scopes: ["read"] }, sessionCookie),
+      SERVER_CFG,
+    )
+    const approveBody = try decodeBody(approveRes)
+    try Effect.try(() => {
+      assert.strictEqual(deviceRes.status, 200)
+      assert.deepStrictEqual([malformedDenyRes.status, malformedDenyBody.code], [400, "invalid_request"])
+      assert.deepStrictEqual([malformedScopesRes.status, malformedScopesBody.code], [400, "invalid_request"])
+      assert.strictEqual(lookupRes.status, 200)
+      assert.deepStrictEqual([approveRes.status, approveBody.approved, approveBody.scopes], [200, true, ["read"]])
     })
   }
 }), 120_000)

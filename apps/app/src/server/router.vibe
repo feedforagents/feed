@@ -761,6 +761,15 @@ effect function handleOAuthRoute(
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
     const userCode = try reqStr(data, "userCode", "userCode", "user_code")
+    if ("deny" in data && typeof data.deny !== "boolean" && data.deny !== "true" && data.deny !== "false") {
+      return try badRequest("invalid_request", "deny must be a boolean.")
+    }
+    for (const key of ["scopes", "scope"]) {
+      const value = data[key]
+      if (value !== undefined && typeof value !== "string" && !(Array.isArray(value) && value.every((part) => typeof part === "string"))) {
+        return try badRequest("invalid_request", "scopes must be a string or an array of strings.")
+      }
+    }
     const approved = try approveDeviceAuthorization({
       accountId: session.accountId,
       userCode,
