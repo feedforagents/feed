@@ -316,6 +316,14 @@ function strField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
+effect function optionalStrField(obj: Readonly<Record<string, unknown>>, fieldName: string): (string | undefined)!HttpRequestError {
+  if (!Object.prototype.hasOwnProperty.call(obj, fieldName)) return undefined
+  const value = obj[fieldName]
+  if (value === null || value === undefined) return undefined
+  if (typeof value !== "string") return try badRequest("invalid_input", `${fieldName} must be a string.`)
+  return value
+}
+
 effect function reqStr(obj: Readonly<Record<string, unknown>>, fieldName: string, ...keys: ReadonlyArray<string>): string!HttpRequestError {
   const value = strField(obj, ...keys)?.trim()
   if (value === undefined || value === "") {
@@ -904,8 +912,8 @@ effect function handleEmailAuthRoute(
       username: try reqStr(data, "username", "username", "handle"),
       accepted18Plus: boolField(data, false, "ageConfirmed", "accepted18Plus"),
       acceptedTerms: boolField(data, false, "tosAccepted", "acceptedTerms"),
-      bio: strField(data, "bio"),
-      displayName: strField(data, "displayName"),
+      bio: try optionalStrField(data, "bio"),
+      displayName: try optionalStrField(data, "displayName"),
       config: config.auth
     }
     const result = path === "/api/auth/email/onboard"
@@ -1081,8 +1089,8 @@ effect function handleAuthRoute(
       username: try reqStr(data, "username", "username", "handle"),
       accepted18Plus: boolField(data, false, "accepted18Plus", "ageConfirmed"),
       acceptedTerms: boolField(data, false, "acceptedTerms", "tosAccepted"),
-      bio: strField(data, "bio"),
-      displayName: strField(data, "displayName"),
+      bio: try optionalStrField(data, "bio"),
+      displayName: try optionalStrField(data, "displayName"),
       config: config.auth
     })
     return jsonResponse({ account: result.account }, 201, {}, [result.sessionCookieHeader])
