@@ -1,0 +1,59 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { listFollowers, listFollowing } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { Store, type Tx } from "@repo/db"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+
+effect function insertFollows(sql: string, params: ReadonlyArray<unknown>) {
+  const store = try Store
+  return try store.transaction((tx: Tx) => tx.query(sql, params))
+}
+
+const FOLLOW_TIEBREAK_NOW = 1_760_000_700_000
+const FOLLOW_TIEBREAK_ACCOUNTS: ReadonlyArray<readonly [string, string]> = [
+  ["flt_target", "Target"],
+  ["flt_aaa", "Aaa"],
+  ["flt_bbb", "Bbb"],
+  ["flt_ccc", "Ccc"],
+]
+
+it.effect(
+  'listFollowers and listFollowing order same-millisecond follows deterministically by peer id instead of leaving the limit cut to the query planner (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(FOLLOW_TIEBREAK_NOW)
+    provide socialTestLayer() {
+      try seedSocialTestStore(FOLLOW_TIEBREAK_ACCOUNTS)
+      try insertFollows(
+        `INSERT INTO feed_follows (follower_id, target_id, target_kind, created_at)
+         VALUES
+           ('flt_aaa', 'flt_target', 'user', $1),
+           ('flt_bbb', 'flt_target', 'user', $1),
+           ('flt_ccc', 'flt_target', 'user', $1),
+           ('flt_target', 'flt_aaa', 'user', $1),
+           ('flt_target', 'flt_bbb', 'user', $1),
+           ('flt_target', 'flt_ccc', 'user', $1)`,
+        [FOLLOW_TIEBREAK_NOW],
+      )
+
+      const followers = try listFollowers("flt_target", undefined, 2)
+      const following = try listFollowing("flt_target", "flt_target", 2)
+
+      try orDie(
+        Effect.try(() => {
+          assert.deepStrictEqual(
+            {
+              followerIds: followers.map((entry) => entry.id),
+              followingIds: following.map((entry) => entry.id),
+            },
+            {
+              followerIds: ["flt_ccc", "flt_bbb"],
+              followingIds: ["flt_ccc", "flt_bbb"],
+            },
+          )
+        }),
+      )
+    }
+  },
+  60_000,
+)
