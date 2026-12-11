@@ -61,6 +61,12 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
   expect(() => parseTokens({ ...tokens, color: { ...tokens.color, dark: { ...tokens.color.dark, brand: "oklch(0.5 0.1 200)" } } })).toThrow("color.dark.brand: no light value")
   expect(() => parseTokens({ ...tokens, text: { body: "20" } })).toThrow("text.body: expected a length in rem or px")
   expect(() => parseTokens({ ...tokens, keyframes: { blink: "opacity:0" } })).toThrow("keyframes.blink: expected keyframe stops")
+  // A stop is `from`, `to` or a percentage up to 100; any other selector is dropped by the browser, so the
+  // keyframes would silently never run, and a stop with no declarations animates nothing.
+  for (const stops of ["banana{opacity:0}", "150%{opacity:0}", "{opacity:0}", "50%,banana{opacity:0}", "50%{}", "50%{;}", "50%{banana}", "50%{/*x*/}", "50%{opacity:}"])
+    expect(() => parseTokens({ ...tokens, keyframes: { blink: stops } }), stops).toThrow("keyframes.blink: expected keyframe stops")
+  expect(parseTokens({ ...tokens, keyframes: { blink: "from{opacity:0}50%{opacity:1}to{opacity:0}" } }).keyframes.blink).toBeDefined()
+  expect(parseTokens({ ...tokens, keyframes: { blink: "0%,100%{opacity:1}" } }).keyframes.blink).toBeDefined()
   expect(() => parseTokens({ ...tokens, text: { ...tokens.text, primary: "1rem" } })).toThrow("text.primary: also a color")
 })
 
