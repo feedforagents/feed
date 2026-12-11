@@ -449,9 +449,13 @@ async function probeOnce(
     const bodyText = method === "HEAD" ? "" : await response.text();
     const mismatch = validateProbeResponse(check, response.status, response.headers, bodyText, defaultCommitSha);
     if (!mismatch) return { ok: true, status: response.status, retryable: false };
+    // A read that answers with the expected status but not the expected headers or body is a
+    // deployment still propagating or seeding (a stale shell, an empty feed), so it waits like a
+    // stale commit SHA does. A POST the server already accepted is never sent again for its body.
     const retryable =
       (RETRYABLE_STATUSES.has(response.status) && !matchesStatus(response.status, check.expectedStatus))
-      || mismatch.startsWith("expected commit SHA ");
+      || mismatch.startsWith("expected commit SHA ")
+      || (method !== "POST" && matchesStatus(response.status, check.expectedStatus));
     return { ok: false, status: response.status, retryable, error: mismatch };
   } catch (error) {
     return {

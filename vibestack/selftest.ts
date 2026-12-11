@@ -7057,6 +7057,44 @@ assert.equal((await other).status, 0);
     assert.equal(shaMismatch.ok, false);
     assert.match(shaMismatch.probes[0]?.error ?? "", /expected commit SHA "expected-sha"/);
 
+    let seedingAttempts = 0;
+    const seeded = await verifyDeploymentEndpoints(
+      "https://example.test",
+      [{
+        path: "/api/feed",
+        expectedStatus: 200,
+        expectJson: (v) => (typeof v === "object" && v !== null && Array.isArray((v as { items?: unknown }).items) && (v as { items: unknown[] }).items.length >= 1)
+          || "/api/feed returned empty items",
+      }],
+      {
+        maxAttempts: 4,
+        initialDelayMs: 0,
+        sleep: () => Promise.resolve(),
+        fetch: () => {
+          seedingAttempts += 1;
+          return Promise.resolve(new Response(JSON.stringify({ items: seedingAttempts < 3 ? [] : [{ id: "p1" }] }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }));
+        },
+      },
+    );
+    assert.equal(seeded.ok, true);
+    assert.equal(seeded.probes[0]?.attempts, 3);
+    const acceptedPost = await verifyDeploymentEndpoints(
+      "https://example.test",
+      [{ path: "/api/cron/minute-tick", method: "POST", expectedStatus: 200, bodyIncludes: ["done"] }],
+      {
+        maxAttempts: 4,
+        initialDelayMs: 0,
+        throwOnFailure: false,
+        sleep: () => Promise.resolve(),
+        fetch: () => Promise.resolve(new Response("accepted", { status: 200 })),
+      },
+    );
+    assert.equal(acceptedPost.ok, false);
+    assert.equal(acceptedPost.probes[0]?.attempts, 1);
+
     const r2Store = new Map<string, { text: string; etag: string }>();
     const s3Client = createR2BucketClient({
       kind: "s3",
