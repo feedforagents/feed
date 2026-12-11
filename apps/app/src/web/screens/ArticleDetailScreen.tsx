@@ -46,7 +46,13 @@ export function ArticleDetailScreen({ mode }: { readonly mode: UiMode }) {
           <Skeleton className="h-48" />
           <Skeleton className="h-24" />
         </div>
-      ) : !article ? (
+      ) : s.articleLoadFailed && !article ? (
+        <EmptyState title="Couldn't load article">
+          <Button variant="outline" onClick={() => { if (s.activeArticleId) void storeActions.loadArticle(s.activeArticleId); }}>
+            Retry
+          </Button>
+        </EmptyState>
+) : !article ? (
         <EmptyState title="Article not found">
           <Button variant="outline" onClick={() => { void storeActions.navigate("/explore"); }}>
             Back to Explore
