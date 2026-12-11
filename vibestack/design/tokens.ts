@@ -123,6 +123,19 @@ export function parseTokens(input: unknown): Tokens {
     .concat(taken.flatMap(([at, utilities, reserved]) => names(at).filter((name) => reserved.test(name))
       .map((name) => `${at}.${name}: Tailwind's ${utilities} already takes ${name}, so the class would be ambiguous; rename it`)))
     .concat(names("color.light").includes("focus") && group("focus").width !== undefined ? ["color.light.focus: also the focus ring width, so outline-focus would be ambiguous; rename one"] : [])
+    // A color writes `--<name>`; the theme writes `--color-<color>` for every color and `--outline-*-focus` for a
+    // declared focus ring, and the safe-area defaults read `--native-inset-*`, so those names would shadow a
+    // length or another color's theme property with this color.
+    .concat(names("color.light").flatMap((name) => [
+      ...(name.startsWith("color-") && names("color.light").includes(name.slice(6))
+        ? [`color.light.${name}: also the --${name} theme property of the ${name.slice(6)} color, so bg-${name.slice(6)} would take this color; rename one`] : []),
+      ...(/^native-inset-(?:top|bottom|left|right)$/.test(name)
+        ? [`color.light.${name}: also the --${name} inset the safe-area defaults read, so the inset would take this color; rename it`] : []),
+      ...(name === "outline-width-focus" && group("focus").width !== undefined
+        ? ["color.light.outline-width-focus: also the --outline-width-focus theme property, so outline-focus would take this color; rename one"] : []),
+      ...(name === "outline-offset-focus" && group("focus").offset !== undefined
+        ? ["color.light.outline-offset-focus: also the --outline-offset-focus theme property, so outline-offset-focus would take this color; rename one"] : []),
+    ]))
   if (problems.length) throw new Error(problems.join("\n"))
   const given = structuredClone(input) as Partial<Tokens>
   return { ...given, shadow: given.shadow ?? {}, dropShadow: given.dropShadow ?? {}, motion: { duration: {}, ease: {}, ...given.motion }, breakpoint: given.breakpoint ?? {}, rounded: given.rounded ?? {}, gradient: given.gradient ?? {}, text: given.text ?? {}, weight: given.weight ?? {}, leading: given.leading ?? {}, tracking: given.tracking ?? {}, z: given.z ?? {}, blur: given.blur ?? {}, keyframes: given.keyframes ?? {}, animate: given.animate ?? {} } as Tokens
