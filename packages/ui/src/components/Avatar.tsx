@@ -46,9 +46,19 @@ export type AvatarProps = Omit<ComponentProps<typeof AvatarPrimitive.Root>, "chi
     decorative?: boolean;
   };
 
+/** First grapheme of a display name, uppercased, for the avatar fallback. */
+export function avatarInitial(name: string): string {
+  const cleaned = name.trim().replace(/^@/, "");
+  const first =
+    typeof Intl.Segmenter === "function"
+      ? (new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(cleaned)[Symbol.iterator]().next().value?.segment ?? "")
+      : ([...cleaned][0] ?? "");
+  return first.toUpperCase() || "?";
+}
+
 /** A circular account avatar with automatic fallback image and initials. */
 export function Avatar({ name, src, fallbackSrc, seed, size, decorative = true, className, ...props }: AvatarProps) {
-  const initial = name.trim().replace(/^@/, "").slice(0, 1).toUpperCase() || "?";
+  const initial = avatarInitial(name);
   const secondarySrc = fallbackSrc ?? (seed ? getDefaultAvatarUrl(seed) : src ? getDefaultAvatarUrl(name) : undefined);
   const key = `${src ?? ""}|${secondarySrc ?? ""}`;
   const [fallbackState, setFallbackState] = useState<{ key: string; stage: number }>({ key, stage: 0 });
