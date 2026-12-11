@@ -1241,6 +1241,26 @@ it.effect('MCP start_sign_in shows the verified CIMD client_name at /link, not t
   })
 }))
 
+it.effect('MCP start_sign_in refuses an explicitly empty scopes list instead of defaulting to every scope (spec/auth/oauth.md, "Story: Authorize headless agents through RFC 8628 device flow at `/link`")', () => withSeededWorld(effect (authConfig) => {
+  const emptyScopes = try callMcpTool(1, "start_sign_in", { scopes: [] }, authConfig)
+  const omittedScopes = unwrapToolPayload(try callMcpTool(2, "start_sign_in", {}, authConfig))
+  const omittedLookup = try lookupDeviceCodeForUser(String(omittedScopes.userCode ?? ""))
+  const readOnly = unwrapToolPayload(try callMcpTool(3, "start_sign_in", { scopes: ["read"] }, authConfig))
+  const readOnlyLookup = try lookupDeviceCodeForUser(String(readOnly.userCode ?? ""))
+  try check(() => assert.deepStrictEqual(
+    {
+      emptyStatus: emptyScopes.status,
+      omittedScopes: omittedLookup.scopes,
+      readOnlyScopes: readOnlyLookup.scopes
+    },
+    {
+      emptyStatus: 400,
+      omittedScopes: ["read", "social:write", "messages", "trade"],
+      readOnlyScopes: ["read"]
+    }
+  ))
+}))
+
 effect function seedTestPerp(tx: Tx, ticker: string, now: number) {
   try tx.query(
     "INSERT INTO feed_perp_markets (ticker, index_price_cents, mark_price_cents, updated_at) VALUES ($1, $2, $3, $4) ON CONFLICT (ticker) DO NOTHING",
