@@ -316,7 +316,18 @@ function readWatchlist(): ReadonlyArray<string> {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === "string" && item.trim() !== "");
+    const normalized = parsed.flatMap((item) => {
+      if (typeof item !== "string") return [];
+      const entry = item.trim();
+      if (entry === "") return [];
+      const perp = /^perp:(.*)$/iu.exec(entry);
+      if (perp) {
+        const ticker = perp[1].trim().toUpperCase();
+        return ticker === "" ? [] : [`perp:${ticker}`];
+      }
+      return [entry];
+    });
+    return [...new Set(normalized)];
   } catch {
     return [];
   }
