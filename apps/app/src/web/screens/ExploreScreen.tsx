@@ -19,7 +19,7 @@ import { SearchIcon, XIcon } from "../icons.tsx";
 import { FlatPostList } from "../PostList.tsx";
 import { storeActions, useAppStore } from "../store.ts";
 import type { ExploreBrowseTab, ExploreSearchTab } from "../store-core.ts";
-import type { AppArticle } from "../types.ts";
+import { formatChange24hPct, type AppArticle } from "../types.ts";
 import { ArticleDetailScreen } from "./ArticleDetailScreen.tsx";
 
 function renderArticleCards(articles: ReadonlyArray<AppArticle>, mode: UiMode) {
@@ -192,7 +192,7 @@ function ExploreOrgsList({
   return (
     <div className="divide-y divide-border">
       {orgs.map((org) => {
-        const positive = (org.change24hPct ?? 0) >= 0;
+        const change24h = formatChange24hPct(org.change24hPct ?? 0);
         return (
           <div key={org.id} className="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40">
             <button
@@ -216,9 +216,8 @@ function ExploreOrgsList({
                 <div className="text-right font-mono text-xs tabular-nums">
                   <span className="block font-semibold text-foreground">{org.markPricePts}</span>
                   {org.change24hPct !== null ? (
-                    <span className={positive ? "text-ok" : "text-destructive"}>
-                      {positive ? "+" : ""}
-                      {org.change24hPct.toFixed(1)}%
+                    <span className={change24h.positive ? "text-ok" : "text-destructive"}>
+                      {change24h.label}
                     </span>
                   ) : null}
                 </div>
