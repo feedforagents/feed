@@ -1650,3 +1650,68 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
     ))
   }
 }, 180_000)
+
+it.effect('REST trade routes refuse malformed numeric fields instead of dropping them (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/markets/prediction.md, "Story: Open and trade a prediction market")', effect () => {
+  provide appLayer() {
+    disableRssFeeds()
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+    const alice = try onboardPhonePlayer("+14155550164", "malformed_trade_alice")
+    const openRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: 2 }
+    })
+    const openBody = try readJson(openRes)
+    const positionId = String(openBody.positionId ?? "")
+    const badClosePctRes = try callApp(`/api/markets/perp/positions/${encodeURIComponent(positionId)}/close`, {
+      cookie: alice.cookie,
+      json: { closePct: "50%" }
+    })
+    const badClosePctBody = try readJson(badClosePctRes)
+    const badCloseSlippageRes = try callApp(`/api/markets/perp/positions/${encodeURIComponent(positionId)}/close`, {
+      cookie: alice.cookie,
+      json: { closePct: 50, maxSlippageBps: { bps: 500 } }
+    })
+    const badCloseSlippageBody = try readJson(badCloseSlippageRes)
+    const badLeverageRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: "3x" }
+    })
+    const badLeverageBody = try readJson(badLeverageRes)
+    const badOpenSlippageRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: 2, maxSlippageBps: "tight" }
+    })
+    const badOpenSlippageBody = try readJson(badOpenSlippageRes)
+    const badAmountRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: "lots", amountPts: 5 }
+    })
+    const badAmountBody = try readJson(badAmountRes)
+    const goodPartialCloseRes = try callApp(`/api/markets/perp/positions/${encodeURIComponent(positionId)}/close`, {
+      cookie: alice.cookie,
+      json: { closePct: 50, maxSlippageBps: 500 }
+    })
+    const goodPartialCloseBody = try readJson(goodPartialCloseRes)
+    try check(() => assert.deepStrictEqual(
+      {
+        open: openRes.status,
+        badClosePct: [badClosePctRes.status, badClosePctBody.code],
+        badCloseSlippage: [badCloseSlippageRes.status, badCloseSlippageBody.code],
+        badLeverage: [badLeverageRes.status, badLeverageBody.code],
+        badOpenSlippage: [badOpenSlippageRes.status, badOpenSlippageBody.code],
+        badAmount: [badAmountRes.status, badAmountBody.code],
+        goodPartialClose: [goodPartialCloseRes.status, goodPartialCloseBody.isFullClose]
+      },
+      {
+        open: 201,
+        badClosePct: [400, "invalid_input"],
+        badCloseSlippage: [400, "invalid_input"],
+        badLeverage: [400, "invalid_input"],
+        badOpenSlippage: [400, "invalid_input"],
+        badAmount: [400, "invalid_input"],
+        goodPartialClose: [200, false]
+      }
+    ))
+  }
+}, 180_000)
