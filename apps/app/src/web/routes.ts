@@ -33,8 +33,8 @@ function decodePart(raw: string): string {
 
 /** A perp ticker as routes name it: the cashtag spelling (`$BTC`) names the same market as `BTC`, and a bare `$` names none. */
 function normalizeTicker(raw: string): string | null {
-  const ticker = raw.trim().replace(/^\$(?=\S)/u, "").trim().toUpperCase();
-  return ticker && ticker !== "$" ? ticker : null;
+  const ticker = raw.trim().replace(/^\$+/u, "");
+  return ticker && !/\s/u.test(ticker) ? ticker.toUpperCase() : null;
 }
 
 export function routeToPath(route: AppRoute, options?: {

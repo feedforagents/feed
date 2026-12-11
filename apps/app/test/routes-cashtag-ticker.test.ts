@@ -7,6 +7,7 @@ describe("parseLocation perp tickers", () => {
     for (const [pathname, search] of [
       ["/markets/perps/$BTC", ""],
       ["/markets/perps/%24btc", ""],
+      ["/markets/perps/$$BTC", ""],
       ["/markets", "?ticker=$BTC"],
       ["/markets", "?ticker=%24btc"],
     ] as const) {
@@ -21,6 +22,7 @@ describe("parseLocation perp tickers", () => {
   it("reads a bare cashtag prefix as no ticker at all", () => {
     for (const [pathname, search] of [
       ["/markets/perps/$", ""],
+      ["/markets/perps/$%20BTC", ""],
       ["/markets", "?ticker=$"],
       ["/markets", "?ticker=%24"],
     ] as const) {
