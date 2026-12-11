@@ -2466,7 +2466,7 @@ export async function loadNotifications(): Promise<void> {
   const loadId = ++notificationsLoadCount;
   const mutationCount = notificationsMutationCount;
   const resetsAtStart = accountResetSeq;
-  setStoreState({ notificationsLoading: true });
+  setStoreState({ notificationsLoading: true, notificationsLoadFailed: false });
   const res = await requestJson("/api/notifications", { parse: decodeNotifications });
   if (resetsAtStart !== accountResetSeq) return;
   if (loadId !== notificationsLoadCount) {
@@ -2481,11 +2481,12 @@ export async function loadNotifications(): Promise<void> {
     setStoreState({
       notifications: res.data.items,
       unreadNotifications: res.data.unreadCount,
+      notificationsLoadFailed: false,
       notificationsLoading: false,
     });
     return;
   }
-  setStoreState({ notificationsLoading: false });
+  setStoreState({ notificationsLoading: false, notificationsLoadFailed: getStoreSnapshot().notifications.length === 0 });
   setErrorNotice(res.message);
 }
 

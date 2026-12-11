@@ -238,4 +238,53 @@ describe("notifications mark-read race", () => {
     expect(notificationsSummary()).toBe("notif-1:u unread=1");
     expect(getStoreSnapshot().errorMessage).toBe("boom");
   });
+
+  it('a failed first notifications load sets the retry flag (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({
+      viewer,
+      notifications: [],
+      unreadNotifications: 0,
+      notificationsLoading: false,
+      notificationsLoadFailed: false,
+    });
+    const loading = loadNotifications();
+    pending.get("GET /api/notifications")?.resolve(jsonResponse({ message: "Notifications unavailable" }, 500));
+    await loading;
+    const after = getStoreSnapshot();
+    expect(after.notificationsLoading).toBe(false);
+    expect(after.notificationsLoadFailed).toBe(true);
+    expect(after.notifications).toEqual([]);
+  });
+
+  it('a retry after a failed first notifications load clears the retry flag (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({
+      viewer,
+      notifications: [],
+      unreadNotifications: 0,
+      notificationsLoading: false,
+      notificationsLoadFailed: false,
+    });
+    const firstLoad = loadNotifications();
+    pending.get("GET /api/notifications")?.resolve(jsonResponse({ message: "Notifications unavailable" }, 500));
+    await firstLoad;
+    expect(getStoreSnapshot().notificationsLoadFailed).toBe(true);
+    const retry = loadNotifications();
+    pending.get("GET /api/notifications")?.resolve(jsonResponse(unreadPayload));
+    await retry;
+    const after = getStoreSnapshot();
+    expect(after.notificationsLoadFailed).toBe(false);
+    expect(after.notifications).toHaveLength(1);
+  });
+
+  it('a failed refresh over loaded notifications leaves the retry flag unset (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const pending = seedUnreadNotifications();
+    const refresh = loadNotifications();
+    pending.get("GET /api/notifications")?.resolve(jsonResponse({ message: "Notifications unavailable" }, 500));
+    await refresh;
+    const after = getStoreSnapshot();
+    expect(after.notificationsLoadFailed).toBe(false);
+    expect(after.notifications).toHaveLength(1);
+  });
 });
