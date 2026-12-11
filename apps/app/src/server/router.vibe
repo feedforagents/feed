@@ -316,6 +316,22 @@ function strField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
+effect function optionalOAuthStrField(
+  obj: Readonly<Record<string, unknown>>,
+  code: string,
+  fieldName: string,
+  ...keys: ReadonlyArray<string>
+): (string | undefined)!HttpRequestError {
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(obj, key)) continue
+    const value = obj[key]
+    if (value === null || value === undefined) continue
+    if (typeof value !== "string") return try badRequest(code, `${fieldName} must be a string.`)
+    return value
+  }
+  return undefined
+}
+
 effect function reqStr(obj: Readonly<Record<string, unknown>>, fieldName: string, ...keys: ReadonlyArray<string>): string!HttpRequestError {
   const value = strField(obj, ...keys)?.trim()
   if (value === undefined || value === "") {
@@ -690,10 +706,10 @@ effect function handleOAuthRoute(
       clientName,
       redirectUris,
       clientUri: strField(data, "client_uri", "clientUri"),
-      tokenEndpointAuthMethod: strField(data, "token_endpoint_auth_method", "tokenEndpointAuthMethod"),
+      tokenEndpointAuthMethod: try optionalOAuthStrField(data, "invalid_client_metadata", "token_endpoint_auth_method", "token_endpoint_auth_method", "tokenEndpointAuthMethod"),
       grantTypes: strArrayField(data, "grant_types", "grantTypes"),
       responseTypes: strArrayField(data, "response_types", "responseTypes"),
-      scope: strField(data, "scope")
+      scope: try optionalOAuthStrField(data, "invalid_scope", "scope", "scope")
     })
     return jsonResponse(client, 201, PUBLIC_CORS_HEADERS)
   }
@@ -743,7 +759,7 @@ effect function handleOAuthRoute(
     const device = try startDeviceAuthorization({
       clientId,
       clientName,
-      scope: strField(data, "scope"),
+      scope: try optionalOAuthStrField(data, "invalid_scope", "scope", "scope"),
       resource: strField(data, "resource"),
       origin
     })
