@@ -89,11 +89,17 @@ export function markLikeOwnEngagementLanded(postId: string, kind: string): void 
 }
 
 export function markRepostServerCountLanded(postId: string): void {
-  if (repostInFlight.has(postId)) repostServerCountLanded.add(postId);
+    const flightKey = repostFlightKey(postId, currentViewerId());
+  if (repostInFlight.has(flightKey)) repostServerCountLanded.add(flightKey);
 }
 
 export function markRepostOwnEngagementLanded(postId: string, kind: string): void {
-  if (repostInFlightKind.get(postId) === kind) repostOwnEngagementLanded.add(postId);
+    const flightKey = repostFlightKey(postId, currentViewerId());
+  if (repostInFlightKind.get(flightKey) === kind) repostOwnEngagementLanded.add(flightKey);
+}
+
+function repostFlightKey(postId: string, viewerId: string | null): string {
+    return `${viewerId ?? "anonymous"}:${postId}`;
 }
 
 const replyLiveCountLanded = new Set<string>();
@@ -1097,11 +1103,14 @@ export async function repostPost(postId: string): Promise<void> {
   const existing = findPostInState(postId);
   const currentlyReposted = existing?.card.reposted ?? false;
   if (!requireAuthOrQueue({ kind: "repost", postId, label: currentlyReposted ? "remove repost" : "repost this post" })) return;
-  if (repostInFlight.has(postId)) return;
-  repostInFlight.add(postId);
-  repostInFlightKind.set(postId, currentlyReposted ? "unrepost" : "repost");
-  repostServerCountLanded.delete(postId);
-  repostOwnEngagementLanded.delete(postId);
+    const accountId = getStoreSnapshot().viewer?.accountId;
+    if (!accountId) return;
+    const flightKey = repostFlightKey(postId, accountId);
+  if (repostInFlight.has(flightKey)) return;
+  repostInFlight.add(flightKey);
+  repostInFlightKind.set(flightKey, currentlyReposted ? "unrepost" : "repost");
+  repostServerCountLanded.delete(flightKey);
+  repostOwnEngagementLanded.delete(flightKey);
   const prevCount = existing?.card.repostCount ?? 0;
   const prevRecord = engagementRecordFor(postId);
   const optimisticReposted = !currentlyReposted;
@@ -1120,7 +1129,7 @@ export async function repostPost(postId: string): Promise<void> {
       parse: passThrough,
     });
     if (!res.ok) {
-      const serverCountLanded = repostServerCountLanded.has(postId);
+      const serverCountLanded = repostServerCountLanded.has(flightKey);
       patchPostCardAcrossStore(postId, (card) => card.reposted === currentlyReposted ? card : ({
         ...card,
         reposted: currentlyReposted,
@@ -1137,7 +1146,7 @@ export async function repostPost(postId: string): Promise<void> {
     const rec = isRecord(res.data) ? res.data : {};
     const serverReposted = typeof rec.reposted === "boolean" ? rec.reposted : optimisticReposted;
     const serverCount = typeof rec.repostCount === "number" ? rec.repostCount : optimisticCount;
-    const ownEngagementLanded = repostOwnEngagementLanded.has(postId);
+    const ownEngagementLanded = repostOwnEngagementLanded.has(flightKey);
     patchPostCardAcrossStore(postId, (card) => ({
       ...card,
       reposted: serverReposted,
@@ -1148,10 +1157,10 @@ export async function repostPost(postId: string): Promise<void> {
       ...(ownEngagementLanded ? {} : { repostCount: Math.max(0, serverCount) }),
     });
   } finally {
-    repostInFlight.delete(postId);
-    repostInFlightKind.delete(postId);
-    repostServerCountLanded.delete(postId);
-    repostOwnEngagementLanded.delete(postId);
+    repostInFlight.delete(flightKey);
+    repostInFlightKind.delete(flightKey);
+    repostServerCountLanded.delete(flightKey);
+    repostOwnEngagementLanded.delete(flightKey);
   }
 }
 
