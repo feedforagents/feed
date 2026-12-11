@@ -46,6 +46,12 @@ it.effect(
         content: "shoutout @alice2",
         nowMs: 1_760_000_700_300
       })
+      const accented = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "hola @aliceé, not the alice handle",
+        nowMs: 1_760_000_700_400
+      })
 
       const notifiedPostIds = try mentionPostIds("alice")
       assert.deepStrictEqual(
@@ -54,12 +60,14 @@ it.effect(
           hyphenated: notifiedPostIds.includes(hyphenated.id),
           dotted: notifiedPostIds.includes(dotted.id),
           longerHandle: notifiedPostIds.includes(longerHandle.id),
+        accented: notifiedPostIds.includes(accented.id),
         },
         {
           plain: true,
           hyphenated: true,
           dotted: true,
           longerHandle: false,
+        accented: false,
         },
       )
     }
