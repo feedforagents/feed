@@ -1265,6 +1265,65 @@ it.effect('REST prediction preview rejects shares + amount without an explicit a
   }
 }, 180_000)
 
+it.effect('REST post and group creation refuse malformed optional fields instead of silently dropping them (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+    const alice = try onboardPhonePlayer("+14155550163", "malformed_alice")
+    const parentRes = try callApp("/api/posts", { cookie: alice.cookie, json: { content: "Parent for malformed refs" } })
+    const parentBody = try readJson(parentRes)
+    const badReplyRes = try callApp("/api/posts", {
+      cookie: alice.cookie,
+      json: { content: "Reply with numeric parent", replyToPostId: 123 }
+    })
+    const badReplyBody = try readJson(badReplyRes)
+    const badQuoteRes = try callApp("/api/posts", {
+      cookie: alice.cookie,
+      json: { content: "Quote with object target", quotePostId: { id: String(parentBody.id ?? "") } }
+    })
+    const badQuoteBody = try readJson(badQuoteRes)
+    const badMembersRes = try callApp("/api/chats/group", {
+      cookie: alice.cookie,
+      json: { title: "Numeric members", memberHandles: [123] }
+    })
+    const badMembersBody = try readJson(badMembersRes)
+    const badKindRes = try callApp("/api/chats/group", {
+      cookie: alice.cookie,
+      json: { title: "Numeric kind", memberHandles: [], kind: 123 }
+    })
+    const badKindBody = try readJson(badKindRes)
+    const goodReplyRes = try callApp("/api/posts", {
+      cookie: alice.cookie,
+      json: { content: "Reply with string parent", replyToPostId: String(parentBody.id ?? "") }
+    })
+    const goodReplyBody = try readJson(goodReplyRes)
+    const goodGroupRes = try callApp("/api/chats/group", {
+      cookie: alice.cookie,
+      json: { title: "Well formed group", memberHandles: [] }
+    })
+    try check(() => assert.deepStrictEqual(
+      {
+        parent: parentRes.status,
+        badReply: [badReplyRes.status, badReplyBody.code],
+        badQuote: [badQuoteRes.status, badQuoteBody.code],
+        badMembers: [badMembersRes.status, badMembersBody.code],
+        badKind: [badKindRes.status, badKindBody.code],
+        goodReply: [goodReplyRes.status, goodReplyBody.replyToPostId],
+        goodGroup: goodGroupRes.status
+      },
+      {
+        parent: 201,
+        badReply: [400, "invalid_input"],
+        badQuote: [400, "invalid_input"],
+        badMembers: [400, "invalid_input"],
+        badKind: [400, "invalid_input"],
+        goodReply: [201, parentBody.id],
+        goodGroup: 201
+      }
+    ))
+  }
+}, 180_000)
+
 it.effect('Session cookie slides with the server session (spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
