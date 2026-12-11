@@ -1,0 +1,40 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { createPost, listFeedPosts } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'a post linked with a cashtag-spelled ticker is stored and found under the bare ticker (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_000_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["alice", "Alice Player"],
+      ])
+
+      const created = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "shipping it",
+        ticker: "$nvdai",
+        nowMs: 1_760_000_800_000
+      })
+      assert.strictEqual(created.ticker, "NVDAI")
+      assert.deepStrictEqual(created.cashtags, ["NVDAI"])
+
+      const byCashtag = try listFeedPosts({ tab: "latest", viewerId: "alice", ticker: "$NVDAI", mode: "game" })
+      const byBareTicker = try listFeedPosts({ tab: "latest", viewerId: "alice", ticker: "nvdai", mode: "game" })
+      assert.deepStrictEqual(
+        {
+          byCashtag: byCashtag.items.map((post) => post.id),
+          byBareTicker: byBareTicker.items.map((post) => post.id),
+        },
+        {
+          byCashtag: [created.id],
+          byBareTicker: [created.id],
+        },
+      )
+    }
+  },
+)

@@ -41,6 +41,7 @@ import {
   loadProfilesByIdsTx,
   loadSubjectProfilesMapTx,
   normalizeOptionalText,
+  normalizeTickerSymbol,
   readViewerUiModeTx,
   resolveSubjectTx,
   safeInt,
@@ -814,7 +815,7 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
         authorFilter = subject.id
       }
     }
-    const tickerFilter = normalizeOptionalText(input.ticker)
+    const tickerFilter = normalizeTickerSymbol(input.ticker)
     const marketFilter = normalizeOptionalText(input.marketId)
     const includeReposts = effectiveFilter === "posts" && (input.tab === "following" || (authorFilter !== null && input.tab === "latest"))
     if (includeReposts) {
@@ -1174,8 +1175,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
   const replyToPostId = normalizeOptionalText(input.replyToPostId ?? undefined)
   const quotePostId = normalizeOptionalText(input.quotePostId ?? undefined)
   const marketId = normalizeOptionalText(input.marketId ?? undefined)
-  const rawTicker = normalizeOptionalText(input.ticker ?? undefined)
-  const ticker = rawTicker === null ? null : rawTicker.toUpperCase()
+  const ticker = normalizeTickerSymbol(input.ticker)
   const viaClientName = normalizeOptionalText(input.viaClientName ?? undefined)
   if (input.authorKind !== "user" && viaClientName !== null) {
     throw new SocialFailure({ code: "Forbidden", message: "Non-user authors cannot specify viaClientName" })
