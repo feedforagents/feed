@@ -1953,3 +1953,66 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('Perp idempotency fingerprint includes the slippage guard: same key with a different maxSlippageBps conflicts instead of replaying (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () => effect {
+  try TestClock.setTime(Date.UTC(2026, 10, 19, 13, 0, 0))
+  try runWithSeededDb(effect {
+    try createVerifiedAccount("user-carol", "carol", 500_000)
+
+    const openParams = {
+      ownerId: "user-carol",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 2_000,
+      leverage: 10,
+      maxSlippageBps: 10_000,
+      idempotencyKey: "perp-slip-open-1"
+    } as const
+    const opened = try openPerpPosition(openParams)
+    const openReplay = try openPerpPosition(openParams)
+    const openGuardConflictCode = try marketErrorCode(openPerpPosition({
+      ...openParams,
+      maxSlippageBps: 5_000
+    }))
+    const openUnguardedConflictCode = try marketErrorCode(openPerpPosition({
+      ownerId: "user-carol",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 2_000,
+      leverage: 10,
+      idempotencyKey: "perp-slip-open-1"
+    }))
+
+    const closeParams = {
+      ownerId: "user-carol",
+      positionId: opened.positionId,
+      maxSlippageBps: 10_000,
+      idempotencyKey: "perp-slip-close-1"
+    } as const
+    const closed = try closePerpPosition(closeParams)
+    const closeReplay = try closePerpPosition(closeParams)
+    const closeGuardConflictCode = try marketErrorCode(closePerpPosition({
+      ...closeParams,
+      maxSlippageBps: 5_000
+    }))
+
+    try check(() => assert.deepStrictEqual(
+      {
+        openReplaySameTrade: openReplay.tradeId === opened.tradeId,
+        openGuardConflictCode,
+        openUnguardedConflictCode,
+        closeReplaySameTrade: closeReplay.tradeId === closed.tradeId,
+        closeGuardConflictCode
+      },
+      {
+        openReplaySameTrade: true,
+        openGuardConflictCode: "IDEMPOTENCY_CONFLICT",
+        openUnguardedConflictCode: "IDEMPOTENCY_CONFLICT",
+        closeReplaySameTrade: true,
+        closeGuardConflictCode: "IDEMPOTENCY_CONFLICT"
+      }
+    ))
+  })
+})
