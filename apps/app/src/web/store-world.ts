@@ -2862,7 +2862,7 @@ export async function loadModerationLists(): Promise<void> {
   if (!viewer) return;
   const loadId = ++moderationLoadCount;
   const changeSeqAtStart = moderationChangeSeq;
-  setStoreState({ moderationLoading: true });
+  setStoreState({ moderationLoading: true, blockedAccountsLoadFailed: false, mutedAccountsLoadFailed: false });
   const [blockedRes, mutedRes] = await Promise.all([
     requestJson("/api/moderation/blocks", { parse: decodeModerationList }),
     requestJson("/api/moderation/mutes", { parse: decodeModerationList }),
@@ -2873,10 +2873,14 @@ export async function loadModerationLists(): Promise<void> {
     return;
   }
   const cur = getStoreSnapshot();
+  const nextBlocked = blockedRes.ok ? blockedRes.data : cur.blockedAccounts;
+  const nextMuted = mutedRes.ok ? mutedRes.data : cur.mutedAccounts;
   setStoreState({
     moderationLoading: false,
-    blockedAccounts: blockedRes.ok ? blockedRes.data : cur.blockedAccounts,
-    mutedAccounts: mutedRes.ok ? mutedRes.data : cur.mutedAccounts,
+    blockedAccounts: nextBlocked,
+    mutedAccounts: nextMuted,
+    blockedAccountsLoadFailed: !blockedRes.ok && nextBlocked.length === 0,
+    mutedAccountsLoadFailed: !mutedRes.ok && nextMuted.length === 0,
   });
   const failed = !blockedRes.ok ? blockedRes : !mutedRes.ok ? mutedRes : null;
   if (failed) {
