@@ -346,11 +346,14 @@ effect function simulateCorrelatedSpotActivity(nowMs: number): number!StoreFailu
     (c) => (c.orgId === primaryPool.orgId || c.relatedOrgId === primaryPool.orgId) && Math.abs(c.strength) >= 0.1,
   )
   let correlatedAdded = 0
+  const correlatedTargetOrgIds = new Set<string>()
   for (const link of relatedLinks) {
     if (correlatedAdded >= 2) break
     const targetOrgId = link.orgId === primaryPool.orgId ? link.relatedOrgId : link.orgId
+    if (correlatedTargetOrgIds.has(targetOrgId)) continue
     const targetPool = poolByOrg.get(targetOrgId)
     if (!targetPool || targetPool.ticker === primaryPool.ticker) continue
+    correlatedTargetOrgIds.add(targetOrgId)
     const corrSide: "buy" | "sell" = link.strength >= 0 ? primarySide : primarySide === "buy" ? "sell" : "buy"
     const corrQuoteCents = Math.max(1_500, Math.min(10_000, Math.round(primaryQuoteCents * Math.abs(link.strength) * 2.5)))
     plannedTrades.push({

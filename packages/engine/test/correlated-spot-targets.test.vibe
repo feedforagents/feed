@@ -1,0 +1,83 @@
+// spec/engine/npcLoop.md, "Only NPC actors execute spot trades (moving the index price) and alpha invites"; spec/engine/worldClock.md, "Story: Advance the world clock without blocking on inference"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld, toText, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import { runMinuteTick } from "../src/index.vibe"
+
+module correlatedSpotTestEnv {
+  import process from "node:process"
+
+  const DISABLED_PROVIDER_KEYS = [
+    "SURPLUS_BASE_URL",
+    "SURPLUS_API_KEY",
+    "OPENROUTER_API_KEY",
+    "OPENAI_API_KEY",
+    "OLLAMA_BASE_URL",
+    "NPC_LLM_DAILY_BUDGET_USD",
+  ]
+
+  /** @throws {never} */
+  export function enterOfflineSimClock(): Readonly<Record<string, string | undefined>> {
+    const saved: Record<string, string | undefined> = {}
+    for (const key of DISABLED_PROVIDER_KEYS) {
+      saved[key] = process.env[key]
+      process.env[key] = ""
+    }
+    saved.FEED_CLOCK_MODE = process.env.FEED_CLOCK_MODE
+    process.env.FEED_CLOCK_MODE = "simulated"
+    return saved
+  }
+
+  /** @throws {never} */
+  export function restoreSimEnv(saved: Readonly<Record<string, string | undefined>>): void {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) {
+        delete process.env[key]
+      } else {
+        process.env[key] = value
+      }
+    }
+  }
+}
+import { enterOfflineSimClock, restoreSimEnv } from correlatedSpotTestEnv
+
+effect function check(run: () => void) {
+  try Effect.try(run)
+}
+
+effect function execSql(sql: string, params: ReadonlyArray<unknown> = []) {
+  const store = try Store
+  return try store.transaction((tx: Tx) => tx.query(sql, params))
+}
+
+it.effect(
+  'Correlated spot simulation trades each related org once, not once per directed pack link (spec/engine/npcLoop.md, "Only NPC actors execute spot trades (moving the index price) and alpha invites")',
+  () => scoped(effect {
+    const startMs = Date.UTC(2026, 10, 23, 10, 30, 0)
+    try TestClock.setTime(startMs)
+    try acquireRelease(
+      sync(() => enterOfflineSimClock()),
+      (saved) => sync(() => restoreSimEnv(saved)),
+    )
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      try execSql("DELETE FROM feed_npc_spot_holdings WHERE ticker NOT IN ('AMZN', 'MSFT', 'OPENAGI')")
+      try execSql("DELETE FROM feed_spot_pools WHERE ticker NOT IN ('AMZN', 'MSFT', 'OPENAGI')")
+      try execSql("DELETE FROM feed_trades WHERE market_kind = 'spot'")
+
+      const tick = try runMinuteTick(startMs)
+      const spotRows = try execSql(
+        "SELECT market_ref FROM feed_trades WHERE market_kind = 'spot' AND created_at = $1 ORDER BY market_ref ASC",
+        [startMs],
+      )
+      const tickers = spotRows.map((row) => toText(row.market_ref) ?? "")
+
+      try check(() => {
+        assert.strictEqual(tick.skipped, false)
+        assert.deepStrictEqual(tickers, ["AMZN", "MSFT", "OPENAGI"])
+      })
+    }
+  }),
+)
