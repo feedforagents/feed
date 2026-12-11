@@ -550,8 +550,38 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
   for (const row of spotDeltaRows) {
     spotDeltaMap.set(`${requiredText(row.trader_id)}:${requiredText(row.ticker)}`, toInt(row.net_base_delta))
   }
+  const spotWindowTradeMap = new Map<string, { readonly netDelta: number; readonly netCashCents: number }>()
+  const spotCutoffPriceMap = new Map<string, number>()
+  if (cutoffMs !== null) {
+    const windowTradeRows = try tx.query(
+      `SELECT trader_id, market_ref AS ticker,
+              COALESCE(SUM(CASE WHEN side = 'buy' THEN shares_or_size ELSE -shares_or_size END), 0) AS net_base_delta,
+              COALESCE(SUM(CASE WHEN side = 'sell' THEN notional_cents ELSE -notional_cents END), 0) AS net_cash_cents
+       FROM feed_trades
+       WHERE trader_kind = 'npc' AND market_kind = 'spot' AND created_at >= $1
+       GROUP BY trader_id, market_ref`,
+      [cutoffMs]
+    )
+    for (const row of windowTradeRows) {
+      spotWindowTradeMap.set(`${requiredText(row.trader_id)}:${requiredText(row.ticker)}`, {
+        netDelta: toInt(row.net_base_delta),
+        netCashCents: toInt(row.net_cash_cents)
+      })
+    }
+    const cutoffPriceRows = try tx.query(
+      `SELECT DISTINCT ON (market_ref) market_ref AS ticker, price_cents
+       FROM feed_market_price_history
+       WHERE market_kind = 'spot' AND recorded_at <= $1
+       ORDER BY market_ref ASC, recorded_at DESC, id DESC`,
+      [cutoffMs]
+    )
+    for (const row of cutoffPriceRows) {
+      spotCutoffPriceMap.set(requiredText(row.ticker), toInt(row.price_cents))
+    }
+  }
   const spotValueMap = new Map<string, number>()
   const spotBaselineMap = new Map<string, number>()
+  const spotWindowProfitMap = new Map<string, number>()
   for (const row of holdingRows) {
     const actorId = requiredText(row.actor_id)
     const ticker = requiredText(row.ticker)
@@ -564,6 +594,14 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
     const baselineValue = Math.floor((initialUnits * initialPriceCents) / SPOT_BASE_SCALE)
     spotValueMap.set(actorId, (spotValueMap.get(actorId) ?? 0) + currentValue)
     spotBaselineMap.set(actorId, (spotBaselineMap.get(actorId) ?? 0) + baselineValue)
+    if (cutoffMs !== null) {
+      const windowTrade = spotWindowTradeMap.get(`${actorId}:${ticker}`) ?? { netDelta: 0, netCashCents: 0 }
+      const cutoffUnits = Math.max(0, baseUnits - windowTrade.netDelta)
+      const cutoffPriceCents = spotCutoffPriceMap.get(ticker) ?? initialPriceCents
+      const cutoffValue = Math.floor((cutoffUnits * cutoffPriceCents) / SPOT_BASE_SCALE)
+      const windowProfit = currentValue - cutoffValue + windowTrade.netCashCents
+      spotWindowProfitMap.set(actorId, (spotWindowProfitMap.get(actorId) ?? 0) + windowProfit)
+    }
   }
   return actors.map((actor) => {
     const actorId = requiredText(actor.id)
@@ -582,7 +620,9 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
       positionValueCents,
       equityCents: equity,
       startingGrantCents,
-      profitCents: cutoffMs === null ? equity - startingGrantCents : stat.realizedPnlCents + (openUnrealizedMap.get(actorId) ?? 0),
+      profitCents: cutoffMs === null
+        ? equity - startingGrantCents
+        : stat.realizedPnlCents + (openUnrealizedMap.get(actorId) ?? 0) + (spotWindowProfitMap.get(actorId) ?? 0),
       volume: volumeMap.get(actorId) ?? { volumeCents: 0, tradeCount: 0 },
       stat
     })
