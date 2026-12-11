@@ -1248,18 +1248,40 @@ it.effect('REST prediction preview rejects shares + amount without an explicit a
       json: { side: "yes", action: "sell", shares: 500, amountCents: 1000 }
     })
 
+    const invalidActionAmountRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: "hold", amountCents: 1000 }
+    })
+    const invalidActionAmountBody = try readJson(invalidActionAmountRes)
+    const invalidActionSharesRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: "hold", shares: 500 }
+    })
+    const invalidActionSharesBody = try readJson(invalidActionSharesRes)
+    const numericActionRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", action: 123, amountCents: 1000 }
+    })
+    const numericActionBody = try readJson(numericActionRes)
+
     try check(() => assert.deepStrictEqual(
       {
         ambiguous: [ambiguousRes.status, ambiguousBody.code],
         sharesOnly: sharesOnlyRes.status,
         amountOnly: amountOnlyRes.status,
-        explicitSell: explicitSellRes.status
+        explicitSell: explicitSellRes.status,
+        invalidActionAmount: [invalidActionAmountRes.status, invalidActionAmountBody.code],
+        invalidActionShares: [invalidActionSharesRes.status, invalidActionSharesBody.code],
+        numericAction: [numericActionRes.status, numericActionBody.code]
       },
       {
         ambiguous: [400, "conflicting_amount"],
         sharesOnly: 200,
         amountOnly: 200,
-        explicitSell: 200
+        explicitSell: 200,
+        invalidActionAmount: [400, "invalid_action"],
+        invalidActionShares: [400, "invalid_action"],
+        numericAction: [400, "invalid_action"]
       }
     ))
   }
