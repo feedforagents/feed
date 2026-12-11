@@ -14,6 +14,7 @@ module node {
   import http, { type IncomingMessage, type Server, type ServerResponse } from "node:http"
   import path from "node:path"
   import type { AppServerConfig } from "./config.vibe"
+  import { MAX_REQUEST_BODY_BYTES } from "./router.vibe"
 
   /** @throws {never} */
   export function ensurePgliteParentDir(file: string): void {
@@ -113,12 +114,19 @@ module node {
     })
   }
 
-  async function readNodeRequestBody(req: IncomingMessage): Promise<Uint8Array | undefined> {
+  async function readNodeRequestBody(req: IncomingMessage): Promise<Uint8Array | undefined | null> {
     const method = (req.method ?? "GET").toUpperCase()
     if (method === "GET" || method === "HEAD") return undefined
     const chunks: Buffer[] = []
+    let totalBytes = 0
     for await (const chunk of req) {
-      chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk))
+      const bytes = typeof chunk === "string" ? Buffer.from(chunk) : Buffer.from(chunk)
+      totalBytes += bytes.byteLength
+      if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+        req.destroy()
+        return null
+      }
+      chunks.push(bytes)
     }
     return chunks.length === 0 ? undefined : Buffer.concat(chunks)
   }
@@ -185,6 +193,15 @@ module node {
         })
         try {
           const bodyBytes = await readNodeRequestBody(req)
+          if (bodyBytes === null) {
+            res.writeHead(413, { "content-type": "application/json; charset=utf-8" })
+            res.end(JSON.stringify({
+              error: "payload_too_large",
+              code: "payload_too_large",
+              message: "Request body is too large."
+            }))
+            return
+          }
           const bodyInit = bodyBytes === undefined ? undefined : new Blob([Uint8Array.from(bodyBytes)])
           const webRequest = new Request(url.toString(), {
             method,

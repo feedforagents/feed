@@ -193,10 +193,46 @@ module web {
   export function randomUuid(): string {
     return globalThis.crypto.randomUUID()
   }
+
+  /** @throws {unknown} */
+  export async function readRequestTextCapped(request: Request, maxBytes: number): Promise<string | null> {
+    const declared = Number(request.headers.get("content-length"))
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await request.body?.cancel().catch(() => undefined)
+      return null
+    }
+    if (request.body === null) return ""
+    const reader = request.body.getReader()
+    const chunks: Array<Uint8Array> = []
+    let totalBytes = 0
+    try {
+      for (;;) {
+        const part = await reader.read()
+        if (part.done) break
+        totalBytes += part.value.byteLength
+        if (totalBytes > maxBytes) {
+          await reader.cancel().catch(() => undefined)
+          return null
+        }
+        chunks.push(part.value)
+      }
+    } finally {
+      reader.releaseLock()
+    }
+    const merged = new Uint8Array(totalBytes)
+    let offset = 0
+    for (const chunk of chunks) {
+      merged.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    return new TextDecoder().decode(merged)
+  }
 }
-import { makeHeaders, makeResponse, randomUuid } from web
+import { makeHeaders, makeResponse, randomUuid, readRequestTextCapped } from web
 
 error HttpRequestError { status: number; code: string; message: string }
+
+export const MAX_REQUEST_BODY_BYTES = 1_048_576
 
 interface ParsedBody {
   readonly data: Readonly<Record<string, unknown>>
@@ -359,10 +395,14 @@ function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: Readonly
 }
 
 effect function readParsedBody(request: Request): ParsedBody!HttpRequestError {
-  const rawText = try tryPromise({
-    try: () => request.text(),
+  const cappedText = try tryPromise({
+    try: () => readRequestTextCapped(request, MAX_REQUEST_BODY_BYTES),
     catch: () => new HttpRequestError({ status: 400, code: "invalid_body", message: "Unable to read request body." })
   })
+  if (cappedText === null) {
+    return try badRequest("payload_too_large", "Request body is too large.", 413)
+  }
+  const rawText = cappedText
   const trimmed = rawText.trim()
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? ""
   const isForm = contentType.includes("application/x-www-form-urlencoded")
