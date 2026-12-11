@@ -1690,3 +1690,57 @@ it.effect('MCP close_perp rejects sizeCents together with closePct (spec/markets
     })
   })
 )
+
+it.effect('MCP trade tools refuse a whitespace-only idempotencyKey instead of trading without deduplication (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules"; spec/markets/prediction.md, "Story: Open and trade a prediction market"; spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () => withSeededWorld(effect (authConfig) => {
+  const alice = try onboardPhoneUser("+14155550231", "alice_blank_idem", "Alice Blank Idem", authConfig)
+  const aliceToken = (try connectOAuthGrant({
+    accountId: alice.account.accountId,
+    clientName: "Blank Idem Agent",
+    redirectUri: "http://127.0.0.1:4104/callback",
+    scope: "read social:write messages trade",
+    state: "state_blank_idem",
+    verifier: "pkce_verifier_blank_idem_0123456789abcdef0123456",
+    authConfig
+  })).access_token
+
+  const blankBuyRes = try callMcpTool(
+    301,
+    "buy_prediction",
+    { marketId: "seed-market-1", side: "yes", amountPts: 5, idempotencyKey: "   " },
+    authConfig,
+    aliceToken
+  )
+  const marketsPayload = unwrapToolPayload(try callMcpTool(302, "list_markets", { kind: "perp", limit: 5 }, authConfig))
+  const firstPerp = ((marketsPayload.perpMarkets ?? []) as ReadonlyArray<{ readonly ticker: string }>)[0]
+  const ticker = firstPerp?.ticker ?? ""
+  const blankOpenRes = try callMcpTool(
+    303,
+    "open_perp",
+    { ticker, side: "long", collateralPts: 5, leverage: 3, idempotencyKey: " \t " },
+    authConfig,
+    aliceToken
+  )
+  const validBuy = unwrapToolPayload(try callMcpTool(
+    304,
+    "buy_prediction",
+    { marketId: "seed-market-1", side: "yes", amountPts: 5, idempotencyKey: "mcp-blank-idem-valid-1" },
+    authConfig,
+    aliceToken
+  ))
+  const validReplay = unwrapToolPayload(try callMcpTool(
+    305,
+    "buy_prediction",
+    { marketId: "seed-market-1", side: "yes", amountPts: 5, idempotencyKey: "mcp-blank-idem-valid-1" },
+    authConfig,
+    aliceToken
+  ))
+
+  try check(() => {
+    assert.notStrictEqual(ticker, "")
+    assert.strictEqual(blankBuyRes.status, 400)
+    assert.strictEqual((blankBuyRes.body.error as { readonly code?: number } | undefined)?.code, -32602)
+    assert.strictEqual(blankOpenRes.status, 400)
+    assert.strictEqual((blankOpenRes.body.error as { readonly code?: number } | undefined)?.code, -32602)
+    assert.strictEqual(validReplay.tradeId, validBuy.tradeId)
+  })
+}))

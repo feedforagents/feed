@@ -1509,6 +1509,11 @@ effect function executeProtectedTradeTool(
   caller: VerifiedAccessToken
 ): object!(InvalidRpcParamsFailure | McpFailure | MarketFailure | StoreFailure)!Store {
   const mode = caller.playMode
+  if (args.idempotencyKey !== undefined && asOptionalString(args.idempotencyKey) === undefined) {
+    throw new InvalidRpcParamsFailure({
+      message: "idempotencyKey must contain at least one non-whitespace character; omit it to trade without deduplication."
+    })
+  }
   if (mode === "social") {
     throw new McpFailure({
       code: "SOCIAL_MODE_TRADING_DISABLED",
