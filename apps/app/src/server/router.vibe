@@ -2367,6 +2367,12 @@ effect function handleEngineAdminRoute(
   if (method === "POST" && path === "/api/admin/clock/fast-forward") {
     try requireAdminSession(request, config)
     const { data } = try readParsedBody(request)
+    for (const field of ["hours", "minutes"]) {
+      const present = data[field]
+      if (present !== null && present !== undefined && numField(data, field) === undefined) {
+        return try badRequest("invalid_input", `${field} must be a number.`)
+      }
+    }
     const hours = numField(data, "hours") ?? ((numField(data, "minutes") ?? 60) / 60)
     return jsonResponse(try fastForwardSimulatedHours(hours))
   }
@@ -2382,8 +2388,11 @@ effect function handleEngineAdminRoute(
     const marketId = decodeSegment(holdMatch[1] ?? "")
     const action = holdMatch[2]
     const { data } = try readParsedBody(request)
-    const rawOutcome = strField(data, "outcome")?.toLowerCase()
+    const rawOutcome = strField(data, "outcome")?.trim().toLowerCase()
     const outcome = rawOutcome === "no" ? "no" : rawOutcome === "yes" ? "yes" : undefined
+    if (data.outcome !== null && data.outcome !== undefined && outcome === undefined) {
+      return try badRequest("invalid_outcome", "Outcome must be yes or no.")
+    }
     if (action === "approve") {
       return jsonResponse(try approveManualHold(marketId, outcome))
     }
