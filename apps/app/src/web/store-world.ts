@@ -1428,8 +1428,12 @@ export async function loadEconomy(): Promise<void> {
   setErrorNotice(res.message);
 }
 
+let worldStatusLoadCount = 0;
+
 export async function loadWorldStatus(): Promise<void> {
+  const loadId = ++worldStatusLoadCount;
   const res = await requestJson("/api/world/status", { parse: decodeWorldStatus });
+  if (loadId !== worldStatusLoadCount) return;
   if (res.ok && res.data) {
     setStoreState({ worldStatus: res.data });
   }
