@@ -280,6 +280,51 @@ export function persistPendingAction(action: PendingAction | null): void {
   }
 }
 
+/**
+ * A persisted pending action is untrusted input: it may have been written by an older build or
+ * edited in storage, and it is replayed right after sign-in, trades included. Only an action whose
+ * fields match its kind's shape exactly as `PendingAction` declares may be replayed.
+ */
+function isPendingAction(value: unknown): value is PendingAction {
+  if (!isRecord(value) || typeof value.label !== "string") return false;
+  const text = (field: unknown): field is string => typeof field === "string" && field.trim() !== "";
+  const positive = (field: unknown): field is number =>
+    typeof field === "number" && Number.isFinite(field) && field > 0;
+  switch (value.kind) {
+    case "like":
+      return text(value.postId) && typeof value.currentlyLiked === "boolean";
+    case "repost":
+      return text(value.postId);
+    case "reply":
+      return text(value.postId) && text(value.content);
+    case "post":
+      return text(value.content) && (value.quotePostId === undefined || text(value.quotePostId));
+    case "follow":
+      return text(value.handle) && typeof value.currentlyFollowing === "boolean";
+    case "dm":
+      return text(value.handle);
+    case "trade_prediction":
+      return text(value.marketId)
+        && (value.action === "Buy" || value.action === "Sell")
+        && (value.side === "yes" || value.side === "no")
+        && positive(value.amountPts)
+        && (value.shareUnits === undefined || positive(value.shareUnits));
+    case "trade_perp":
+      return text(value.ticker)
+        && (value.side === "long" || value.side === "short")
+        && positive(value.marginPts)
+        && positive(value.leverage);
+    case "persist_mode":
+      return value.mode === "game" || value.mode === "social";
+    case "switch_tab":
+      return value.tab === "latest" || value.tab === "following" || value.tab === "top";
+    case "navigate":
+      return text(value.path) && value.path.startsWith("/") && !value.path.startsWith("//");
+    default:
+      return false;
+  }
+}
+
 export function readPersistedPendingAction(): PendingAction | null {
   try {
     if (typeof localStorage === "undefined") return null;
@@ -287,13 +332,13 @@ export function readPersistedPendingAction(): PendingAction | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return null;
-    const savedAt = typeof parsed.savedAt === "number" ? parsed.savedAt : 0;
-    if (Date.now() - savedAt > PENDING_ACTION_TTL_MS) {
+    const savedAt = typeof parsed.savedAt === "number" && Number.isFinite(parsed.savedAt) ? parsed.savedAt : 0;
+    const age = Date.now() - savedAt;
+    if (age < 0 || age > PENDING_ACTION_TTL_MS || !isPendingAction(parsed.action)) {
       localStorage.removeItem(PENDING_ACTION_STORAGE_KEY);
       return null;
     }
-    if (!isRecord(parsed.action) || typeof parsed.action.kind !== "string") return null;
-    return parsed.action as PendingAction;
+    return parsed.action;
   } catch {
     return null;
   }
