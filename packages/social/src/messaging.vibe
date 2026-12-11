@@ -297,7 +297,7 @@ effect function hydrateChatsTx(
   if (chatRows.length === 0) return []
   const chatIds = chatRows.map((r) => toText(r.id) ?? "").filter(Boolean)
   const memberRows = try tx.query(
-    "SELECT chat_id, member_id, member_kind, role, joined_at FROM feed_chat_members WHERE chat_id = ANY($1) ORDER BY joined_at ASC",
+    "SELECT chat_id, member_id, member_kind, role, joined_at FROM feed_chat_members WHERE chat_id = ANY($1) ORDER BY joined_at ASC, member_id ASC",
     [chatIds]
   )
   const profiles = try loadParticipantProfilesTx(tx, memberRows)
@@ -462,7 +462,7 @@ export effect function getChatMessages(
     const msgIds = messageRows.map((r) => toText(r.id) ?? "").filter(Boolean)
     const reactionRows = chat.kind === "direct"
       ? try tx.query(
-          "SELECT message_id, account_id, emoji FROM feed_message_reactions WHERE message_id = ANY($1) ORDER BY created_at ASC",
+          "SELECT message_id, account_id, emoji FROM feed_message_reactions WHERE message_id = ANY($1) ORDER BY created_at ASC, account_id ASC, emoji ASC",
           [msgIds]
         )
       : try tx.query(
@@ -471,7 +471,7 @@ export effect function getChatMessages(
            WHERE r.message_id = ANY($1)
              AND NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $2 AND b.blocked_id = r.account_id) OR (b.blocker_id = r.account_id AND b.blocked_id = $2))
              AND NOT EXISTS (SELECT 1 FROM feed_mutes mu WHERE mu.muter_id = $2 AND mu.muted_id = r.account_id)
-           ORDER BY r.created_at ASC`,
+           ORDER BY r.created_at ASC, r.account_id ASC, r.emoji ASC`,
           [msgIds, account.id]
         )
     const reactionsByMsg = new Map<string, Map<string, { count: number; viewerReacted: boolean }>>()
