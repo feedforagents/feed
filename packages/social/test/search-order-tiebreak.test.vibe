@@ -1,11 +1,11 @@
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { searchWorld } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { Store, type Tx } from "@repo/db"
 import { assert, it } from "@effect/vitest"
-import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
-import { localStoreLayer } from "@repo/db/node"
 import { TestClock } from "effect/testing"
-import { realtimeBusLayer, searchWorld } from "../src/index.vibe"
 
-effect function execTx(sql: string, params: ReadonlyArray<unknown> = []) {
+effect function insertPosts(sql: string, params: ReadonlyArray<unknown>) {
   const store = try Store
   return try store.transaction((tx: Tx) => tx.query(sql, params))
 }
@@ -14,23 +14,14 @@ it.effect(
   'searchWorld orders same-millisecond search posts deterministically by post id instead of leaving the limit cut to the query planner (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
   () => effect {
     try TestClock.setTime(1_760_000_700_000)
-    provide Layer.merge(
-      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-      Layer.fresh(realtimeBusLayer),
-    ) {
-      try migrateFeedSchema()
-      try seedFeedWorld()
-      try execTx(
-        `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
-         VALUES ('sot-author', 'sot_author', 'Author', '', 'game', 10000, $1, $1)`,
-        [1_760_000_700_000],
-      )
-      try execTx(
+    provide socialTestLayer() {
+      try seedSocialTestStore([["sot_author", "Author"]])
+      try insertPosts(
         `INSERT INTO feed_posts (id, author_id, author_kind, content, created_at)
          VALUES
-           ('sot-aaa', 'sot-author', 'user', 'zqxsearchtiebreak alpha', $1),
-           ('sot-bbb', 'sot-author', 'user', 'zqxsearchtiebreak bravo', $1),
-           ('sot-ccc', 'sot-author', 'user', 'zqxsearchtiebreak charlie', $1)`,
+           ('sot-aaa', 'sot_author', 'user', 'zqxsearchtiebreak alpha', $1),
+           ('sot-bbb', 'sot_author', 'user', 'zqxsearchtiebreak bravo', $1),
+           ('sot-ccc', 'sot_author', 'user', 'zqxsearchtiebreak charlie', $1)`,
         [1_760_000_700_000],
       )
 
