@@ -1,22 +1,18 @@
 // spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
+import { SocialFailure, respondGroupInvite } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { Store, toText, type Tx } from "@repo/db"
 import { assert, it } from "@effect/vitest"
-import { Store, migrateFeedSchema, seedFeedWorld, toText, type Tx } from "@repo/db"
-import { localStoreLayer } from "@repo/db/node"
 import { TestClock } from "effect/testing"
-import {
-  SocialFailure,
-  realtimeBusLayer,
-  respondGroupInvite,
-} from "../src/index.vibe"
 
-effect function execTx(sql: string, params: ReadonlyArray<unknown> = []) {
+effect function runSql(sql: string, params: ReadonlyArray<unknown> = []) {
   const store = try Store
   return try store.transaction((tx: Tx) => tx.query(sql, params))
 }
 
 effect function respondCode(inviteId: string): string!never!Store {
   const attempt = effect {
-    const view = try respondGroupInvite({ accountId: "acr-alice", inviteId, accept: true })
+    const view = try respondGroupInvite({ accountId: "acr_alice", inviteId, accept: true })
     return view.status
   }
   return attempt catch effect (err) => {
@@ -29,45 +25,33 @@ it.effect(
   'concurrent alpha invite accepts cannot push an account past the active alpha group cap (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
   () => effect {
     try TestClock.setTime(1_760_000_700_000)
-    provide Layer.merge(
-      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
-      Layer.fresh(realtimeBusLayer),
-    ) {
-      try migrateFeedSchema()
-      try seedFeedWorld()
+    provide socialTestLayer() {
+      try seedSocialTestStore([["acr_alice", "Alice"]])
 
-      const npcRows = try execTx("SELECT id FROM feed_actors ORDER BY id ASC LIMIT 1")
+      const npcRows = try runSql("SELECT id FROM feed_actors ORDER BY id ASC LIMIT 1")
       const npcId = toText(npcRows[0]?.id) ?? ""
 
-      try execTx(
-        `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
-         VALUES ('acr-alice', 'acr_alice', 'Alice', '', 'game', 10000, $1, $1)`,
-        [1_760_000_700_000],
-      )
-
-      // Alice already belongs to 9 of the maximum 10 active alpha groups and
-      // holds pending invites to two more.
       for (let i = 0; i < 11; i += 1) {
-        try execTx(
+        try runSql(
           `INSERT INTO feed_chats (id, kind, name, created_by, tier, created_at)
            VALUES ($1, 'npc_alpha', $2, $3, NULL, $4)`,
           [`acr-chat-${i}`, `Alpha ${i}`, npcId, 1_760_000_700_000],
         )
-        try execTx(
+        try runSql(
           `INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at)
            VALUES ($1, $2, 'npc', 'owner', $3, $3)`,
           [`acr-chat-${i}`, npcId, 1_760_000_700_000],
         )
         if (i < 9) {
-          try execTx(
+          try runSql(
             `INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at)
-             VALUES ($1, 'acr-alice', 'user', 'member', $2, $2)`,
+             VALUES ($1, 'acr_alice', 'user', 'member', $2, $2)`,
             [`acr-chat-${i}`, 1_760_000_700_000],
           )
         } else {
-          try execTx(
+          try runSql(
             `INSERT INTO feed_group_invites (id, chat_id, invited_account_id, invited_by_id, status, created_at, responded_at)
-             VALUES ($1, $2, 'acr-alice', $3, 'pending', $4, NULL)`,
+             VALUES ($1, $2, 'acr_alice', $3, 'pending', $4, NULL)`,
             [`acr-invite-${i}`, `acr-chat-${i}`, npcId, 1_760_000_700_000],
           )
         }
@@ -75,10 +59,10 @@ it.effect(
 
       const results = try.all([respondCode("acr-invite-9"), respondCode("acr-invite-10")])
 
-      const memberRows = try execTx(
+      const memberRows = try runSql(
         `SELECT count(*)::int AS count FROM feed_chat_members m
          INNER JOIN feed_chats c ON c.id = m.chat_id
-         WHERE m.member_id = 'acr-alice' AND c.kind = 'npc_alpha'`,
+         WHERE m.member_id = 'acr_alice' AND c.kind = 'npc_alpha'`,
       )
 
       try orDie(
