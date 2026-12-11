@@ -349,14 +349,14 @@ function ClosedPositionsSection({
 
         {totalPages > 1 ? (
           <div className="flex items-center justify-between border-t border-border pt-3">
-            <Button variant="outline" size="sm" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+            <Button variant="outline" size="sm" disabled={safePage <= 1} onClick={() => setPage(Math.max(1, safePage - 1))}>
               <ChevronLeft aria-hidden className="size-4" />
               Prev
             </Button>
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
               Page {safePage} of {totalPages}
             </span>
-            <Button variant="outline" size="sm" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>
+            <Button variant="outline" size="sm" disabled={safePage >= totalPages} onClick={() => setPage(Math.min(totalPages, safePage + 1))}>
               Next
               <ChevronRight aria-hidden className="size-4" />
             </Button>
