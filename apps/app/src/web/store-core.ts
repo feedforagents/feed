@@ -208,6 +208,7 @@ export interface StoreState {
   readonly tradeLoading: boolean;
   readonly tradeError: string | null;
   readonly chatsLoading: boolean;
+  readonly chatsLoadFailed: boolean;
   readonly chats: ReadonlyArray<AppChatSummary>;
   readonly selectedChatId: string | null;
   readonly chatThreadOpen: boolean;
@@ -569,6 +570,7 @@ let currentState: StoreState = {
   tradeLoading: false,
   tradeError: null,
   chatsLoading: false,
+  chatsLoadFailed: false,
   chats: [],
   selectedChatId: initialLocation.chatId,
   chatThreadOpen: initialLocation.chatId !== null,
