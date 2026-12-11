@@ -90,6 +90,28 @@ module node {
     }
   }
 
+export function installOversizedMetadataFetchStub(): {
+    readonly restore: () => void
+    readonly pulledChunks: () => number
+  } {
+    const originalFetch = globalThis.fetch
+    let pulls = 0
+    const chunk = new TextEncoder().encode("x".repeat(8192))
+    globalThis.fetch = (async () => new Response(new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1
+        if (pulls > 100) controller.close()
+        else controller.enqueue(chunk)
+      }
+    }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch
+    return {
+      restore: () => {
+        globalThis.fetch = originalFetch
+      },
+      pulledChunks: () => pulls
+    }
+  }
+
   /** @throws {unknown} */
   export async function startCountingTcpProbe(): Promise<{
     readonly port: number
@@ -114,7 +136,7 @@ module node {
     }
   }
 }
-import { hmacSha256Hex, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
+import { hmacSha256Hex, installOversizedMetadataFetchStub, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
 
 const localnetConfig: AuthRuntimeConfig = {
   digestKey: "dev-digest-key-change-in-production-32-bytes",
@@ -1914,6 +1936,20 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
           tcpHits: 0
         }
       }
+    ))
+  })
+}, 60_000)
+
+it.effect('Stop reading an oversized CIMD metadata body at the size cap instead of buffering it whole (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
+  try TestClock.setTime(Date.now())
+  try withFeedStore(effect {
+    const stub = try Effect.try(() => installOversizedMetadataFetchStub())
+    const outcome = try refusedStatusAndCode(fetchClientMetadata("https://oversized-agent.example/oauth/client.json"))
+    const pulled = try Effect.try(() => stub.pulledChunks())
+    try Effect.try(() => stub.restore())
+    try check(() => assert.deepStrictEqual(
+      { outcome, pulledAtMostTwentyChunks: pulled <= 20 },
+      { outcome: "502:invalid_client", pulledAtMostTwentyChunks: true }
     ))
   })
 }, 60_000)
