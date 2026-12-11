@@ -9,7 +9,7 @@ afterEach(() => {
 function stubFetch(status: number, body: string, contentType: string): void {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(body, { status, headers: { "content-type": contentType } })),
+    vi.fn(() => Promise.resolve(new Response(body, { status, headers: { "content-type": contentType } }))),
   );
 }
 
