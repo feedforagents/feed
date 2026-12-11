@@ -476,6 +476,11 @@ it.effect('Phone auth onboarding, lockout, reviewer password gate, session revoc
       [aliceId, peerId, seedNow]
     )
 
+    const deleteFutureAuthAt = try refusedCode(deleteAccountSelfServe({
+      accountId: aliceId,
+      authAt: seedNow + 3_600_000,
+      config: localnetConfig
+    }))
     const deleted = try deleteAccountSelfServe({
       accountId: aliceId,
       cookieHeader: changedCookie,
@@ -644,6 +649,7 @@ it.effect('Phone auth onboarding, lockout, reviewer password gate, session revoc
         ],
         signOut: [signedOut.sessionsEpoch, afterSignOut],
         deletion: [
+          deleteFutureAuthAt,
           deleted.deleted,
           deleted.cooldownEndsAt > 0,
           afterDeleteSession,
@@ -704,7 +710,7 @@ it.effect('Phone auth onboarding, lockout, reviewer password gate, session revoc
           "78"
         ],
         signOut: [2, null],
-        deletion: [true, true, null, "account_not_found", "phone_cooldown"],
+        deletion: ["recent_signin_required", true, true, null, "account_not_found", "phone_cooldown"],
         deletionCleanup: {
           postCounts: [
             ["post-alice-reply-1", 0, 0, 0, true],

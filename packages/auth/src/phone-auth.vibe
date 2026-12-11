@@ -1724,7 +1724,7 @@ export effect function deleteAccountSelfServe(input: {
   readonly config?: AuthRuntimeConfig | undefined
 }): { readonly deleted: true; readonly cooldownEndsAt: number }!(AuthFailure | StoreFailure)!Store {
   const { signedInAt, now } = try resolveSignedInAt(input)
-  if (signedInAt === undefined || !Number.isSafeInteger(signedInAt) || now - signedInAt > recentSignInWindowMs) {
+  if (signedInAt === undefined || !Number.isSafeInteger(signedInAt) || now - signedInAt < 0 || now - signedInAt > recentSignInWindowMs) {
     throw new AuthFailure({
       code: "recent_signin_required",
       message: "Please sign in again within the last 10 minutes before deleting your account.",
