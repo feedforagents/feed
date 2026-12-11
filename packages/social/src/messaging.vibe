@@ -1191,6 +1191,13 @@ export effect function respondGroupInvite(input: RespondGroupInviteInput): Group
       "UPDATE feed_group_invites SET status = $2, responded_at = $3 WHERE id = $1",
       [input.inviteId, nextStatus, now]
     )
+    // Responding consumes the invite notification: mark it read, like
+    // markChatRead does for chat_message notifications, so the client's
+    // post-respond notifications reload does not resurrect it as unread.
+    try tx.query(
+      "UPDATE feed_notifications SET read_at = $3 WHERE account_id = $1 AND invite_id = $2 AND read_at IS NULL",
+      [account.id, input.inviteId, now]
+    )
     if (input.accept) {
       try tx.query(
         "INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at) VALUES ($1, $2, $3, 'member', $4, $4) ON CONFLICT (chat_id, member_id) DO NOTHING",
