@@ -334,14 +334,35 @@ function boolField(obj: Readonly<Record<string, unknown>>, fallback: boolean, ..
   return fallback
 }
 
+function parseNumValue(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value
+  if (typeof value === "string" && value.trim() !== "") {
+    const parsed = Number(value)
+    if (Number.isFinite(parsed)) return parsed
+  }
+  return undefined
+}
+
 function numField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): number | undefined {
   for (const key of keys) {
+    const parsed = parseNumValue(obj[key])
+    if (parsed !== undefined) return parsed
+  }
+  return undefined
+}
+
+effect function optionalNumField(
+  obj: Readonly<Record<string, unknown>>,
+  fieldName: string,
+  ...keys: ReadonlyArray<string>
+): (number | undefined)!HttpRequestError {
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(obj, key)) continue
     const value = obj[key]
-    if (typeof value === "number" && Number.isFinite(value)) return value
-    if (typeof value === "string" && value.trim() !== "") {
-      const parsed = Number(value)
-      if (Number.isFinite(parsed)) return parsed
-    }
+    if (value === null || value === undefined) continue
+    const parsed = parseNumValue(value)
+    if (parsed !== undefined) return parsed
+    return try badRequest("invalid_input", `${fieldName} must be a number.`)
   }
   return undefined
 }
@@ -1850,13 +1871,16 @@ effect function parsePerpOrderParams(
   if (rawSide !== "long" && rawSide !== "short") {
     return try badRequest("invalid_side", "Side must be long or short.")
   }
-  const explicitCollateralCents = numField(data, "collateralCents", "collateral_cents")
-  const collateralPts = numField(data, "collateralPts")
+  const explicitCollateralCents = try optionalNumField(data, "collateralCents", "collateralCents", "collateral_cents")
+  const collateralPts = try optionalNumField(data, "collateralPts", "collateralPts")
   const collateralCents = explicitCollateralCents ?? Math.round((collateralPts ?? 0) * 100)
   if (explicitCollateralCents !== undefined && collateralPts !== undefined && Math.round(collateralPts * 100) !== explicitCollateralCents) {
     return try badRequest("conflicting_amount", "collateralPts and collateralCents disagree; provide only one or matching values.")
   }
-  const leverage = numField(data, "leverage") ?? 1
+  const leverage = (try optionalNumField(data, "leverage", "leverage")) ?? 1
+  if (data.mode !== null && data.mode !== undefined && typeof data.mode !== "string") {
+    return try badRequest("invalid_mode", "Perp order mode must be open, add, reduce, or flip.")
+  }
   const rawMode = strField(data, "mode")?.trim().toLowerCase()
   let mode: PerpOrderMode | undefined = undefined
   if (rawMode !== undefined && rawMode !== "") {
@@ -1940,14 +1964,14 @@ effect function handlePredictionMarketRoute(
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
-    const explicitAmountCents = numField(data, "amountCents", "amount_cents")
-    const amountPts = numField(data, "amountPts")
+    const explicitAmountCents = try optionalNumField(data, "amountCents", "amountCents", "amount_cents")
+    const amountPts = try optionalNumField(data, "amountPts", "amountPts")
     const amountCents = Math.round(explicitAmountCents ?? Math.round((amountPts ?? 0) * 100))
     if (explicitAmountCents !== undefined && amountPts !== undefined && Math.round(amountPts * 100) !== explicitAmountCents) {
       return try badRequest("conflicting_amount", "amountPts and amountCents disagree; provide only one or matching values.")
     }
-    const explicitShareUnits = numField(data, "shareUnits", "share_units")
-    const rawShares = numField(data, "shares")
+    const explicitShareUnits = try optionalNumField(data, "shareUnits", "shareUnits", "share_units")
+    const rawShares = try optionalNumField(data, "shares", "shares")
     const sharesInput = explicitShareUnits ?? rawShares ?? 0
     if (explicitShareUnits !== undefined && rawShares !== undefined && rawShares !== explicitShareUnits) {
       return try badRequest("conflicting_amount", "shares and shareUnits disagree; provide only one or matching values.")
@@ -2190,7 +2214,7 @@ effect function handleMarketRoute(
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const order = try parsePerpOrderParams(data)
-    const maxSlippageBps = numField(data, "maxSlippageBps", "max_slippage_bps")
+    const maxSlippageBps = try optionalNumField(data, "maxSlippageBps", "maxSlippageBps", "max_slippage_bps")
     try checkAndConsumeRateLimit({ accountId: session.accountId, action: "trade", surface: "web" })
     const opened = try openPerpPosition({
       ownerId: session.accountId,
@@ -2218,14 +2242,14 @@ effect function handleMarketRoute(
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
-    const rawSizePts = numField(data, "sizePts", "size_pts")
-    const explicitSizeCents = numField(data, "sizeCents", "size_cents")
+    const rawSizePts = try optionalNumField(data, "sizePts", "sizePts", "size_pts")
+    const explicitSizeCents = try optionalNumField(data, "sizeCents", "sizeCents", "size_cents")
     const sizeCents = explicitSizeCents ?? (rawSizePts !== undefined ? Math.round(rawSizePts * 100) : undefined)
     if (explicitSizeCents !== undefined && rawSizePts !== undefined && Math.round(rawSizePts * 100) !== explicitSizeCents) {
       return try badRequest("conflicting_amount", "sizePts and sizeCents disagree; provide only one or matching values.")
     }
-    const closePct = numField(data, "closePct", "close_pct")
-    const maxSlippageBps = numField(data, "maxSlippageBps", "max_slippage_bps")
+    const closePct = try optionalNumField(data, "closePct", "closePct", "close_pct")
+    const maxSlippageBps = try optionalNumField(data, "maxSlippageBps", "maxSlippageBps", "max_slippage_bps")
     try checkAndConsumeRateLimit({ accountId: session.accountId, action: "trade", surface: "web" })
     const closed = try closePerpPosition({
       ownerId: session.accountId,
