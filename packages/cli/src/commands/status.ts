@@ -45,7 +45,15 @@ function listWorkspacePackages(rootDir: string): readonly PackageSummary[] {
     if (!fs.existsSync(containerDir)) continue;
     const entries = fs
       .readdirSync(containerDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => {
+        if (entry.isDirectory()) return true;
+        if (!entry.isSymbolicLink()) return false;
+        try {
+          return fs.statSync(path.join(containerDir, entry.name)).isDirectory();
+        } catch {
+          return false;
+        }
+      })
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       const pkgDir = path.join(containerDir, entry.name);
