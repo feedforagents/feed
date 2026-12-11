@@ -1046,8 +1046,11 @@ export async function submitOAuthDecision(approved: boolean, scopes: ReadonlyArr
   }
 }
 
+let deviceLookupRequestSeq = 0;
+
 export async function lookupDeviceCode(userCode: string): Promise<void> {
   const cleaned = userCode.trim().toUpperCase();
+  const reqSeq = ++deviceLookupRequestSeq;
   if (!cleaned) {
     setStoreState({ deviceLookup: null, deviceLookupLoading: false, linkError: "Enter a pairing code to look up." });
     return;
@@ -1056,6 +1059,7 @@ export async function lookupDeviceCode(userCode: string): Promise<void> {
   const res = await requestJson(`/api/oauth/device/lookup?userCode=${encodeURIComponent(cleaned)}`, {
     parse: decodeDeviceLookup,
   });
+  if (reqSeq !== deviceLookupRequestSeq) return;
   if (!res.ok || !res.data) {
     setStoreState({
       deviceLookupLoading: false,
