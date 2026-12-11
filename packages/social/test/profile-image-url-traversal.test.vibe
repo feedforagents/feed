@@ -1,0 +1,28 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { updateProfile } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'a profile image path cannot escape its asset prefix with encoded dot segments (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    provide socialTestLayer() {
+      try seedSocialTestStore([["alice", "Alice Player"]])
+
+      const accepted = try updateProfile("alice", {
+        avatarUrl: "/assets/user-pfps/pfp-007.jpg",
+      })
+      assert.strictEqual(accepted?.avatarUrl, "/assets/user-pfps/pfp-007.jpg")
+
+      for (const avatarUrl of [
+        "/assets/%2e%2e/api/users/me",
+        "/assets/%2E./api/users/me",
+        "/images/.%2e/api/users/me",
+        "/assets/user-pfps/%2e%2e/%2e%2e/api/users/me",
+      ]) {
+        const refused = try exit(updateProfile("alice", { avatarUrl }))
+        assert.strictEqual(refused._tag, "Failure", avatarUrl)
+      }
+    }
+  },
+)
