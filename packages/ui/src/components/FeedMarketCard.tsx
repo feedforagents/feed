@@ -182,10 +182,12 @@ export function FeedMarketCard({
                 "border-transparent font-semibold",
                 resolvedOutcome === "yes"
                   ? "bg-ok-solid text-ok-solid-foreground"
-                  : "bg-danger-solid text-danger-solid-foreground",
+                  : resolvedOutcome === "no"
+                    ? "bg-danger-solid text-danger-solid-foreground"
+                    : "bg-secondary text-secondary-foreground",
               )}
             >
-              Resolved {resolvedOutcome === "yes" ? "YES" : "NO"}
+              Resolved{resolvedOutcome === "yes" ? " YES" : resolvedOutcome === "no" ? " NO" : ""}
             </Badge>
           ) : isCancelled ? (
             <Badge variant="secondary">Cancelled</Badge>
@@ -260,10 +262,18 @@ export function FeedMarketCard({
             >
               {isResolved && resolvedOutcome === "yes" ? (
                 <CheckCircle2 aria-hidden className="size-4" />
+              ) : isResolved && !resolvedOutcome ? (
+                <Clock aria-hidden className="size-4" />
               ) : (
                 <XCircle aria-hidden className="size-4" />
               )}
-              <span>{isCancelled ? "Market Cancelled" : isExpired ? "Trading Closed" : `Resolved ${resolvedOutcome === "yes" ? "YES" : "NO"}`}</span>
+              <span>
+                {isCancelled
+                  ? "Market Cancelled"
+                  : isExpired
+                    ? "Trading Closed"
+                    : `Resolved${resolvedOutcome === "yes" ? " YES" : resolvedOutcome === "no" ? " NO" : ""}`}
+              </span>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-1">
