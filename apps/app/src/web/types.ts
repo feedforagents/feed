@@ -581,6 +581,8 @@ export function formatCountdown(expiresAtMs: number): string {
   const diffMs = expiresAtMs - Date.now();
   if (!Number.isFinite(expiresAtMs) || expiresAtMs <= 0) return "";
   if (diffMs <= 0) return "Expired";
+  const secs = Math.ceil(diffMs / 1000);
+  if (secs < 60) return `${secs}s`;
   const mins = Math.floor(diffMs / 60_000);
   if (mins < 60) return `${Math.max(1, mins)}m`;
   const hours = Math.floor(mins / 60);
