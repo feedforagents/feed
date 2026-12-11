@@ -1650,3 +1650,65 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
     ))
   }
 }, 180_000)
+
+it.effect('REST admin routes refuse a malformed hold outcome and fast-forward amount instead of defaulting (spec/engine/narrativeArc.md, "Only admins may approve or resolve markets on manual hold"; spec/engine/worldClock.md, "Simulated clock fast-forward is restricted to simulated mode")', effect () => {
+  provide appLayer() {
+    disableRssFeeds()
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+    const alice = try onboardPhonePlayer("+14155550165", "malformed_admin_alice")
+    const aliceId = String(alice.account.accountId)
+    const store = try Store
+    try store.transaction((tx: Tx) =>
+      tx.query("UPDATE feed_accounts SET is_admin = true WHERE account_id = $1", [aliceId])
+    )
+    try store.transaction((tx: Tx) =>
+      tx.query("UPDATE feed_prediction_markets SET status = 'manual_hold', phase = 'manual_hold', secret_outcome = 'YES' WHERE id = 'seed-market-1'")
+    )
+    const badOutcomeRes = try callApp("/api/admin/holds/seed-market-1/approve", {
+      cookie: alice.cookie,
+      json: { outcome: "yse" }
+    })
+    const badOutcomeBody = try readJson(badOutcomeRes)
+    const holdRows = try store.transaction((tx: Tx) =>
+      tx.query("SELECT status FROM feed_prediction_markets WHERE id = 'seed-market-1'")
+    )
+    const badHoursRes = try callApp("/api/admin/clock/fast-forward", {
+      cookie: alice.cookie,
+      json: { hours: "soon" }
+    })
+    const badHoursBody = try readJson(badHoursRes)
+    const badMinutesRes = try callApp("/api/admin/clock/fast-forward", {
+      cookie: alice.cookie,
+      json: { minutes: {} }
+    })
+    const badMinutesBody = try readJson(badMinutesRes)
+    const goodApproveRes = try callApp("/api/admin/holds/seed-market-1/approve", {
+      cookie: alice.cookie,
+      json: {}
+    })
+    const goodFastForwardRes = try callApp("/api/admin/clock/fast-forward", {
+      cookie: alice.cookie,
+      json: { hours: 1 }
+    })
+    const goodFastForwardBody = try readJson(goodFastForwardRes)
+    try check(() => assert.deepStrictEqual(
+      {
+        badOutcome: [badOutcomeRes.status, badOutcomeBody.code],
+        holdStatusAfterBadOutcome: holdRows[0]?.status,
+        badHours: [badHoursRes.status, badHoursBody.code],
+        badMinutes: [badMinutesRes.status, badMinutesBody.code],
+        goodApprove: goodApproveRes.status,
+        goodFastForward: [goodFastForwardRes.status, goodFastForwardBody.advancedHours]
+      },
+      {
+        badOutcome: [400, "invalid_outcome"],
+        holdStatusAfterBadOutcome: "manual_hold",
+        badHours: [400, "invalid_input"],
+        badMinutes: [400, "invalid_input"],
+        goodApprove: 200,
+        goodFastForward: [200, 1]
+      }
+    ))
+  }
+}, 180_000)
