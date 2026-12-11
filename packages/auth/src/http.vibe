@@ -2,6 +2,20 @@
 import { FetchHttpClient, HttpClient, type HttpClientRequest } from "effect/http"
 import { AuthFailure } from "./errors.vibe"
 
+module web {
+  /** @throws {never} */
+  export function decodeUtf8Chunks(chunks: ReadonlyArray<Uint8Array>, totalBytes: number): string {
+    const merged = new Uint8Array(totalBytes)
+    let offset = 0
+    for (const chunk of chunks) {
+      merged.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    return new TextDecoder().decode(merged)
+  }
+}
+import { decodeUtf8Chunks } from web
+
 export effect function executeHttpJson(
   request: HttpClientRequest.HttpClientRequest,
   errorCode: string,
@@ -11,10 +25,18 @@ export effect function executeHttpJson(
 ): { readonly status: number; readonly body: unknown }!AuthFailure {
   const run = effect {
     const response = try HttpClient.execute(request)
-    const text = try response.text
-    if (text.length > maxBytes) {
-      throw new AuthFailure({ code: errorCode, message: "Upstream response exceeded size limit.", status: 502 })
-    }
+    const collected = try Stream.runFoldEffect(
+      response.stream,
+      () => ({ chunks: [] as Array<Uint8Array>, totalBytes: 0 }),
+      (acc, chunk) => effect {
+        const totalBytes = acc.totalBytes + chunk.byteLength
+        if (totalBytes > maxBytes) {
+          throw new AuthFailure({ code: errorCode, message: "Upstream response exceeded size limit.", status: 502 })
+        }
+        return { chunks: [...acc.chunks, chunk], totalBytes }
+      }
+    )
+    const text = decodeUtf8Chunks(collected.chunks, collected.totalBytes)
     let parsed: unknown = undefined
     if (text.trim().length > 0) {
       parsed = try Effect.try({
