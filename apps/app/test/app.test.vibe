@@ -226,6 +226,7 @@ effect function connectAgentOAuthPkce(cookie: string, clientName: string) {
       responseType: "code",
       state: "s".repeat(410),
       resource: `${APP_ORIGIN}/mcp/`,
+      approved: true,
       scopes: ["read", "social:write", "messages", "trade"]
     }
   })
@@ -296,6 +297,7 @@ it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app
         responseType: "code",
         state: "no-scopes",
         resource: `${APP_ORIGIN}/mcp/`,
+        approved: true,
         scopes: []
       }
     })
@@ -1260,6 +1262,51 @@ it.effect('REST prediction preview rejects shares + amount without an explicit a
         sharesOnly: 200,
         amountOnly: 200,
         explicitSell: 200
+      }
+    ))
+  }
+}, 180_000)
+
+it.effect('REST OAuth consent requires an explicit decision instead of granting on a missing or malformed approved (spec/auth/oauth.md, "Story: Authorize one MCP client over OAuth 2.1 or Device Flow and rotate tokens safely")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+    const player = try onboardPhonePlayer("+14155550161", "oauth_decision")
+    const redirectUri = "http://127.0.0.1:49102/callback"
+    const regBody = try readJson(try callApp("/oauth/register", {
+      json: { client_name: "DecisionAgent", redirect_uris: [redirectUri], token_endpoint_auth_method: "none" }
+    }))
+    const consentBase = {
+      clientId: String(regBody.client_id ?? ""),
+      redirectUri,
+      codeChallenge: pkceChallenge("pkce-verifier-decision-0123456789abcdef"),
+      codeChallengeMethod: "S256",
+      responseType: "code",
+      state: "decision-state",
+      scopes: ["read"]
+    }
+    const missingRes = try callApp("/api/oauth/authorize", { cookie: player.cookie, json: consentBase })
+    const missingBody = try readJson(missingRes)
+    const malformedRes = try callApp("/api/oauth/authorize", {
+      cookie: player.cookie,
+      json: { ...consentBase, approved: "yes" }
+    })
+    const malformedBody = try readJson(malformedRes)
+    const approvedRes = try callApp("/api/oauth/authorize", {
+      cookie: player.cookie,
+      json: { ...consentBase, approved: true }
+    })
+    const approvedBody = try readJson(approvedRes)
+    try check(() => assert.deepStrictEqual(
+      {
+        missing: [missingRes.status, missingBody.code],
+        malformed: [malformedRes.status, malformedBody.code],
+        approved: [approvedRes.status, typeof approvedBody.code]
+      },
+      {
+        missing: [400, "invalid_request"],
+        malformed: [400, "invalid_request"],
+        approved: [200, "string"]
       }
     ))
   }

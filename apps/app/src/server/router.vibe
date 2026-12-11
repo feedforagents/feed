@@ -644,6 +644,7 @@ effect function submitOAuthDecision(
   const hasExplicitScopes = Object.prototype.hasOwnProperty.call(body, "scopes") || Object.prototype.hasOwnProperty.call(body, "scope")
   const scopesList = strArrayField(body, "scopes", "scope")
   const deny = body.approved === false || body.approved === "false" || body.deny === true || body.deny === "true" || body.decision === "deny"
+  const approve = body.approved === true || body.approved === "true" || body.decision === "approve" || body.decision === "approved"
   const client = try resolveOAuthClientRow(clientId, request, config)
   if (!redirectUriMatchesRegistered(client.redirectUris, redirectUri)) {
     throw new AuthFailure({ code: "invalid_redirect_uri", message: "redirect_uri is not registered for this client.", status: 400 })
@@ -651,6 +652,9 @@ effect function submitOAuthDecision(
   if (deny) {
     const redirectTo = try appendRedirectParams(redirectUri, { error: "access_denied", state, iss: oauthAuthorizationServerMetadata(origin).issuer })
     return parsed.isForm ? makeResponse(null, { status: 302, headers: { location: redirectTo } }) : jsonResponse({ denied: true, redirectTo })
+  }
+  if (!approve) {
+    return try badRequest("invalid_request", "An explicit approve or deny decision is required.")
   }
   if (hasExplicitScopes && (scopesList === undefined || scopesList.length === 0)) {
     return try badRequest("invalid_scope", "Select at least one permission scope.")
