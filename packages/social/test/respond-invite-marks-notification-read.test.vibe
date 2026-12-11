@@ -1,0 +1,74 @@
+// spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
+import {
+  createUserGroupChat,
+  getUnreadNotificationCount,
+  listNotifications,
+  listPendingGroupInvites,
+  realtimeBusLayer,
+  respondGroupInvite
+} from "../src/index.vibe"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { it, assert } from "@effect/vitest"
+
+effect function registerSocialUser(userId: string, label: string) {
+  const db = try Store
+  const ts = try Clock.currentTimeMillis
+  try db.transaction((tx) =>
+    tx.query(
+      "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
+      [userId, userId, label, `${label} profile`, ts]
+    )
+  )
+}
+
+it.effect(
+  'responding to a group invite marks its invite notification read, accept or decline (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
+  () => effect {
+    try TestClock.setTime(1_760_500_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      try registerSocialUser("alice", "Alice Viewer")
+      try registerSocialUser("bob", "Bob Trader")
+
+      const group = try createUserGroupChat("alice", "Invite Read Room", ["bob"])
+      const bobInvites = try listPendingGroupInvites("bob", "user_group")
+      const bobInviteId = bobInvites.find((i) => i.chatId === group.id)?.id ?? ""
+      const beforeNotifs = try listNotifications("bob")
+      const beforeUnread = try getUnreadNotificationCount("bob")
+      const inviteNotifBefore = beforeNotifs.find((n) => n.inviteId === bobInviteId)
+
+      try respondGroupInvite({ accountId: "bob", inviteId: bobInviteId, accept: true })
+
+      const afterNotifs = try listNotifications("bob")
+      const afterUnread = try getUnreadNotificationCount("bob")
+      const inviteNotifAfter = afterNotifs.find((n) => n.inviteId === bobInviteId)
+
+      const group2 = try createUserGroupChat("alice", "Invite Read Room 2", ["bob"])
+      const bobInvites2 = try listPendingGroupInvites("bob", "user_group")
+      const bobInviteId2 = bobInvites2.find((i) => i.chatId === group2.id)?.id ?? ""
+      const midUnread = try getUnreadNotificationCount("bob")
+      try respondGroupInvite({ accountId: "bob", inviteId: bobInviteId2, accept: false })
+      const afterDeclineNotifs = try listNotifications("bob")
+      const afterDeclineUnread = try getUnreadNotificationCount("bob")
+      const declineNotifAfter = afterDeclineNotifs.find((n) => n.inviteId === bobInviteId2)
+
+      try Effect.try(() => {
+        assert.isDefined(inviteNotifBefore)
+        assert.strictEqual(inviteNotifBefore?.kind, "group_invite")
+        assert.isFalse(inviteNotifBefore?.isRead)
+        assert.strictEqual(beforeUnread, 1)
+        assert.isDefined(inviteNotifAfter)
+        assert.isTrue(inviteNotifAfter?.isRead)
+        assert.isFalse(inviteNotifAfter?.invitePending)
+        assert.strictEqual(afterUnread, beforeUnread - 1)
+        assert.isDefined(declineNotifAfter)
+        assert.isTrue(declineNotifAfter?.isRead)
+        assert.isFalse(declineNotifAfter?.invitePending)
+        assert.strictEqual(afterDeclineUnread, midUnread - 1)
+      })
+    }
+  }
+)
