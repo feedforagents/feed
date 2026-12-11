@@ -1473,6 +1473,67 @@ it.effect('Email magic link sign-in, onboarding 100 pts grant, and profile likes
   }
 }, 120_000)
 
+it.effect('Onboarding refuses a malformed bio or displayName instead of dropping it (spec/auth/email.md, "Story: Onboard once, link or change email, sign out everywhere, or delete after cooldown"; spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+
+    const emailStartRes = try callApp("/api/auth/email/start", {
+      json: { email: "profile_type@example.com", redirectTo: "/" }
+    })
+    const emailStartBody = try readJson(emailStartRes)
+    const emailVerifyRes = try callApp("/api/auth/email/verify", {
+      json: { token: extractMagicToken(String(emailStartBody.devMagicLinkUrl ?? "")) }
+    })
+    const emailVerifyBody = try readJson(emailVerifyRes)
+    const onboardingToken = String(emailVerifyBody.onboardingToken ?? emailVerifyBody.pendingToken ?? "")
+    const emailOnboard = effect (json: Readonly<Record<string, unknown>>) => {
+      const res = try callApp("/api/auth/email/onboard", {
+        json: { onboardingToken, username: "profile_type_alice", accepted18Plus: true, acceptedTerms: true, ...json }
+      })
+      return { res, body: try readJson(res) }
+    }
+    const badEmailBio = try emailOnboard({ bio: 123 })
+    const badEmailDisplayName = try emailOnboard({ displayName: { name: "Alice" } })
+    const goodEmail = try emailOnboard({ bio: null, displayName: "Profile Alice" })
+    const goodEmailAccount = goodEmail.body.account as Record<string, unknown>
+
+    const phoneE164 = "+14155550165"
+    const phoneStartRes = try callApp("/api/auth/phone/start", { json: { phoneE164 } })
+    const phoneCodeBody = try readJson(try callApp(`/api/auth/dev/loopback-code?phone=${encodeURIComponent(phoneE164)}`))
+    const phoneVerifyRes = try callApp("/api/auth/phone/verify", {
+      json: { phoneE164, code: String(phoneCodeBody.code ?? "") }
+    })
+    const phoneVerifyBody = try readJson(phoneVerifyRes)
+    const pendingToken = String(phoneVerifyBody.pendingToken ?? "")
+    const phoneOnboard = effect (json: Readonly<Record<string, unknown>>) => {
+      const res = try callApp("/api/auth/phone/onboard", {
+        json: { pendingToken, username: "profile_type_bob", accepted18Plus: true, acceptedTerms: true, ...json }
+      })
+      return { res, body: try readJson(res) }
+    }
+    const badPhoneBio = try phoneOnboard({ bio: ["trader"] })
+    const badPhoneDisplayName = try phoneOnboard({ displayName: 42 })
+    const goodPhone = try phoneOnboard({ bio: "Phone trader", displayName: null })
+    const goodPhoneAccount = goodPhone.body.account as Record<string, unknown>
+
+    try check(() => assert.deepStrictEqual(
+      {
+        statuses: [emailStartRes.status, emailVerifyRes.status, badEmailBio.res.status, badEmailDisplayName.res.status, goodEmail.res.status, phoneStartRes.status, phoneVerifyRes.status, badPhoneBio.res.status, badPhoneDisplayName.res.status, goodPhone.res.status],
+        codes: [badEmailBio.body.code, badEmailDisplayName.body.code, badPhoneBio.body.code, badPhoneDisplayName.body.code],
+        emailProfile: [String(goodEmailAccount.displayName ?? ""), String(goodEmailAccount.bio ?? "")],
+        phoneProfile: [String(goodPhoneAccount.displayName ?? ""), String(goodPhoneAccount.bio ?? "")]
+      },
+      {
+        statuses: [200, 200, 400, 400, 201, 200, 200, 400, 400, 201],
+        codes: ["invalid_input", "invalid_input", "invalid_input", "invalid_input"],
+        emailProfile: ["Profile Alice", ""],
+        phoneProfile: ["profile_type_bob", "Phone trader"]
+      }
+    ))
+  }
+}, 120_000)
+
 it.effect('REST perp idempotency: same Idempotency-Key replays the open/close receipt, different params conflict, and an order whose mode no longer matches the position is refused (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/markets/spotPerp.md, "Opening a perp enforces the 20x leverage cap and updates only the mark premium")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
