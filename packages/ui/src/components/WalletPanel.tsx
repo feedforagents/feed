@@ -122,7 +122,8 @@ export type WalletPanelProps = Omit<ComponentProps<"div">, "children"> & {
 type ClosedOutcomeFilter = "all" | "won" | "lost";
 
 function formatSignedPct(pct: number): string {
-  return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
+  const normalized = Math.abs(pct) < 0.05 ? 0 : pct;
+  return `${normalized >= 0 ? "+" : ""}${normalized.toFixed(1)}%`;
 }
 
 function WalletHeroMetrics({ summary }: { summary: WalletSummary }) {
