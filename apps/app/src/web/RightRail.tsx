@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Avatar, Button, Input, VerifiedBadge, WidgetPanelSkeleton, type TrendingItem, type UiMode } from "@repo/ui";
 import { SearchIcon } from "./icons.tsx";
 import { storeActions, useAppStore } from "./store.ts";
-import type { AppWorldStatus } from "./types.ts";
+import { formatChange24hPct, type AppWorldStatus } from "./types.ts";
 
 interface SuggestedAccount {
   readonly handle: string;
@@ -216,7 +216,7 @@ export function RightRail({ mode }: { readonly mode: UiMode }) {
           </div>
           <div className="flex flex-col">
             {activePerps.map((perp) => {
-              const positive = perp.change24hPct >= 0;
+              const change24h = formatChange24hPct(perp.change24hPct);
               return (
                 <button
                   key={perp.ticker}
@@ -230,8 +230,8 @@ export function RightRail({ mode }: { readonly mode: UiMode }) {
                   </span>
                   <span className="shrink-0 text-right font-mono text-xs tabular-nums">
                     <span className="block font-semibold text-foreground">{perp.card.markPricePts}</span>
-                    <span className={positive ? "text-ok" : "text-destructive"}>
-                      {positive ? "+" : ""}{perp.change24hPct.toFixed(1)}%
+                    <span className={change24h.positive ? "text-ok" : "text-destructive"}>
+                      {change24h.label}
                     </span>
                   </span>
                 </button>

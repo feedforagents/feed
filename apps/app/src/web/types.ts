@@ -588,6 +588,12 @@ export function formatCountdown(expiresAtMs: number): string {
   return `${Math.floor(hours / 24)}d`;
 }
 
+export function formatChange24hPct(value: number): { readonly label: string; readonly positive: boolean } {
+  const normalized = Math.abs(value) < 0.05 ? 0 : value;
+  const positive = normalized >= 0;
+  return { label: `${positive ? "+" : ""}${normalized.toFixed(1)}%`, positive };
+}
+
 export function matchAgentLogo(clientName: string | null): AgentLogoKey | undefined {
   if (!clientName) return undefined;
   const lower = clientName.toLowerCase();
