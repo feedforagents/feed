@@ -1650,3 +1650,16 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
     ))
   }
 }, 180_000)
+
+it.effect('Oversized app request bodies are refused at the cap (spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+    const oversized = JSON.stringify({ phoneE164: "+15551234567", padding: "x".repeat(1024 * 1024) })
+    const res = try callApp("/api/auth/phone/start", { rawBody: oversized, headers: { "content-type": "application/json" } })
+    const body = try readJson(res)
+    try check(() => assert.deepStrictEqual([res.status, body.code], [413, "payload_too_large"]))
+    const small = try callApp("/api/auth/phone/start", { json: { phoneE164: "+15551234567" } })
+    try check(() => assert.notStrictEqual(small.status, 413))
+  }
+}, 180_000)
