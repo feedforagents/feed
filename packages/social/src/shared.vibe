@@ -82,8 +82,17 @@ module web {
       return false
     }
   }
+
+  /** @throws {never} */
+  export function decodePathComponent(raw: string): string | undefined {
+    try {
+      return decodeURIComponent(raw)
+    } catch {
+      return undefined
+    }
+  }
 }
-import { isValidHttpsUrl, uuid } from web
+import { decodePathComponent, isValidHttpsUrl, uuid } from web
 
 export function freshId(): string {
   return uuid()
@@ -123,7 +132,8 @@ export effect function validateProfileImageUrl(
     throw new SocialFailure({ code: "InvalidInput", message: `${fieldLabel} contains invalid characters` })
   }
   if (trimmed.startsWith("/assets/") || trimmed.startsWith("/images/")) {
-    if (trimmed.includes("..")) {
+    const decodedPath = decodePathComponent(trimmed.split(/[?#]/)[0] ?? "")
+    if (decodedPath === undefined || decodedPath.split(/[\\/]/).some((segment) => segment === "." || segment === "..")) {
       throw new SocialFailure({ code: "InvalidInput", message: `${fieldLabel} path cannot contain parent traversal` })
     }
     return trimmed
