@@ -155,8 +155,16 @@ test("a token name Tailwind's utilities already give another meaning is refused,
     ["font", "bold", "font.bold: Tailwind's font- already takes bold"], ["weight", "mono", "weight.mono: Tailwind's font- already takes mono"],
     ["weight", "sans", "weight.sans: also a font, so font-sans would set the font; rename one"],
     ["shadow", "white", "shadow.white: Tailwind's shadow- already takes white"], ["gradient", "to-r", "gradient.to-r: Tailwind's bg-gradient- already takes to-r"],
+    // A color named after a custom property the generated CSS writes or reads would shadow it with a color.
+    ["color", "color-primary", "color.light.color-primary: also the --color-primary theme property"],
+    ["color", "native-inset-top", "color.light.native-inset-top: also the --native-inset-top inset"],
+    ["color", "native-inset-bottom", "color.light.native-inset-bottom: also the --native-inset-bottom inset"],
+    ["color", "native-inset-left", "color.light.native-inset-left: also the --native-inset-left inset"],
+    ["color", "native-inset-right", "color.light.native-inset-right: also the --native-inset-right inset"],
   ] as const) expect(() => parseTokens(add(group, name)), `${group}.${name}`).toThrow(problem)
   expect(() => parseTokens({ ...add("color", "focus"), focus: { width: "3px" } })).toThrow("color.light.focus: also the focus ring width")
+  expect(() => parseTokens({ ...add("color", "outline-width-focus"), focus: { width: "3px" } })).toThrow("color.light.outline-width-focus: also the --outline-width-focus theme property")
+  expect(() => parseTokens({ ...add("color", "outline-offset-focus"), focus: { offset: "2px" } })).toThrow("color.light.outline-offset-focus: also the --outline-offset-focus theme property")
   expect(() => parseTokens({ ...add("color", "glow"), shadow: { glow: "0 0 8px oklch(0 0 0)" } })).toThrow("shadow.glow: also a color, so shadow-glow would set the color; rename one")
   expect(parseTokens({ ...add("color", "brand"), text: { "2xl": "1.5rem" }, z: { 50: "50" } }).color.light.brand).toBeDefined()
   // Every value Tailwind's own utilities give these groups' classes, outside the group's namespace, is refused.
