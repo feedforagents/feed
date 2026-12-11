@@ -358,6 +358,42 @@ function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: Readonly
   return undefined
 }
 
+function presentFieldEntry(
+  data: Readonly<Record<string, unknown>>,
+  keys: ReadonlyArray<string>
+): { readonly key: string; readonly value: unknown } | undefined {
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(data, key)) continue
+    const value = data[key]
+    if (value !== null && value !== undefined) return { key, value }
+  }
+  return undefined
+}
+
+effect function optionalStrField(
+  data: Readonly<Record<string, unknown>>,
+  fieldName: string,
+  ...keys: ReadonlyArray<string>
+): (string | undefined)!HttpRequestError {
+  const entry = presentFieldEntry(data, keys)
+  if (entry === undefined) return undefined
+  if (typeof entry.value === "string") return entry.value
+  return try badRequest("invalid_input", `${fieldName} must be a string.`)
+}
+
+effect function optionalStrArrayField(
+  data: Readonly<Record<string, unknown>>,
+  fieldName: string,
+  ...keys: ReadonlyArray<string>
+): ReadonlyArray<string>!HttpRequestError {
+  const entry = presentFieldEntry(data, keys)
+  if (entry === undefined) return []
+  if (typeof entry.value === "string") return strArrayField(data, entry.key) ?? []
+  const decoded = Option.getOrUndefined(Schema.decodeUnknownOption(StringArraySchema)(entry.value))
+  if (decoded !== undefined) return decoded
+  return try badRequest("invalid_input", `${fieldName} must be an array of strings.`)
+}
+
 effect function readParsedBody(request: Request): ParsedBody!HttpRequestError {
   const rawText = try tryPromise({
     try: () => request.text(),
@@ -1453,10 +1489,10 @@ effect function handleSocialPostsAndUsers(
       authorId: session.accountId,
       authorKind: "user",
       content: try reqStr(data, "content", "content"),
-      replyToPostId: strField(data, "replyToPostId", "reply_to_post_id"),
-      quotePostId: strField(data, "quotePostId", "quote_post_id"),
-      marketId: strField(data, "marketId", "market_id"),
-      ticker: strField(data, "ticker")
+      replyToPostId: try optionalStrField(data, "replyToPostId", "replyToPostId", "reply_to_post_id"),
+      quotePostId: try optionalStrField(data, "quotePostId", "quotePostId", "quote_post_id"),
+      marketId: try optionalStrField(data, "marketId", "marketId", "market_id"),
+      ticker: try optionalStrField(data, "ticker", "ticker")
     })
     return jsonResponse(post, 201)
   }
@@ -1676,9 +1712,10 @@ effect function handleSocialChatsAndNotifications(
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
     const title = try reqStr(data, "title", "title", "name")
-    const memberHandles = strArrayField(data, "memberHandles", "members") ?? []
+    const memberHandles = try optionalStrArrayField(data, "memberHandles", "memberHandles", "members")
+    const kind = try optionalStrField(data, "kind", "kind")
     return jsonResponse({
-      chat: try createUserGroupChat(session.accountId, title, memberHandles, strField(data, "kind"))
+      chat: try createUserGroupChat(session.accountId, title, memberHandles, kind)
     }, 201)
   }
   const chatReactionMatch = /^\/api\/chats\/([^/]+)\/messages\/([^/]+)\/reactions$/.exec(path)
