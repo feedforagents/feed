@@ -1281,3 +1281,25 @@ it.effect('Failed live LLM calls the provider answers stay uncertain until recon
     }, { location: "http://127.0.0.1:1/v1/chat/completions" })
   })
 }))
+
+it.effect('A provider usage report too large to price settles from the length estimates instead of dropping the answer (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  const nowMs = Date.UTC(2026, 10, 23, 12, 0, 0)
+  try withSeededEngine(nowMs, effect {
+    try withStubProvider(200, '{"choices":[{"message":{"content":"priced answer"}}],"usage":{"prompt_tokens":1e308,"completion_tokens":10}}', effect (baseUrl: string) => {
+      const completion = try withEnvOverrides({ SURPLUS_BASE_URL: baseUrl }, generateCompletion({
+        user: "Hello",
+        nowMs,
+        allowOfflineFallback: false,
+      }))
+      const rows = try queryRows("SELECT status, actual_micros FROM feed_llm_spend_reservations WHERE attempt_id = $1", [completion.attemptId])
+      try check(() => {
+        assert.strictEqual(completion.usedFallback, false)
+        assert.strictEqual(completion.text, "priced answer")
+        assert.isTrue(Number.isFinite(completion.actualMicros))
+        assert.isTrue(completion.actualMicros > 0)
+        assert.strictEqual(toText(rows[0]?.status), "settled")
+        assert.strictEqual(toInt(rows[0]?.actual_micros), completion.actualMicros)
+      })
+    })
+  })
+}))
