@@ -428,6 +428,53 @@ effect function readSseEventsUntil(
   return frames
 }
 
+it.effect('OAuth registration and device flow refuse a malformed scope instead of defaulting to all scopes (spec/auth/oauth.md, "Story: Authorize one MCP client over OAuth 2.1 or Device Flow and rotate tokens safely"; spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only"; spec/auth/oauth.md, "Story: Authorize headless agents through RFC 8628 device flow at `/link`")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+
+    const register = effect (json: Readonly<Record<string, unknown>>) => {
+      const res = try callApp("/oauth/register", {
+        json: { client_name: "MalformedScopeClient", redirect_uris: ["http://127.0.0.1:49102/callback"], ...json }
+      })
+      return { res, body: try readJson(res) }
+    }
+    const arrayScope = try register({ scope: ["read"] })
+    const numericScope = try register({ scope: 123 })
+    const arrayAuthMethod = try register({ token_endpoint_auth_method: ["client_secret_basic"] })
+    const objectAuthMethod = try register({ tokenEndpointAuthMethod: { method: "none" } })
+    const goodRegister = try register({ scope: "read", token_endpoint_auth_method: "none" })
+    const omittedRegister = try register({ scope: null, token_endpoint_auth_method: null })
+    const clientId = String(goodRegister.body.client_id ?? "")
+
+    const device = effect (json: Readonly<Record<string, unknown>>) => {
+      const res = try callApp("/oauth/device", { json: { client_id: clientId, ...json } })
+      return { res, body: try readJson(res) }
+    }
+    const arrayDeviceScope = try device({ scope: ["read"] })
+    const numericDeviceScope = try device({ scope: 123 })
+    const goodDevice = try device({ scope: "read" })
+    const omittedDevice = try device({})
+
+    try check(() => assert.deepStrictEqual(
+      {
+        statuses: [arrayScope.res.status, numericScope.res.status, arrayAuthMethod.res.status, objectAuthMethod.res.status, goodRegister.res.status, omittedRegister.res.status, arrayDeviceScope.res.status, numericDeviceScope.res.status, goodDevice.res.status, omittedDevice.res.status],
+        codes: [arrayScope.body.code, numericScope.body.code, arrayAuthMethod.body.code, objectAuthMethod.body.code, arrayDeviceScope.body.code, numericDeviceScope.body.code],
+        registeredScopes: [String(goodRegister.body.scope ?? ""), String(omittedRegister.body.scope ?? "")],
+        authMethods: [String(goodRegister.body.token_endpoint_auth_method ?? ""), String(omittedRegister.body.token_endpoint_auth_method ?? "")],
+        deviceCodesIssued: [String(goodDevice.body.device_code ?? "") !== "", String(omittedDevice.body.device_code ?? "") !== ""]
+      },
+      {
+        statuses: [400, 400, 400, 400, 201, 201, 400, 400, 200, 200],
+        codes: ["invalid_scope", "invalid_scope", "invalid_client_metadata", "invalid_client_metadata", "invalid_scope", "invalid_scope"],
+        registeredScopes: ["read", "read social:write messages trade"],
+        authMethods: ["none", "none"],
+        deviceCodesIssued: [true, true]
+      }
+    ))
+  }
+}, 120_000)
+
 it.effect('Scheduled ticks run each core world job on its spec cadence (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
