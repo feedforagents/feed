@@ -2055,9 +2055,14 @@ export async function loadChatMessages(chatId: string): Promise<boolean> {
     parse: (raw) => decodeChatMessages(raw, viewerId),
   });
   if (loadId !== chatMessagesLoadCount) return true;
-  if (!res.ok) return false;
+  if (!res.ok) {
+    if (getStoreSnapshot().selectedChatId === chatId) {
+      setStoreState({ chatMessagesLoadFailed: getStoreSnapshot().chatMessages.length === 0 });
+    }
+    return false;
+}
   if (getStoreSnapshot().selectedChatId === chatId) {
-    setStoreState({ chatMessages: res.data });
+    setStoreState({ chatMessages: res.data, chatMessagesLoadFailed: false });
     if (res.data.length > 0 && isChatThreadVisible()) {
       await markChatRead(chatId);
     }
@@ -2070,6 +2075,7 @@ export async function selectChat(chatId: string): Promise<void> {
   setStoreState({
     selectedChatId: chatId,
     chatThreadOpen: true,
+chatMessagesLoadFailed: false,
     ...(s.selectedChatId !== chatId ? { chatMessages: [] } : {}),
   });
   const loaded = await loadChatMessages(chatId);

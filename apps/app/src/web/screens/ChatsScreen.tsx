@@ -545,6 +545,8 @@ export function ChatsScreen() {
             memberCount={activeChat.memberCount}
             unreadCount={activeChat.unreadCount}
             messages={[...s.chatMessages]}
+messagesLoadFailed={s.chatMessagesLoadFailed}
+onRetryMessages={() => { void storeActions.selectChat(activeChat.id); }}
             isGroupOwner={activeChat.chatType === "UserGroup" && activeChat.isOwner}
             members={activeChat.members.map((m) => ({
               accountId: m.memberId,
