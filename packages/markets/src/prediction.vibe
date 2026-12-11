@@ -1187,7 +1187,7 @@ export effect function getUserPositions(accountId: string): UserPositionsView!St
        FROM feed_prediction_positions p
        JOIN feed_prediction_markets m ON m.id = p.market_id
        WHERE p.holder_id = $1 AND p.settled_at IS NULL AND p.shares > 0
-       ORDER BY m.expires_at ASC, p.market_id ASC`,
+       ORDER BY m.expires_at ASC, p.market_id ASC, p.side ASC`,
       [accountId]
     )
     const perpPositions = try listPerpPositionsIn(tx, accountId)
@@ -1220,7 +1220,7 @@ export effect function listUserClosedPositions(
        FROM feed_prediction_positions p
        JOIN feed_prediction_markets m ON m.id = p.market_id
        WHERE p.holder_id = $1 AND p.settled_at IS NOT NULL AND p.shares > 0
-       ORDER BY p.settled_at DESC, p.market_id ASC
+       ORDER BY p.settled_at DESC, p.market_id ASC, p.side ASC
        LIMIT $2`,
       [accountId, safeLimit]
     )
