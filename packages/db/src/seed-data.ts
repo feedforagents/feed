@@ -823,6 +823,7 @@ export function buildInitialPriceHistoryRows(
   }
   for (const item of tradeableOrgs) {
     const seed = deterministicHash(item.ticker)
+    const safePriceCents = Number.isFinite(item.priceCents) ? item.priceCents : 1
     const startOffsetBps = ((seed % 501) - 250)
     for (let idx = 0; idx < INITIAL_HISTORY_POINTS; idx++) {
       const progress = idx / (INITIAL_HISTORY_POINTS - 1)
@@ -832,13 +833,13 @@ export function buildInitialPriceHistoryRows(
         : Math.round(Math.sin(progress * Math.PI * 2.5 + (seed % 11)) * 95 * remaining)
       const driftBps = Math.round(startOffsetBps * remaining + waveBps)
       const indexPriceCents = idx === INITIAL_HISTORY_POINTS - 1
-        ? item.priceCents
-        : Math.max(1, Math.round((item.priceCents * (10_000 + driftBps)) / 10_000))
+        ? safePriceCents
+        : Math.max(1, Math.round((safePriceCents * (10_000 + driftBps)) / 10_000))
       const premBps = idx === INITIAL_HISTORY_POINTS - 1
         ? 0
         : (((seed >> (idx % 8)) % 25) - 12)
       const markPriceCents = idx === INITIAL_HISTORY_POINTS - 1
-        ? item.priceCents
+        ? safePriceCents
         : Math.max(1, Math.round((indexPriceCents * (10_000 + premBps)) / 10_000))
       const volumeCents = 5_000 + ((seed + idx * 1_997) % 45_000)
       const recordedAt = now - (INITIAL_HISTORY_POINTS - 1 - idx) * HOUR
