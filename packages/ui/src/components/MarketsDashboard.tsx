@@ -326,10 +326,12 @@ function PredictionsMarketsTable({
                         "border-transparent font-semibold",
                         market.resolvedOutcome === "yes"
                           ? "bg-ok-solid text-ok-solid-foreground"
-                          : "bg-danger-solid text-danger-solid-foreground",
+                          : market.resolvedOutcome === "no"
+                            ? "bg-danger-solid text-danger-solid-foreground"
+                            : "bg-secondary text-secondary-foreground",
                       )}
                     >
-                      Resolved {market.resolvedOutcome === "yes" ? "YES" : "NO"}
+                      Resolved{market.resolvedOutcome === "yes" ? " YES" : market.resolvedOutcome === "no" ? " NO" : ""}
                     </Badge>
                   ) : market.status === "cancelled" ? (
                     <Badge variant="secondary">Cancelled</Badge>

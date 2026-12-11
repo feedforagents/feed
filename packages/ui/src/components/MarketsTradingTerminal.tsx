@@ -1469,13 +1469,18 @@ function PredictionClosedBanner({
       <div className="flex items-center gap-2">
         {isResolved && market.resolvedOutcome === "yes" ? (
           <CheckCircle2 aria-hidden className="size-5 shrink-0 text-ok" />
+        ) : isResolved && !market.resolvedOutcome ? (
+          <HelpCircle aria-hidden className="size-5 shrink-0 text-muted-foreground" />
         ) : (
-          <XCircle aria-hidden className={cn("size-5 shrink-0", isResolved ? "text-destructive" : "text-muted-foreground")} />
+          <XCircle
+            aria-hidden
+            className={cn("size-5 shrink-0", isResolved && market.resolvedOutcome === "no" ? "text-destructive" : "text-muted-foreground")}
+          />
         )}
         <div className="flex flex-col">
           <span className="text-sm font-semibold text-foreground">
             {isResolved
-              ? `Market Resolved: ${market.resolvedOutcome === "yes" ? "YES" : "NO"}`
+              ? `Market Resolved${market.resolvedOutcome === "yes" ? ": YES" : market.resolvedOutcome === "no" ? ": NO" : ""}`
               : isCancelled
                 ? "Market Cancelled"
                 : "Trading Closed"}
