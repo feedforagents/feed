@@ -437,9 +437,19 @@ effect function sendChatCompletionHttp(config: LlmProviderConfig, request: Compl
     throw new EngineFailure({ code: "LLM_UNAVAILABLE", message: "LLM response choice contained empty content." })
   }
   const usage = parsed.usage as Record<string, unknown> | undefined
-  const promptTokens = typeof usage?.prompt_tokens === "number" ? Math.max(0, usage.prompt_tokens) : Math.ceil((resolvedSystem.length + request.user.length) / 4)
-  const completionTokens = typeof usage?.completion_tokens === "number" ? Math.max(0, usage.completion_tokens) : Math.ceil(rawContent.length / 4)
-  const actualMicros = Math.max(100, promptTokens * 2 + completionTokens * 6)
+  const estimatedPromptTokens = Math.ceil((resolvedSystem.length + request.user.length) / 4)
+  const estimatedCompletionTokens = Math.ceil(rawContent.length / 4)
+  const tokenCount = (value: unknown, estimate: number): number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : estimate
+  const promptTokens = tokenCount(usage?.prompt_tokens, estimatedPromptTokens)
+  const completionTokens = tokenCount(usage?.completion_tokens, estimatedCompletionTokens)
+  const reportedMicros = Math.max(100, promptTokens * 2 + completionTokens * 6)
+  // A usage count near 1e308 is finite JSON, but pricing it overflows to Infinity, which
+  // confirmLlmSpend refuses: the paid answer would be dropped and its reservation left open.
+  // Price such an unusable report from the length estimates, as when usage is missing.
+  const actualMicros = Number.isFinite(reportedMicros)
+    ? reportedMicros
+    : Math.max(100, estimatedPromptTokens * 2 + estimatedCompletionTokens * 6)
   return { content: rawContent, actualMicros }
 }
 
