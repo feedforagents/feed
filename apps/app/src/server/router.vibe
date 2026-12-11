@@ -1905,6 +1905,9 @@ effect function handlePredictionMarketRoute(
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
     const rawAction = strField(data, "action")?.trim().toLowerCase()
+    if (rawAction !== undefined && rawAction !== "" && rawAction !== "buy" && rawAction !== "sell") {
+      return try badRequest("invalid_action", "Action must be buy or sell.")
+    }
     const rawShares = numField(data, "shareUnits", "share_units", "shares")
     const rawAmount = numField(data, "amountCents", "amount_cents") ?? (numField(data, "amountPts") !== undefined ? Math.round((numField(data, "amountPts") ?? 0) * 100) : undefined)
     const isSell = rawAction === "sell" || (rawAction !== "buy" && rawShares !== undefined && rawAmount === undefined)
