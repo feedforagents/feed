@@ -453,6 +453,14 @@ export effect function updateProfile(
     readonly bannerUrl?: string | null
   }
 ): (UpdatedAccountProfile | undefined)!(SocialFailure | StoreFailure)!Store {
+  const displayName = patch.displayName?.trim()
+  if (displayName !== undefined && (displayName.length < 1 || displayName.length > 60)) {
+    throw new SocialFailure({ code: "InvalidInput", message: "displayName must be between 1 and 60 characters" })
+  }
+  const bio = patch.bio?.trim()
+  if (bio !== undefined && bio.length > 280) {
+    throw new SocialFailure({ code: "InvalidInput", message: "bio must be at most 280 characters" })
+  }
   const hasAvatarUrl = patch.avatarUrl !== undefined
   const hasBannerUrl = patch.bannerUrl !== undefined
   const validatedAvatarUrl = hasAvatarUrl ? try validateProfileImageUrl(patch.avatarUrl, "avatarUrl") : null
@@ -470,8 +478,8 @@ export effect function updateProfile(
      RETURNING account_id, handle, display_name, bio, avatar_url, banner_url`,
     [
       accountId,
-      patch.displayName ?? null,
-      patch.bio ?? null,
+      displayName ?? null,
+      bio ?? null,
       hasAvatarUrl,
       validatedAvatarUrl,
       hasBannerUrl,
