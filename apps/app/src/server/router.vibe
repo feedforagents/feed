@@ -328,7 +328,8 @@ effect function resolveIdempotencyKey(
     if (typeof value !== "string") {
       return try badRequest("invalid_input", "idempotencyKey must be a string.")
     }
-    return value
+    const trimmed = value.trim()
+    if (trimmed !== "") return trimmed
   }
   return undefined
 }
