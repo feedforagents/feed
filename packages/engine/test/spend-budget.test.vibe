@@ -144,3 +144,23 @@ it.effect('A reservation its worker never settled turns uncertain after the TTL 
     )
   }
 }))
+
+it.effect('A malformed or zero configured daily budget fails closed instead of restoring the default budget (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs } = spendDays()
+    const previousBudget = setDailyBudgetUsd("5 USD")
+    const malformed = try getDailySpendStatus(dayMs)
+    assert.strictEqual(malformed.dailyBudgetCents, 0)
+    assert.strictEqual(malformed.budgetMicros, 0)
+    const malformedRefusal = try Effect.flip(reserveLlmBudget({ attemptId: "malformed-budget", estimatedMicros: 10_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs + 1 }))
+    assert.strictEqual(failureCode(malformedRefusal), "BUDGET_EXCEEDED")
+    setDailyBudgetUsd("0")
+    const zero = try getDailySpendStatus(dayMs + 2)
+    assert.strictEqual(zero.dailyBudgetCents, 0)
+    assert.strictEqual(zero.budgetMicros, 0)
+    const zeroRefusal = try Effect.flip(reserveLlmBudget({ attemptId: "zero-budget", estimatedMicros: 10_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs + 3 }))
+    assert.strictEqual(failureCode(zeroRefusal), "BUDGET_EXCEEDED")
+    restoreDailyBudgetUsd(previousBudget)
+  }
+}))
