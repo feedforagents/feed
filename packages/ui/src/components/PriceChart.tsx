@@ -57,14 +57,14 @@ export function PriceChart({
   const values = points.map((point) => point.value);
   const min = Math.min(...values);
   const max = Math.max(...values);
-  const span = max - min || 1;
+  const span = max - min;
   const first = points[0].value;
   const last = points[points.length - 1].value;
   const resolvedTone = tone ?? (last > first ? "ok" : last < first ? "destructive" : "primary");
 
   const coords = points.map((point, index) => {
     const x = points.length === 1 ? width / 2 : padX + (index / (points.length - 1)) * (width - padX * 2);
-    const y = padY + (1 - (point.value - min) / span) * (height - padY * 2);
+    const y = span === 0 ? height / 2 : padY + (1 - (point.value - min) / span) * (height - padY * 2);
     return { x, y };
   });
 
