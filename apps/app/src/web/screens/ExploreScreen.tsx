@@ -419,6 +419,23 @@ function ExploreBrowseScreen({ mode, browseTab, setBrowseTab, searchTab, setSear
           <Skeleton className="h-16" />
           <Skeleton className="h-24" />
         </div>
+      ) : s.exploreLoadFailed && !s.exploreLoading && !s.trendingLoading && !hasSearch && visibleTrending.length === 0 ? (
+        <div className="p-6">
+          <EmptyState title="Couldn't load Explore">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (s.activeTrendingTag) {
+                  void storeActions.loadTrendingTag(s.activeTrendingTag);
+                } else {
+                  void storeActions.loadExplore();
+                }
+              }}
+            >
+              Retry
+            </Button>
+          </EmptyState>
+        </div>
       ) : hasSearch ? (
         activeSearchTab === "top" ? (
           <div className="flex flex-col">

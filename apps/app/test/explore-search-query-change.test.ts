@@ -1,6 +1,6 @@
 // spec/app/navigation.md, "Story: Browse public world content without a login wall"
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getStoreSnapshot } from "../src/web/store-core.ts";
+import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadExplore } from "../src/web/store-world.ts";
 import { installDeferredFetch, jsonResponse } from "./deferred-fetch.ts";
 import { makeExploreSearchPayload } from "./moderation-fixtures.ts";
@@ -67,6 +67,52 @@ describe("explore search query change", () => {
     await loadExploreWith(pending, "alice", errorResponse());
     const s = getStoreSnapshot();
     expect(s.exploreQuery).toBe("alice");
+    expect(s.explore.posts.map((p) => p.card.id)).toEqual(["alice-1"]);
+    expect(s.explore.accounts.map((a) => a.handle)).toEqual(["alice"]);
+  });
+
+  it('a failed first browse load sets the retry flag (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({
+      explore: { trending: [], articles: [], posts: [], accounts: [], actors: [], organizations: [], tags: [] },
+      exploreQuery: "",
+      exploreLoading: false,
+      exploreLoadFailed: false,
+    });
+    await loadExploreWith(pending, "", errorResponse());
+    const s = getStoreSnapshot();
+    expect(s.exploreLoadFailed).toBe(true);
+    expect(s.exploreLoading).toBe(false);
+  });
+
+  it('a retry after a failed first browse load clears the retry flag (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({
+      explore: { trending: [], articles: [], posts: [], accounts: [], actors: [], organizations: [], tags: [] },
+      exploreQuery: "",
+      exploreLoading: false,
+      exploreLoadFailed: false,
+    });
+    await loadExploreWith(pending, "", errorResponse());
+    expect(getStoreSnapshot().exploreLoadFailed).toBe(true);
+    await loadExploreWith(pending, "", jsonResponse(explorePayload("alice-1", "alice")));
+    const s = getStoreSnapshot();
+    expect(s.exploreLoadFailed).toBe(false);
+    expect(s.explore.posts.map((p) => p.card.id)).toEqual(["alice-1"]);
+  });
+
+  it('a failed refresh over loaded browse results leaves the retry flag unset (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+    const pending = installDeferredFetch();
+    setStoreState({
+      explore: { trending: [], articles: [], posts: [], accounts: [], actors: [], organizations: [], tags: [] },
+      exploreQuery: "",
+      exploreLoading: false,
+      exploreLoadFailed: false,
+    });
+    await loadAliceResults(pending);
+    await loadExploreWith(pending, "alice", errorResponse());
+    const s = getStoreSnapshot();
+    expect(s.exploreLoadFailed).toBe(false);
     expect(s.explore.posts.map((p) => p.card.id)).toEqual(["alice-1"]);
     expect(s.explore.accounts.map((a) => a.handle)).toEqual(["alice"]);
   });

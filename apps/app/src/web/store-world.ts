@@ -1168,6 +1168,7 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
   exploreLoadedQuery = loadedQuery;
   setStoreState({
     exploreLoading: true,
+    exploreLoadFailed: false,
     exploreQuery: q,
     ...(queryChanged
       ? { explore: { ...s.explore, posts: [], accounts: [], actors: [], organizations: [], tags: [] } }
@@ -1221,7 +1222,18 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
     });
     return;
   }
-  setStoreState({ exploreLoading: false, trendingLoading: false, ...marketPatch });
+  const after = getStoreSnapshot();
+  setStoreState({
+    exploreLoading: false,
+    trendingLoading: false,
+    exploreLoadFailed:
+      after.explore.trending.length === 0 &&
+      after.explore.articles.length === 0 &&
+      after.explore.posts.length === 0 &&
+      after.explore.accounts.length === 0 &&
+      after.explore.tags.length === 0,
+    ...marketPatch,
+  });
   setErrorNotice(res.message);
 }
 
@@ -1262,6 +1274,12 @@ export async function loadTrendingTag(tag: string): Promise<void> {
   const cur = getStoreSnapshot();
   setStoreState({
     exploreLoading: false,
+    exploreLoadFailed:
+      cur.explore.trending.length === 0 &&
+      cur.explore.articles.length === 0 &&
+      cur.explore.posts.length === 0 &&
+      cur.explore.accounts.length === 0 &&
+      cur.explore.tags.length === 0,
     ...(exploreLoadedTag === loadedTag
       ? {}
       : { explore: { ...cur.explore, posts: [], accounts: [], actors: [], organizations: [], tags: [] } }),
