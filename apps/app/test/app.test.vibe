@@ -1650,3 +1650,54 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
     ))
   }
 }, 180_000)
+
+it.effect('REST trade routes refuse a malformed idempotencyKey instead of trading without deduplication (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/markets/prediction.md, "Story: Open and trade a prediction market")', effect () => {
+  provide appLayer() {
+    disableRssFeeds()
+    try seedWorld()
+    try TestClock.setTime(Date.now())
+    const alice = try onboardPhonePlayer("+14155550158", "idem_malformed_alice")
+
+    const numericKeyRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 500, idempotencyKey: 12345 }
+    })
+    const numericKeyBody = try readJson(numericKeyRes)
+    const objectKeyRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: 2, idempotency_key: { key: "perp-1" } }
+    })
+    const objectKeyBody = try readJson(objectKeyRes)
+    const blankHeaderBuy = effect () => {
+      const res = try callApp("/api/markets/prediction/seed-market-1/buy", {
+        cookie: alice.cookie,
+        headers: { "Idempotency-Key": "   " },
+        json: { side: "yes", amountCents: 500, idempotencyKey: "blank-header-buy-1" }
+      })
+      return { res, body: try readJson(res) }
+    }
+    const firstBuy = try blankHeaderBuy()
+    const replayBuy = try blankHeaderBuy()
+    const nullKeyRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 500, idempotencyKey: null }
+    })
+
+    try check(() => assert.deepStrictEqual(
+      {
+        numericKey: [numericKeyRes.status, numericKeyBody.code],
+        objectKey: [objectKeyRes.status, objectKeyBody.code],
+        blankHeaderStatuses: [firstBuy.res.status, replayBuy.res.status],
+        blankHeaderReplaySameTrade: firstBuy.body.tradeId === replayBuy.body.tradeId,
+        nullKeyStatus: nullKeyRes.status
+      },
+      {
+        numericKey: [400, "invalid_input"],
+        objectKey: [400, "invalid_input"],
+        blankHeaderStatuses: [200, 200],
+        blankHeaderReplaySameTrade: true,
+        nullKeyStatus: 200
+      }
+    ))
+  }
+}, 180_000)
