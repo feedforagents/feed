@@ -180,10 +180,16 @@ export function extractHashtags(text: string): string[] {
   return [...seen]
 }
 
+export function normalizeTickerSymbol(raw: string | null | undefined): string | null {
+  const cleaned = (raw ?? "").trim().replace(/^\$+/, "").trim()
+  return cleaned === "" ? null : cleaned.toUpperCase()
+}
+
 export function extractCashtags(text: string, explicitTicker?: string | null): string[] {
   const seen = new Set<string>()
-  if (explicitTicker !== undefined && explicitTicker !== null && explicitTicker.trim() !== "") {
-    seen.add(explicitTicker.trim().toUpperCase())
+  const normalizedTicker = normalizeTickerSymbol(explicitTicker)
+  if (normalizedTicker !== null) {
+    seen.add(normalizedTicker)
   }
   const pattern = /(?:^|[^a-zA-Z0-9_$])\$([a-zA-Z][a-zA-Z0-9_]{0,11})\b/g
   for (const match of text.matchAll(pattern)) {
