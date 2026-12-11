@@ -10,6 +10,7 @@ import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../bo
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
+import { withLock } from "../lock.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
@@ -1063,6 +1064,31 @@ describe("lock", () => {
       })));
       expect({ round, codes }).toEqual({ round, codes: Array(8).fill(0) });
       expect(fs.readdirSync(dir)).toEqual([]);
+    }
+  }, 60_000);
+
+  it("never takes over a lock whose holder lives under another user (EPERM), only once it is gone (ESRCH)", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+    dirs.push(dir);
+    const lock = path.join(dir, "lock");
+    fs.mkdirSync(lock);
+    fs.writeFileSync(path.join(lock, "pid"), "424242");
+    const realKill = process.kill.bind(process);
+    let code = "EPERM";
+    const kill = vi.spyOn(process, "kill").mockImplementation(((pid: number, signal?: string | number) => {
+      if (pid !== 424242) return realKill(pid, signal as never);
+      throw Object.assign(new Error(code), { code });
+    }) as typeof process.kill);
+    try {
+      let entered = false;
+      const pending = withLock(lock, async () => { entered = true; }, 60_000);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(entered).toBe(false);
+      code = "ESRCH";
+      await pending;
+      expect(entered).toBe(true);
+    } finally {
+      kill.mockRestore();
     }
   }, 60_000);
 
