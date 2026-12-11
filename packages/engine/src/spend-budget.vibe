@@ -69,15 +69,18 @@ export interface MarkUncertainInput {
 }
 
 function resolveBudgetConfig(): { readonly budgetCents: number; readonly budgetMicrosLimit: number } {
-  const raw = readEnv("NPC_LLM_DAILY_BUDGET_USD")
-  if (raw !== undefined) {
-    const parsed = Number(raw)
-    if (Number.isFinite(parsed) && parsed > 0) {
-      const budgetCents = Math.max(1, Math.round(parsed * 100))
-      return { budgetCents, budgetMicrosLimit: budgetCents * microsPerCent }
-    }
+  const raw = readEnv("NPC_LLM_DAILY_BUDGET_USD")?.trim()
+  if (raw === undefined || raw === "") {
+    return { budgetCents: dailyBudgetCents, budgetMicrosLimit: budgetMicros }
   }
-  return { budgetCents: dailyBudgetCents, budgetMicrosLimit: budgetMicros }
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    // A configured but malformed or non-positive cap fails closed at zero
+    // instead of silently restoring the default daily budget.
+    return { budgetCents: 0, budgetMicrosLimit: 0 }
+  }
+  const budgetCents = Math.max(1, Math.round(parsed * 100))
+  return { budgetCents, budgetMicrosLimit: budgetCents * microsPerCent }
 }
 
 function buildSpendStatus(
