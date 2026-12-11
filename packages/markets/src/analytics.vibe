@@ -134,6 +134,11 @@ function downsampleBucketed<T>(
   const result: Array<T> = [points[0]!]
   const middle = points.slice(1, -1)
   const buckets = limit - 2
+  if (buckets === 0) {
+    const last = points[points.length - 1]!
+    result.push(combine([...middle, last], last))
+    return result
+  }
   for (let i = 0; i < buckets; i++) {
     const start = Math.floor((i * middle.length) / buckets)
     const end = Math.floor(((i + 1) * middle.length) / buckets)
