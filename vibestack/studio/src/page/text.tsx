@@ -1,6 +1,7 @@
 // What the page draws from text: icons, the Markdown specs use, Quint with its keywords marked, and a status dot.
 import { useState, type ReactNode } from "react";
 import { Button, cn, focusRing } from "@repo/ui";
+import { blocksOf, fenceText } from "../markdown.ts";
 import { S, select } from "./studio.ts";
 
 const ICONS = {
@@ -175,8 +176,8 @@ export function InlineMarkdown({ text, file = "", className }: { text: string; f
 export function Markdown({ text, file, className }: { text: string; file: string; className?: string }) {
   return (
     <div className={cn("flex flex-col gap-2", className)}>
-      {[...text.trim().matchAll(/(?:.|\n(?!\s*\n))+/g)].map(({ 0: block, index: at }) =>
-        /^\s*(`{3,}|~{3,})/.test(block) ? <Code key={at}>{block.split("\n").slice(1, -1).join("\n")}</Code>
+      {blocksOf(text).map((block, at) =>
+        /^\s*(`{3,}|~{3,})/.test(block) ? <Code key={at}>{fenceText(block)}</Code>
         : /^\|/.test(block) ? <Code key={at}>{block}</Code>
         : /^>/.test(block) ? <blockquote key={at} className="border-l-3 border-border pl-3">{inline(block.replace(/^>\s?/gm, ""), file)}</blockquote>
         : /^\s*[-*] /.test(block) ? <ul key={at} className="list-disc pl-5">{[...block.matchAll(/^\s*[-*] (.*(?:\n(?!\s*[-*] ).*)*)/gm)].map((l) => <li key={l.index}>{inline(l[1], file)}</li>)}</ul>

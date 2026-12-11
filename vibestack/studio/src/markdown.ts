@@ -116,3 +116,46 @@ export const bodyOf = (items: Item[]) => items.filter((i) => i.text.trim()).map(
 }).join("") + "\n";
 /** A story's text, or a spec's introduction, from what was typed. */
 export const textBody = (text: string) => (text.trim() ? `\n${text.trim()}\n\n` : "\n");
+
+const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
+const openingFence = (line: string): string | undefined => {
+  const marker = line.match(FENCE);
+  return marker && (marker[1][0] === "~" || !marker[2].includes("`")) ? marker[1] : undefined;
+};
+const closingFence = (line: string, mark: string): boolean => {
+  const marker = line.match(FENCE);
+  return Boolean(marker && marker[1][0] === mark[0] && marker[1].length >= mark.length && !marker[2].trim());
+};
+
+/**
+ * The blocks of a Markdown text, split at blank lines — except inside a fenced code block, whose blank lines are
+ * part of the code: a fence runs to its closing fence (scan.ts, `scanSpec`), or to the end of the text unclosed.
+ */
+export function blocksOf(text: string): string[] {
+  const blocks: string[] = [];
+  let block: string[] = [];
+  let fence: string | undefined;
+  const flush = () => { if (block.length) blocks.push(block.join("\n")); block = []; };
+  for (const line of text.trim().split("\n")) {
+    if (fence) {
+      block.push(line);
+      if (closingFence(line, fence)) { fence = undefined; flush(); }
+    } else if (!line.trim()) flush();
+    else {
+      fence = openingFence(line);
+      if (fence) flush();
+      block.push(line);
+    }
+  }
+  flush();
+  return blocks;
+}
+
+/** The code of a fenced block: between its fences, keeping every line of a block whose closing fence is missing. */
+export function fenceText(block: string): string {
+  const lines = block.split("\n");
+  const mark = openingFence(lines[0] ?? "");
+  const body = lines.slice(1);
+  if (mark && body.length && closingFence(body[body.length - 1], mark)) body.pop();
+  return body.join("\n");
+}
