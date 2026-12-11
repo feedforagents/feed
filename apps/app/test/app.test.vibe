@@ -1265,6 +1265,59 @@ it.effect('REST prediction preview rejects shares + amount without an explicit a
   }
 }, 180_000)
 
+it.effect('REST notification clear and mark-read refuse a malformed notificationIds instead of applying to every notification (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', effect () => {
+  provide appLayer() {
+    const now = Date.now()
+    try TestClock.setTime(now)
+    try seedWorld()
+
+    const alice = try onboardPhonePlayer("+14155550159", "notif_alice")
+    const aliceId = String(alice.account.accountId)
+    const store = try Store
+    try store.transaction((tx: Tx) =>
+      tx.query(
+        "INSERT INTO feed_notifications (id, account_id, kind, actor_id, post_id, market_id, chat_id, invite_id, title, body, is_game_only, read_at, created_at) VALUES ($1, $2, 'like', NULL, NULL, NULL, NULL, NULL, 'Liked', 'Someone liked your post', false, NULL, $3)",
+        ["notif-malformed-1", aliceId, now]
+      )
+    )
+
+    const malformedClearRes = try callApp("/api/notifications", {
+      method: "DELETE",
+      cookie: alice.cookie,
+      json: { notificationIds: 123 }
+    })
+    const malformedClearBody = try readJson(malformedClearRes)
+    const malformedReadRes = try callApp("/api/notifications/read", {
+      cookie: alice.cookie,
+      json: { notificationIds: [123] }
+    })
+    const malformedReadBody = try readJson(malformedReadRes)
+    const listRes = try callApp("/api/notifications", { cookie: alice.cookie })
+    const listBody = try readJson(listRes)
+    const validClearRes = try callApp("/api/notifications", {
+      method: "DELETE",
+      cookie: alice.cookie,
+      json: { notificationIds: ["notif-malformed-1"] }
+    })
+    const validClearBody = try readJson(validClearRes)
+
+    try check(() => assert.deepStrictEqual(
+      {
+        malformedClear: [malformedClearRes.status, malformedClearBody.code],
+        malformedRead: [malformedReadRes.status, malformedReadBody.code],
+        unreadAfterMalformed: listBody.unreadCount,
+        validClear: [validClearRes.status, validClearBody.clearedCount]
+      },
+      {
+        malformedClear: [400, "invalid_input"],
+        malformedRead: [400, "invalid_input"],
+        unreadAfterMalformed: 1,
+        validClear: [200, 1]
+      }
+    ))
+  }
+}, 180_000)
+
 it.effect('Session cookie slides with the server session (spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
