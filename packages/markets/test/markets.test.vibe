@@ -1306,6 +1306,32 @@ it.effect('The perp price chart counts each NPC spot trade once, matching its tr
   })
 )
 
+it.effect('A two-point perp price history still counts every traded volume once (spec/markets/spotPerp.md, "Story: NPC spot trades drive the index price")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try seedHundredCorpMarket(now)
+    try executeNpcSpotTrade({ actorId: "ailon-musk", ticker: "HUND", side: "buy", quoteCents: 2_500 })
+    try TestClock.adjust("1 minute")
+    try executeNpcSpotTrade({ actorId: "ailon-musk", ticker: "HUND", side: "sell", quoteCents: 1_000 })
+    try TestClock.adjust("2 minutes")
+    const full = try getPerpPriceHistory({ ticker: "HUND", range: "ALL", limit: 500 })
+    const twoPoints = try getPerpPriceHistory({ ticker: "HUND", range: "ALL", limit: 2 })
+    try check(() => assert.deepStrictEqual(
+      {
+        points: twoPoints.points.length,
+        totalVolumeCents: twoPoints.points.reduce((volume, point) => volume + point.volumeCents, 0),
+        firstTimestamp: twoPoints.points[0]?.timestamp,
+        lastTimestamp: twoPoints.points.at(-1)?.timestamp
+      },
+      {
+        points: 2,
+        totalVolumeCents: full.points.reduce((volume, point) => volume + point.volumeCents, 0),
+        firstTimestamp: full.points[0]?.timestamp,
+        lastTimestamp: full.points.at(-1)?.timestamp
+      }
+    ))
+  })
+)
+
 it.effect('Adding to a perp keeps the unrealized P&L of both legs, so a short gains nothing by adding (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/markets/spotPerp.md, "Opening a perp enforces the 20x leverage cap and updates only the mark premium")', () =>
   runWithSeededMarketDay(effect (now) => {
     try createVerifiedAccount("user-bob", "bob", INITIAL_GRANT_CENTS)
