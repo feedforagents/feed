@@ -1,0 +1,41 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { searchWorld } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { Store, type Tx } from "@repo/db"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+
+effect function insertPosts(sql: string, params: ReadonlyArray<unknown>) {
+  const store = try Store
+  return try store.transaction((tx: Tx) => tx.query(sql, params))
+}
+
+it.effect(
+  'searchWorld orders same-millisecond search posts deterministically by post id instead of leaving the limit cut to the query planner (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_000_700_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["sot_author", "Author"]])
+      try insertPosts(
+        `INSERT INTO feed_posts (id, author_id, author_kind, content, created_at)
+         VALUES
+           ('sot-aaa', 'sot_author', 'user', 'zqxsearchtiebreak alpha', $1),
+           ('sot-bbb', 'sot_author', 'user', 'zqxsearchtiebreak bravo', $1),
+           ('sot-ccc', 'sot_author', 'user', 'zqxsearchtiebreak charlie', $1)`,
+        [1_760_000_700_000],
+      )
+
+      const result = try searchWorld({ query: "zqxsearchtiebreak", mode: "game", limit: 2 })
+
+      try orDie(
+        Effect.try(() => {
+          assert.deepStrictEqual(
+            result.posts.map((post) => post.id),
+            ["sot-ccc", "sot-bbb"],
+          )
+        }),
+      )
+    }
+  },
+  60_000,
+)
