@@ -18,6 +18,7 @@ export {
   replaceActorSlugsWithNames,
   sanitizeNarrativeText,
   scrubRealWorldNames,
+  stripLeadingSelfPrefix,
   trimToWordBoundary,
   type EngineErrorCode,
 } from "./shared.vibe"
