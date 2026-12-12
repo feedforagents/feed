@@ -146,6 +146,50 @@ export function normalizeOptionalText(value: string | undefined): string | null 
   return trimmed === "" ? null : trimmed
 }
 
+export function truncateNotificationPreview(content: string): string {
+  const limit = 120
+  if (content.length <= limit) return content
+  let end = limit
+  const lastIncluded = content.charCodeAt(end - 1)
+  const firstExcluded = content.charCodeAt(end)
+  if (
+    lastIncluded >= 0xd800 && lastIncluded <= 0xdbff &&
+    firstExcluded >= 0xdc00 && firstExcluded <= 0xdfff
+  ) end -= 1
+  const isContinuation = (point: number): boolean =>
+    point === 0x200d || point === 0xfe0e || point === 0xfe0f ||
+    (point >= 0x1f3fb && point <= 0x1f3ff) ||
+    (point >= 0xe0020 && point <= 0xe007f) ||
+    /\p{M}/u.test(String.fromCodePoint(point))
+  while (end > 0) {
+    const lastUnit = content.charCodeAt(end - 1)
+    const previousUnit = end > 1 ? content.charCodeAt(end - 2) : 0
+    const lastStart = lastUnit >= 0xdc00 && lastUnit <= 0xdfff && previousUnit >= 0xd800 && previousUnit <= 0xdbff ? end - 2 : end - 1
+    const last = content.codePointAt(lastStart) ?? 0
+    const next = content.codePointAt(end)
+    if (next !== undefined && (last === 0x200d || isContinuation(next))) {
+      end = lastStart
+      continue
+    }
+    if (last >= 0x1f1e6 && last <= 0x1f1ff) {
+      let indicators = 0
+      let cursor = end
+      while (cursor >= 2) {
+        const point = content.codePointAt(cursor - 2) ?? 0
+        if (point < 0x1f1e6 || point > 0x1f1ff) break
+        indicators += 1
+        cursor -= 2
+      }
+      if (indicators % 2 === 1) {
+        end = lastStart
+        continue
+      }
+    }
+    break
+  }
+  return content.slice(0, end)
+}
+
 export function canonicalHandle(raw: string | undefined, fallback = ""): string {
   const cleaned = (raw ?? "").trim().replace(/^@+/, "")
   return (cleaned === "" ? fallback.trim().replace(/^@+/, "") : cleaned).toLowerCase()
