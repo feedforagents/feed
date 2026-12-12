@@ -904,7 +904,7 @@ export function initialOrgPriceCents(org: PackOrganization): number | null {
   if (org.initialPrice === undefined) return org.ticker ? 10_000 : null
   if (!Number.isFinite(org.initialPrice) || org.initialPrice <= 0) return null
   const priceCents = Math.round(org.initialPrice * 100)
-  return priceCents > 0 ? priceCents : null
+  return Number.isFinite(priceCents) && priceCents > 0 ? priceCents : null
 }
 
 /** @throws {never} */
