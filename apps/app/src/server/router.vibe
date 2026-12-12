@@ -626,7 +626,7 @@ effect function inspectOAuthConsent(
   })
 }
 
-effect function strictOptDecisionStrField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): string | undefined!HttpRequestError {
+effect function strictOptDecisionStrField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (string | undefined)!HttpRequestError {
   let result: string | undefined
   for (const key of keys) {
     const value = obj[key]
