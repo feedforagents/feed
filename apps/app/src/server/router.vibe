@@ -835,7 +835,7 @@ function linkAuthContext(
   }
 }
 
-// spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation": balances are Game-mode only, so an account payload for a Social-mode account carries zeroed financial fields (mirrors the /api/auth/me suppression).
+// spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"
 function accountForResponse(account: AccountProfile): AccountProfile {
   if (account.uiMode !== "social") return account
   return { ...account, balanceCents: 0, startingGrantCents: 0, totalFeesPaidCents: 0 }
