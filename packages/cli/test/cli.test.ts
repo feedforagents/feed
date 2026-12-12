@@ -164,7 +164,7 @@ describe("project CLI", () => {
       summary: "Echo input",
       flags: {
         upper: { kind: "boolean", short: "u", description: "Uppercase output" },
-        prefix: { kind: "string", description: "Prefix text" },
+        prefix: { kind: "string", short: "p", description: "Prefix text" },
       },
       run: ({ flags, positionals }) => {
         const joined = positionals.join(" ");
@@ -183,6 +183,56 @@ describe("project CLI", () => {
       io: recorded.io,
     })).toBe(0);
     expect(recorded.out()).toBe("ok:HELLO WORLD\n");
+
+    for (const globalFlag of ["--json", "--help"]) {
+      const ambiguous = createRecorder();
+      expect(await runCli({
+        argv: ["echo", "--prefix", globalFlag, "hello"],
+        commands: [custom],
+        rootDir: templateRoot,
+        cwd: templateRoot,
+        io: ambiguous.io,
+      })).toBe(2);
+      expect(ambiguous.out()).toBe("");
+      expect(ambiguous.err()).toContain("ambiguous");
+    }
+
+    const literal = createRecorder();
+    expect(await runCli({
+      argv: ["echo", "--prefix=--json", "hello"],
+      commands: [custom],
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: literal.io,
+    })).toBe(0);
+    expect(literal.out()).toBe("--json:hello\n");
+
+    for (const globalFlag of ["--json", "--help"]) {
+      const shortForm = createRecorder();
+      expect(await runCli({
+        argv: ["echo", "-p", globalFlag, "hello"],
+        commands: [custom],
+        rootDir: templateRoot,
+        cwd: templateRoot,
+        io: shortForm.io,
+      })).toBe(2);
+      expect(shortForm.out()).toBe("");
+      expect(shortForm.err()).toContain("ambiguous");
+    }
+
+    const booleanBeforeGlobal = createRecorder();
+    expect(await runCli({
+      argv: ["echo", "--upper", "--json", "hello"],
+      commands: [custom],
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: booleanBeforeGlobal.io,
+    })).toBe(0);
+    expect(parseJson(booleanBeforeGlobal.out())).toEqual({
+      ok: true,
+      command: "echo",
+      data: { text: "HELLO" },
+    });
   });
 
   test("executes directly on Node 26 via src/main.ts", () => {
