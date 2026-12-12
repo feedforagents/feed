@@ -1917,3 +1917,40 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('onboarding profile text respects the profile limits without splitting emoji (spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown"; spec/auth/phone.md, "Onboarding requires username, 18+ self-attestation, and Terms, and issues 100 pts once per verified phone")', () => effect {
+  try TestClock.setTime(Date.now())
+  try withFeedStore(effect {
+    const phone = "+14155550199"
+    try startPhoneVerification({ phoneE164: phone, config: localnetConfig })
+    const code = getLoopbackCode(phone, localnetConfig)
+    if (code === undefined) return try Effect.die("Missing loopback code for onboarding profile limits")
+    const verified = try verifyPhoneCode({ phoneE164: phone, code, config: localnetConfig })
+    if (!verified.needsOnboarding) return try Effect.die("Expected onboarding state for profile limits")
+
+    const onboarded = try completePhoneOnboarding({
+      pendingToken: verified.pendingToken,
+      username: "profile_limits",
+      accepted18Plus: true,
+      acceptedTerms: true,
+      displayName: `${"a".repeat(58)}\u{1f1ee}\u{1f1e9}tail`,
+      bio: `${"b".repeat(278)}\u{1f1ee}\u{1f1e9}tail`,
+      config: localnetConfig
+    })
+
+    try check(() => assert.deepStrictEqual(
+      {
+        displayName: onboarded.account.displayName,
+        bio: onboarded.account.bio,
+        displayNameWellFormed: onboarded.account.displayName.isWellFormed(),
+        bioWellFormed: onboarded.account.bio.isWellFormed()
+      },
+      {
+        displayName: "a".repeat(58),
+        bio: "b".repeat(278),
+        displayNameWellFormed: true,
+        bioWellFormed: true
+      }
+    ))
+  })
+})
