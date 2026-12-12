@@ -1089,6 +1089,10 @@ export effect function listPendingGroupInvites(
            WHERE (b.blocker_id = $1 AND b.blocked_id = i.invited_by_id)
               OR (b.blocker_id = i.invited_by_id AND b.blocked_id = $1)
          )
+         AND NOT EXISTS (
+           SELECT 1 FROM feed_mutes mu
+           WHERE mu.muter_id = $1 AND mu.muted_id = i.invited_by_id
+         )
        ORDER BY i.created_at DESC, i.id DESC`,
       [account.id]
     )
