@@ -1617,6 +1617,41 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
       json: { side: "yes", shareUnits: 100, shares: 5 }
     })
     const sellConflictBody = try readJson(sellConflictRes)
+    const malformedBuyRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: "lots", amountPts: 50 }
+    })
+    const malformedBuyBody = try readJson(malformedBuyRes)
+    const malformedSellRes = try callApp("/api/markets/prediction/seed-market-1/sell", {
+      cookie: alice.cookie,
+      json: { side: "yes", shareUnits: "all", shares: 100 }
+    })
+    const malformedSellBody = try readJson(malformedSellRes)
+    const malformedPreviewRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", shares: "all", amountCents: 1000 }
+    })
+    const malformedPreviewBody = try readJson(malformedPreviewRes)
+    const reversedBuyRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 1000, amount_cents: "lots" }
+    })
+    const reversedBuyBody = try readJson(reversedBuyRes)
+    const reversedSellRes = try callApp("/api/markets/prediction/seed-market-1/sell", {
+      cookie: alice.cookie,
+      json: { side: "yes", shareUnits: 100, share_units: "all" }
+    })
+    const reversedSellBody = try readJson(reversedSellRes)
+    const reversedPreviewRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", shareUnits: 100, shares: "all" }
+    })
+    const reversedPreviewBody = try readJson(reversedPreviewRes)
+    const disagreeingBuyRes = try callApp("/api/markets/prediction/seed-market-1/buy", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 1000, amount_cents: 2000 }
+    })
+    const disagreeingBuyBody = try readJson(disagreeingBuyRes)
     const perpConflictRes = try callApp("/api/markets/perp/XTRPC/open", {
       cookie: alice.cookie,
       json: { side: "long", collateralCents: 1000, collateralPts: 50, leverage: 2 }
@@ -1635,6 +1670,13 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
         sellAgree: sellAgreeRes.status,
         sellSharesOnly: sellSharesOnlyRes.status,
         sellConflict: [sellConflictRes.status, sellConflictBody.code],
+        malformedBuy: [malformedBuyRes.status, malformedBuyBody.code],
+        malformedSell: [malformedSellRes.status, malformedSellBody.code],
+        malformedPreview: [malformedPreviewRes.status, malformedPreviewBody.code],
+        reversedBuy: [reversedBuyRes.status, reversedBuyBody.code],
+        reversedSell: [reversedSellRes.status, reversedSellBody.code],
+        reversedPreview: [reversedPreviewRes.status, reversedPreviewBody.code],
+        disagreeingBuy: [disagreeingBuyRes.status, disagreeingBuyBody.code],
         perpConflict: [perpConflictRes.status, perpConflictBody.code],
         perpAgree: [perpAgreeRes.status, perpAgreeBody.action]
       },
@@ -1644,6 +1686,13 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
         sellAgree: 200,
         sellSharesOnly: 200,
         sellConflict: [400, "conflicting_amount"],
+        malformedBuy: [400, "invalid_input"],
+        malformedSell: [400, "invalid_input"],
+        malformedPreview: [400, "invalid_input"],
+        reversedBuy: [400, "invalid_input"],
+        reversedSell: [400, "invalid_input"],
+        reversedPreview: [400, "invalid_input"],
+        disagreeingBuy: [400, "conflicting_amount"],
         perpConflict: [400, "conflicting_amount"],
         perpAgree: [201, "open"]
       }

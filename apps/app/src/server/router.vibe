@@ -346,6 +346,23 @@ function numField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
+effect function strictOptTradeNumField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (number | undefined)!HttpRequestError {
+  let result: number | undefined
+  for (const key of keys) {
+    const value = obj[key]
+    if (value === undefined || value === null) continue
+    const parsed = numField(obj, key)
+    if (parsed === undefined) {
+      return try badRequest("invalid_input", `${key} must be a number.`)
+    }
+    if (result !== undefined && parsed !== result) {
+      return try badRequest("conflicting_amount", `${keys.join("/")} disagree; provide only one or matching values.`)
+    }
+    result = parsed
+  }
+  return result
+}
+
 function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): ReadonlyArray<string> | undefined {
   for (const key of keys) {
     const value = obj[key]
@@ -1905,8 +1922,10 @@ effect function handlePredictionMarketRoute(
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
     const rawAction = strField(data, "action")?.trim().toLowerCase()
-    const rawShares = numField(data, "shareUnits", "share_units", "shares")
-    const rawAmount = numField(data, "amountCents", "amount_cents") ?? (numField(data, "amountPts") !== undefined ? Math.round((numField(data, "amountPts") ?? 0) * 100) : undefined)
+    const rawShares = try strictOptTradeNumField(data, "shareUnits", "share_units", "shares")
+    const previewAmountCents = try strictOptTradeNumField(data, "amountCents", "amount_cents")
+    const previewAmountPts = try strictOptTradeNumField(data, "amountPts")
+    const rawAmount = previewAmountCents ?? (previewAmountPts !== undefined ? Math.round(previewAmountPts * 100) : undefined)
     const isSell = rawAction === "sell" || (rawAction !== "buy" && rawShares !== undefined && rawAmount === undefined)
     if (rawAction !== "buy" && rawAction !== "sell" && rawShares !== undefined && rawAmount !== undefined) {
       return try badRequest("conflicting_amount", "Provide only one of shares/amountCents, or an explicit action.")
@@ -1940,14 +1959,14 @@ effect function handlePredictionMarketRoute(
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
-    const explicitAmountCents = numField(data, "amountCents", "amount_cents")
-    const amountPts = numField(data, "amountPts")
+    const explicitAmountCents = try strictOptTradeNumField(data, "amountCents", "amount_cents")
+    const amountPts = try strictOptTradeNumField(data, "amountPts")
     const amountCents = Math.round(explicitAmountCents ?? Math.round((amountPts ?? 0) * 100))
     if (explicitAmountCents !== undefined && amountPts !== undefined && Math.round(amountPts * 100) !== explicitAmountCents) {
       return try badRequest("conflicting_amount", "amountPts and amountCents disagree; provide only one or matching values.")
     }
-    const explicitShareUnits = numField(data, "shareUnits", "share_units")
-    const rawShares = numField(data, "shares")
+    const explicitShareUnits = try strictOptTradeNumField(data, "shareUnits", "share_units")
+    const rawShares = try strictOptTradeNumField(data, "shares")
     const sharesInput = explicitShareUnits ?? rawShares ?? 0
     if (explicitShareUnits !== undefined && rawShares !== undefined && rawShares !== explicitShareUnits) {
       return try badRequest("conflicting_amount", "shares and shareUnits disagree; provide only one or matching values.")
