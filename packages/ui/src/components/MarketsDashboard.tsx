@@ -169,8 +169,10 @@ function PerpsMarketsTable({
           </TableRow>
         ) : (
           rows.map((market) => {
-            const positive = market.changePercent24h >= 0;
-            const fundingPos = market.fundingRatePct >= 0;
+            const change24h = Math.abs(market.changePercent24h) < 0.005 ? 0 : market.changePercent24h;
+            const fundingRate = Math.abs(market.fundingRatePct) < 0.00005 ? 0 : market.fundingRatePct;
+            const positive = change24h >= 0;
+            const fundingPos = fundingRate >= 0;
             return (
               <TableRow
                 key={market.ticker}
@@ -213,7 +215,7 @@ function PerpsMarketsTable({
                 <TableCell className="text-right">
                   <Badge variant={positive ? "ok" : "destructive"} className="font-mono tabular-nums">
                     {positive ? "+" : ""}
-                    {market.changePercent24h.toFixed(2)}%
+                    {change24h.toFixed(2)}%
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right font-mono text-muted-foreground tabular-nums">
@@ -224,7 +226,7 @@ function PerpsMarketsTable({
                 </TableCell>
                 <TableCell className={cn("text-right font-mono text-xs tabular-nums", fundingPos ? "text-ok" : "text-destructive")}>
                   {fundingPos ? "+" : ""}
-                  {market.fundingRatePct.toFixed(4)}%
+                  {fundingRate.toFixed(4)}%
                 </TableCell>
               </TableRow>
             );

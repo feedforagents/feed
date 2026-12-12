@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { expect, it } from "vitest";
-import { MarketsDashboard, type PredictionMarketRow } from "../src/components/MarketsDashboard.tsx";
+import { MarketsDashboard, type PerpMarketRow, type PredictionMarketRow } from "../src/components/MarketsDashboard.tsx";
 import { reactRootHarness } from "./react-root.ts";
 
 const harness = reactRootHarness();
@@ -85,4 +85,32 @@ it('the closed status filter is labelled Closed because it also holds cancelled 
   expect(container()?.textContent).toContain("Cancelled market?");
   expect(container()?.textContent).toContain("Market awaiting proof?");
   expect(container()?.textContent).not.toContain("Open market still trading?");
+});
+
+it("a perp 24h change or funding rate too small to show reads as +0, not a red -0", () => {
+  const perp = (overrides: Partial<PerpMarketRow>): PerpMarketRow => ({
+    ticker: "SAMALT",
+    name: "Sam Altman",
+    currentPrice: 100,
+    changePercent24h: -0.004,
+    volume24h: 10000,
+    openInterest: 5000,
+    fundingRatePct: -0.00004,
+    ...overrides,
+  });
+  harness.render(
+    <MarketsDashboard
+      perpMarkets={[perp({}), perp({ ticker: "DOWN", name: "Down Co", changePercent24h: -0.01, fundingRatePct: -0.0001 })]}
+      predictionMarkets={[]}
+      defaultTab="perps"
+      onSelectMarket={() => {}}
+    />,
+  );
+
+  expect(container()?.textContent).toContain("+0.00%");
+  expect(container()?.textContent).toContain("+0.0000%");
+  expect(container()?.textContent).not.toContain("-0.00%");
+  expect(container()?.textContent).not.toContain("-0.0000%");
+  expect(container()?.textContent).toContain("-0.01%");
+  expect(container()?.textContent).toContain("-0.0001%");
 });
