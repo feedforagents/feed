@@ -117,7 +117,8 @@ export function trimToWordBoundary(input: string, maxLen: number): string {
     const ch = window[i]
     if (ch === "." || ch === "!" || ch === "?") {
       const nextCh = collapsed[i + 1]
-      if (nextCh === undefined || nextCh === " " || nextCh === "\"" || nextCh === ")") {
+      const abbreviation = /(?:^|\s)(?:[A-Za-z]\.){2,}$|(?:^|\s)(?:Dr|Mr|Mrs|Ms|Prof|Sr|Jr|vs|e\.g|i\.e)\.$/i.test(window.slice(0, i + 1))
+      if (!abbreviation && (nextCh === undefined || nextCh === " " || nextCh === "\"" || nextCh === ")")) {
         sentenceCut = i + 1
         break
       }
