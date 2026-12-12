@@ -1,0 +1,53 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import {
+  createDirectChat,
+  getChat,
+  getChatMessages,
+  markChatRead,
+  sendChatMessage,
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'chat lookups trim a whitespace-padded chat id instead of reporting the chat missing (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_762_200_500_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["ct-alice", "Alice"],
+        ["ct-bob", "Bob"],
+      ])
+      const chat = try createDirectChat("ct-alice", "ct-bob")
+      const paddedId = `  ${chat.id}  `
+
+      const sent = try sendChatMessage({
+        senderId: "ct-alice",
+        senderKind: "user",
+        chatId: paddedId,
+        content: "padded id still lands",
+      })
+      const fetched = try getChat("ct-bob", paddedId)
+      const messages = try getChatMessages("ct-bob", paddedId)
+      const read = try markChatRead("ct-bob", paddedId)
+
+      assert.deepStrictEqual(
+        {
+          sentChatId: sent.chatId,
+          fetchedId: fetched.id,
+          messageContents: messages.map((m) => m.content),
+          readChatId: read.chatId,
+          readUnreadCount: read.unreadCount,
+        },
+        {
+          sentChatId: chat.id,
+          fetchedId: chat.id,
+          messageContents: ["padded id still lands"],
+          readChatId: chat.id,
+          readUnreadCount: 0,
+        },
+      )
+    }
+  },
+)
