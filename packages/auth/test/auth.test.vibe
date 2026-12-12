@@ -958,6 +958,25 @@ it.effect('OAuth 2.1 DCR, PKCE S256, 420-char state, normalized audience, RFC 86
   })
 }, 180_000)
 
+it.effect('Rate-limit status does not report a future window as current usage (spec/shared/limits.md, "Web and MCP always see identical capacity, and consuming via one reduces the other")', () => effect {
+  try TestClock.setTime(Date.now())
+  try withFeedStore(effect {
+    const onboarded = try onboardViaPhone("+447700900098", "future_window")
+    const accountId = onboarded.account.accountId
+    const store = try Store
+    const now = try Clock.currentTimeMillis
+    const futureWindow = (Math.floor(now / 3_600_000) + 1) * 3_600_000
+    try store.transaction((tx: Tx) =>
+      tx.query(
+        "INSERT INTO feed_rate_limits (scope_key, window_start, count) VALUES ($1, $2, 30) ON CONFLICT (scope_key) DO UPDATE SET window_start = EXCLUDED.window_start, count = EXCLUDED.count",
+        [rateLimitScopeKey(accountId, "post"), futureWindow]
+      )
+    )
+    const status = try getRateLimitStatus(accountId)
+    try check(() => assert.strictEqual(status.post.used, 0))
+  })
+})
+
 it.effect('Web and MCP share one per-account hourly rate-limit budget and exhaustion hits both identically (spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP"; spec/shared/limits.md, "Web and MCP always see identical capacity, and consuming via one reduces the other")', () => effect {
   try TestClock.setTime(Date.now())
   try withFeedStore(effect {

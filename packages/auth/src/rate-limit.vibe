@@ -141,7 +141,7 @@ export effect function getRateLimitStatus(accountId: string): RateLimitStatus!St
     const key = toText(row.scope_key)
     const rowWindow = toInt(row.window_start)
     const count = toInt(row.count)
-    if (key !== undefined && rowWindow >= windowStart && Number.isSafeInteger(count)) {
+    if (key !== undefined && rowWindow === windowStart && Number.isSafeInteger(count)) {
       counts.set(key, count)
     }
   }
