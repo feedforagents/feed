@@ -651,14 +651,18 @@ function truncateOnboardingProfileText(value: string, limit: number): string {
     lastIncluded >= 0xd800 && lastIncluded <= 0xdbff &&
     firstExcluded >= 0xdc00 && firstExcluded <= 0xdfff
   ) end -= 1
-  const continuation = /[\p{M}\u200d\ufe0e\ufe0f\u{1f3fb}-\u{1f3ff}\u{e0020}-\u{e007f}]/u
+  const isContinuation = (point: number): boolean =>
+    point === 0x200d || point === 0xfe0e || point === 0xfe0f ||
+    (point >= 0x1f3fb && point <= 0x1f3ff) ||
+    (point >= 0xe0020 && point <= 0xe007f) ||
+    /\p{M}/u.test(String.fromCodePoint(point))
   while (end > 0) {
     const lastUnit = value.charCodeAt(end - 1)
     const previousUnit = end > 1 ? value.charCodeAt(end - 2) : 0
     const lastStart = lastUnit >= 0xdc00 && lastUnit <= 0xdfff && previousUnit >= 0xd800 && previousUnit <= 0xdbff ? end - 2 : end - 1
     const last = value.codePointAt(lastStart) ?? 0
     const next = value.codePointAt(end)
-    if (next !== undefined && (last === 0x200d || continuation.test(String.fromCodePoint(next)))) {
+    if (next !== undefined && (last === 0x200d || isContinuation(next))) {
       end = lastStart
       continue
     }
