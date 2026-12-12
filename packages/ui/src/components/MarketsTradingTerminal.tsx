@@ -567,7 +567,8 @@ function estimateCpmmBuy(
     const fallbackYesPct = total > 0n ? Number((noR * 10_000n) / total) / 100 : 50;
     return { shares: 0, avgPricePct: side === "YES" ? fallbackYesPct : 100 - fallbackYesPct, priceImpactPct: 0, initialYesPct: fallbackYesPct, postYesPct: fallbackYesPct, feePts, payoutPts: 0, roiPct: 0 };
   }
-  const initialYesPct = Number((noR * 10_000n) / total) / 100;
+  const initialYesBps = Number((noR * 10_000n) / total);
+  const initialYesPct = initialYesBps / 100;
   const initialSidePct = side === "YES" ? initialYesPct : 100 - initialYesPct;
   const net = BigInt(netCents);
   const denom = side === "YES" ? noR + net : yesR + net;
@@ -576,12 +577,12 @@ function estimateCpmmBuy(
   const postYesR = side === "YES" ? nextSideR : yesR + net;
   const postNoR = side === "YES" ? noR + net : nextSideR;
   const postTotal = postYesR + postNoR;
-  const postYesPct = postTotal > 0n ? Number((postNoR * 10_000n) / postTotal) / 100 : initialYesPct;
-  const postSidePct = side === "YES" ? postYesPct : 100 - postYesPct;
+  const postYesBps = postTotal > 0n ? Number((postNoR * 10_000n) / postTotal) : initialYesBps;
+  const postYesPct = postYesBps / 100;
   const shares = boughtCentShares > 0n ? Number(boughtCentShares) / 100 : 0;
   const netPts = netCents / 100;
   const avgPricePct = shares > 0 ? (netPts / shares) * 100 : initialSidePct;
-  const priceImpactPct = Math.abs(postSidePct - initialSidePct);
+  const priceImpactPct = Math.abs(postYesBps - initialYesBps) / 100;
   const payoutPts = shares;
   const roiPct = amountPts > 0 ? ((payoutPts - amountPts) / amountPts) * 100 : 0;
   return { shares, avgPricePct, priceImpactPct, initialYesPct, postYesPct, feePts, payoutPts, roiPct };
@@ -605,7 +606,8 @@ function estimateCpmmSell(
   const yesR = BigInt(Math.max(0, Math.round(yesShares * 100)));
   const noR = BigInt(Math.max(0, Math.round(noShares * 100)));
   const total = yesR + noR;
-  const initialYesPct = total > 0n ? Number((noR * 10_000n) / total) / 100 : 50;
+  const initialYesBps = total > 0n ? Number((noR * 10_000n) / total) : 5000;
+  const initialYesPct = initialYesBps / 100;
   const initialSidePct = side === "YES" ? initialYesPct : 100 - initialYesPct;
   const sellCentShares = BigInt(Math.max(0, Math.round(sellWholeShares * 100)));
   if (yesR <= 0n || noR <= 0n || sellCentShares <= 0n) {
@@ -627,13 +629,13 @@ function estimateCpmmSell(
   const postYesR = side === "YES" ? postSideR : postOppR;
   const postNoR = side === "YES" ? postOppR : postSideR;
   const postTotal = postYesR + postNoR;
-  const postYesPct = postTotal > 0n ? Number((postNoR * 10_000n) / postTotal) / 100 : initialYesPct;
-  const postSidePct = side === "YES" ? postYesPct : 100 - postYesPct;
+  const postYesBps = postTotal > 0n ? Number((postNoR * 10_000n) / postTotal) : initialYesBps;
+  const postYesPct = postYesBps / 100;
   const grossPts = Number(grossCents) / 100;
   const feePts = calcFeePts(grossPts, feeBps);
   const netPts = Math.max(0, Math.round((grossPts - feePts) * 100) / 100);
   const avgPricePct = sellCentShares > 0n ? (Number(grossCents) / Number(sellCentShares)) * 100 : initialSidePct;
-  const priceImpactPct = Math.abs(postSidePct - initialSidePct);
+  const priceImpactPct = Math.abs(postYesBps - initialYesBps) / 100;
   return { grossPts, feePts, netPts, avgPricePct, priceImpactPct, initialYesPct, postYesPct };
 }
 
