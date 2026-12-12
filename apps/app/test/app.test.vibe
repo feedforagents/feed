@@ -884,6 +884,19 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       { alphaInvitesStatus: 200, alphaInvitesCount: 0, allInvitesCount: 1 }
     ))
     const inviteId = String(charlieInvites[0]?.id ?? "")
+    const malformedAcceptRes = try callApp(`/api/chats/invites/${encodeURIComponent(inviteId)}/respond`, {
+      cookie: charlie.cookie,
+      json: { accept: "false " }
+    })
+    const missingAcceptRes = try callApp(`/api/chats/invites/${encodeURIComponent(inviteId)}/respond`, {
+      cookie: charlie.cookie,
+      json: {}
+    })
+    const stillPendingInvites = (try readJson(try callApp("/api/chats/invites?kind=user_group", { cookie: charlie.cookie }))).invites as ReadonlyArray<unknown>
+    try check(() => assert.deepStrictEqual(
+      [malformedAcceptRes.status, missingAcceptRes.status, stillPendingInvites.length],
+      [400, 400, 1]
+    ))
     const acceptInviteRes = try callApp(`/api/chats/invites/${encodeURIComponent(inviteId)}/respond`, {
       cookie: charlie.cookie,
       json: { accept: true }
