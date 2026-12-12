@@ -139,15 +139,21 @@ export function parseAppServerConfig(
         : "twilio"
   const cloudflareEmailSender = bindings?.emailSender
   const rawEmailMode = trimmed(env.EMAIL_MODE)?.toLowerCase()
+  // Fail closed: an explicit but unrecognised EMAIL_MODE (e.g. "disable"/"off"
+  // or a typo) must not fall through to the inferred default, which sends real
+  // magic-link mail via Cloudflare in production (when a sender is bound) and
+  // enables loopback dev links in localnet. Only an absent value infers.
   const emailMode: EmailMode = deploymentEnv !== "localnet" && rawEmailMode === "loopback"
     ? "disabled"
     : rawEmailMode === "loopback" || rawEmailMode === "cloudflare" || rawEmailMode === "disabled"
       ? rawEmailMode
-      : deploymentEnv === "localnet"
-        ? "loopback"
-        : cloudflareEmailSender !== undefined
-          ? "cloudflare"
-          : "disabled"
+      : rawEmailMode !== undefined
+        ? "disabled"
+        : deploymentEnv === "localnet"
+          ? "loopback"
+          : cloudflareEmailSender !== undefined
+            ? "cloudflare"
+            : "disabled"
   const emailFrom = trimmed(env.EMAIL_FROM) ?? "Feed <login@feed.fun>"
   const emailPublicOrigin = trimmed(env.EMAIL_PUBLIC_ORIGIN)
   const digestKey = trimmed(env.AUTH_DIGEST_KEY)

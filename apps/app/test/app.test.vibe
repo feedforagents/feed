@@ -97,6 +97,27 @@ const TWILIO_CONFIG = parseAppServerConfig(
   "https://feed.fun"
 )
 
+it.effect('parseAppServerConfig fails closed on an unrecognised EMAIL_MODE instead of inferring a sending mode', effect () => {
+  const sender = { send: async () => ({ messageId: "unused" }) }
+  const prodDisable = parseAppServerConfig(
+    { DEPLOYMENT_ENV: "production", PUBLIC_APP_URL: "https://feed.fun", EMAIL_MODE: "disable" },
+    "https://feed.fun",
+    { emailSender: sender }
+  )
+  const prodAbsent = parseAppServerConfig(
+    { DEPLOYMENT_ENV: "production", PUBLIC_APP_URL: "https://feed.fun" },
+    "https://feed.fun",
+    { emailSender: sender }
+  )
+  const localTypo = parseAppServerConfig({ DEPLOYMENT_ENV: "localnet", EMAIL_MODE: "cloudflaree" })
+  const localAbsent = parseAppServerConfig({ DEPLOYMENT_ENV: "localnet" })
+  const localLoopback = parseAppServerConfig({ DEPLOYMENT_ENV: "localnet", EMAIL_MODE: "loopback" })
+  try check(() => assert.deepStrictEqual(
+    [prodDisable.auth.emailMode, prodAbsent.auth.emailMode, localTypo.auth.emailMode, localAbsent.auth.emailMode, localLoopback.auth.emailMode],
+    ["disabled", "cloudflare", "disabled", "loopback", "loopback"]
+  ))
+})
+
 function check(run: () => void): void!! {
   return orDie(Effect.try(run))
 }
