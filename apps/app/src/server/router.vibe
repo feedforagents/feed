@@ -433,6 +433,10 @@ function decodeSegment(raw: string): string {
   }
 }
 
+function wantsJsonFormat(url: URL): boolean {
+  return url.searchParams.get("format")?.trim().toLowerCase() === "json"
+}
+
 function clampIntQuery(url: URL, key: string, fallback: number, min: number, max: number): number {
   const raw = url.searchParams.get(key)
   if (raw === null || raw.trim() === "") return fallback
@@ -699,7 +703,7 @@ effect function handleOAuthRoute(
   }
   if (method === "GET" && path === "/oauth/authorize") {
     const accept = request.headers.get("accept")?.toLowerCase() ?? ""
-    if (accept.includes("text/html") && url.searchParams.get("format") !== "json") return undefined
+    if (accept.includes("text/html") && !wantsJsonFormat(url)) return undefined
     return try inspectOAuthConsent(url.searchParams, request, origin, config)
   }
   if (method === "GET" && path === "/api/oauth/consent") {
@@ -2625,7 +2629,7 @@ effect function routeOptionalResponse(
   const isHtmlOAuthAuthorize = method === "GET"
     && path === "/oauth/authorize"
     && acceptHeader.includes("text/html")
-    && url.searchParams.get("format") !== "json"
+    && !wantsJsonFormat(url)
   if (!isHtmlOAuthAuthorize && (path.startsWith("/api/") || path.startsWith("/oauth/"))) {
     return jsonResponse({ error: "not_found", code: "not_found", message: `Unknown route: ${path}` }, 404)
   }
