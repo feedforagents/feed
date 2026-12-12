@@ -173,7 +173,7 @@ function textResponse(
   extraHeaders: Readonly<Record<string, string>> = {}, ifNoneMatch?: string | null
 ): Response {
   const headers = { ...PUBLIC_HEADERS, "content-type": contentType, "content-length": String(new TextEncoder().encode(body).length), ...extraHeaders }
-  return method === "HEAD" ? makeResponse(null, { status: 200, headers }) : makeResponse(body, { status: 200, headers })
+  const etag = extraHeaders.etag; const matches = etag !== undefined && ifNoneMatch != null && ifNoneMatch.split(",").some((candidate) => { const trimmed = candidate.trim(); return trimmed === "*" || trimmed.replace(/^W\//, "") === etag }); return matches ? makeResponse(null, { status: 304, headers }) : method === "HEAD" ? makeResponse(null, { status: 200, headers }) : makeResponse(body, { status: 200, headers })
 }
 
 function parseVerifiedParam(url: URL): ReadonlySet<AgentHostId> | undefined {
