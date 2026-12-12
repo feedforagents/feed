@@ -1650,3 +1650,35 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
     ))
   }
 }, 180_000)
+
+it.effect('REST leaderboard reads scope and metric case-insensitively like filter and timeframe (spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet")', effect () => {
+  provide appLayer() {
+    try TestClock.setTime(Date.now())
+    try seedWorld()
+    disableRssFeeds()
+
+    const charsRes = try callApp("/api/leaderboard?scope=%20Characters%20&metric=%20VOLUME%20&pageSize=2")
+    const chars = try readJson(charsRes)
+    const playersRes = try callApp("/api/leaderboard?scope=PLAYERS&metric=Win_Rate&pageSize=2")
+    const players = try readJson(playersRes)
+
+    try check(() => assert.deepStrictEqual(
+      {
+        statuses: [charsRes.status, playersRes.status],
+        charsScope: chars.scope,
+        charsMetric: chars.metric,
+        charsEntries: (chars.entries as ReadonlyArray<unknown>).length,
+        playersScope: players.scope,
+        playersMetric: players.metric
+      },
+      {
+        statuses: [200, 200],
+        charsScope: "characters",
+        charsMetric: "volume",
+        charsEntries: 2,
+        playersScope: "players",
+        playersMetric: "win_rate"
+      }
+    ))
+  }
+}, 180_000)
