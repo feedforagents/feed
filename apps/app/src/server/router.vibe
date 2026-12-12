@@ -1291,13 +1291,15 @@ effect function updateOwnAccountProfile(
 }
 
 function parseFeedPostFilter(raw: string | null): FeedPostFilter | undefined {
-  if (raw === "posts" || raw === "replies" || raw === "all") return raw
+  const normalized = raw?.trim().toLowerCase()
+  if (normalized === "posts" || normalized === "replies" || normalized === "all") return normalized
   return undefined
 }
 
 function parseBoolQuery(raw: string | null): boolean | undefined {
-  if (raw === "true") return true
-  if (raw === "false") return false
+  const normalized = raw?.trim().toLowerCase()
+  if (normalized === "true") return true
+  if (normalized === "false") return false
   return undefined
 }
 
