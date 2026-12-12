@@ -551,6 +551,25 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const badLevBody = try readJson(badLevRes)
     try check(() => assert.deepStrictEqual([badLevRes.status, badLevBody.code], [400, "INVALID_LEVERAGE"]))
 
+    const malformedLevRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: "high" }
+    })
+    const malformedLevBody = try readJson(malformedLevRes)
+    const malformedSlippageOpenRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: 2, maxSlippageBps: "wide" }
+    })
+    const malformedModeRes = try callApp("/api/markets/perp/XTRPC/open", {
+      cookie: alice.cookie,
+      json: { side: "long", collateralCents: 1000, leverage: 2, mode: 123 }
+    })
+    const malformedModeBody = try readJson(malformedModeRes)
+    try check(() => assert.deepStrictEqual(
+      [malformedLevRes.status, malformedLevBody.code, malformedSlippageOpenRes.status, malformedModeRes.status, malformedModeBody.code],
+      [400, "invalid_input", 400, 400, "invalid_mode"]
+    ))
+
     const predPreviewRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
       cookie: alice.cookie,
       json: { side: "yes", amountCents: 500 }
