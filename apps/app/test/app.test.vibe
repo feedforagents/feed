@@ -921,7 +921,26 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const reportId = String(reportBody.id ?? "")
     try check(() => assert.deepStrictEqual([reportRes.status, reportBody.category], [201, "Spam"]))
 
-    const clearNotifRes = try callApp("/api/notifications", { method: "DELETE", cookie: charlie.cookie })
+    const notifBeforeRes = try callApp("/api/notifications", { cookie: charlie.cookie })
+  const notifBeforeBody = try readJson(notifBeforeRes)
+  const badClearNotifRes = try callApp("/api/notifications", {
+    method: "DELETE",
+    cookie: charlie.cookie,
+    json: { notificationIds: ["x", 123] }
+  })
+  const notifAfterRes = try callApp("/api/notifications", { cookie: charlie.cookie })
+  const notifAfterBody = try readJson(notifAfterRes)
+  try check(() => assert.deepStrictEqual(
+    [badClearNotifRes.status, notifAfterBody.unreadCount],
+    [400, notifBeforeBody.unreadCount]
+  ))
+  const badReadNotifRes = try callApp("/api/notifications/read", {
+    method: "POST",
+    cookie: charlie.cookie,
+    json: { notificationIds: ["x", 123] }
+  })
+  try check(() => assert.strictEqual(badReadNotifRes.status, 400))
+  const clearNotifRes = try callApp("/api/notifications", { method: "DELETE", cookie: charlie.cookie })
     const clearNotifBody = try readJson(clearNotifRes)
     try check(() => assert.deepStrictEqual([clearNotifRes.status, clearNotifBody.unreadCount], [200, 0]))
 
