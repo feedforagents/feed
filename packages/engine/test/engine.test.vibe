@@ -680,6 +680,18 @@ it.effect('Clock mode honors DEPLOYMENT_ENV=production, game_running=false pause
       { FEED_CLOCK_MODE: "", NODE_ENV: "development", DEPLOYMENT_ENV: "production" },
       Effect.flip(fastForwardSimulatedHours(1)),
     )
+    const typoMode = try withEnvOverrides(
+      { FEED_CLOCK_MODE: "realtim", NODE_ENV: "development", DEPLOYMENT_ENV: "staging" },
+      sync(() => resolveClockMode()),
+    )
+    const blankDevMode = try withEnvOverrides(
+      { FEED_CLOCK_MODE: "", NODE_ENV: "development", DEPLOYMENT_ENV: "staging" },
+      sync(() => resolveClockMode()),
+    )
+    const explicitSimulatedMode = try withEnvOverrides(
+      { FEED_CLOCK_MODE: "simulated", NODE_ENV: "production", DEPLOYMENT_ENV: "production" },
+      sync(() => resolveClockMode()),
+    )
 
     const lastRunningTickMs = Date.UTC(2026, 10, 23, 23, 50)
     try queryRows(
@@ -758,6 +770,9 @@ it.effect('Clock mode honors DEPLOYMENT_ENV=production, game_running=false pause
 
     try check(() => {
       assert.strictEqual(prodMode, "ClockRealtime")
+      assert.strictEqual(typoMode, "ClockRealtime")
+      assert.strictEqual(blankDevMode, "ClockSimulated")
+      assert.strictEqual(explicitSimulatedMode, "ClockSimulated")
       assert.strictEqual(failureCode(prodFastForwardErr), "CLOCK_MODE_INVALID")
       assert.strictEqual(failureCode(pausedFastForwardErr), "CLOCK_MODE_INVALID")
       assert.strictEqual(pausedMinute.skipped, true)

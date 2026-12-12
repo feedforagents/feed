@@ -124,6 +124,10 @@ export function resolveClockMode(): ClockMode {
   const modeEnv = readEnv("FEED_CLOCK_MODE")?.trim().toLowerCase()
   if (modeEnv === "realtime") return "ClockRealtime"
   if (modeEnv === "simulated") return "ClockSimulated"
+  // An explicit but unrecognised mode (e.g. a "realtim" typo) fails closed to
+  // realtime instead of falling through to the inferred simulated default,
+  // which would also permit simulated fast-forward.
+  if (modeEnv !== undefined && modeEnv !== "") return "ClockRealtime"
   const deployEnv = readEnv("DEPLOYMENT_ENV")?.trim().toLowerCase()
   const nodeEnv = readEnv("NODE_ENV")?.trim().toLowerCase()
   return deployEnv === "production" || nodeEnv === "production" ? "ClockRealtime" : "ClockSimulated"
