@@ -1710,7 +1710,10 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
     })
     let postRows: ReadonlyArray<Row>
     let tagCountRows: ReadonlyArray<Row>
-    if ((isHashtagQuery || isCashtagQuery) && entityQuery !== "") {
+    if (isCashtagQuery && mode === "social" && entityQuery !== "") {
+      postRows = []
+      tagCountRows = []
+    } else if ((isHashtagQuery || isCashtagQuery) && entityQuery !== "") {
       const escapedTag = escapeRegExp(entityQuery)
       const tagRegex = isHashtagQuery
         ? `(^|[^a-zA-Z0-9_])#${escapedTag}([^a-zA-Z0-9_]|$)`

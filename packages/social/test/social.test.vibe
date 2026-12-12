@@ -2337,3 +2337,25 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'cashtag search returns no posts or tags in Social mode but still matches in Game mode (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => withSocialWorld(effect {
+    try seedChatParticipants()
+    const post = try createPost({ authorId: "alice", authorKind: "user", content: "Watching $NVDAI and #ai today" })
+    const socialCashtag = try searchWorld({ query: "$NVDAI", mode: "social", viewerId: "bob" })
+    const gameCashtag = try searchWorld({ query: "$NVDAI", mode: "game", viewerId: "bob" })
+    const socialHashtag = try searchWorld({ query: "#ai", mode: "social", viewerId: "bob" })
+    try check(() => assert.deepStrictEqual({
+      socialCashtagPosts: socialCashtag.posts.map((p) => p.id),
+      socialCashtagTags: socialCashtag.tags,
+      gameCashtagPosts: gameCashtag.posts.some((p) => p.id === post.id),
+      socialHashtagPosts: socialHashtag.posts.some((p) => p.id === post.id)
+    }, {
+      socialCashtagPosts: [],
+      socialCashtagTags: [],
+      gameCashtagPosts: true,
+      socialHashtagPosts: true
+    }))
+  })
+)
