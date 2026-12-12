@@ -1637,9 +1637,25 @@ export function formatPtsLabeled(cents: number): string {
 }
 
 /** @throws {never} */
+function roundDecimalTimes100(value: number): number {
+  const text = value.toString().toLowerCase()
+  const [mantissaText, exponentText] = text.split("e")
+  const exponent = exponentText === undefined ? 0 : Number(exponentText)
+  const [wholeText, fractionText = ""] = (mantissaText ?? "").split(".")
+  const digitsText = `${wholeText ?? ""}${fractionText}`.replace(/^0+(?=\d)/, "")
+  const digits = BigInt(digitsText === "" ? "0" : digitsText)
+  const scale = exponent - fractionText.length + 2
+  if (scale >= 0) return Number(digits * 10n ** BigInt(scale))
+  const divisor = 10n ** BigInt(-scale)
+  const quotient = digits / divisor
+  const remainder = digits % divisor
+  return Number(remainder * 2n >= divisor ? quotient + 1n : quotient)
+}
+
+/** @throws {never} */
 export function ptsToWholeCents(pts: number): number | undefined {
   if (!Number.isFinite(pts) || pts <= 0) return undefined
-  const cents = Math.round(pts * 100)
+  const cents = roundDecimalTimes100(pts)
   return cents >= 1 ? cents : undefined
 }
 
@@ -1651,7 +1667,7 @@ export function shareUnitsToShares(shareUnits: number): number {
 /** @throws {never} */
 export function sharesToShareUnits(shares: number): number | undefined {
   if (!Number.isFinite(shares) || shares <= 0) return undefined
-  const units = Math.round(shares * 100)
+  const units = roundDecimalTimes100(shares)
   return units >= 1 ? units : undefined
 }
 
