@@ -1171,6 +1171,9 @@ it.effect('Email magic link signup, superseding, expiry, replay refusal, onboard
       origin: "https://feed.fun"
     })
     const deviceLookup = try lookupDeviceCodeForUser(deviceStart.user_code)
+const deviceLookupNoHyphen = try lookupDeviceCodeForUser(deviceStart.user_code.replace("-", "").toLowerCase())
+const deviceLookupSpaced = try lookupDeviceCodeForUser(deviceStart.user_code.replace("-", " ").toLowerCase())
+try check(() => assert.deepStrictEqual([deviceLookupNoHyphen.clientName, deviceLookupSpaced.clientName], ["EmailAgent", "EmailAgent"]))
     const emptyScopeDevice = try refusedCode(approveDeviceAuthorization({
       accountId: onboarded.account.accountId,
       userCode: deviceStart.user_code,
