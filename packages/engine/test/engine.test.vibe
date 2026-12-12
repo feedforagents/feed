@@ -1084,6 +1084,7 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.isFalse(realityGroundingContent.includes("AInthropic"))
       assert.isFalse(realityGroundingContent.includes("NVAIDAI"))
       assert.strictEqual(minNotionalPerpDecision.length, 1)
+      assert.deepStrictEqual(lowerKindDecisions.map((d) => d.kind), ["SPOT_TRADE", "CREATE_POST"])
       assert.isTrue(
         minNotionalPerpDecision[0]?.kind === "PERP_TRADE" &&
           minNotionalPerpDecision[0].collateralCents * minNotionalPerpDecision[0].leverage >= 1000,
