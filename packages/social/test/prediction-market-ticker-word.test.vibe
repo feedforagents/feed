@@ -1,0 +1,33 @@
+// spec/markets/prediction.md, "Story: Open and trade a prediction market"; spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { assert, it } from "@effect/vitest"
+import { resolvePredictionMarketTicker } from "../src/index.vibe"
+
+it.effect(
+  'prediction market ticker resolution does not link ordinary words that spell a ticker (spec/markets/prediction.md, "Story: Open and trade a prediction market"; spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    const orgs = [
+      { id: "betterhailp", name: "BetterHAIlp", ticker: "HELP" },
+      { id: "blue-origain", name: "Blue OrigAIn", ticker: "BLUE" },
+      { id: "coinbaise", name: "CoinbAIse", ticker: "COIN" },
+      { id: "nvidai", name: "NVIDAI", ticker: "NVDAI" },
+    ]
+    assert.deepStrictEqual(
+      {
+        ordinaryVerb: resolvePredictionMarketTicker("Will AI help hospitals cut wait times?", "", orgs),
+        blueChipPhrase: resolvePredictionMarketTicker("Will blue-chip stocks rally?", "", orgs),
+        coinInDescription: resolvePredictionMarketTicker("Will the flip land heads?", "Tracks whether the coin settles heads.", orgs),
+        bareUppercaseTicker: resolvePredictionMarketTicker("Will HELP shares rise?", "", orgs),
+        lowercaseCashtag: resolvePredictionMarketTicker("Will $help rally?", "", orgs),
+        orgName: resolvePredictionMarketTicker("Will BetterHAIlp expand?", "", orgs),
+      },
+      {
+        ordinaryVerb: null,
+        blueChipPhrase: null,
+        coinInDescription: null,
+        bareUppercaseTicker: "HELP",
+        lowercaseCashtag: "HELP",
+        orgName: "HELP",
+      },
+    )
+  },
+)
