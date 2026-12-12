@@ -1912,13 +1912,14 @@ export effect function getArticle(
   articleId: string,
   mode: SocialPresentationMode = "game"
 ): ArticleView!(SocialFailure | StoreFailure)!Store {
-  if (articleId.trim() === "") {
+  const trimmedId = articleId.trim()
+  if (trimmedId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Article ID is required" })
   }
   const store = try Store
   const rows = try store.transaction((tx) => tx.query(
     `${ARTICLE_BASE_SQL} WHERE a.id = $1 AND ${ARTICLE_VISIBLE_SQL} LIMIT 1`,
-    [articleId]
+    [trimmedId]
   ))
   const row = rows[0]
   if (row === undefined) {
