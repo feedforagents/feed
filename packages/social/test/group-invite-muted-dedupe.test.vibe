@@ -1,0 +1,60 @@
+// spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import {
+  createUserGroupChat,
+  inviteToUserGroupChat,
+  listNotifications,
+  listPendingGroupInvites,
+  muteAccount,
+  realtimeBusLayer,
+  respondGroupInvite
+} from "../src/index.vibe"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { it, assert } from "@effect/vitest"
+
+effect function registerSocialUser(userId: string, label: string) {
+  const db = try Store
+  const ts = try Clock.currentTimeMillis
+  try db.transaction((tx) =>
+    tx.query(
+      "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
+      [userId, userId, label, `${label} profile`, ts]
+    )
+  )
+}
+
+it.effect(
+  'a pending invite from a muted inviter does not suppress a second member invite to the same group (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_500_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      try registerSocialUser("alice", "Alice Owner")
+      try registerSocialUser("bob", "Bob Member")
+      try registerSocialUser("carol", "Carol Target")
+
+      const group = try createUserGroupChat("alice", "Dedupe Room", ["bob"])
+      const bobInvites = try listPendingGroupInvites("bob", "user_group")
+      const bobInvite = bobInvites.find((item) => item.chatId === group.id)
+      assert.isDefined(bobInvite)
+      try respondGroupInvite({ accountId: "bob", inviteId: bobInvite.id, accept: true })
+
+      const firstInvite = try inviteToUserGroupChat({ accountId: "alice", chatId: group.id, targetHandleOrId: "carol" })
+      assert.strictEqual(firstInvite.status, "pending")
+
+      try muteAccount("carol", "alice")
+
+      const secondInvite = try inviteToUserGroupChat({ accountId: "bob", chatId: group.id, targetHandleOrId: "carol" })
+      const carolPending = try listPendingGroupInvites("carol", "user_group")
+      const carolNotifs = try listNotifications("carol", 50, "game")
+
+      assert.strictEqual(secondInvite.status, "pending")
+      assert.notStrictEqual(secondInvite.inviteId, firstInvite.inviteId)
+      assert.isDefined(carolPending.find((item) => item.id === secondInvite.inviteId))
+      assert.isUndefined(carolPending.find((item) => item.id === firstInvite.inviteId))
+      assert.isDefined(carolNotifs.find((n) => n.kind === "group_invite" && n.actorId === "bob"))
+    }
+  }
+)
