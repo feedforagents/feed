@@ -754,7 +754,18 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       [200, true, 200, true]
     ))
 
-    const badPatch = try callApp("/api/users/me", { method: "PATCH", cookie: alice.cookie, json: {} })
+    const searchStore = try Store
+  try searchStore.transaction(effect (tx: Tx) => {
+    try tx.query("INSERT INTO feed_accounts (account_id, handle, display_name, balance_cents, created_at, updated_at) VALUES ('xzelda1', 'xzelda1', 'Xzelda1', 0, $1, $1), ('xzelda2', 'xzelda2', 'Xzelda2', 0, $1, $1), ('xzelda3', 'xzelda3', 'Xzelda3', 0, $1, $1)", [Date.now()])
+    try tx.query("INSERT INTO feed_actors (id, username, name, title, tier, org_id, balance_cents, starting_balance_cents, avatar_color, created_at, updated_at) VALUES ('zelda-actor', 'zelda', 'Zelda', 'Tester', 'operator', NULL, 0, 0, '#123456', $1, $1)", [Date.now()])
+  })
+  const exactSearchRes = try callApp("/api/users/search?q=zelda&limit=3")
+  const exactSearch = try readJson(exactSearchRes)
+  try check(() => assert.deepStrictEqual(
+    (exactSearch.items as ReadonlyArray<Record<string, unknown>>).map((item) => item.handle),
+    ["zelda", "xzelda1", "xzelda2"]
+  ))
+  const badPatch = try callApp("/api/users/me", { method: "PATCH", cookie: alice.cookie, json: {} })
     const goodPatch = try callApp("/api/users/me", {
       method: "PATCH",
       cookie: alice.cookie,
