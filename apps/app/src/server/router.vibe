@@ -1916,7 +1916,7 @@ effect function handlePredictionMarketRoute(
         marketId,
         side: rawSide,
         shares: rawShares ?? 0,
-        ...(session !== null ? { holderId: session.accountId } : {})
+        ...(session !== null && session.uiMode === "game" ? { holderId: session.accountId } : {})
       })
       return jsonResponse({ preview })
     }
@@ -2164,7 +2164,7 @@ effect function handleMarketRoute(
     const ticker = try reqStr(data, "ticker", "ticker")
     const order = try parsePerpOrderParams(data)
     const preview = try previewPerpOrder({
-      ...(session !== null ? { ownerId: session.accountId } : {}),
+      ...(session !== null && session.uiMode === "game" ? { ownerId: session.accountId } : {}),
       ticker,
       ...order
     })
