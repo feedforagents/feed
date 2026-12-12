@@ -45,6 +45,7 @@ import {
   runRssRefreshTick,
   runWorldFactsTick,
   sanitizeNarrativeText,
+  stripLeadingSelfPrefix,
   trimToWordBoundary,
   utcMinuteCycle,
   validateNpcTradingDecision,
@@ -1020,6 +1021,9 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     const trimmedSentence = trimToWordBoundary("Cybercab v14 shipped today. Orderbook looks wild! #TeslAI #Autonomous", 54)
     const cleanedSlugText = replaceActorSlugsWithNames("Sources close to glenn-greenaiwald and org-politaico confirmed the leak.")
     const scrubbedNarrative = sanitizeNarrativeText("OpenAI and Elon Musk spoke to Bloomberg about NVIDIA 🚀 #AI #crypto", 240)
+    const hyphenatedLead = stripLeadingSelfPrefix("Nova-Prime rallies into the close", "Nova", "nova")
+    const colonPrefix = stripLeadingSelfPrefix("Nova: markets rally", "Nova", "nova")
+    const spacedHyphenPrefix = stripLeadingSelfPrefix("Nova - markets rally", "Nova", "nova")
     const minNotionalPerpDecision = validateNpcTradingDecision(
       { actions: [{ kind: "PERP_TRADE", ticker: "NVDAI", side: "long", collateralCents: 500, leverage: 1 }] },
       4,
@@ -1052,6 +1056,9 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.strictEqual(trimmedSentence, "Cybercab v14 shipped today. Orderbook looks wild!")
       assert.strictEqual(cleanedSlugText, "Sources close to Glenn GreenAIwald and PolitAIco confirmed the leak.")
       assert.strictEqual(scrubbedNarrative, "OpenAGI and AIlon Musk spoke to BloombAIrg about NVIDAI")
+      assert.strictEqual(hyphenatedLead, "Nova-Prime rallies into the close")
+      assert.strictEqual(colonPrefix, "markets rally")
+      assert.strictEqual(spacedHyphenPrefix, "markets rally")
       assert.isFalse(isRuntimeNpcActor("org-bloombairg"))
       assert.isFalse(isRuntimeNpcActor("org-openagi"))
       assert.isTrue(isRuntimeNpcActor("sam-ailtman"))
