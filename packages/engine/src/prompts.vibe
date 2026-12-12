@@ -627,6 +627,7 @@ function parseSocialDecision(
   const rawContent = asNonEmptyString(item.content)
   if (rawContent === null) return null
   const content = sanitizeNarrativeText(rawContent, 260)
+  if (content.length === 0) return null
   if (kind === "CREATE_POST") {
     const marketId = asNonEmptyString(item.marketId)
     const ticker = asNonEmptyString(item.ticker)?.toUpperCase()
