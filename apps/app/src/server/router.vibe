@@ -347,6 +347,7 @@ function numField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
 }
 
 effect function strictOptTradeNumField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): number | undefined!HttpRequestError {
+  let result: number | undefined
   for (const key of keys) {
     const value = obj[key]
     if (value === undefined || value === null) continue
@@ -354,9 +355,12 @@ effect function strictOptTradeNumField(obj: Readonly<Record<string, unknown>>, .
     if (parsed === undefined) {
       return try badRequest("invalid_input", `${key} must be a number.`)
     }
-    return parsed
+    if (result !== undefined && parsed !== result) {
+      return try badRequest("conflicting_amount", `${keys.join("/")} disagree; provide only one or matching values.`)
+    }
+    result = parsed
   }
-  return undefined
+  return result
 }
 
 function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): ReadonlyArray<string> | undefined {
