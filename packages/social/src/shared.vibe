@@ -171,7 +171,7 @@ export function escapeLikePattern(raw: string): string {
 }
 
 function maskUrls(text: string): string {
-  return text.replace(/https?:\/\/[^\s<>]+/g, (url) => " ".repeat(url.length))
+  return text.replace(/https?:\/\/[^\s<>]+/gi, (url) => " ".repeat(url.length))
 }
 
 export function extractHashtags(text: string): string[] {
