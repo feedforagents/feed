@@ -97,6 +97,22 @@ const TWILIO_CONFIG = parseAppServerConfig(
   "https://feed.fun"
 )
 
+it.effect('parseAppServerConfig keeps SMS loopback localnet-only and fails closed on an unrecognised SMS_MODE (spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping")', effect () => {
+  const prodLoopback = parseAppServerConfig(
+    { DEPLOYMENT_ENV: "production", PUBLIC_APP_URL: "https://feed.fun", SMS_MODE: "loopback" },
+    "https://feed.fun"
+  )
+  const stagingLoopback = parseAppServerConfig({ DEPLOYMENT_ENV: "staging", SMS_MODE: "loopback" })
+  const localTypo = parseAppServerConfig({ DEPLOYMENT_ENV: "localnet", SMS_MODE: "loopbak" })
+  const localAbsent = parseAppServerConfig({ DEPLOYMENT_ENV: "localnet" })
+  const localLoopback = parseAppServerConfig({ DEPLOYMENT_ENV: "localnet", SMS_MODE: "loopback" })
+  const localTwilio = parseAppServerConfig({ DEPLOYMENT_ENV: "localnet", SMS_MODE: "twilio" })
+  try check(() => assert.deepStrictEqual(
+    [prodLoopback.auth.smsMode, stagingLoopback.auth.smsMode, localTypo.auth.smsMode, localAbsent.auth.smsMode, localLoopback.auth.smsMode, localTwilio.auth.smsMode],
+    ["twilio", "twilio", "twilio", "loopback", "loopback", "twilio"]
+  ))
+})
+
 function check(run: () => void): void!! {
   return orDie(Effect.try(run))
 }
