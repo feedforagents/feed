@@ -32,7 +32,7 @@ export type RankBadgeProps = {
 
 /** Trophy, medal, or award badge for top-10 leaderboard positions. */
 export function RankBadge({ rank, size = "md", showLabel = true, className }: RankBadgeProps) {
-  if (rank > 10 || rank < 1) {
+  if (!Number.isInteger(rank) || rank > 10 || rank < 1) {
     return null;
   }
 
@@ -63,8 +63,10 @@ export type RankNumberProps = {
 
 /** Circular numeric rank indicator highlighting top-3 and top-10 placements. */
 export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
-  const tone =
-    rank === 1
+  const isPlace = Number.isInteger(rank) && rank >= 1;
+  const tone = !isPlace
+    ? "bg-muted text-muted-foreground"
+    : rank === 1
       ? "bg-warn/15 text-warn"
       : rank <= 3
         ? "bg-foreground text-background"
@@ -81,7 +83,7 @@ export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
         className,
       )}
     >
-      {rank}
+      {isPlace ? rank : "—"}
     </span>
   );
 }
