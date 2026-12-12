@@ -1355,7 +1355,8 @@ export effect function startDeviceAuthorization(input: {
 }
 
 effect function normalizeDeviceUserCode(userCodeRaw: string): string!AuthFailure {
-  const userCode = userCodeRaw.trim().toUpperCase()
+  const compact = userCodeRaw.replace(/[\s-]+/g, "").toUpperCase()
+  const userCode = compact.length === 8 ? `${compact.slice(0, 4)}-${compact.slice(4)}` : compact
   if (userCode === "") {
     throw new AuthFailure({ code: "invalid_user_code", message: "Enter a valid pairing code.", status: 400 })
   }
