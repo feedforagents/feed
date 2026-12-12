@@ -1177,10 +1177,10 @@ function resolveMode(session: SessionIdentity | null, url: URL): SocialPresentat
 
 // spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
 function canViewTraderActivity(
-  profile: { readonly kind: string; readonly viewerBlockedBy: boolean; readonly viewerBlocks: boolean },
+  profile: { readonly kind: string; readonly viewerBlockedBy: boolean; readonly viewerBlocks: boolean; readonly viewerMutes: boolean },
   mode: SocialPresentationMode
 ): boolean {
-  return (profile.kind === "user" || profile.kind === "npc") && mode === "game" && !profile.viewerBlockedBy && !profile.viewerBlocks
+  return (profile.kind === "user" || profile.kind === "npc") && mode === "game" && !profile.viewerBlockedBy && !profile.viewerBlocks && !profile.viewerMutes
 }
 
 effect function handlePostEngagement(
