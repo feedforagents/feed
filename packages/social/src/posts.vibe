@@ -921,7 +921,7 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
       const baseConditions = [...conditions]
       const baseParams = [...params]
       const cutoff = scoreNow - TOP_RECENCY_WINDOW_MS
-      const runTopQuery = effect (recent: boolean): FeedPage!StoreFailure => {
+      const runTopQuery = effect (recent: boolean, pageLimit: number = limit): FeedPage!StoreFailure => {
         const qConditions = [...baseConditions]
         const qParams = [...baseParams, cutoff]
         qConditions.push(`p.created_at ${recent ? ">=" : "<"} $${qParams.length}`)
@@ -937,15 +937,19 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
           const idp = `$${qParams.length}`
           qConditions.push(`(${scoreExpr} < ${s} OR (${scoreExpr} = ${s} AND (p.created_at < ${c} OR (p.created_at = ${c} AND p.id < ${idp}))))`)
         }
-        qParams.push(limit + 1)
+        qParams.push(pageLimit + 1)
         const sql = `SELECT ${topSelectCols} FROM feed_posts p WHERE ${qConditions.join(" AND ")} ORDER BY ${topOrderBy} LIMIT $${qParams.length}`
-        return try finishFeedPageTx(tx, sql, qParams, limit, viewerId, mode, input.tab, scoreNow)
+        return try finishFeedPageTx(tx, sql, qParams, pageLimit, viewerId, mode, input.tab, scoreNow)
       }
       const continuesOlderFallback = parsedCursor?.snapshotNow !== undefined && parsedCursor.createdAt < cutoff
       if (continuesOlderFallback) {
         return try runTopQuery(false)
       }
       const primary = try runTopQuery(true)
+      if (parsedCursor === undefined && primary.items.length > 0 && primary.items.length < limit) {
+        const older = try runTopQuery(false, limit - primary.items.length)
+        return { items: [...primary.items, ...older.items], nextCursor: older.nextCursor }
+      }
       if (primary.items.length > 0 || parsedCursor !== undefined) {
         return primary
       }
