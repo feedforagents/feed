@@ -42,8 +42,9 @@ export function CopyButton({
   className,
   ...props
 }: CopyButtonProps) {
-  const [state, setState] = useState<{ status: CopyStatus; copiedText: string | null }>({ status: "Ready", copiedText: null });
-  const activeStatus: CopyStatus = state.status === "Copied" && state.copiedText !== text ? "Ready" : state.status;
+  const [state, setState] = useState<{ status: CopyStatus; forText: string | null }>({ status: "Ready", forText: null });
+  const activeStatus: CopyStatus =
+    (state.status === "Copied" || state.status === "CopyFailed") && state.forText !== text ? "Ready" : state.status;
   const copied = activeStatus === "Copied";
   const failed = activeStatus === "CopyFailed";
   const copying = activeStatus === "Copying";
@@ -51,16 +52,16 @@ export function CopyButton({
 
   const handlePress = async () => {
     if (disabled || copying) return;
-    setState({ status: "Copying", copiedText: null });
+    setState({ status: "Copying", forText: text });
     const written = await Promise.resolve(text).then(onCopy).then(
       () => true,
       () => false,
     );
-    setState(written ? { status: "Copied", copiedText: text } : { status: "CopyFailed", copiedText: null });
+    setState(written ? { status: "Copied", forText: text } : { status: "CopyFailed", forText: text });
   };
 
   const handleBlur = (event: FocusEvent<HTMLButtonElement>) => {
-    if (state.status === "Copied") setState({ status: "Ready", copiedText: null });
+    if (state.status === "Copied") setState({ status: "Ready", forText: null });
     onBlur?.(event);
   };
 
