@@ -326,7 +326,7 @@ function matchOrgTickerInText(text: string, orgs: ReadonlyArray<OrgTickerRef>): 
     }
   }
   for (const org of orgs) {
-    if (org.ticker.length >= 3 && new RegExp(`(?:^|[^a-zA-Z0-9])${escapeRegExp(org.ticker)}(?:$|[^a-zA-Z0-9])`, "i").test(text)) {
+    if (org.ticker.length >= 3 && new RegExp(`(?:^|[^a-zA-Z0-9])${escapeRegExp(org.ticker)}(?:$|[^a-zA-Z0-9])`).test(text)) {
       return org.ticker
     }
   }
