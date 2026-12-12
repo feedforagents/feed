@@ -93,7 +93,7 @@ export type JoinSheetProps = {
   error?: string;
 };
 
-const countryAllowlist = [
+export const countryAllowlist = [
   { code: "US", label: "United States (+1)" },
   { code: "CA", label: "Canada (+1)" },
   { code: "UK", label: "United Kingdom (+44)" },
