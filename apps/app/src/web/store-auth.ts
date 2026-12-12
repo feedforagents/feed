@@ -838,8 +838,8 @@ export async function fetchLoopbackCode(phoneE164: string): Promise<string | nul
   return optStr(res.data.code);
 }
 
-export async function startPhoneChange(newPhoneE164: string, turnstileToken?: string): Promise<boolean> {
-  const formatted = formatPhoneToE164("US", newPhoneE164);
+export async function startPhoneChange(country: string, newPhoneE164: string, turnstileToken?: string): Promise<boolean> {
+  const formatted = formatPhoneToE164(country, newPhoneE164);
   const res = await requestJson("/api/auth/phone/change/start", {
     method: "POST",
     body: { newPhoneE164: formatted, ...(turnstileToken ? { turnstileToken } : {}) },
@@ -853,8 +853,8 @@ export async function startPhoneChange(newPhoneE164: string, turnstileToken?: st
   return true;
 }
 
-export async function confirmPhoneChange(newPhoneE164: string, code: string): Promise<boolean> {
-  const formatted = formatPhoneToE164("US", newPhoneE164);
+export async function confirmPhoneChange(country: string, newPhoneE164: string, code: string): Promise<boolean> {
+  const formatted = formatPhoneToE164(country, newPhoneE164);
   const res = await requestJson("/api/auth/phone/change/confirm", {
     method: "POST",
     body: { newPhoneE164: formatted, code },
