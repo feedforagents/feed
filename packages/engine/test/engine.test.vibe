@@ -1041,6 +1041,24 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       ["NVDAI"],
       ["seed-market-1"],
     )
+    const zeroAmountDecisions = validateNpcTradingDecision(
+      {
+        actions: [
+          { kind: "SPOT_TRADE", ticker: "NVDAI", side: "buy", quoteCents: 0 },
+          { kind: "PERP_TRADE", ticker: "NVDAI", side: "long", collateralCents: 0, leverage: 3 },
+          { kind: "CLOSE_PERP", positionId: "pos-1", closePct: 0 },
+          { kind: "PREDICTION_TRADE", marketId: "seed-market-1", side: "yes", amountCents: 0 },
+          { kind: "SELL_PREDICTION", marketId: "seed-market-1", side: "yes", shares: 0 },
+        ],
+      },
+      4,
+      ["NVDAI"],
+      ["seed-market-1"],
+      [],
+      [],
+      ["pos-1"],
+      ["seed-market-1:yes"],
+    )
     const postAuthorCountsBefore = try queryRows(
       `SELECT author_id, COUNT(*)::int AS cnt FROM feed_posts WHERE author_kind = 'npc' AND reply_to_post_id IS NULL AND created_at >= $1 GROUP BY author_id`,
       [liveNow - 600_000],
@@ -1081,6 +1099,7 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.isTrue(orgPosts.every((r) => !hasFirstPersonSingularLeak(toText(r.content) ?? "")))
       assert.isTrue(clueActors.every((r) => !(toText(r.actor_id) ?? "").startsWith("org-")))
       assert.strictEqual(multiPostDecisions.filter((d) => d.kind === "CREATE_POST").length, 1)
+      assert.strictEqual(zeroAmountDecisions.length, 0)
       assert.isTrue(PromptCatalog.ambientPost.system.includes("FIRST PERSON"))
       assert.isTrue(PromptCatalog.commentary.system.includes("FIRST PERSON"))
       assert.isTrue(PromptCatalog.replyPost.system.includes("FIRST PERSON"))
