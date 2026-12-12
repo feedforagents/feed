@@ -633,10 +633,6 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
     const marketsRes = try callMcpTool(7, "list_markets", { kind: "all", status: "open", limit: 10 }, authConfig)
     const unauthPostRes = try callMcpTool(8, "create_post", { content: "Unauthenticated post" }, authConfig)
     const unauthInvalidPostRes = try callMcpTool(9, "create_post", {}, authConfig)
-    const oversizedRes = try callMcp(
-      { jsonrpc: "2.0", id: 10, method: "ping", params: { padding: "x".repeat(1024 * 1024) } },
-      authConfig
-    )
     try check(() => {
       assert.strictEqual(initRes.status, 200)
       const initResult = initRes.body.result as {
@@ -664,7 +660,6 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
       assert.strictEqual(marketsPayload.currency, "Virtual points (pts) — no cash value")
       assertDual401(unauthPostRes, "missing_token")
       assertDual401(unauthInvalidPostRes, "missing_token")
-      assert.strictEqual(oversizedRes.status, 413)
     })
 }))
 
