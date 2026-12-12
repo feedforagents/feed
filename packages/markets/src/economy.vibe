@@ -582,7 +582,11 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
       positionValueCents,
       equityCents: equity,
       startingGrantCents,
-      profitCents: cutoffMs === null ? equity - startingGrantCents : stat.realizedPnlCents + (openUnrealizedMap.get(actorId) ?? 0),
+      profitCents: cutoffMs === null
+          ? equity - startingGrantCents
+          : stat.realizedPnlCents +
+            (openUnrealizedMap.get(actorId) ?? 0) +
+            ((spotValueMap.get(actorId) ?? 0) - (spotBaselineMap.get(actorId) ?? 0)),
       volume: volumeMap.get(actorId) ?? { volumeCents: 0, tradeCount: 0 },
       stat
     })

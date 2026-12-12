@@ -1287,6 +1287,20 @@ it.effect('Open positions stop marking expired prediction markets to market (spe
   })
 )
 
+it.effect('NPC spot holding gains count in timeframe leaderboard profit', runWithSeededMarketDay(effect (now) => {
+  const store = try Store
+  try seedHundredCorpMarket(now)
+  try store.transaction(effect (tx: Tx) => {
+    try tx.query("DELETE FROM feed_npc_spot_holdings WHERE actor_id = 'ailon-musk'")
+    try tx.query("INSERT INTO feed_npc_spot_holdings (actor_id, ticker, base_units, updated_at) VALUES ('ailon-musk', 'HUND', 500, $1)", [now])
+    try tx.query("UPDATE feed_spot_pools SET index_price_cents = 20000 WHERE ticker = 'HUND'")
+  })
+  const week = try getFilteredLeaderboardPage({ filter: "npcs", timeframe: "7d", pageSize: 200 })
+  const all = try getFilteredLeaderboardPage({ filter: "npcs", timeframe: "all", pageSize: 200 })
+  const weekEntry = week.entries.find((entry) => entry.accountId === "ailon-musk")
+  const allEntry = all.entries.find((entry) => entry.accountId === "ailon-musk")
+  try check(() => assert.deepStrictEqual([weekEntry?.netProfitCents, allEntry?.netProfitCents], [50_000, 50_000]))
+}))
 it.effect('The perp price chart counts each NPC spot trade once, matching its traded volume (spec/markets/spotPerp.md, "Story: NPC spot trades drive the index price")', () =>
   runWithSeededMarketDay(effect (now) => {
     try seedHundredCorpMarket(now)
