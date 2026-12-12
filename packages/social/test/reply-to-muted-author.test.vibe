@@ -1,0 +1,63 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { Store } from "@repo/db"
+import { TestClock } from "effect/testing"
+import {
+  getPostThread,
+  muteAccount,
+  unmuteAccount,
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'a visible reply hides its reply-to attribution when the viewer muted the parent author (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_762_200_400_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["rt-viewer", "Reply Viewer"],
+        ["rt-bob", "Bob"],
+        ["rt-carol", "Carol"],
+      ])
+      const store = try Store
+      try store.transaction((tx) =>
+        tx.query(
+          `INSERT INTO feed_posts (id, author_id, author_kind, content, reply_to_post_id, quote_post_id, via_client_name, market_id, ticker, like_count, repost_count, reply_count, deleted_at, created_at)
+           VALUES
+             ('rt-bob-post', 'rt-bob', 'user', 'Bob alpha call', NULL, NULL, NULL, NULL, NULL, 0, 0, 0, NULL, $1),
+             ('rt-carol-reply-bob', 'rt-carol', 'user', 'Carol replying to Bob', 'rt-bob-post', NULL, NULL, NULL, NULL, 0, 0, 0, NULL, $1)`,
+          [1_762_200_400_000],
+        ),
+      )
+
+      const beforeMute = try getPostThread("rt-carol-reply-bob", "rt-viewer", "game")
+      try muteAccount("rt-viewer", "rt-bob")
+      const whileMuted = try getPostThread("rt-carol-reply-bob", "rt-viewer", "game")
+      const carolWhileMuted = try getPostThread("rt-carol-reply-bob", "rt-carol", "game")
+      const anonWhileMuted = try getPostThread("rt-carol-reply-bob", undefined, "game")
+      try unmuteAccount("rt-viewer", "rt-bob")
+      const afterUnmute = try getPostThread("rt-carol-reply-bob", "rt-viewer", "game")
+
+      assert.deepStrictEqual(
+        {
+          beforeMuteHandle: beforeMute.post.replyToHandle,
+          whileMutedHandle: whileMuted.post.replyToHandle,
+          whileMutedAuthorId: whileMuted.post.replyToAuthorId,
+          whileMutedParent: whileMuted.parentPost?.id ?? null,
+          carolHandle: carolWhileMuted.post.replyToHandle,
+          anonHandle: anonWhileMuted.post.replyToHandle,
+          afterUnmuteHandle: afterUnmute.post.replyToHandle,
+        },
+        {
+          beforeMuteHandle: "rt-bob",
+          whileMutedHandle: null,
+          whileMutedAuthorId: null,
+          whileMutedParent: null,
+          carolHandle: "rt-bob",
+          anonHandle: "rt-bob",
+          afterUnmuteHandle: "rt-bob",
+        },
+      )
+    }
+  },
+)
