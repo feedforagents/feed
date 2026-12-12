@@ -32,7 +32,7 @@ export function DialogContent({ closeLabel = "Close", className, children, ...pr
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={overlay} />
-      <DialogPrimitive.Content aria-describedby={undefined} className={cn(panel, className)} {...props}>
+      <DialogPrimitive.Content className={cn(panel, className)} {...props}>
         {children}
         <DialogPrimitive.Close aria-label={closeLabel} className={cn(focusRing, "absolute top-4 right-4 rounded-full p-1.5 text-muted-foreground transition-colors duration-fast hover:bg-accent hover:text-foreground")}>
           <X aria-hidden className="size-4" />

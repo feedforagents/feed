@@ -45,7 +45,6 @@ export function SheetContent({ side = "right", closeLabel = "Close", className, 
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={overlay} />
       <DialogPrimitive.Content
-        aria-describedby={undefined}
         className={cn(
           "fixed z-50 flex flex-col gap-4 overflow-y-auto border-border bg-popover p-5 text-popover-foreground shadow-lg outline-none",
           sideClasses[side],
