@@ -69,6 +69,16 @@ import { decodeUtf8, disableRssFeeds, extractMagicToken, getBodyReader, makeAbor
 
 const APP_ORIGIN = "http://feed.localtest"
 
+it.effect('parseAppServerConfig fails closed on an unrecognised DEPLOYMENT_ENV instead of inferring localnet', effect () => {
+  const typo = parseAppServerConfig({ DEPLOYMENT_ENV: "prodution", PUBLIC_APP_URL: "http://app.example.com" })
+  const absent = parseAppServerConfig({ PUBLIC_APP_URL: "http://127.0.0.1:8787" })
+  const dev = parseAppServerConfig({ DEPLOYMENT_ENV: "dev", PUBLIC_APP_URL: "http://app.example.com" })
+  try check(() => assert.deepStrictEqual(
+    [typo.deploymentEnv, typo.auth.smsMode, typo.auth.digestKey, absent.deploymentEnv, dev.deploymentEnv],
+    ["production", "twilio", "", "localnet", "localnet"]
+  ))
+})
+
 const TEST_CONFIG = parseAppServerConfig(
   {
     DEPLOYMENT_ENV: "localnet",
