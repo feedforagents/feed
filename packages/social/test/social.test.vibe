@@ -2367,5 +2367,9 @@ it.effect(
       ["reply", "quote", "mention", "like", "chat_message"].map((kind) => previewByKind.get(kind)),
       Array.from({ length: 5 }, () => "a".repeat(119))
     ))
+    const flagContent = `${"a".repeat(118)}\u{1f1ee}\u{1f1e9}tail`
+    try createPost({ authorId: "bob", authorKind: "user", content: flagContent, replyToPostId: root.id })
+    const flagNotifications = try listNotifications("alice", 50, "game")
+    try check(() => assert.ok(flagNotifications.some((notification) => notification.body === "a".repeat(118))))
   })
 )
