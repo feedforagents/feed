@@ -541,8 +541,9 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 }
 
 function asPositiveInt(value: unknown, fallback: number, min: number, max: number): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return fallback
-  return Math.max(min, Math.min(max, Math.round(value)))
+  const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.max(min, Math.min(max, Math.round(parsed)))
 }
 
 function asNonEmptyString(value: unknown): string | null {
