@@ -40,6 +40,7 @@ import {
   startPhoneVerification,
   verifyEmailMagicLink,
   verifyPhoneCode,
+  type AccountProfile,
   type PlayMode,
   type SessionIdentity
 } from "@repo/auth"
@@ -834,6 +835,12 @@ function linkAuthContext(
   }
 }
 
+// spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation": balances are Game-mode only, so an account payload for a Social-mode account carries zeroed financial fields (mirrors the /api/auth/me suppression).
+function accountForResponse(account: AccountProfile): AccountProfile {
+  if (account.uiMode !== "social") return account
+  return { ...account, balanceCents: 0, startingGrantCents: 0, totalFeesPaidCents: 0 }
+}
+
 effect function handleEmailAuthRoute(
   request: Request,
   url: URL,
@@ -877,7 +884,7 @@ effect function handleEmailAuthRoute(
           status: "email_linked",
           needsOnboarding: false,
           emailMasked: result.account.emailMasked,
-          account: result.account,
+          account: accountForResponse(result.account),
           redirectTo: result.redirectTo
         },
         200,
@@ -889,7 +896,7 @@ effect function handleEmailAuthRoute(
       {
         status: "signed_in",
         needsOnboarding: false,
-        account: result.account,
+        account: accountForResponse(result.account),
         redirectTo: result.redirectTo
       },
       200,
@@ -911,7 +918,7 @@ effect function handleEmailAuthRoute(
     const result = path === "/api/auth/email/onboard"
       ? try completeEmailOnboarding(onboardInput)
       : try completeOnboarding(onboardInput)
-    return jsonResponse({ ok: true, account: result.account }, 201, {}, [result.sessionCookieHeader])
+    return jsonResponse({ ok: true, account: accountForResponse(result.account) }, 201, {}, [result.sessionCookieHeader])
   }
   if (method === "POST" && path === "/api/auth/email/link/start") {
     const session = try requireSession(request, config)
@@ -937,7 +944,7 @@ effect function handleEmailAuthRoute(
       {
         status: "email_linked",
         emailMasked: result.account.emailMasked,
-        account: result.account,
+        account: accountForResponse(result.account),
         redirectTo: result.redirectTo
       },
       200,
@@ -1068,7 +1075,7 @@ effect function handleAuthRoute(
       })
     }
     return jsonResponse(
-      { status: "signed_in", needsOnboarding: false, account: result.account },
+      { status: "signed_in", needsOnboarding: false, account: accountForResponse(result.account) },
       200,
       {},
       [result.sessionCookieHeader]
@@ -1085,7 +1092,7 @@ effect function handleAuthRoute(
       displayName: strField(data, "displayName"),
       config: config.auth
     })
-    return jsonResponse({ account: result.account }, 201, {}, [result.sessionCookieHeader])
+    return jsonResponse({ account: accountForResponse(result.account) }, 201, {}, [result.sessionCookieHeader])
   }
   if (method === "POST" && path === "/api/auth/reviewer/login") {
     const { data } = try readParsedBody(request)
@@ -1095,7 +1102,7 @@ effect function handleAuthRoute(
       ipAddress: clientIp(request),
       config: config.auth
     })
-    return jsonResponse({ account: result.account }, 200, {}, [result.sessionCookieHeader])
+    return jsonResponse({ account: accountForResponse(result.account) }, 200, {}, [result.sessionCookieHeader])
   }
   if (method === "POST" && path === "/api/auth/logout") {
     const session = try optionalSession(request, config)
@@ -1147,7 +1154,7 @@ effect function handleAuthRoute(
       code: try reqStr(data, "code", "code"),
       config: config.auth
     })
-    return jsonResponse({ account: res.account }, 200, {}, [res.sessionCookieHeader])
+    return jsonResponse({ account: accountForResponse(res.account) }, 200, {}, [res.sessionCookieHeader])
   }
   if (method === "POST" && path === "/api/auth/agent-grant/revoke") {
     const session = try requireSession(request, config)

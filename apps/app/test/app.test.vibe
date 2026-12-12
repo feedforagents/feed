@@ -1168,12 +1168,23 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       [403, "old_phone_verification_required"]
     ))
 
+    const socialSignInModeRes = try callApp("/api/auth/mode", { cookie: alice.cookie, json: { mode: "social" } })
+    try check(() => assert.strictEqual(socialSignInModeRes.status, 200))
+
     const reauthStartRes = try callApp("/api/auth/phone/start", { json: { phoneE164: "+14155550111" } })
     try check(() => assert.strictEqual(reauthStartRes.status, 200))
     const reauthCodeBody = try readJson(try callApp(`/api/auth/dev/loopback-code?phone=${encodeURIComponent("+14155550111")}`))
     const reauthVerifyRes = try callApp("/api/auth/phone/verify", { json: { phoneE164: "+14155550111", code: String(reauthCodeBody.code ?? "") } })
     try check(() => assert.strictEqual(reauthVerifyRes.status, 200))
+    const reauthBody = try readJson(reauthVerifyRes)
+    const reauthAccount = reauthBody.account as Record<string, unknown>
+    try check(() => assert.deepStrictEqual(
+      [reauthAccount.uiMode, reauthAccount.balanceCents, reauthAccount.startingGrantCents, reauthAccount.totalFeesPaidCents],
+      ["social", 0, 0, 0]
+    ))
     const secondCookie = extractSessionCookie(reauthVerifyRes)
+    const gameSignInModeRes = try callApp("/api/auth/mode", { cookie: secondCookie, json: { mode: "game" } })
+    try check(() => assert.strictEqual(gameSignInModeRes.status, 200))
 
     const logoutRes = try callApp("/api/auth/logout", { method: "POST", cookie: alice.cookie })
     const reusedCookieEconomyRes = try callApp("/api/economy/me", { cookie: alice.cookie })
