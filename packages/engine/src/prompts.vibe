@@ -545,6 +545,11 @@ function asPositiveInt(value: unknown, fallback: number, min: number, max: numbe
   return Math.max(min, Math.min(max, Math.round(value)))
 }
 
+function hasExplicitZeroAmount(value: unknown): boolean {
+  const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN
+  return Number.isFinite(parsed) && Math.round(parsed) <= 0
+}
+
 function asNonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null
 }
@@ -560,13 +565,13 @@ function parseTradeDecision(
   if (kind === "SPOT_TRADE") {
     const ticker = asNonEmptyString(item.ticker)?.toUpperCase() ?? ""
     const side = item.side === "sell" ? "sell" : "buy"
-    if (!tickers.has(ticker)) return null
+    if (!tickers.has(ticker) || hasExplicitZeroAmount(item.quoteCents)) return null
     return { kind: "SPOT_TRADE", ticker, side, quoteCents: asPositiveInt(item.quoteCents, 2_500, 100, 50_000) }
   }
   if (kind === "PERP_TRADE") {
     const ticker = asNonEmptyString(item.ticker)?.toUpperCase() ?? ""
     const side = item.side === "short" ? "short" : "long"
-    if (!tickers.has(ticker)) return null
+    if (!tickers.has(ticker) || hasExplicitZeroAmount(item.collateralCents) || hasExplicitZeroAmount(item.leverage)) return null
     const leverage = asPositiveInt(item.leverage, 3, 1, 20)
     const minCollateral = Math.max(500, Math.ceil(1_000 / leverage))
     return {
@@ -579,21 +584,21 @@ function parseTradeDecision(
   }
   if (kind === "CLOSE_PERP") {
     const positionId = asNonEmptyString(item.positionId) ?? ""
-    if (!positionId || !openPerpPositionIds.has(positionId)) return null
+    if (!positionId || !openPerpPositionIds.has(positionId) || hasExplicitZeroAmount(item.closePct)) return null
     const closePct = item.closePct === undefined ? undefined : asPositiveInt(item.closePct, 100, 1, 100)
     return closePct === undefined ? { kind: "CLOSE_PERP", positionId } : { kind: "CLOSE_PERP", positionId, closePct }
   }
   if (kind === "PREDICTION_TRADE") {
     const marketId = asNonEmptyString(item.marketId) ?? ""
     const side = item.side === "no" ? "no" : "yes"
-    if (!marketIds.has(marketId)) return null
+    if (!marketIds.has(marketId) || hasExplicitZeroAmount(item.amountCents)) return null
     return { kind: "PREDICTION_TRADE", marketId, side, amountCents: asPositiveInt(item.amountCents, 2_000, 100, 25_000) }
   }
   if (kind === "SELL_PREDICTION") {
     const marketId = asNonEmptyString(item.marketId) ?? ""
     const side = item.side === "no" ? "no" : "yes"
     const key = `${marketId}:${side}`
-    if (!marketId || !marketIds.has(marketId) || !heldPredictionKeys.has(key)) return null
+    if (!marketId || !marketIds.has(marketId) || !heldPredictionKeys.has(key) || hasExplicitZeroAmount(item.shares)) return null
     return { kind: "SELL_PREDICTION", marketId, side, shares: asPositiveInt(item.shares, 100, 100, 1_000_000) }
   }
   return null
