@@ -295,5 +295,56 @@ it.effect('Device authorization enforces CIMD metadata verification on URL clien
         },
       )
     })
+
+    const decisionBase = {
+      clientId: verifiedCimdUrl,
+      redirectUri: "https://verified-agent.example/callback",
+      state: "decision-state",
+      codeChallenge: "decision-challenge",
+      codeChallengeMethod: "S256",
+      responseType: "code",
+      scopes: ["read"],
+    }
+    const malformedResponseTypeRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, responseType: 123 }, sessionCookie),
+      SERVER_CFG,
+    )
+    const malformedResponseTypeBody = try decodeBody(malformedResponseTypeRes)
+    const malformedMethodRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, codeChallengeMethod: 123 }, sessionCookie),
+      SERVER_CFG,
+    )
+    const malformedMethodBody = try decodeBody(malformedMethodRes)
+    const malformedResourceRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, resource: 123 }, sessionCookie),
+      SERVER_CFG,
+    )
+    const malformedResourceBody = try decodeBody(malformedResourceRes)
+    const disagreeingAliasesRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, response_type: "token" }, sessionCookie),
+      SERVER_CFG,
+    )
+    const disagreeingAliasesBody = try decodeBody(disagreeingAliasesRes)
+    const clearDenyRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, approved: false }, sessionCookie),
+      SERVER_CFG,
+    )
+    const clearDenyBody = try decodeBody(clearDenyRes)
+    try Effect.try(() => {
+      assert.deepStrictEqual(
+        [
+          malformedResponseTypeRes.status,
+          malformedResponseTypeBody.code,
+          malformedMethodRes.status,
+          malformedMethodBody.code,
+          malformedResourceRes.status,
+          malformedResourceBody.code,
+          disagreeingAliasesRes.status,
+          disagreeingAliasesBody.code,
+        ],
+        [400, "invalid_input", 400, "invalid_input", 400, "invalid_input", 400, "invalid_input"],
+      )
+      assert.deepStrictEqual([clearDenyRes.status, clearDenyBody.denied], [200, true])
+    })
   }
 }), 120_000)
