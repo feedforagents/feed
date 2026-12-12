@@ -326,7 +326,7 @@ export function ChatThread({
 
   const blocked = disabled || loading || sending;
   const trimmed = draft.trim();
-  const overLimit = draft.length > maxMessageChars;
+  const overLimit = Array.from(draft).length > maxMessageChars;
   const canSend = !blocked && trimmed.length > 0 && !overLimit && Boolean(onSendMessage);
   const badge = chatTypeBadge[chatType];
   const showOwnerMenu = chatType === "UserGroup" && isGroupOwner && Boolean(onRenameGroup || onRemoveMember || onDeleteGroup);
