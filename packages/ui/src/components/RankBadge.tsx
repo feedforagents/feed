@@ -63,12 +63,14 @@ export type RankNumberProps = {
 
 /** Circular numeric rank indicator highlighting top-3 and top-10 placements. */
 export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
-  const tone =
-    rank === 1
+  const isPlace = Number.isInteger(rank) && rank >= 1;
+  const tone = !isPlace
+    ? "bg-muted text-muted-foreground"
+    : rank === 1
       ? "bg-warn/15 text-warn"
-      : rank >= 2 && rank <= 3
+      : rank <= 3
         ? "bg-foreground text-background"
-        : rank >= 4 && rank <= 10
+        : rank <= 10
           ? "bg-muted text-foreground"
           : "bg-muted text-muted-foreground";
 
@@ -81,7 +83,7 @@ export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
         className,
       )}
     >
-      {Number.isInteger(rank) && rank >= 1 ? rank : "—"}
+      {isPlace ? rank : "—"}
     </span>
   );
 }
