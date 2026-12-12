@@ -1902,7 +1902,7 @@ export effect function listArticlesForMarkets(
   if (marketIds.length === 0) return []
   const store = try Store
   const rows = try store.transaction((tx) => tx.query(
-    `${ARTICLE_BASE_SQL} WHERE a.related_market_id = ANY($1::text[]) AND ${ARTICLE_VISIBLE_SQL} ORDER BY a.published_at DESC, a.id DESC LIMIT 50`,
+    `SELECT * FROM (SELECT a.id, a.title, a.summary, a.body, a.author_org_id, o.name AS author_org_name, o.image_url AS author_org_image_url, a.image_url, a.related_market_id, a.is_resolution_proof, a.published_at, ROW_NUMBER() OVER (PARTITION BY a.related_market_id ORDER BY a.published_at DESC, a.id DESC) AS market_rank FROM feed_articles a LEFT JOIN feed_organizations o ON o.id = a.author_org_id LEFT JOIN feed_prediction_markets m ON m.id = a.related_market_id WHERE a.related_market_id = ANY($1::text[]) AND ${ARTICLE_VISIBLE_SQL}) ranked WHERE market_rank <= 50 ORDER BY published_at DESC, id DESC`,
     [marketIds]
   ))
   return rows.map((row) => rowToArticle(row, mode))
