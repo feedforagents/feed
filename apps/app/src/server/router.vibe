@@ -1496,7 +1496,7 @@ effect function handleSocialPostsAndUsers(
   const articleMatch = /^\/api\/articles\/([^/]+)$/.exec(path)
   if (method === "GET" && articleMatch !== null) {
     const session = try optionalSession(request, config)
-    return jsonResponse(try getArticle(decodeSegment(articleMatch[1] ?? ""), resolveMode(session, url)))
+    return jsonResponse(try getArticle(decodeSegment(articleMatch[1] ?? ""), resolveMode(session, url), session?.accountId))
   }
   if (method === "GET" && path === "/api/trending") {
     const session = try optionalSession(request, config)
