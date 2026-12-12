@@ -6951,6 +6951,11 @@ assert.equal((await other).status, 0);
     assert.equal(withLink.fileCount, 3);
     fs.writeFileSync(linkedAsset, "two!!");
     assert.notEqual(hashAssetDirectory(assetRoot).hash, withLink.hash);
+    const beforeBroken = hashAssetDirectory(assetRoot);
+    fs.symlinkSync(path.join(assetRoot, "missing.txt"), path.join(assetRoot, "broken.txt"), "file");
+    const withBroken = hashAssetDirectory(assetRoot);
+    assert.equal(withBroken.fileCount, beforeBroken.fileCount);
+    assert.equal(withBroken.hash, beforeBroken.hash);
 
     let verifyAttempts = 0;
     let seenRedirect: RequestRedirect | undefined;
