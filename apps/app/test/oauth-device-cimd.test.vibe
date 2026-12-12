@@ -201,6 +201,17 @@ it.effect('Device authorization enforces CIMD metadata verification on URL clien
     )
     const lookupBody = try decodeBody(lookupRes)
 
+    const malformedScopesRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/device/approve`, "POST", { userCode, scopes: ["read", 123] }, sessionCookie),
+      SERVER_CFG,
+    )
+    const malformedScopesBody = try decodeBody(malformedScopesRes)
+    const numericScopesRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/device/approve`, "POST", { userCode, scopes: 123 }, sessionCookie),
+      SERVER_CFG,
+    )
+    const numericScopesBody = try decodeBody(numericScopesRes)
+
     const approveRes = try handleFeedRequest(
       buildReq(`${ORIGIN}/api/oauth/device/approve`, "POST", { userCode }, sessionCookie),
       SERVER_CFG,
@@ -267,6 +278,10 @@ it.effect('Device authorization enforces CIMD metadata verification on URL clien
       assert.deepStrictEqual(
         [lookupRes.status, lookupBody.clientId, lookupBody.clientName],
         [200, verifiedCimdUrl, "Verified Example Agent"],
+      )
+      assert.deepStrictEqual(
+        [malformedScopesRes.status, malformedScopesBody.code, numericScopesRes.status, numericScopesBody.code],
+        [400, "invalid_scope", 400, "invalid_scope"],
       )
       assert.deepStrictEqual(
         [approveRes.status, approveBody.clientId, approveBody.clientName],
