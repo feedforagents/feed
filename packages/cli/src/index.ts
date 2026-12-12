@@ -1,6 +1,7 @@
 export { commands } from "./commands/index.ts";
 export {
   buildFeedVerificationChecks,
+  shouldSendCronSecretToUrl,
   verifyFeedDeployment,
   type FeedVerificationOptions,
   type FeedVerificationReport,

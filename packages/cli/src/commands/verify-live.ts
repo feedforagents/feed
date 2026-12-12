@@ -261,6 +261,20 @@ function resolveCronSecretFromEnv(env: Readonly<Record<string, string | undefine
   }
 }
 
+export function shouldSendCronSecretToUrl(rawUrl: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  const host = url.hostname.toLowerCase();
+  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") {
+    return url.protocol === "http:" || url.protocol === "https:";
+  }
+  return url.protocol === "https:" && (host === "feed.fun" || host.endsWith(".feed.fun"));
+}
+
 export const verifyLiveCommand = defineCommand({
   name: "verify-live",
   summary: "Verify live Feed endpoints, MCP auth boundaries, and cron ticks",
@@ -291,7 +305,8 @@ export const verifyLiveCommand = defineCommand({
     }
     const { primaryUrl, secondaryUrls } = resolved;
     const commitSha = flags.commit?.trim() || process.env.COMMIT_SHA?.trim() || process.env.GITHUB_SHA?.trim() || undefined;
-    const cronSecret = flags["skip-cron"] ? undefined : resolveCronSecretFromEnv(process.env);
+    const cronSecret =
+        flags["skip-cron"] || !shouldSendCronSecretToUrl(primaryUrl) ? undefined : resolveCronSecretFromEnv(process.env);
     const report = await verifyFeedDeployment({
       baseUrl: primaryUrl,
       secondaryUrls,
