@@ -424,6 +424,7 @@ pure def canDeleteEmailAccount(s: EmailAuth): bool =
   s.status == EmailActive
     and not(s.isReviewer)
     and s.emailVerified
+    and s.now - s.lastSignInAt >= 0
     and s.now - s.lastSignInAt <= recentSignInWindowMs
 
 pure def deleteEmailAccount(s: EmailAuth): EmailStep = {
