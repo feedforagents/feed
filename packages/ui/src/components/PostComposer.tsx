@@ -111,7 +111,7 @@ export function PostComposer({
   const text = value ?? internal;
   const blocked = disabled || loading;
   const trimmed = text.trim();
-  const length = trimmed.length;
+  const length = Array.from(trimmed).length;
   const overLimit = length > maxLength;
   const canSubmit = !blocked && length > 0 && !overLimit;
 
