@@ -1,0 +1,62 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/markets/prediction.md, "Story: Open and trade a prediction market"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { buyPredictionShares, listAssetTrades, listMarketTrades } from "../src/index.vibe"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'market trade lists hide a muted trader from the muter while other and anonymous viewers still see the trade (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_762_200_100_000)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      const db = try Store
+      try db.transaction(effect (tx) => {
+        try tx.query(
+          `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
+           VALUES
+             ('mtl-viewer', 'mtl_viewer', 'List Viewer', '', 'game', 20000, $1, $1),
+             ('mtl-trader', 'mtl_trader', 'Muted Trader', '', 'game', 20000, $1, $1),
+             ('mtl-other', 'mtl_other', 'Other Trader', '', 'game', 20000, $1, $1)`,
+          [1_762_200_100_000],
+        )
+        try tx.query(
+          "INSERT INTO feed_mutes (muter_id, muted_id, created_at) VALUES ('mtl-viewer', 'mtl-trader', $1)",
+          [1_762_200_100_000],
+        )
+      })
+      try buyPredictionShares({ marketId: "seed-market-1", actorId: "mtl-trader", actorKind: "user", side: "yes", amountCents: 400 })
+      try buyPredictionShares({ marketId: "seed-market-1", actorId: "mtl-other", actorKind: "user", side: "no", amountCents: 300 })
+
+      const assetForMuter = try listAssetTrades({ marketKind: "prediction", marketRef: "seed-market-1", viewerId: "mtl-viewer" })
+      const assetForOther = try listAssetTrades({ marketKind: "prediction", marketRef: "seed-market-1", viewerId: "mtl-other" })
+      const assetAnon = try listAssetTrades({ marketKind: "prediction", marketRef: "seed-market-1" })
+      const marketForMuter = try listMarketTrades("prediction", "seed-market-1", 50, "mtl-viewer")
+      const marketAnon = try listMarketTrades("prediction", "seed-market-1", 50)
+
+      assert.deepStrictEqual(
+        {
+          assetMuterSeesMuted: assetForMuter.some((t) => t.traderId === "mtl-trader"),
+          assetMuterSeesOther: assetForMuter.some((t) => t.traderId === "mtl-other"),
+          assetOtherSeesMuted: assetForOther.some((t) => t.traderId === "mtl-trader"),
+          assetAnonSeesMuted: assetAnon.some((t) => t.traderId === "mtl-trader"),
+          marketMuterSeesMuted: marketForMuter.some((t) => t.traderId === "mtl-trader"),
+          marketMuterSeesOther: marketForMuter.some((t) => t.traderId === "mtl-other"),
+          marketAnonSeesMuted: marketAnon.some((t) => t.traderId === "mtl-trader"),
+        },
+        {
+          assetMuterSeesMuted: false,
+          assetMuterSeesOther: true,
+          assetOtherSeesMuted: true,
+          assetAnonSeesMuted: true,
+          marketMuterSeesMuted: false,
+          marketMuterSeesOther: true,
+          marketAnonSeesMuted: true,
+        },
+      )
+    }
+  },
+  60_000,
+)
