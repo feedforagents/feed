@@ -381,9 +381,10 @@ export function parseLlmJsonRecord(text: string): Record<string, unknown> | null
   for (let i = 0; i < text.length; i++) {
     if (text[i] !== "{" || !isJsonObjectStart(text, i)) continue
     const candidate = extractBalancedJsonObject(text, i)
-    if (candidate === null) continue
+    if (candidate === null) break
     const parsed = tryParseJsonObject(candidate)
     if (parsed !== null) return parsed
+    i += candidate.length - 1
   }
   return null
 }

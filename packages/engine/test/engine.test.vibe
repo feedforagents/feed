@@ -571,6 +571,10 @@ it.effect('Engine parses wrapped LLM JSON, filters expired snapshot markets, fun
     )
     const invalidArray = parseLlmJsonRecord("Result: [1, 2, 3]")
     const invalidUnclosed = parseLlmJsonRecord('Broken {"unclosed": "value')
+    const malformedOuterWithNested = parseLlmJsonRecord(
+      '{"question":"Will NVIDAI ship?","meta":{"source":"desk"},} then {"question":"Fallback?"}',
+    )
+    const unclosedOuterWithNested = parseLlmJsonRecord('{"question":"Will NVIDAI ship?","meta":{"source":"desk"}')
 
     const store = try Store
     const expiredQuestion = toText((try queryRows("SELECT question FROM feed_prediction_markets WHERE id = 'seed-market-1'"))[0]?.question) ?? ""
@@ -648,6 +652,8 @@ it.effect('Engine parses wrapped LLM JSON, filters expired snapshot markets, fun
       })
       assert.isNull(invalidArray)
       assert.isNull(invalidUnclosed)
+      assert.deepStrictEqual(malformedOuterWithNested, { question: "Fallback?" })
+      assert.isNull(unclosedOuterWithNested)
       assert.isFalse(snapshot.openMarketIds.includes("seed-market-1"))
       assert.isTrue(expiredQuestion.length > 0)
       assert.isFalse(snapshot.existingQuestions.includes(expiredQuestion))
