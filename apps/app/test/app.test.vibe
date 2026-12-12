@@ -808,6 +808,20 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     })
     try check(() => assert.deepStrictEqual([p1.status, p2.status, p3.status, r1.status], [201, 201, 201, 201]))
 
+    const malformedReplyRes = try callApp("/api/posts", {
+      cookie: alice.cookie,
+      json: { content: "Malformed reply link", replyToPostId: 123 }
+    })
+    const malformedReplyBody = try readJson(malformedReplyRes)
+    const malformedTickerRes = try callApp("/api/posts", {
+      cookie: alice.cookie,
+      json: { content: "Malformed ticker link", ticker: 42 }
+    })
+    try check(() => assert.deepStrictEqual(
+      [malformedReplyRes.status, malformedReplyBody.code, malformedTickerRes.status],
+      [400, "invalid_input", 400]
+    ))
+
     const repliesOnlyRes = try callApp("/api/posts?authorHandle=parity_alice&filter=replies")
     const repliesOnlyBody = try readJson(repliesOnlyRes)
     const repliesOnlyItems = repliesOnlyBody.items as ReadonlyArray<Record<string, unknown>>
