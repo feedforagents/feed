@@ -65,6 +65,43 @@ it.effect('A refused over-bound confirm releases the reservation: no next-day or
   }
 }))
 
+it.effect('An over-bound confirm of a prior-day reservation is capped by the original day budget (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation"; spec/engine/spendBudget.md, "Confirming spend charges actual cost and releases unused reservation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs, day2Ms } = spendDays()
+    const a = try reserveLlmBudget({ attemptId: "prior-a", estimatedMicros: 60_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs })
+    try reserveLlmBudget({ attemptId: "prior-b", estimatedMicros: 40_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs + 1 })
+    try confirmLlmSpend({ attemptId: "prior-b", actualMicros: 40_000_000, nowMs: dayMs + 2 })
+    const failure = try Effect.flip(confirmLlmSpend({ attemptId: a.attemptId, actualMicros: 70_000_000, nowMs: day2Ms }))
+    assert.strictEqual(failureCode(failure), "BUDGET_EXCEEDED")
+    const originalDay = try getDailySpendStatus(dayMs + 3)
+    assert.strictEqual(originalDay.confirmedCents, 10_000)
+    assert.strictEqual(originalDay.committedMicros, 100_000_000)
+    assert.strictEqual(originalDay.activeReservations, 0)
+    const nextDay = try getDailySpendStatus(day2Ms + 1)
+    assert.strictEqual(nextDay.confirmedCents, 0)
+    assert.strictEqual(nextDay.committedMicros, 0)
+    assert.strictEqual(nextDay.carryoverReservedCents, 0)
+  }
+}))
+
+it.effect('An over-bound confirm of a prior-day reservation books actual cost when the original day still has headroom (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation"; spec/engine/spendBudget.md, "Confirming spend charges actual cost and releases unused reservation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs, day2Ms } = spendDays()
+    const a = try reserveLlmBudget({ attemptId: "prior-headroom-a", estimatedMicros: 60_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs })
+    const failure = try Effect.flip(confirmLlmSpend({ attemptId: a.attemptId, actualMicros: 70_000_000, nowMs: day2Ms }))
+    assert.strictEqual(failureCode(failure), "BUDGET_EXCEEDED")
+    const originalDay = try getDailySpendStatus(dayMs + 1)
+    assert.strictEqual(originalDay.confirmedCents, 7_000)
+    assert.strictEqual(originalDay.committedMicros, 70_000_000)
+    const nextDay = try getDailySpendStatus(day2Ms + 1)
+    assert.strictEqual(nextDay.confirmedCents, 0)
+    assert.strictEqual(nextDay.committedMicros, 0)
+    assert.strictEqual(nextDay.carryoverReservedCents, 0)
+  }
+}))
+
 it.effect('An over-bound confirm on an uncertain reservation is refused and releases it (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
   provide localStoreLayer({ kind: "pglite", file: undefined }) {
     try migrateFeedSchema()
