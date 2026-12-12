@@ -891,6 +891,20 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       authConfig,
       aliceToken
     ))
+    const decimalBuy = unwrapToolPayload(try callMcpTool(
+      1193,
+      "buy_prediction",
+      { marketId: "seed-market-1", side: "yes", amountPts: 1.005 },
+      authConfig,
+      aliceToken
+    ))
+    const decimalSell = unwrapToolPayload(try callMcpTool(
+      1194,
+      "sell_prediction",
+      { marketId: "seed-market-1", side: "yes", shares: 1.005, shareUnits: 101 },
+      authConfig,
+      aliceToken
+    ))
     const predMarketDetail = unwrapToolPayload(try callMcpTool(
       1192,
       "get_market",
@@ -1022,7 +1036,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual(limitsAfterSocial.post?.used, 1)
       assert.strictEqual(limitsAfterSocial.dm?.used, 2)
       assert.strictEqual(limitsAfterSocial.trade?.used, 0)
-      assert.strictEqual(limitsAfterTrades.trade?.used, 9)
+      assert.strictEqual(limitsAfterTrades.trade?.used, 11)
 
       assert.strictEqual(buyReplay.tradeId, buyFirst.tradeId)
       assert.strictEqual(buyReplay.shares, buyFirst.shares)
@@ -1048,6 +1062,9 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual(sellReplay.balanceAfterPts, sellFirst.balanceAfterPts)
       assert.strictEqual(sellByUnits.shares, 1)
       assert.strictEqual(sellByUnits.shareUnits, 100)
+      assert.strictEqual(Math.round(Number(decimalBuy.balanceAfterPts) * 100), Math.round(Number(sellByUnits.balanceAfterPts) * 100) - 101)
+      assert.strictEqual(decimalSell.shares, 1.01)
+      assert.strictEqual(decimalSell.shareUnits, 101)
 
       const predTrades = (predMarketDetail.recentTrades ?? []) as ReadonlyArray<{
         readonly shares?: number
@@ -1056,6 +1073,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.isAtLeast(predTrades.length, 3)
       assert.strictEqual(predTrades.some((t) => t.shares === 1.5 && t.shareUnits === 150), true)
       assert.strictEqual(predTrades.some((t) => t.shares === 1 && t.shareUnits === 100), true)
+      assert.strictEqual(predTrades.some((t) => t.shares === 1.01 && t.shareUnits === 101), true)
       assert.isAbove(((predMarketDetail.priceHistory ?? []) as ReadonlyArray<unknown>).length, 0)
 
       assert.notStrictEqual(ticker, "")
