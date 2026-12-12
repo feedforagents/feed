@@ -1400,6 +1400,10 @@ it.effect(
     const aliceChatsUnread = try listChats("alice")
     const markedRead = try markChatRead("bob", dm.id)
     const bobChatsAfterRead = try listChats("bob")
+    try TestClock.adjust(Duration.seconds(5))
+    try markChatRead("bob", dm.id)
+    try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "Ping after read" })
+    const bobChatsAfterSameMsSend = try listChats("bob")
 
     const reactAdd = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
     const reactToggleOff = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
@@ -1425,6 +1429,7 @@ it.effect(
     const carolReinvite = try inviteToUserGroupChat({ accountId: "alice", chatId: group.id, targetHandleOrId: "carol" })
     try respondGroupInvite({ accountId: "carol", inviteId: carolReinvite.inviteId, accept: true })
     try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: group.id, content: "Desk briefing" })
+    const carolChatsAfterBriefing = try listChats("carol")
     const carolChatNotifsBeforeRemove = (try listNotifications("carol", 50, "game")).filter(
       (n) => n.kind === "chat_message" && n.chatId === group.id
     ).length
@@ -1508,7 +1513,8 @@ it.effect(
         bobChatsUnread.find((c) => c.id === dm.id)?.unreadCount,
         aliceChatsUnread.find((c) => c.id === dm.id)?.unreadCount,
         markedRead.unreadCount,
-        bobChatsAfterRead.find((c) => c.id === dm.id)?.unreadCount
+        bobChatsAfterRead.find((c) => c.id === dm.id)?.unreadCount,
+        bobChatsAfterSameMsSend.find((c) => c.id === dm.id)?.unreadCount
       ],
       reactions: [
         reactAdd.added,
@@ -1536,6 +1542,7 @@ it.effect(
         deletedGroup.deleted,
         deletedGroupReadCode
       ],
+      carolGroupUnreadAfterBriefing: carolChatsAfterBriefing.find((c) => c.id === group.id)?.unreadCount,
       groupNotificationCleanup: [
         carolChatNotifsBeforeRemove,
         carolChatNotifsAfterRemove,
@@ -1558,7 +1565,7 @@ it.effect(
       ]
     }, {
       npcDmCode: "NpcDmDisallowed",
-      unread: [1, 0, 0, 0],
+      unread: [1, 0, 0, 0, 1],
       reactions: [true, false, true, false, 0],
       userGroupInvites: [
         [["user_group", false, "alice"]],
@@ -1579,6 +1586,7 @@ it.effect(
         true,
         "NotFound"
       ],
+      carolGroupUnreadAfterBriefing: 1,
       groupNotificationCleanup: [1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0],
       alphaCooldown: [
         "declined",
