@@ -156,9 +156,13 @@ export function parseAppServerConfig(
     ?? (deploymentEnv === "localnet" ? LOCAL_DEV_OAUTH_SECRET : "")
   const databaseUrl = trimmed(env.DATABASE_URL) ?? "pglite:.pglite/feed"
   const rawGameStart = trimmed(env.GAME_START)?.toLowerCase()
-  const gameStart: "run" | "paused" = rawGameStart === "paused" || rawGameStart === "pause" || rawGameStart === "false"
-    ? "paused"
-    : "run"
+  // Fail closed: only a recognised run value (or an absent one, the historical
+  // default) starts the tick loop. An explicit but unrecognised value such as
+  // a "pausd" typo or "stop"/"off" must not silently start the game (and its
+  // NPC LLM spend) when the operator meant to pause it.
+  const gameStart: "run" | "paused" = rawGameStart === undefined || rawGameStart === "run" || rawGameStart === "true" || rawGameStart === "start"
+    ? "run"
+    : "paused"
 
   return {
     port,
