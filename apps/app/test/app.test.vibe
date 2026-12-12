@@ -652,6 +652,20 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     try check(() => assert.strictEqual(roundTripOpen.action, "open"))
     const rtPosId = String(roundTripOpen.positionId ?? "")
 
+    const malformedCloseRes = try callApp(`/api/markets/perp/positions/${encodeURIComponent(rtPosId)}/close`, {
+      cookie: alice.cookie,
+      json: { closePct: "50%" }
+    })
+    const malformedCloseBody = try readJson(malformedCloseRes)
+    const malformedSlippageRes = try callApp(`/api/markets/perp/positions/${encodeURIComponent(rtPosId)}/close`, {
+      cookie: alice.cookie,
+      json: { closePct: 50, maxSlippageBps: "wide" }
+    })
+    try check(() => assert.deepStrictEqual(
+      [malformedCloseRes.status, malformedCloseBody.code, malformedSlippageRes.status],
+      [400, "invalid_input", 400]
+    ))
+
     const partialCloseRes = try callApp(`/api/markets/perp/positions/${encodeURIComponent(rtPosId)}/close`, {
       cookie: alice.cookie,
       json: { closePct: 50, maxSlippageBps: 500 }
