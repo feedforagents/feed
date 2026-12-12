@@ -391,10 +391,13 @@ function constantProductPreserved(prevYes: number, prevNo: number, nextYes: numb
 function toPredictionMarketView(row: Row, volumeOverride?: number): PredictionMarketView {
   const yesShares = toInt(row.yes_shares)
   const noShares = toInt(row.no_shares)
-  const yesPriceBps = yesOddsBps(yesShares, noShares)
-  const noPriceBps = BPS_DENOMINATOR - yesPriceBps
   const status = parsePredictionStatus(row.status)
   const isResolved = status === "resolved"
+  const resolvedOutcome = isResolved ? parsePredictionSide(row.resolved_outcome) : null
+  const poolYesPriceBps = yesOddsBps(yesShares, noShares)
+  const yesPriceBps =
+    resolvedOutcome === "yes" ? BPS_DENOMINATOR : resolvedOutcome === "no" ? 0 : poolYesPriceBps
+  const noPriceBps = BPS_DENOMINATOR - yesPriceBps
   const volumeCents = volumeOverride !== undefined
     ? volumeOverride
     : row.volume_cents === undefined
@@ -417,7 +420,7 @@ function toPredictionMarketView(row: Row, volumeOverride?: number): PredictionMa
     liquidityCents: toInt(row.liquidity_cents),
     volumeCents,
     status,
-    resolvedOutcome: isResolved ? parsePredictionSide(row.resolved_outcome) : null,
+    resolvedOutcome,
     resolutionProof: isResolved ? optionalText(row.resolution_proof) : null,
     resolutionArticleId: isResolved ? optionalText(row.resolution_article_id) : null,
     expiresAt: toInt(row.expires_at),
