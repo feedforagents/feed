@@ -2337,3 +2337,35 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'notification previews do not split a surrogate pair at the 120-character boundary (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => withSocialWorld(effect {
+    try seedAccount("alice", "alice", "Alice Player")
+    try seedAccount("bob", "bob", "Bob Trader")
+
+    const boundaryContent = `${"a".repeat(119)}😀tail`
+    const root = try createPost({ authorId: "alice", authorKind: "user", content: "Root post" })
+    try createPost({ authorId: "bob", authorKind: "user", content: boundaryContent, replyToPostId: root.id })
+    try createPost({ authorId: "bob", authorKind: "user", content: boundaryContent, quotePostId: root.id })
+    try createPost({ authorId: "bob", authorKind: "user", content: `${boundaryContent} @alice` })
+
+    const likedPost = try createPost({ authorId: "alice", authorKind: "user", content: boundaryContent })
+    try likePost("bob", likedPost.id)
+
+    const dm = try createDirectChat("alice", "bob")
+    try sendChatMessage({ senderId: "bob", senderKind: "user", chatId: dm.id, content: boundaryContent })
+
+    const notifications = try listNotifications("alice", 50, "game")
+    const previewByKind = new Map(
+      notifications
+        .filter((notification) => ["reply", "quote", "mention", "like", "chat_message"].includes(notification.kind))
+        .map((notification) => [notification.kind, notification.body])
+    )
+
+    try check(() => assert.deepStrictEqual(
+      ["reply", "quote", "mention", "like", "chat_message"].map((kind) => previewByKind.get(kind)),
+      Array.from({ length: 5 }, () => "a".repeat(119))
+    ))
+  })
+)

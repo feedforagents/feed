@@ -34,6 +34,7 @@ import {
   resolveUserOrNpcTx,
   safeInt,
   SocialFailure,
+  truncateNotificationPreview,
   type SubjectProfile
 } from "./shared.vibe"
 
@@ -837,7 +838,7 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
         marketId: null,
         chatId: input.chatId,
         title: kind === "direct" ? "New direct message" : "New chat message",
-        body: input.content.slice(0, 120),
+        body: truncateNotificationPreview(input.content),
         isGameOnly: false,
         createdAt: now
       })

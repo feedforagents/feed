@@ -46,6 +46,7 @@ import {
   safeInt,
   SocialFailure,
   toSpecMode,
+  truncateNotificationPreview,
   type SocialPresentationMode,
   type SubjectKind,
   type SubjectProfile
@@ -1274,7 +1275,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
         postId,
         marketId: null,
         title: "New reply",
-        body: input.content.slice(0, 120),
+        body: truncateNotificationPreview(input.content),
         isGameOnly: false,
         createdAt: now
       })
@@ -1289,7 +1290,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
         postId,
         marketId: null,
         title: "Quoted your post",
-        body: input.content.slice(0, 120),
+        body: truncateNotificationPreview(input.content),
         isGameOnly: false,
         createdAt: now
       })
@@ -1312,7 +1313,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
             postId,
             marketId: null,
             title: "Mentioned you",
-            body: input.content.slice(0, 120),
+            body: truncateNotificationPreview(input.content),
             isGameOnly: false,
             createdAt: now
           })
@@ -1382,7 +1383,7 @@ effect function recordEngagementNotificationTx(
     postId: params.postId,
     marketId: null,
     title: params.kind === "like" ? "Liked your post" : "Reposted your post",
-    body: params.content.slice(0, 120),
+    body: truncateNotificationPreview(params.content),
     isGameOnly: false,
     createdAt: params.now
   })

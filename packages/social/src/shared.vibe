@@ -146,6 +146,17 @@ export function normalizeOptionalText(value: string | undefined): string | null 
   return trimmed === "" ? null : trimmed
 }
 
+export function truncateNotificationPreview(content: string): string {
+  const limit = 120
+  if (content.length <= limit) return content
+  const lastIncluded = content.charCodeAt(limit - 1)
+  const firstExcluded = content.charCodeAt(limit)
+  const splitsSurrogatePair =
+    lastIncluded >= 0xd800 && lastIncluded <= 0xdbff &&
+    firstExcluded >= 0xdc00 && firstExcluded <= 0xdfff
+  return content.slice(0, splitsSurrogatePair ? limit - 1 : limit)
+}
+
 export function canonicalHandle(raw: string | undefined, fallback = ""): string {
   const cleaned = (raw ?? "").trim().replace(/^@+/, "")
   return (cleaned === "" ? fallback.trim().replace(/^@+/, "") : cleaned).toLowerCase()
