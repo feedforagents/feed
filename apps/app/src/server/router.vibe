@@ -1307,7 +1307,7 @@ function parseReportCategory(raw: string | undefined): ReportCategory | undefine
   if (normalized === "spam") return "Spam"
   if (normalized === "harassment") return "Harassment"
   if (normalized === "impersonation") return "Impersonation"
-  if (normalized === "other" || normalized === "otherviolation" || normalized === "other_violation") return "OtherViolation"
+  if (normalized === "other" || normalized === "otherviolation" || normalized === "other_violation" || normalized === "market manipulation" || normalized === "market_manipulation") return "OtherViolation"
   return undefined
 }
 
@@ -1598,7 +1598,16 @@ effect function handleSocialPostsAndUsers(
     if (rawKind !== "account" && rawKind !== "post") {
       return try badRequest("invalid_target_kind", "targetKind must be account or post.")
     }
-    const category = parseReportCategory(strField(data, "category"))
+    const rawCategory = data.category
+    const category = typeof rawCategory === "string" ? parseReportCategory(rawCategory) : undefined
+    if (
+      rawCategory !== undefined &&
+      rawCategory !== null &&
+      !(typeof rawCategory === "string" && rawCategory.trim() === "") &&
+      category === undefined
+    ) {
+      return try badRequest("invalid_category", "category must be spam, harassment, impersonation, market manipulation, or other.")
+    }
     return jsonResponse(try reportTarget({
       reporterId: session.accountId,
       targetKind: rawKind,
@@ -1904,7 +1913,17 @@ effect function handlePredictionMarketRoute(
     const { data } = try readParsedBody(request)
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
-    const rawAction = strField(data, "action")?.trim().toLowerCase()
+    const rawActionValue = data.action
+    const rawAction = typeof rawActionValue === "string" ? rawActionValue.trim().toLowerCase() : undefined
+    if (
+      rawActionValue !== undefined &&
+      rawActionValue !== null &&
+      rawAction !== "" &&
+      rawAction !== "buy" &&
+      rawAction !== "sell"
+    ) {
+      return try badRequest("invalid_action", "Action must be buy or sell.")
+    }
     const rawShares = numField(data, "shareUnits", "share_units", "shares")
     const rawAmount = numField(data, "amountCents", "amount_cents") ?? (numField(data, "amountPts") !== undefined ? Math.round((numField(data, "amountPts") ?? 0) * 100) : undefined)
     const isSell = rawAction === "sell" || (rawAction !== "buy" && rawShares !== undefined && rawAmount === undefined)
