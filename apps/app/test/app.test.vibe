@@ -929,6 +929,40 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     try store.transaction((tx: Tx) =>
       tx.query("UPDATE feed_accounts SET is_admin = true WHERE account_id = $1", [aliceId])
     )
+    const malformedFastForwardRes = try callApp("/api/admin/clock/fast-forward", {
+      method: "POST",
+      cookie: alice.cookie,
+      json: { hours: "lots" }
+    })
+    const malformedFastForwardBody = try readJson(malformedFastForwardRes)
+    const malformedMinutesRes = try callApp("/api/admin/clock/fast-forward", {
+      method: "POST",
+      cookie: alice.cookie,
+      json: { hours: 2, minutes: "lots" }
+    })
+    const malformedHoldOutcomeRes = try callApp("/api/admin/holds/seed-market-2/approve", {
+      method: "POST",
+      cookie: alice.cookie,
+      json: { outcome: 123 }
+    })
+    const malformedHoldOutcomeBody = try readJson(malformedHoldOutcomeRes)
+    const typoHoldOutcomeRes = try callApp("/api/admin/holds/seed-market-2/approve", {
+      method: "POST",
+      cookie: alice.cookie,
+      json: { outcome: "yse" }
+    })
+    try check(() => assert.deepStrictEqual(
+      [
+        malformedFastForwardRes.status,
+        malformedFastForwardBody.code,
+        malformedMinutesRes.status,
+        malformedHoldOutcomeRes.status,
+        malformedHoldOutcomeBody.code,
+        typoHoldOutcomeRes.status
+      ],
+      [400, "invalid_input", 400, 400, "invalid_outcome", 400]
+    ))
+
     const adminReportsRes = try callApp("/api/admin/reports?status=open", { cookie: alice.cookie })
     const adminReports = (try readJson(adminReportsRes)).reports as ReadonlyArray<Record<string, unknown>>
     const patchReportRes = try callApp(`/api/admin/reports/${encodeURIComponent(reportId)}`, {
