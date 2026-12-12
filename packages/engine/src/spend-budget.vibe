@@ -73,7 +73,11 @@ function resolveBudgetConfig(): { readonly budgetCents: number; readonly budgetM
   if (raw !== undefined) {
     const parsed = Number(raw)
     if (Number.isFinite(parsed) && parsed > 0) {
-      const budgetCents = Math.max(1, Math.round(parsed * 100))
+      // Floor to exact cents (spec: amounts are exact integer cents) so a
+      // fractional-cent cap never rounds up past the configured limit; a
+      // sub-cent cap floors to zero and fails closed. The epsilon keeps
+      // exact-cent values like 0.29 (28.999... in binary) at 29.
+      const budgetCents = Math.floor(parsed * 100 + 1e-9)
       return { budgetCents, budgetMicrosLimit: budgetCents * microsPerCent }
     }
   }
