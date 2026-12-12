@@ -5,35 +5,21 @@ import {
   listNotifications,
   listPendingGroupInvites,
   muteAccount,
-  realtimeBusLayer,
   respondGroupInvite
 } from "../src/index.vibe"
-import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
-import { localStoreLayer } from "@repo/db/node"
 import { it, assert } from "@effect/vitest"
-
-effect function registerSocialUser(userId: string, label: string) {
-  const db = try Store
-  const ts = try Clock.currentTimeMillis
-  try db.transaction((tx) =>
-    tx.query(
-      "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
-      [userId, userId, label, `${label} profile`, ts]
-    )
-  )
-}
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 
 it.effect(
   'a pending invite from a muted inviter does not suppress a second member invite to the same group (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
   () => effect {
     try TestClock.setTime(1_760_500_000_000)
-    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
-      try migrateFeedSchema()
-      try seedFeedWorld()
-
-      try registerSocialUser("alice", "Alice Owner")
-      try registerSocialUser("bob", "Bob Member")
-      try registerSocialUser("carol", "Carol Target")
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["alice", "Alice Owner"],
+        ["bob", "Bob Member"],
+        ["carol", "Carol Target"],
+      ])
 
       const group = try createUserGroupChat("alice", "Dedupe Room", ["bob"])
       const bobInvites = try listPendingGroupInvites("bob", "user_group")
