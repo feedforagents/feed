@@ -1,0 +1,98 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { Store, StoreFailure, toText } from "@repo/db"
+import { TestClock } from "effect/testing"
+import {
+  SocialFailure,
+  blockAccount,
+  getArticle,
+  listArticlesForMarkets,
+  muteAccount,
+  unblockAccount,
+  unmuteAccount,
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+effect function articleCode(
+  program: { readonly id: string }!(SocialFailure | StoreFailure)!Store,
+): string!StoreFailure!Store {
+  const attempt = effect {
+    const article = try program
+    return article.id
+  }
+  return attempt catch effect (err) => {
+    if (err instanceof SocialFailure) return err.code
+    throw err
+  }
+}
+
+it.effect(
+  'getArticle and market article lists hide articles from organizations the viewer muted or blocked (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_762_200_300_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["ad-viewer", "Article Detail Viewer"],
+        ["ad-other", "Other Viewer"],
+      ])
+      const store = try Store
+      const orgRows = try store.transaction((tx) =>
+        tx.query("SELECT id FROM feed_organizations ORDER BY id ASC LIMIT 1"),
+      )
+      const orgId = toText(orgRows[0]?.id) ?? ""
+      try store.transaction((tx) =>
+        tx.query(
+          "INSERT INTO feed_articles (id, title, summary, body, author_org_id, related_market_id, is_resolution_proof, published_at) VALUES ('ad-article-1', 'Muted Org Detail', 'Summary', 'Body', $1, 'seed-market-1', false, $2)",
+          [orgId, 1_762_200_300_000],
+        ),
+      )
+      const inMarketList = (articles: ReadonlyArray<{ readonly id: string }>) =>
+        articles.some((a) => a.id === "ad-article-1")
+
+      const beforeMute = try articleCode(getArticle("ad-article-1", "game", "ad-viewer"))
+      try muteAccount("ad-viewer", orgId)
+      const mutedDetail = try articleCode(getArticle("ad-article-1", "game", "ad-viewer"))
+      const mutedMarketList = inMarketList(
+        try listArticlesForMarkets(["seed-market-1"], "game", "ad-viewer"),
+      )
+      const otherWhileMuted = try articleCode(getArticle("ad-article-1", "game", "ad-other"))
+      const anonWhileMuted = try articleCode(getArticle("ad-article-1", "game"))
+      try unmuteAccount("ad-viewer", orgId)
+      const afterUnmute = try articleCode(getArticle("ad-article-1", "game", "ad-viewer"))
+      try blockAccount("ad-viewer", orgId)
+      const blockedDetail = try articleCode(getArticle("ad-article-1", "game", "ad-viewer"))
+      const blockedMarketList = inMarketList(
+        try listArticlesForMarkets(["seed-market-1"], "game", "ad-viewer"),
+      )
+      try unblockAccount("ad-viewer", orgId)
+      const afterUnblock = try articleCode(getArticle("ad-article-1", "game", "ad-viewer"))
+
+      assert.deepStrictEqual(
+        {
+          orgSeeded: orgId !== "",
+          beforeMute,
+          mutedDetail,
+          mutedMarketList,
+          otherWhileMuted,
+          anonWhileMuted,
+          afterUnmute,
+          blockedDetail,
+          blockedMarketList,
+          afterUnblock,
+        },
+        {
+          orgSeeded: true,
+          beforeMute: "ad-article-1",
+          mutedDetail: "NotFound",
+          mutedMarketList: false,
+          otherWhileMuted: "ad-article-1",
+          anonWhileMuted: "ad-article-1",
+          afterUnmute: "ad-article-1",
+          blockedDetail: "NotFound",
+          blockedMarketList: false,
+          afterUnblock: "ad-article-1",
+        },
+      )
+    }
+  },
+)

@@ -1897,28 +1897,34 @@ export effect function listArticles(
 
 export effect function listArticlesForMarkets(
   marketIds: ReadonlyArray<string>,
-  mode: SocialPresentationMode = "game"
+  mode: SocialPresentationMode = "game",
+  viewerId?: string
 ): ReadonlyArray<ArticleView>!StoreFailure!Store {
   if (marketIds.length === 0) return []
+  const viewer = normalizeOptionalText(viewerId) ?? undefined
+  const visibilitySql = viewer === undefined ? "" : ` AND ${viewerAuthorVisibilitySql("$2", "a.author_org_id")}`
   const store = try Store
   const rows = try store.transaction((tx) => tx.query(
-    `${ARTICLE_BASE_SQL} WHERE a.related_market_id = ANY($1::text[]) AND ${ARTICLE_VISIBLE_SQL} ORDER BY a.published_at DESC, a.id DESC LIMIT 50`,
-    [marketIds]
+    `${ARTICLE_BASE_SQL} WHERE a.related_market_id = ANY($1::text[]) AND ${ARTICLE_VISIBLE_SQL}${visibilitySql} ORDER BY a.published_at DESC, a.id DESC LIMIT 50`,
+    viewer === undefined ? [marketIds] : [marketIds, viewer]
   ))
   return rows.map((row) => rowToArticle(row, mode))
 }
 
 export effect function getArticle(
   articleId: string,
-  mode: SocialPresentationMode = "game"
+  mode: SocialPresentationMode = "game",
+  viewerId?: string
 ): ArticleView!(SocialFailure | StoreFailure)!Store {
   if (articleId.trim() === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Article ID is required" })
   }
+  const viewer = normalizeOptionalText(viewerId) ?? undefined
+  const visibilitySql = viewer === undefined ? "" : ` AND ${viewerAuthorVisibilitySql("$2", "a.author_org_id")}`
   const store = try Store
   const rows = try store.transaction((tx) => tx.query(
-    `${ARTICLE_BASE_SQL} WHERE a.id = $1 AND ${ARTICLE_VISIBLE_SQL} LIMIT 1`,
-    [articleId]
+    `${ARTICLE_BASE_SQL} WHERE a.id = $1 AND ${ARTICLE_VISIBLE_SQL}${visibilitySql} LIMIT 1`,
+    viewer === undefined ? [articleId] : [articleId, viewer]
   ))
   const row = rows[0]
   if (row === undefined) {
