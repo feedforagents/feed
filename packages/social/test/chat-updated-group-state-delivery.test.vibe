@@ -1,0 +1,70 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { Store } from "@repo/db"
+import { TestClock } from "effect/testing"
+import {
+  canDeliverRealtimeEventToViewer,
+  createUserGroupChat,
+  listPendingGroupInvites,
+  muteAccount,
+  respondGroupInvite,
+  type FeedRealtimeEvent,
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'group rename, join, and ownership events reach members who muted the actor, while their messages stay hidden (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_001_300_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["cgs-owner", "Cgs Owner"],
+        ["cgs-member", "Cgs Member"],
+        ["cgs-outsider", "Cgs Outsider"],
+      ])
+
+      const group = try createUserGroupChat("cgs-owner", "State Sync Room", ["cgs-member"])
+      const invites = try listPendingGroupInvites("cgs-member", "user_group")
+      const invite = invites.find((item) => item.chatId === group.id)
+      assert.isDefined(invite)
+      try respondGroupInvite({ accountId: "cgs-member", inviteId: invite.id, accept: true })
+      try muteAccount("cgs-member", "cgs-owner")
+
+      const store = try Store
+      const recipients = ["cgs-owner", "cgs-member", "cgs-outsider"]
+      const stateEvent = (action: "renamed" | "member_joined" | "ownership_transferred"): FeedRealtimeEvent => ({
+        type: "chat.updated",
+        chatId: group.id,
+        action,
+        actorId: "cgs-owner",
+        recipientIds: recipients,
+      })
+      const ownerMessage: FeedRealtimeEvent = {
+        type: "chat.message",
+        chatId: group.id,
+        messageId: "cgs-message-1",
+        senderId: "cgs-owner",
+        senderKind: "user",
+        createdAt: 1_760_001_300_100,
+        recipientIds: recipients,
+      }
+
+      assert.deepStrictEqual(
+        {
+          renamedToMutingMember: try canDeliverRealtimeEventToViewer(store, stateEvent("renamed"), "cgs-member"),
+          joinedToMutingMember: try canDeliverRealtimeEventToViewer(store, stateEvent("member_joined"), "cgs-member"),
+          ownershipToMutingMember: try canDeliverRealtimeEventToViewer(store, stateEvent("ownership_transferred"), "cgs-member"),
+          renamedToOutsider: try canDeliverRealtimeEventToViewer(store, stateEvent("renamed"), "cgs-outsider"),
+          messageToMutingMember: try canDeliverRealtimeEventToViewer(store, ownerMessage, "cgs-member"),
+        },
+        {
+          renamedToMutingMember: true,
+          joinedToMutingMember: true,
+          ownershipToMutingMember: true,
+          renamedToOutsider: false,
+          messageToMutingMember: false,
+        },
+      )
+    }
+  },
+)

@@ -444,7 +444,8 @@ effect function isChatEventDeliverableInStore(
   viewerId: string,
   chatId: string,
   authorId: string,
-  recipientIds: ReadonlyArray<string> | undefined
+  recipientIds: ReadonlyArray<string> | undefined,
+  sharedStateEvent: boolean = false
 ): boolean!! {
   if (!recipientListAllows(recipientIds, viewerId)) return false
   if (store === undefined || chatId === "") return false
@@ -455,6 +456,7 @@ effect function isChatEventDeliverableInStore(
     )
     const memberRow = memberRows[0]
     if (memberRow === undefined) return false
+    if (sharedStateEvent) return true
     if (authorId === "" || authorId === viewerId) return true
     const chatKind = toText(memberRow.kind) ?? "group"
     const visRows = try tx.query(
@@ -576,7 +578,7 @@ export effect function canDeliverRealtimeEventToViewer(
       if (event.action === "deleted" || event.action === "member_removed" || event.action === "member_left") {
         return event.recipientIds !== undefined && event.recipientIds.includes(viewerId)
       }
-      return try isChatEventDeliverableInStore(store, viewerId, event.chatId, event.actorId, event.recipientIds)
+      return try isChatEventDeliverableInStore(store, viewerId, event.chatId, event.actorId, event.recipientIds, true)
     case "alpha.invite":
       if (viewerId === undefined || event.targetAccountId !== viewerId || !recipientListAllows(event.recipientIds, viewerId)) {
         return false
