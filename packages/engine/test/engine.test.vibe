@@ -1041,6 +1041,20 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       ["NVDAI"],
       ["seed-market-1"],
     )
+    const emptyContentDecisions = validateNpcTradingDecision(
+      {
+        actions: [
+          { kind: "CREATE_POST", content: "🚀🚀" },
+          { kind: "CREATE_POST", content: "Real post after an emoji-only draft" },
+          { kind: "CREATE_REPLY", replyToPostId: "seed-post-1", content: "🔥 #moon" },
+          { kind: "CREATE_REPLY", replyToPostId: "seed-post-1", content: "Real reply after a hashtag-only draft" },
+        ],
+      },
+      4,
+      ["NVDAI"],
+      ["seed-market-1"],
+      ["seed-post-1"],
+    )
     const postAuthorCountsBefore = try queryRows(
       `SELECT author_id, COUNT(*)::int AS cnt FROM feed_posts WHERE author_kind = 'npc' AND reply_to_post_id IS NULL AND created_at >= $1 GROUP BY author_id`,
       [liveNow - 600_000],
@@ -1081,6 +1095,10 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.isTrue(orgPosts.every((r) => !hasFirstPersonSingularLeak(toText(r.content) ?? "")))
       assert.isTrue(clueActors.every((r) => !(toText(r.actor_id) ?? "").startsWith("org-")))
       assert.strictEqual(multiPostDecisions.filter((d) => d.kind === "CREATE_POST").length, 1)
+      assert.deepStrictEqual(
+        emptyContentDecisions.map((d) => (d.kind === "CREATE_POST" || d.kind === "CREATE_REPLY" ? d.content : d.kind)),
+        ["Real post after an emoji-only draft", "Real reply after a hashtag-only draft"],
+      )
       assert.isTrue(PromptCatalog.ambientPost.system.includes("FIRST PERSON"))
       assert.isTrue(PromptCatalog.commentary.system.includes("FIRST PERSON"))
       assert.isTrue(PromptCatalog.replyPost.system.includes("FIRST PERSON"))
