@@ -626,6 +626,23 @@ effect function inspectOAuthConsent(
   })
 }
 
+effect function strictOptDecisionStrField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (string | undefined)!HttpRequestError {
+  let result: string | undefined
+  for (const key of keys) {
+    const value = obj[key]
+    if (value === undefined || value === null) continue
+    if (typeof value !== "string") {
+      return try badRequest("invalid_input", `${key} must be a string.`)
+    }
+    const trimmed = value.trim()
+    if (result !== undefined && result !== trimmed) {
+      return try badRequest("invalid_input", `${keys.join("/")} disagree; provide only one or matching values.`)
+    }
+    result = trimmed
+  }
+  return result
+}
+
 effect function submitOAuthDecision(
   request: Request,
   origin: string,
@@ -637,10 +654,10 @@ effect function submitOAuthDecision(
   const clientId = try reqStr(body, "clientId", "clientId", "client_id")
   const redirectUri = try reqStr(body, "redirectUri", "redirectUri", "redirect_uri")
   const state = try reqStr(body, "state", "state")
-  const resource = strField(body, "resource")?.trim() || `${origin}/mcp`
+  const resource = (try strictOptDecisionStrField(body, "resource")) || `${origin}/mcp`
   const codeChallenge = try reqStr(body, "codeChallenge", "codeChallenge", "code_challenge")
-  const codeChallengeMethod = strField(body, "codeChallengeMethod", "code_challenge_method")?.trim() || "S256"
-  const responseType = strField(body, "responseType", "response_type")?.trim() || "code"
+  const codeChallengeMethod = (try strictOptDecisionStrField(body, "codeChallengeMethod", "code_challenge_method")) || "S256"
+  const responseType = (try strictOptDecisionStrField(body, "responseType", "response_type")) || "code"
   const hasExplicitScopes = Object.prototype.hasOwnProperty.call(body, "scopes") || Object.prototype.hasOwnProperty.call(body, "scope")
   const scopesList = strArrayField(body, "scopes", "scope")
   const deny = body.approved === false || body.approved === "false" || body.deny === true || body.deny === "true" || body.decision === "deny"
