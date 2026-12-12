@@ -2100,6 +2100,13 @@ effect function handleMarketRoute(
     const predictions = try listPredictionMarkets()
     const perps = try listPerpMarkets()
     if (session === null) return jsonResponse({ predictions, perps })
+    if (session.uiMode === "social") {
+      return jsonResponse({
+        predictions,
+        perps,
+        positions: { accountId: session.accountId, predictionPositions: [], perpPositions: [] }
+      })
+    }
     const positions = try getUserPositions(session.accountId)
     return jsonResponse({ predictions, perps, positions })
   }
