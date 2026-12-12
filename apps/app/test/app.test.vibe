@@ -940,6 +940,12 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     json: { notificationIds: ["x", 123] }
   })
   try check(() => assert.strictEqual(badReadNotifRes.status, 400))
+  const dualAliasNotifRes = try callApp("/api/notifications", {
+    method: "DELETE",
+    cookie: charlie.cookie,
+    json: { notificationIds: ["x"], ids: ["x", 123] }
+  })
+  try check(() => assert.strictEqual(dualAliasNotifRes.status, 400))
   const clearNotifRes = try callApp("/api/notifications", { method: "DELETE", cookie: charlie.cookie })
     const clearNotifBody = try readJson(clearNotifRes)
     try check(() => assert.deepStrictEqual([clearNotifRes.status, clearNotifBody.unreadCount], [200, 0]))
