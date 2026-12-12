@@ -144,3 +144,24 @@ it.effect('A reservation its worker never settled turns uncertain after the TTL 
     )
   }
 }))
+
+it.effect('A fractional-cent configured daily budget floors to exact cents instead of rounding past the cap (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs } = spendDays()
+    const previousBudget = setDailyBudgetUsd("1.009")
+    const fractional = try getDailySpendStatus(dayMs)
+    assert.strictEqual(fractional.dailyBudgetCents, 100)
+    assert.strictEqual(fractional.budgetMicros, 1_000_000)
+    setDailyBudgetUsd("0.29")
+    const exactCent = try getDailySpendStatus(dayMs + 1)
+    assert.strictEqual(exactCent.dailyBudgetCents, 29)
+    setDailyBudgetUsd("0.001")
+    const subCent = try getDailySpendStatus(dayMs + 2)
+    assert.strictEqual(subCent.dailyBudgetCents, 0)
+    assert.strictEqual(subCent.budgetMicros, 0)
+    const subCentRefusal = try Effect.flip(reserveLlmBudget({ attemptId: "sub-cent-budget", estimatedMicros: 10_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs + 3 }))
+    assert.strictEqual(failureCode(subCentRefusal), "BUDGET_EXCEEDED")
+    restoreDailyBudgetUsd(previousBudget)
+  }
+}))
