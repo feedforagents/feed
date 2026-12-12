@@ -445,9 +445,12 @@ const TRADE_TRADER_JOINS = `FROM feed_trades t
          LEFT JOIN feed_actors ac ON t.trader_kind = 'npc' AND ac.id = t.trader_id`
 
 // spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
-const TRADE_VIEWER_BLOCK_FILTER = `($3::text IS NULL OR NOT EXISTS (
+const TRADE_VIEWER_BLOCK_FILTER = `($3::text IS NULL OR (NOT EXISTS (
            SELECT 1 FROM feed_blocks b
-           WHERE (b.blocker_id = $3 AND b.blocked_id = t.trader_id) OR (b.blocker_id = t.trader_id AND b.blocked_id = $3)))`
+           WHERE (b.blocker_id = $3 AND b.blocked_id = t.trader_id) OR (b.blocker_id = t.trader_id AND b.blocked_id = $3))
+         AND NOT EXISTS (
+           SELECT 1 FROM feed_mutes mu
+           WHERE mu.muter_id = $3 AND mu.muted_id = t.trader_id)))`
 
 export effect function listAssetTrades(input: {
   readonly marketKind: "perp" | "prediction"

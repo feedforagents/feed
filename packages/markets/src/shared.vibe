@@ -362,11 +362,14 @@ export effect function listMarketTrades(
       `SELECT t.id, t.trader_id, t.trader_kind, t.market_kind, t.market_ref, t.side, t.notional_cents, t.fee_cents, t.shares_or_size, t.price_cents, t.realized_pnl_cents, t.via_client_name, t.created_at
        FROM feed_trades t
        WHERE t.market_kind = $1 AND t.market_ref = $2
-         AND ($4::text IS NULL OR NOT EXISTS (
+         AND ($4::text IS NULL OR (NOT EXISTS (
            SELECT 1 FROM feed_blocks b
            WHERE (b.blocker_id = $4 AND b.blocked_id = t.trader_id)
               OR (b.blocker_id = t.trader_id AND b.blocked_id = $4)
-         ))
+         ) AND NOT EXISTS (
+           SELECT 1 FROM feed_mutes mu
+           WHERE mu.muter_id = $4 AND mu.muted_id = t.trader_id
+         )))
        ORDER BY t.created_at DESC, t.id DESC
        LIMIT $3`,
       [marketKind, marketRef, safeLimit, effectiveViewer]
