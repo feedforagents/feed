@@ -163,7 +163,7 @@ function normalizeEmailOrUndefined(raw: string): string | undefined {
   const labels = domain.split(".")
   if (labels.length < 2) return undefined
   const tld = labels[labels.length - 1] ?? ""
-  if (!/^[a-z]{2,63}$/.test(tld)) return undefined
+  if (!/^(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(tld)) return undefined
   if (labels.some((label) => !EMAIL_DOMAIN_LABEL_PATTERN.test(label))) return undefined
   return normalized
 }
