@@ -999,7 +999,7 @@ function decodeXmlEntities(raw: string): string {
   // Decoding in a single pass also keeps `&amp;lt;` as the literal text `&lt;`.
   const withoutMarkup = raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<!--[\s\S]*?-->|<\/?[A-Za-z][^>]*>|<![^>]*>|<\?[^>]*>/g, " ")
   const named: Readonly<Record<string, string>> = {
     "&amp;": "&",
     "&lt;": "<",

@@ -823,11 +823,12 @@ it.effect('RSS headlines decode decimal and hexadecimal character references bef
 })
 
 it.effect('RSS headlines keep escaped angle brackets as text instead of stripping them as markup (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', () => effect {
-  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><item><title>Oil &lt; $80 as supply &gt; demand rises</title></item><item><title><![CDATA[Stocks <b>rise</b> &amp; shine today]]></title></item></channel></rss>`
+  const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><item><title>Oil &lt; $80 as supply &gt; demand rises</title></item><item><title><![CDATA[Stocks <b>rise</b> &amp; shine today]]></title></item><item><title><![CDATA[Oil < $80 as supply > demand rises]]></title></item></channel></rss>`
   const headlines = extractRssHeadlinesFromXml(xml, "https://example.test/feed.xml")
   assert.deepStrictEqual(headlines, [
     { title: "Oil < $80 as supply > demand rises", sourceUrl: "https://example.test/feed.xml" },
     { title: "Stocks rise & shine today", sourceUrl: "https://example.test/feed.xml" },
+    { title: "Oil < $80 as supply > demand rises", sourceUrl: "https://example.test/feed.xml" },
   ])
 })
 
