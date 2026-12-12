@@ -1933,8 +1933,8 @@ it.effect('onboarding profile text respects the profile limits without splitting
       username: "profile_limits",
       accepted18Plus: true,
       acceptedTerms: true,
-      displayName: `${"a".repeat(59)}😀tail`,
-      bio: `${"b".repeat(279)}😀tail`,
+      displayName: `${"a".repeat(58)}\u{1f1ee}\u{1f1e9}tail`,
+      bio: `${"b".repeat(278)}\u{1f1ee}\u{1f1e9}tail`,
       config: localnetConfig
     })
 
@@ -1946,8 +1946,8 @@ it.effect('onboarding profile text respects the profile limits without splitting
         bioWellFormed: onboarded.account.bio.isWellFormed()
       },
       {
-        displayName: "a".repeat(59),
-        bio: "b".repeat(279),
+        displayName: "a".repeat(58),
+        bio: "b".repeat(278),
         displayNameWellFormed: true,
         bioWellFormed: true
       }
