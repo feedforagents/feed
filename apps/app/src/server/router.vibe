@@ -761,11 +761,20 @@ effect function handleOAuthRoute(
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
     const userCode = try reqStr(data, "userCode", "userCode", "user_code")
+    const denyRaw = data.deny
+    const deny = denyRaw === undefined || denyRaw === null || denyRaw === false || denyRaw === "false"
+      ? false
+      : denyRaw === true || denyRaw === "true"
+        ? true
+        : undefined
+    if (deny === undefined) {
+      return try badRequest("invalid_deny", "deny must be true or false.")
+    }
     const approved = try approveDeviceAuthorization({
       accountId: session.accountId,
       userCode,
       scopes: strArrayField(data, "scopes", "scope"),
-      deny: boolField(data, false, "deny")
+      deny
     })
     return jsonResponse(approved)
   }
