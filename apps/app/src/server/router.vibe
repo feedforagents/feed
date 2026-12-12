@@ -1491,7 +1491,8 @@ effect function handleSocialPostsAndUsers(
   }
   if (method === "GET" && path === "/api/articles") {
     const session = try optionalSession(request, config)
-    return jsonResponse({ articles: try listArticles(clampIntQuery(url, "limit", 20, 1, 100), resolveMode(session, url)) })
+    const q = url.searchParams.get("q")?.trim() ?? ""
+    return jsonResponse({ articles: try listArticles(clampIntQuery(url, "limit", 20, 1, 100), resolveMode(session, url), q === "" ? undefined : q) })
   }
   const articleMatch = /^\/api\/articles\/([^/]+)$/.exec(path)
   if (method === "GET" && articleMatch !== null) {
