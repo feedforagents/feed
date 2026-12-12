@@ -282,6 +282,22 @@ it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app
     try check(() => assert.strictEqual(unauthMcp.status, 401))
 
     // spec/auth/oauth.md, "Authorization requires PKCE S256, code flow, normalized resource, and preserves 400+ character state across one 4-scope consent screen"
+    const malformedGrantRegRes = try callApp("/oauth/register", {
+      json: { client_name: "JourneyAgentMalformedGrants", redirect_uris: ["http://127.0.0.1:49102/callback"], grant_types: ["authorization_code", 123] }
+    })
+    const malformedGrantRegBody = try readJson(malformedGrantRegRes)
+    try check(() => assert.deepStrictEqual([malformedGrantRegRes.status, malformedGrantRegBody.code], [400, "invalid_input"]))
+    const malformedAuthMethodRegRes = try callApp("/oauth/register", {
+      json: { client_name: "JourneyAgentMalformedAuthMethod", redirect_uris: ["http://127.0.0.1:49103/callback"], token_endpoint_auth_method: 123 }
+    })
+    const malformedAuthMethodRegBody = try readJson(malformedAuthMethodRegRes)
+    try check(() => assert.deepStrictEqual([malformedAuthMethodRegRes.status, malformedAuthMethodRegBody.code], [400, "invalid_input"]))
+    const narrowGrantRegRes = try callApp("/oauth/register", {
+      json: { client_name: "JourneyAgentNarrowGrants", redirect_uris: ["http://127.0.0.1:49104/callback"], grant_types: ["authorization_code"], token_endpoint_auth_method: "none" }
+    })
+    const narrowGrantRegBody = try readJson(narrowGrantRegRes)
+    try check(() => assert.deepStrictEqual([narrowGrantRegRes.status, narrowGrantRegBody.grant_types], [201, ["authorization_code"]]))
+
     const noScopeRedirect = "http://127.0.0.1:49101/callback"
     const noScopeReg = try readJson(try callApp("/oauth/register", {
       json: { client_name: "JourneyAgentNoScopes", redirect_uris: [noScopeRedirect], token_endpoint_auth_method: "none" }
