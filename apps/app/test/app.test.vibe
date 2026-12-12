@@ -69,6 +69,18 @@ import { decodeUtf8, disableRssFeeds, extractMagicToken, getBodyReader, makeAbor
 
 const APP_ORIGIN = "http://feed.localtest"
 
+it.effect('parseAppServerConfig fails closed on an unrecognised GAME_START instead of running', effect () => {
+  const typo = parseAppServerConfig({ GAME_START: "pausd" })
+  const stop = parseAppServerConfig({ GAME_START: "stop" })
+  const absent = parseAppServerConfig({})
+  const run = parseAppServerConfig({ GAME_START: "run" })
+  const pause = parseAppServerConfig({ GAME_START: "pause" })
+  try check(() => assert.deepStrictEqual(
+    [typo.gameStart, stop.gameStart, absent.gameStart, run.gameStart, pause.gameStart],
+    ["paused", "paused", "run", "run", "paused"]
+  ))
+})
+
 const TEST_CONFIG = parseAppServerConfig(
   {
     DEPLOYMENT_ENV: "localnet",
