@@ -29,7 +29,7 @@ it.effect(
             [item.id, item.handle, item.handle, fixedNow],
           )
         }
-      }))
+      })
 
       const posts = [
         try createPost({ authorId: npcActor, authorKind: "npc", content: "Desk catalyst alpha note mute-1" }),
