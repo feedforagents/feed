@@ -539,8 +539,8 @@ export effect function canDeliverRealtimeEventToViewer(
     case "world.tick":
     case "market.prediction":
     case "market.resolved":
-    case "article.published":
       return true
+    case "article.published":
     case "org.posted":
       return viewerId === undefined ? true : try isAuthorVisibleInStore(store, viewerId, event.organizationId)
     case "market.clue":

@@ -1,0 +1,62 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { Store, toText } from "@repo/db"
+import { TestClock } from "effect/testing"
+import {
+  blockAccount,
+  canDeliverRealtimeEventToViewer,
+  muteAccount,
+  unblockAccount,
+  unmuteAccount,
+  type FeedRealtimeEvent,
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'article.published events are not delivered to viewers who muted or blocked the publishing organization (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_762_200_200_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["ap-viewer", "Article Viewer"],
+        ["ap-other", "Other Viewer"],
+      ])
+      const store = try Store
+      const orgRows = try store.transaction((tx) =>
+        tx.query("SELECT id FROM feed_organizations ORDER BY id ASC LIMIT 1"),
+      )
+      const orgId = toText(orgRows[0]?.id) ?? ""
+      const event: FeedRealtimeEvent = {
+        type: "article.published",
+        articleId: "ap-article-1",
+        organizationId: orgId,
+      }
+
+      const beforeMute = try canDeliverRealtimeEventToViewer(store, event, "ap-viewer")
+      try muteAccount("ap-viewer", orgId)
+      const whileMuted = try canDeliverRealtimeEventToViewer(store, event, "ap-viewer")
+      const otherWhileMuted = try canDeliverRealtimeEventToViewer(store, event, "ap-other")
+      const anonWhileMuted = try canDeliverRealtimeEventToViewer(store, event, null)
+      try unmuteAccount("ap-viewer", orgId)
+      const afterUnmute = try canDeliverRealtimeEventToViewer(store, event, "ap-viewer")
+      try blockAccount("ap-viewer", orgId)
+      const whileBlocked = try canDeliverRealtimeEventToViewer(store, event, "ap-viewer")
+      try unblockAccount("ap-viewer", orgId)
+      const afterUnblock = try canDeliverRealtimeEventToViewer(store, event, "ap-viewer")
+
+      assert.deepStrictEqual(
+        { orgSeeded: orgId !== "", beforeMute, whileMuted, otherWhileMuted, anonWhileMuted, afterUnmute, whileBlocked, afterUnblock },
+        {
+          orgSeeded: true,
+          beforeMute: true,
+          whileMuted: false,
+          otherWhileMuted: true,
+          anonWhileMuted: true,
+          afterUnmute: true,
+          whileBlocked: false,
+          afterUnblock: true,
+        },
+      )
+    }
+  },
+)
