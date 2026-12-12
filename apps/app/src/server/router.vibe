@@ -324,6 +324,15 @@ effect function reqStr(obj: Readonly<Record<string, unknown>>, fieldName: string
   return value
 }
 
+effect function strictOptResourceField(obj: Readonly<Record<string, unknown>>): string | undefined!HttpRequestError {
+  const value = obj["resource"]
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== "string") {
+    return try badRequest("invalid_input", "resource must be a string.")
+  }
+  return value
+}
+
 function boolField(obj: Readonly<Record<string, unknown>>, fallback: boolean, ...keys: ReadonlyArray<string>): boolean {
   for (const key of keys) {
     const value = obj[key]
@@ -719,7 +728,7 @@ effect function handleOAuthRoute(
       redirectUri: strField(data, "redirect_uri", "redirectUri"),
       refreshToken: strField(data, "refresh_token", "refreshToken"),
       deviceCode: strField(data, "device_code", "deviceCode"),
-      resource: strField(data, "resource"),
+      resource: try strictOptResourceField(data),
       config: config.auth
     })
     return jsonResponse(token, 200, { ...PUBLIC_CORS_HEADERS, pragma: "no-cache" })
@@ -744,7 +753,7 @@ effect function handleOAuthRoute(
       clientId,
       clientName,
       scope: strField(data, "scope"),
-      resource: strField(data, "resource"),
+      resource: try strictOptResourceField(data),
       origin
     })
     return jsonResponse(device, 200, PUBLIC_CORS_HEADERS)
