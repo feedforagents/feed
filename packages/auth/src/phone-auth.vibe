@@ -44,6 +44,7 @@ import {
   type CountryEligibility,
   type PhoneAuth
 } from "../gen/auth__phone.effect.vibe"
+export type { CountryEligibility } from "../gen/auth__phone.effect.vibe"
 import {
   canDeleteEmailAccount,
   deleteEmailAccount,
@@ -337,9 +338,13 @@ export function normalizeIpPrefix(ipAddress: string): string {
   return [g0, g1, g2, g3].map((group) => group.toString(16)).join(":")
 }
 
-function resolveCountryEligibility(phoneE164: string, allowedCountries: ReadonlyArray<string>): CountryEligibility {
+export function resolveCountryEligibility(phoneE164: string, allowedCountries: ReadonlyArray<string>): CountryEligibility {
   const list = allowedCountries.length > 0 ? allowedCountries : DEFAULT_ALLOWED_COUNTRIES
-  const matched = list.find((prefix) => prefix.startsWith("+") && phoneE164.startsWith(prefix))
+  // Fail closed: only a real dialing-code prefix may match. A bare "+"
+  // (e.g. SMS_ALLOWED_COUNTRIES="+") is a prefix of every E.164 number and
+  // would silently allow every country; "+0"/"++1"/"+1a" are likewise not
+  // dialing codes and must not match.
+  const matched = list.find((prefix) => /^\+[1-9]\d*$/.test(prefix) && phoneE164.startsWith(prefix))
   if (matched === undefined) return "CountryBlocked"
   if (matched === "+1") return "CountryUs"
   if (matched === "+44") return "CountryUk"

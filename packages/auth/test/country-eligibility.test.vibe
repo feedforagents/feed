@@ -1,0 +1,17 @@
+// spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping"
+import { assert, it } from "@effect/vitest"
+import { resolveCountryEligibility } from "../src/index.vibe"
+
+it.effect('resolveCountryEligibility does not treat a bare "+" allowed-country entry as a wildcard for every country (spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping")', effect () => {
+  try Effect.try(() => assert.deepStrictEqual(
+    [
+      resolveCountryEligibility("+2348012345678", ["+"]),
+      resolveCountryEligibility("+12125550101", ["+", "+1"]),
+      resolveCountryEligibility("+2348012345678", ["+0", "++234", "+234a"]),
+      resolveCountryEligibility("+12125550101", ["+1"]),
+      resolveCountryEligibility("+442071234567", ["+44"]),
+      resolveCountryEligibility("+353851234567", ["+353"])
+    ],
+    ["CountryBlocked", "CountryUs", "CountryBlocked", "CountryUs", "CountryUk", "CountryIe"]
+  ))
+})
