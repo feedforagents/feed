@@ -1639,7 +1639,7 @@ export function formatPtsLabeled(cents: number): string {
 /** @throws {never} */
 export function ptsToWholeCents(pts: number): number | undefined {
   if (!Number.isFinite(pts) || pts <= 0) return undefined
-  const cents = Math.round(pts * 100)
+  const cents = Math.round(Number(`${pts}e2`))
   return cents >= 1 ? cents : undefined
 }
 
@@ -1651,7 +1651,7 @@ export function shareUnitsToShares(shareUnits: number): number {
 /** @throws {never} */
 export function sharesToShareUnits(shares: number): number | undefined {
   if (!Number.isFinite(shares) || shares <= 0) return undefined
-  const units = Math.round(shares * 100)
+  const units = Math.round(Number(`${shares}e2`))
   return units >= 1 ? units : undefined
 }
 
