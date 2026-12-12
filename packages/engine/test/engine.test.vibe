@@ -1026,6 +1026,19 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       ["NVDAI"],
       ["seed-market-1"],
     )
+    const cashtagDecisions = validateNpcTradingDecision(
+      {
+        actions: [
+          { kind: "SPOT_TRADE", ticker: "$nvdai", side: "buy", quoteCents: 2_500 },
+          { kind: "PERP_TRADE", ticker: " $NVDAI ", side: "long", collateralCents: 2_500, leverage: 2 },
+          { kind: "SPOT_TRADE", ticker: "$ZZZZ", side: "buy", quoteCents: 2_500 },
+          { kind: "CREATE_POST", content: "Cashtag ticker post", ticker: "$NVDAI" },
+        ],
+      },
+      4,
+      ["NVDAI"],
+      ["seed-market-1"],
+    )
     const glennPack = packActors.find((a) => a.id === "glenn-greenaiwald")
     const glennVoiceCtx = formatActorVoiceContext(glennPack, "fallback", 42)
     const glennGuardrails = formatActorToneAndFinanceGuardrails(glennPack)
@@ -1072,6 +1085,10 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.isFalse(realityGroundingContent.includes("AInthropic"))
       assert.isFalse(realityGroundingContent.includes("NVAIDAI"))
       assert.strictEqual(minNotionalPerpDecision.length, 1)
+      assert.deepStrictEqual(
+        cashtagDecisions.map((action) => ("ticker" in action ? action.ticker : null)),
+        ["NVDAI", "NVDAI", "NVDAI"],
+      )
       assert.isTrue(
         minNotionalPerpDecision[0]?.kind === "PERP_TRADE" &&
           minNotionalPerpDecision[0].collateralCents * minNotionalPerpDecision[0].leverage >= 1000,

@@ -549,6 +549,10 @@ function asNonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null
 }
 
+function normalizeDecisionTicker(value: unknown): string {
+  return (asNonEmptyString(value) ?? "").replace(/^\$/, "").trim().toUpperCase()
+}
+
 function parseTradeDecision(
   item: Record<string, unknown>,
   kind: string,
@@ -558,13 +562,13 @@ function parseTradeDecision(
   heldPredictionKeys: Set<string>,
 ): NpcDecisionAction | null {
   if (kind === "SPOT_TRADE") {
-    const ticker = asNonEmptyString(item.ticker)?.toUpperCase() ?? ""
+    const ticker = normalizeDecisionTicker(item.ticker)
     const side = item.side === "sell" ? "sell" : "buy"
     if (!tickers.has(ticker)) return null
     return { kind: "SPOT_TRADE", ticker, side, quoteCents: asPositiveInt(item.quoteCents, 2_500, 100, 50_000) }
   }
   if (kind === "PERP_TRADE") {
-    const ticker = asNonEmptyString(item.ticker)?.toUpperCase() ?? ""
+    const ticker = normalizeDecisionTicker(item.ticker)
     const side = item.side === "short" ? "short" : "long"
     if (!tickers.has(ticker)) return null
     const leverage = asPositiveInt(item.leverage, 3, 1, 20)
@@ -629,7 +633,7 @@ function parseSocialDecision(
   const content = sanitizeNarrativeText(rawContent, 260)
   if (kind === "CREATE_POST") {
     const marketId = asNonEmptyString(item.marketId)
-    const ticker = asNonEmptyString(item.ticker)?.toUpperCase()
+    const ticker = normalizeDecisionTicker(item.ticker) || undefined
     return {
       kind: "CREATE_POST",
       content,
