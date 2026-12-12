@@ -441,6 +441,7 @@ pure def canDeleteAccount(s: PhoneAuth): bool =
   s.status == AccountActive
     and not(s.isReviewer)
     and s.phoneVerified
+    and s.now - s.lastSignInAt >= 0
     and s.now - s.lastSignInAt <= recentSignInWindowMs
 
 pure def deleteAccount(s: PhoneAuth): PhoneStep = {
