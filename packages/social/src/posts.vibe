@@ -1736,7 +1736,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
         tagParams
       )
       tagCountRows = try tx.query(
-        `SELECT p.content, p.ticker FROM feed_posts p WHERE ${tagConditions.join(" AND ")}`,
+        `SELECT p.content, p.ticker FROM feed_posts p WHERE ${tagConditions.join(" AND ")} ORDER BY p.created_at DESC, p.id DESC LIMIT 1000`,
         tagParams.slice(0, -1)
       )
     } else {
@@ -1759,7 +1759,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
         postParams
       )
       tagCountRows = try tx.query(
-        `SELECT p.content, p.ticker FROM feed_posts p WHERE ${plainWhere}`,
+        `SELECT p.content, p.ticker FROM feed_posts p WHERE ${plainWhere} ORDER BY p.created_at DESC, p.id DESC LIMIT 1000`,
         postParams.slice(0, -1)
       )
     }
