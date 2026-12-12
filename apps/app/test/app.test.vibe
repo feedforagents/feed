@@ -588,6 +588,23 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       }
     ))
 
+    const gameMarkets = try readJson(try callApp("/api/markets", { cookie: alice.cookie }))
+    const gamePositions = gameMarkets.positions as { readonly predictionPositions: ReadonlyArray<unknown> }
+    try check(() => assert.ok(gamePositions.predictionPositions.length >= 1))
+    const socialModeRes = try callApp("/api/auth/mode", { cookie: alice.cookie, json: { mode: "social" } })
+    try check(() => assert.strictEqual(socialModeRes.status, 200))
+    const socialMarkets = try readJson(try callApp("/api/markets", { cookie: alice.cookie }))
+    const socialPositions = socialMarkets.positions as {
+      readonly predictionPositions: ReadonlyArray<unknown>
+      readonly perpPositions: ReadonlyArray<unknown>
+    }
+    try check(() => assert.deepStrictEqual(
+      [socialPositions.predictionPositions, socialPositions.perpPositions, (socialMarkets.predictions as ReadonlyArray<unknown>).length >= 1],
+      [[], [], true]
+    ))
+    const gameModeRes = try callApp("/api/auth/mode", { cookie: alice.cookie, json: { mode: "game" } })
+    try check(() => assert.strictEqual(gameModeRes.status, 200))
+
     const predHistoryRes = try callApp("/api/markets/predictions/seed-market-1/history?limit=20")
     const predTradesRes = try callApp("/api/markets/predictions/seed-market-1/trades?limit=20")
     const predHistory = (try readJson(predHistoryRes)).history as ReadonlyArray<Record<string, unknown>>
