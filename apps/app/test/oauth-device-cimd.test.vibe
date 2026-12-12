@@ -295,5 +295,49 @@ it.effect('Device authorization enforces CIMD metadata verification on URL clien
         },
       )
     })
+
+    const decisionBase = {
+      clientId: verifiedCimdUrl,
+      redirectUri: "https://verified-agent.example/callback",
+      state: "decision-state",
+      codeChallenge: "decision-challenge",
+      codeChallengeMethod: "S256",
+      responseType: "code",
+      scopes: ["read"],
+    }
+    const malformedDenyDecisionRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, deny: "yes" }, sessionCookie),
+      SERVER_CFG,
+    )
+    const malformedDenyDecisionBody = try decodeBody(malformedDenyDecisionRes)
+    const malformedApprovedRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, approved: "no" }, sessionCookie),
+      SERVER_CFG,
+    )
+    const malformedApprovedBody = try decodeBody(malformedApprovedRes)
+    const conflictingDecisionRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, approved: true, deny: true }, sessionCookie),
+      SERVER_CFG,
+    )
+    const conflictingDecisionBody = try decodeBody(conflictingDecisionRes)
+    const clearDenyRes = try handleFeedRequest(
+      buildReq(`${ORIGIN}/api/oauth/authorize`, "POST", { ...decisionBase, approved: false }, sessionCookie),
+      SERVER_CFG,
+    )
+    const clearDenyBody = try decodeBody(clearDenyRes)
+    try Effect.try(() => {
+      assert.deepStrictEqual(
+        [
+          malformedDenyDecisionRes.status,
+          malformedDenyDecisionBody.code,
+          malformedApprovedRes.status,
+          malformedApprovedBody.code,
+          conflictingDecisionRes.status,
+          conflictingDecisionBody.code,
+        ],
+        [400, "invalid_decision", 400, "invalid_decision", 400, "invalid_decision"],
+      )
+      assert.deepStrictEqual([clearDenyRes.status, clearDenyBody.denied], [200, true])
+    })
   }
 }), 120_000)
