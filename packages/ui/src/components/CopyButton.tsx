@@ -1,4 +1,4 @@
-import { type FocusEvent, useState } from "react";
+import { type FocusEvent, useRef, useState } from "react";
 import { AlertCircle, Check, Clipboard } from "lucide-react";
 import { cn } from "../lib/cn.ts";
 import { Button, type ButtonProps } from "./Button.tsx";
@@ -43,8 +43,8 @@ export function CopyButton({
   ...props
 }: CopyButtonProps) {
   const [state, setState] = useState<{ status: CopyStatus; forText: string | null }>({ status: "Ready", forText: null });
-  const activeStatus: CopyStatus =
-    (state.status === "Copied" || state.status === "CopyFailed") && state.forText !== text ? "Ready" : state.status;
+  const copyGeneration = useRef(0);
+  const activeStatus: CopyStatus = state.status !== "Ready" && state.forText !== text ? "Ready" : state.status;
   const copied = activeStatus === "Copied";
   const failed = activeStatus === "CopyFailed";
   const copying = activeStatus === "Copying";
@@ -52,11 +52,15 @@ export function CopyButton({
 
   const handlePress = async () => {
     if (disabled || copying) return;
+    const generation = ++copyGeneration.current;
     setState({ status: "Copying", forText: text });
     const written = await Promise.resolve(text).then(onCopy).then(
       () => true,
       () => false,
     );
+    // A newer copy (for changed text) supersedes this attempt; its stale
+    // completion must not overwrite the newer state.
+    if (copyGeneration.current !== generation) return;
     setState(written ? { status: "Copied", forText: text } : { status: "CopyFailed", forText: text });
   };
 
