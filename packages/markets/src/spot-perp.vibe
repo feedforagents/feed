@@ -477,12 +477,13 @@ export effect function listPerpMarkets(): ReadonlyArray<PerpMarketView>!StoreFai
 }
 
 export effect function getPerpMarket(ticker: string): PerpMarketView!(MarketFailure | StoreFailure)!Store {
+  const normalizedTicker = ticker.trim().toUpperCase()
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
-    const rows = try tx.query(`${perpMarketSelectSql} WHERE m.ticker = $1`, [ticker])
+    const rows = try tx.query(`${perpMarketSelectSql} WHERE m.ticker = $1`, [normalizedTicker])
     if (rows.length === 0) {
-      throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${ticker}`)
+      throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${normalizedTicker}`)
     }
     const row = rows[0]!
     const stats = try loadPerp24hStatsTx(tx, [requiredText(row.ticker)], now)
