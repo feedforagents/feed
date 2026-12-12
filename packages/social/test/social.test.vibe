@@ -1371,7 +1371,11 @@ it.effect(
       const oldContinuation = try listFeedPosts({ tab: "top", cursor: oldFirst.nextCursor ?? undefined, limit: 25 })
       const recentFirst = try listFeedPosts({ tab: "top", limit: 25 })
       const recentSecond = try listFeedPosts({ tab: "top", cursor: recentFirst.nextCursor ?? undefined, limit: 25 })
+      const emptyScoreCursorCode = try expectSocialCode(listFeedPosts({ tab: "top", cursor: "::some-id", limit: 25 }))
+      const hexCursorCode = try expectSocialCode(listFeedPosts({ tab: "latest", cursor: "0x10:some-id", limit: 25 }))
       try check(() => {
+        assert.strictEqual(emptyScoreCursorCode, "InvalidInput")
+        assert.strictEqual(hexCursorCode, "InvalidInput")
         assert.lengthOf(oldFirst.items, 25)
         assert.isString(oldFirst.nextCursor)
         assert.lengthOf(oldSecond.items, 2)
