@@ -346,7 +346,7 @@ function numField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
-effect function strictNumField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): number | undefined!HttpRequestError {
+effect function strictNumField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (number | undefined)!HttpRequestError {
   for (const key of keys) {
     if (key in obj && numField(obj, key) === undefined) {
       return try badRequest("invalid_input", `${key} must be a number.`)
