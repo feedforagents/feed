@@ -363,7 +363,7 @@ function calcFeePts(notionalPts: number, feeBps: number): number {
 }
 
 function calcMaxMarginPts(availablePts: number, leverage: number, feeBps: number): number {
-  const availCents = Math.floor(Math.max(0, availablePts) * 100);
+  const availCents = Math.floor(Math.max(0, availablePts) * 100 + 1e-9);
   if (availCents <= 0 || leverage <= 0) return 0;
   let marginCents = Math.floor((availCents * 10_000) / (10_000 + leverage * feeBps));
   while (marginCents > 0) {
@@ -376,7 +376,7 @@ function calcMaxMarginPts(availablePts: number, leverage: number, feeBps: number
 }
 
 function floorCents(value: number): number {
-  return Math.floor(Math.max(0, value) * 100) / 100;
+  return Math.floor(Math.max(0, value) * 100 + 1e-9) / 100;
 }
 
 function PercentPresetRow({
