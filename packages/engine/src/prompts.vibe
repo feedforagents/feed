@@ -678,7 +678,7 @@ export function validateNpcTradingDecision(
     if (out.length >= cap) break
     const item = asRecord(entry)
     if (!item) continue
-    const kind = asNonEmptyString(item.kind)
+    const kind = asNonEmptyString(item.kind)?.toUpperCase().replace(/[\s-]+/g, "_")
     if (!kind) continue
     if (kind === "CREATE_POST" && postCount >= 1) continue
     if (kind === "CREATE_REPLY" && replyCount >= 1) continue
