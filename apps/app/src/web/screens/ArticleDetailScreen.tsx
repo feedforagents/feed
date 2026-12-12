@@ -12,6 +12,7 @@ import {
 import { BackHeader } from "../PostList.tsx";
 import { storeActions, useAppStore } from "../store.ts";
 import { formatFullTimestamp } from "../types.ts";
+import { splitArticleBlocks } from "./article-blocks.ts";
 
 export function ArticleDetailScreen({ mode }: { readonly mode: UiMode }) {
   const s = useAppStore();
@@ -25,7 +26,7 @@ export function ArticleDetailScreen({ mode }: { readonly mode: UiMode }) {
     ? s.perps.find((p) => p.ticker.toUpperCase() === article.ticker?.toUpperCase()) ?? null
     : null;
   const moreArticles = s.explore.articles.filter((a) => a.id !== article?.id).slice(0, 4);
-  const rawBlocks = (article?.body ?? "").split(/\n{2,}/u).map((b) => b.trim()).filter(Boolean);
+  const rawBlocks = splitArticleBlocks(article?.body ?? "");
   const blockCounts = new Map<string, number>();
   const blocks = rawBlocks.map((text) => {
     const count = blockCounts.get(text) ?? 0;
