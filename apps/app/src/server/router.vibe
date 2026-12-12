@@ -1172,7 +1172,7 @@ effect function handleAuthRoute(
 
 function resolveMode(session: SessionIdentity | null, url: URL): SocialPresentationMode {
   if (session !== null) return session.uiMode
-  return url.searchParams.get("mode") === "social" ? "social" : "game"
+  return url.searchParams.get("mode")?.trim().toLowerCase() === "social" ? "social" : "game"
 }
 
 // spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
@@ -1425,7 +1425,7 @@ effect function handleSocialPostsAndUsers(
   }
   if (method === "GET" && (path === "/api/feed" || path === "/api/posts")) {
     const session = try optionalSession(request, config)
-    const rawTab = url.searchParams.get("tab") ?? "latest"
+    const rawTab = url.searchParams.get("tab")?.trim().toLowerCase() ?? "latest"
     const tab: FeedTab = rawTab === "following"
       ? "following"
       : rawTab === "top" || rawTab === "for_you"
@@ -1469,7 +1469,7 @@ effect function handleSocialPostsAndUsers(
     const postId = decodeSegment(postMatch[1] ?? "")
     if (method === "GET") {
       const session = try optionalSession(request, config)
-      const rawSort = url.searchParams.get("sort")
+      const rawSort = url.searchParams.get("sort")?.trim().toLowerCase()
       const sort: PostThreadSort | undefined = rawSort === "popular" || rawSort === "newest" || rawSort === "oldest" ? rawSort : undefined
       return jsonResponse(try getPostThread(postId, session?.accountId, resolveMode(session, url), sort))
     }
@@ -1650,7 +1650,7 @@ effect function handleSocialChatsAndNotifications(
   }
   if (method === "GET" && (path === "/api/chats/invites" || path === "/api/chats/alpha-invites")) {
     const session = try requireSession(request, config)
-    const rawKind = url.searchParams.get("kind")
+    const rawKind = url.searchParams.get("kind")?.trim().toLowerCase()
     const kind: GroupInviteFilterKind = path === "/api/chats/alpha-invites"
       ? "npc_alpha"
       : rawKind === "npc_alpha" || rawKind === "user_group" ? rawKind : "all"
