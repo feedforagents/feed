@@ -236,14 +236,28 @@ export effect function confirmLlmSpend(input: ConfirmSpendInput): void!(EngineFa
   const refused = try store.transaction(effect (tx: Tx) => {
     try tx.query("SELECT pg_advisory_xact_lock(2525001)")
     const open = try tx.query(
-      `SELECT reserved_micros FROM feed_llm_spend_reservations
+      `SELECT reserved_micros, utc_day FROM feed_llm_spend_reservations
        WHERE attempt_id = $1 AND status IN ('reserved', 'uncertain')`,
       [input.attemptId.trim()],
     )
     const reservedMicros = open[0] === undefined ? undefined : Math.max(0, toInt(open[0].reserved_micros))
+    const reservationDay = open[0] === undefined || typeof open[0].utc_day !== "string" ? utcDay : open[0].utc_day
     if (reservedMicros !== undefined && actualMicros > reservedMicros) {
       const status = try querySpendStatusTx(tx, utcDay)
-      const headroomMicros = Math.max(0, status.budgetMicros - status.committedMicros + reservedMicros)
+      let committedMicros = status.committedMicros
+      if (reservationDay !== utcDay) {
+        const dayRows = try tx.query(
+          `SELECT
+             COALESCE(SUM(CASE WHEN status = 'settled' THEN COALESCE(actual_micros, 0) ELSE 0 END), 0) AS confirmed_micros,
+             COALESCE(SUM(CASE WHEN status IN ('reserved', 'uncertain') THEN reserved_micros ELSE 0 END), 0) AS reserved_micros
+           FROM feed_llm_spend_reservations
+           WHERE utc_day = $1`,
+          [reservationDay],
+        )
+        const dayRow = dayRows[0] ?? {}
+        committedMicros = Math.max(0, toInt(dayRow.confirmed_micros)) + Math.max(0, toInt(dayRow.reserved_micros))
+      }
+      const headroomMicros = Math.max(0, status.budgetMicros - committedMicros + reservedMicros)
       const bookedMicros = Math.min(actualMicros, headroomMicros)
       try tx.query(
         `UPDATE feed_llm_spend_reservations
