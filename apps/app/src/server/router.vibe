@@ -673,6 +673,39 @@ effect function submitOAuthDecision(
   return parsed.isForm ? makeResponse(null, { status: 302, headers: { location: redirectTo } }) : jsonResponse({ ...issued, redirectTo })
 }
 
+effect function strictOptRegisterStrArrayField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): ReadonlyArray<string> | undefined!HttpRequestError {
+  let result: ReadonlyArray<string> | undefined
+  for (const key of keys) {
+    const value = obj[key]
+    if (value === undefined || value === null) continue
+    const parsed = strArrayField(obj, key)
+    if (parsed === undefined) {
+      return try badRequest("invalid_input", `${key} must be a string or an array of strings.`)
+    }
+    if (result !== undefined && JSON.stringify(result) !== JSON.stringify(parsed)) {
+      return try badRequest("invalid_input", `${keys.join("/")} disagree; provide only one or matching values.`)
+    }
+    result = parsed
+  }
+  return result
+}
+
+effect function strictOptRegisterStrField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): string | undefined!HttpRequestError {
+  let result: string | undefined
+  for (const key of keys) {
+    const value = obj[key]
+    if (value === undefined || value === null) continue
+    if (typeof value !== "string") {
+      return try badRequest("invalid_input", `${key} must be a string.`)
+    }
+    if (result !== undefined && result !== value) {
+      return try badRequest("invalid_input", `${keys.join("/")} disagree; provide only one or matching values.`)
+    }
+    result = value
+  }
+  return result
+}
+
 effect function handleOAuthRoute(
   request: Request,
   url: URL,
@@ -685,14 +718,14 @@ effect function handleOAuthRoute(
     try consumeOAuthIpBudget(request, config, "register")
     const { data } = try readParsedBody(request)
     const clientName = try reqStr(data, "client_name", "client_name", "clientName")
-    const redirectUris = strArrayField(data, "redirect_uris", "redirectUris") ?? []
+    const redirectUris = (try strictOptRegisterStrArrayField(data, "redirect_uris", "redirectUris")) ?? []
     const client = try registerDynamicClient({
       clientName,
       redirectUris,
-      clientUri: strField(data, "client_uri", "clientUri"),
-      tokenEndpointAuthMethod: strField(data, "token_endpoint_auth_method", "tokenEndpointAuthMethod"),
-      grantTypes: strArrayField(data, "grant_types", "grantTypes"),
-      responseTypes: strArrayField(data, "response_types", "responseTypes"),
+      clientUri: try strictOptRegisterStrField(data, "client_uri", "clientUri"),
+      tokenEndpointAuthMethod: try strictOptRegisterStrField(data, "token_endpoint_auth_method", "tokenEndpointAuthMethod"),
+      grantTypes: try strictOptRegisterStrArrayField(data, "grant_types", "grantTypes"),
+      responseTypes: try strictOptRegisterStrArrayField(data, "response_types", "responseTypes"),
       scope: strField(data, "scope")
     })
     return jsonResponse(client, 201, PUBLIC_CORS_HEADERS)
