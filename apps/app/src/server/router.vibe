@@ -1483,7 +1483,7 @@ effect function handleSocialPostsAndUsers(
     const mode = resolveMode(session, url)
     const q = url.searchParams.get("q")?.trim() ?? ""
     const trending = try listTrending(15, mode, session?.accountId)
-    const articles = try listArticles(15, mode)
+    const articles = try listArticles(15, mode, undefined, session?.accountId)
     const search = q === ""
       ? { posts: [], accounts: [], actors: [], organizations: [], tags: [] }
       : try searchWorld({ query: q, mode, viewerId: session?.accountId, limit: 20 })
@@ -1491,7 +1491,7 @@ effect function handleSocialPostsAndUsers(
   }
   if (method === "GET" && path === "/api/articles") {
     const session = try optionalSession(request, config)
-    return jsonResponse({ articles: try listArticles(clampIntQuery(url, "limit", 20, 1, 100), resolveMode(session, url)) })
+    return jsonResponse({ articles: try listArticles(clampIntQuery(url, "limit", 20, 1, 100), resolveMode(session, url), undefined, session?.accountId) })
   }
   const articleMatch = /^\/api\/articles\/([^/]+)$/.exec(path)
   if (method === "GET" && articleMatch !== null) {

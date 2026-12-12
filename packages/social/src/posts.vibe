@@ -1877,19 +1877,26 @@ function bumpTrendingTag(
 export effect function listArticles(
   limit?: number,
   mode: SocialPresentationMode = "game",
-  query?: string
+  query?: string,
+  viewerId?: string
 ): ReadonlyArray<ArticleView>!StoreFailure!Store {
   const effectiveLimit = clampLimit(limit, 20, 100)
   const store = try Store
   const trimmedQuery = query?.trim() ?? ""
-  const matchSql = trimmedQuery === ""
-    ? ""
-    : " AND (a.title ILIKE $2 ESCAPE '\\' OR a.summary ILIKE $2 ESCAPE '\\' OR COALESCE(o.name, a.author_org_id) ILIKE $2 ESCAPE '\\')"
-  const params = trimmedQuery === ""
-    ? [effectiveLimit]
-    : [effectiveLimit, `%${escapeLikePattern(trimmedQuery)}%`]
+  const viewer = normalizeOptionalText(viewerId) ?? undefined
+  const params: unknown[] = [effectiveLimit]
+  let matchSql = ""
+  if (trimmedQuery !== "") {
+    params.push(`%${escapeLikePattern(trimmedQuery)}%`)
+    matchSql = ` AND (a.title ILIKE $${params.length} ESCAPE '\\' OR a.summary ILIKE $${params.length} ESCAPE '\\' OR COALESCE(o.name, a.author_org_id) ILIKE $${params.length} ESCAPE '\\')`
+  }
+  let visibilitySql = ""
+  if (viewer !== undefined) {
+    params.push(viewer)
+    visibilitySql = ` AND ${viewerAuthorVisibilitySql(`$${params.length}`, "a.author_org_id")}`
+  }
   const rows = try store.transaction((tx) => tx.query(
-    `${ARTICLE_BASE_SQL} WHERE ${ARTICLE_VISIBLE_SQL}${matchSql} ORDER BY a.published_at DESC, a.id DESC LIMIT $1`,
+    `${ARTICLE_BASE_SQL} WHERE ${ARTICLE_VISIBLE_SQL}${matchSql}${visibilitySql} ORDER BY a.published_at DESC, a.id DESC LIMIT $1`,
     params
   ))
   return rows.map((row) => rowToArticle(row, mode))

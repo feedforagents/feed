@@ -1,0 +1,64 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { Store, toText } from "@repo/db"
+import { TestClock } from "effect/testing"
+import {
+  blockAccount,
+  listArticles,
+  muteAccount,
+  unblockAccount,
+  unmuteAccount,
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'listArticles hides articles from organizations the viewer muted or blocked (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_762_200_300_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["la-viewer", "Article Viewer"],
+        ["la-other", "Other Viewer"],
+      ])
+      const store = try Store
+      const orgRows = try store.transaction((tx) =>
+        tx.query("SELECT id FROM feed_organizations ORDER BY id ASC LIMIT 1"),
+      )
+      const orgId = toText(orgRows[0]?.id) ?? ""
+      try store.transaction((tx) =>
+        tx.query(
+          "INSERT INTO feed_articles (id, title, summary, body, author_org_id, related_market_id, is_resolution_proof, published_at) VALUES ('la-article-1', 'Muted Org Article', 'Summary', 'Body', $1, NULL, false, $2)",
+          [orgId, 1_762_200_300_000],
+        ),
+      )
+      const sees = (articles: ReadonlyArray<{ readonly id: string }>) =>
+        articles.some((a) => a.id === "la-article-1")
+
+      const beforeMute = sees(try listArticles(50, "game", undefined, "la-viewer"))
+      try muteAccount("la-viewer", orgId)
+      const whileMuted = sees(try listArticles(50, "game", undefined, "la-viewer"))
+      const otherWhileMuted = sees(try listArticles(50, "game", undefined, "la-other"))
+      const anonWhileMuted = sees(try listArticles(50, "game"))
+      try unmuteAccount("la-viewer", orgId)
+      const afterUnmute = sees(try listArticles(50, "game", undefined, "la-viewer"))
+      try blockAccount("la-viewer", orgId)
+      const whileBlocked = sees(try listArticles(50, "game", undefined, "la-viewer"))
+      try unblockAccount("la-viewer", orgId)
+      const afterUnblock = sees(try listArticles(50, "game", undefined, "la-viewer"))
+
+      assert.deepStrictEqual(
+        { orgSeeded: orgId !== "", beforeMute, whileMuted, otherWhileMuted, anonWhileMuted, afterUnmute, whileBlocked, afterUnblock },
+        {
+          orgSeeded: true,
+          beforeMute: true,
+          whileMuted: false,
+          otherWhileMuted: true,
+          anonWhileMuted: true,
+          afterUnmute: true,
+          whileBlocked: false,
+          afterUnblock: true,
+        },
+      )
+    }
+  },
+)
