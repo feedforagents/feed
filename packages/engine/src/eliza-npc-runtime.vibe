@@ -1012,14 +1012,18 @@ function pickWeightedFromPool(
 
 function resolveConfiguredMaxSteps(budgetMaxSteps: number): number {
   const raw = readEnv("NPC_MAX_STEPS_PER_TICK")?.trim()
-  if (raw && raw.length > 0) {
-    const parsed = Number(raw)
-    if (Number.isFinite(parsed) && parsed >= 1) {
-      const clamped = Math.max(1, Math.min(4, Math.floor(parsed)))
-      return Math.min(budgetMaxSteps, clamped)
-    }
+  if (raw === undefined || raw === "") {
+    return Math.max(1, Math.min(4, budgetMaxSteps))
   }
-  return Math.max(1, Math.min(4, budgetMaxSteps))
+  const parsed = Number(raw)
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    // Fail closed: an explicit zero, negative, sub-one, or malformed cap
+    // (e.g. "0" set to pause NPC turns) must not fall through to the
+    // budget default of up to 4 steps per tick.
+    return 0
+  }
+  const clamped = Math.max(1, Math.min(4, Math.floor(parsed)))
+  return Math.min(budgetMaxSteps, clamped)
 }
 
 function selectSmartNpcBatch(
@@ -1067,6 +1071,9 @@ export effect function runBoundedNpcBatch(nowMs?: number): NpcTickBatchSummary!(
   const spendStatus = try getDailySpendStatus(resolvedNow)
   const batchLimit = Math.max(1, spendStatus.effectiveBatchSize)
   const maxSteps = resolveConfiguredMaxSteps(spendStatus.maxStepsAllowed)
+  if (maxSteps <= 0) {
+    return { actorsSelected: 0, actorsCompleted: 0, actionsExecuted: 0, maxStepsUsed: 0, throttledBatchSize: batchLimit }
+  }
   const utcDayStartMs = Math.floor(resolvedNow / 86_400_000) * 86_400_000
   const mentionWindowMs = resolvedNow - 30 * 60_000
   const postCooldownSinceMs = resolvedNow - ACTOR_POST_COOLDOWN_MS
