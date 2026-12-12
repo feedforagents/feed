@@ -358,6 +358,32 @@ function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: Readonly
   return undefined
 }
 
+effect function strictOptGroupMembersField(obj: Readonly<Record<string, unknown>>): ReadonlyArray<string> | undefined!HttpRequestError {
+  let result: ReadonlyArray<string> | undefined
+  for (const key of ["memberHandles", "members"]) {
+    const value = obj[key]
+    if (value === undefined || value === null) continue
+    const parsed = strArrayField(obj, key)
+    if (parsed === undefined) {
+      return try badRequest("invalid_input", `${key} must be a string or an array of strings.`)
+    }
+    if (result !== undefined && JSON.stringify(result) !== JSON.stringify(parsed)) {
+      return try badRequest("invalid_input", "memberHandles/members disagree; provide only one or matching values.")
+    }
+    result = parsed
+  }
+  return result
+}
+
+effect function strictOptGroupKindField(obj: Readonly<Record<string, unknown>>): string | undefined!HttpRequestError {
+  const value = obj["kind"]
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== "string") {
+    return try badRequest("invalid_input", "kind must be a string.")
+  }
+  return value
+}
+
 effect function readParsedBody(request: Request): ParsedBody!HttpRequestError {
   const rawText = try tryPromise({
     try: () => request.text(),
@@ -1676,9 +1702,10 @@ effect function handleSocialChatsAndNotifications(
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
     const title = try reqStr(data, "title", "title", "name")
-    const memberHandles = strArrayField(data, "memberHandles", "members") ?? []
+    const memberHandles = (try strictOptGroupMembersField(data)) ?? []
+    const kind = try strictOptGroupKindField(data)
     return jsonResponse({
-      chat: try createUserGroupChat(session.accountId, title, memberHandles, strField(data, "kind"))
+      chat: try createUserGroupChat(session.accountId, title, memberHandles, kind)
     }, 201)
   }
   const chatReactionMatch = /^\/api\/chats\/([^/]+)\/messages\/([^/]+)\/reactions$/.exec(path)
