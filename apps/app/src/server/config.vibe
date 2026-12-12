@@ -80,6 +80,10 @@ function parseDeploymentEnv(raw: string | undefined, publicAppUrl: string): Depl
   if (normalized === "production") return "production"
   if (normalized === "staging") return "staging"
   if (normalized === "localnet" || normalized === "development" || normalized === "dev") return "localnet"
+  // An explicitly set but unrecognised value (e.g. a "prodution" typo) must
+  // fail closed: inferring from the URL could downgrade it to "localnet",
+  // which enables the dev digest/OAuth secrets and loopback SMS/email.
+  if (normalized !== undefined) return "production"
   if (publicAppUrl === "https://feed.fun" || publicAppUrl === "https://www.feed.fun") return "production"
   if (publicAppUrl.startsWith("https://")) return "staging"
   return "localnet"
