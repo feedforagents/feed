@@ -754,7 +754,18 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       [200, true, 200, true]
     ))
 
-    const badPatch = try callApp("/api/users/me", { method: "PATCH", cookie: alice.cookie, json: {} })
+    const articleStore = try Store
+  try articleStore.transaction(effect (tx: Tx) => {
+    try tx.query("INSERT INTO feed_articles (id, author_org_id, title, summary, body, published_at, mode) VALUES ('q-filter-match', 'the-new-york-taimes', 'Quantum desk notes', 'Quantum summary', 'Quantum body', $1, 'live'), ('q-filter-miss', 'the-new-york-taimes', 'Harbor desk notes', 'Harbor summary', 'Harbor body', $1, 'live')", [Date.now()])
+  })
+  const articlesRes = try callApp("/api/articles?q=quantum")
+  const articlesBody = try readJson(articlesRes)
+  try check(() => {
+    const titles = (articlesBody.articles as ReadonlyArray<Record<string, unknown>>).map((a) => a.title)
+    assert.ok(titles.includes("Quantum desk notes"))
+    assert.ok(!titles.includes("Harbor desk notes"))
+  })
+  const badPatch = try callApp("/api/users/me", { method: "PATCH", cookie: alice.cookie, json: {} })
     const goodPatch = try callApp("/api/users/me", {
       method: "PATCH",
       cookie: alice.cookie,
