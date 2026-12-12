@@ -994,19 +994,29 @@ export effect function runWorldFactsTick(nowMs?: number): { readonly skipped: bo
 }
 
 function decodeXmlEntities(raw: string): string {
-  return raw
+  // Strip literal markup before decoding: an escaped `&lt; ... &gt;` is headline
+  // text, not a tag, and decoding first would delete everything between them.
+  // Decoding in a single pass also keeps `&amp;lt;` as the literal text `&lt;`.
+  const withoutMarkup = raw
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, "\"")
-    .replace(/&#39;/g, "'")
-    .replace(/&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (_match, hex: string | undefined, dec: string | undefined) => {
+    .replace(/<[^>]+>/g, " ")
+  const named: Readonly<Record<string, string>> = {
+    "&amp;": "&",
+    "&lt;": "<",
+    "&gt;": ">",
+    "&quot;": "\"",
+    "&apos;": "'",
+    "&#39;": "'",
+  }
+  return withoutMarkup.replace(
+    /&(?:amp|lt|gt|quot|apos|#39|#(?:x([0-9a-fA-F]+)|([0-9]+)));/g,
+    (match, hex: string | undefined, dec: string | undefined) => {
+      if (hex === undefined && dec === undefined) return named[match] ?? match
       const code = hex === undefined ? Number.parseInt(dec ?? "", 10) : Number.parseInt(hex, 16)
       if (!Number.isInteger(code) || code < 1 || code > 0x10_ffff || (code >= 0xd800 && code <= 0xdfff)) return ""
       return String.fromCodePoint(code)
-    })
-    .replace(/<[^>]+>/g, " ")
+    },
+  )
 }
 
 export function extractRssHeadlinesFromXml(xml: string, sourceUrl: string): ReadonlyArray<RssFeedHeadlineItem> {
