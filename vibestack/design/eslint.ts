@@ -99,7 +99,7 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
     ...("serif" in tokens.font ? [] : [{ pattern: `${variants}font-serif!?$`, message: `"$0" is a font the tokens do not define. Use a font token: ${names(tokens.font, "font-")}.` }]),
     { pattern: `${variants}(?:drop-shadow-\\[.+\\]|\\[(?:box-shadow|filter):.+\\])$`, message: `"$0" is an arbitrary shadow or filter. Use a token: ${names(tokens.shadow, "shadow-")}, ${names(tokens.dropShadow, "drop-shadow-")}.` },
     // Once a project declares gradients, Tailwind's own gradient utilities and an arbitrary gradient bypass them.
-    ...(Object.keys(tokens.gradient).length ? [{ pattern: `${variants}bg-(?:gradient-to-[a-z]+|(?:linear|radial|conic)(?:-.+)?|\\[(?:linear|radial|conic)-gradient\\(.+\\])!?$`, message: `"$0" is a gradient the tokens do not define. ${gradient}` }] : []),
+    ...(Object.keys(tokens.gradient).length ? [{ pattern: `${variants}bg-(?:gradient-to-[a-z]+|(?:linear|radial|conic)(?:-.+)?|\\[(?:image:)?(?:repeating-)?(?:linear|radial|conic)-gradient\\(.+\\])!?$`, message: `"$0" is a gradient the tokens do not define. ${gradient}` }] : []),
     ...declared,
   ]
   return [{

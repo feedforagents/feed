@@ -15,6 +15,8 @@ export const Scales = () => (
     <p className="bg-gradient-to-r">m</p>
     <p className="bg-linear-to-r">n</p>
     <p className="bg-[linear-gradient(var(--primary),var(--card))]">o</p>
+    <p className="bg-[repeating-linear-gradient(var(--primary),var(--card))]">p</p>
+    <p className="bg-[image:linear-gradient(var(--primary),var(--card))]">q</p>
   </div>
 )
 
