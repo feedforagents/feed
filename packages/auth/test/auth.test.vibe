@@ -1049,6 +1049,8 @@ it.effect('Email magic link signup, superseding, expiry, replay refusal, onboard
     const invalidEmail = try refusedCode(requestEmailMagicLink({ email: "not-an-email", config: emailConfig }))
     const disposableEmail = try refusedCode(requestEmailMagicLink({ email: "bot@mailinator.com", config: emailConfig }))
     const disabledMode = try refusedCode(requestEmailMagicLink({ email: "alice@example.com", config: disabledConfig }))
+    const idnTldStart = try requestEmailMagicLink({ email: "user@example.xn--p1ai", config: emailConfig })
+    try check(() => assert.strictEqual(idnTldStart.emailMasked, "u***@example.xn--p1ai"))
 
     const firstStart = try requestEmailMagicLink({
       email: "Alice@Example.com",
