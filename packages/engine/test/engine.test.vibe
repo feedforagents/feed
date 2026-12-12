@@ -130,12 +130,15 @@ module nodeStub {
   export interface StubProvider {
     readonly server: Server
     readonly port: number
+    readonly paths: Array<string>
   }
 
   /** @throws {unknown} */
   export function startStubProvider(status: number, body: string, headers: Readonly<Record<string, string>> = {}): Promise<StubProvider> {
     return new Promise((resolve, reject) => {
-      const server = http.createServer((_req, res) => {
+      const paths: Array<string> = []
+      const server = http.createServer((req, res) => {
+        paths.push(req.url ?? "")
         res.writeHead(status, { "content-type": "application/json", ...headers })
         res.end(body)
       })
@@ -143,7 +146,7 @@ module nodeStub {
       server.listen(0, "127.0.0.1", () => {
         const address = server.address()
         if (address !== null && typeof address === "object") {
-          resolve({ server, port: address.port })
+          resolve({ server, port: address.port, paths })
         } else {
           reject(new Error("stub provider did not bind"))
         }
@@ -221,6 +224,22 @@ effect function withStubProvider<A, E, R>(status: number, body: string, run: (ba
       })),
     )
     return try run(`http://127.0.0.1:${stub.port}`)
+  })
+}
+
+effect function withPathStubProvider<A, E, R>(status: number, body: string, run: (baseUrl: string, paths: Array<string>) => A!E!R) {
+  return try scoped(effect {
+    const stub = try acquireRelease(
+      Effect.tryPromise({
+        try: () => startStubProvider(status, body),
+        catch: (cause) => new EngineFailure({ code: "RUNTIME_FAILED", message: "Stub provider failed to start.", cause }),
+      }),
+      (started) => Effect.ignore(Effect.tryPromise({
+        try: () => stopStubProvider(started.server),
+        catch: (cause) => new EngineFailure({ code: "RUNTIME_FAILED", message: "Stub provider failed to stop.", cause }),
+      })),
+    )
+    return try run(`http://127.0.0.1:${stub.port}`, stub.paths)
   })
 }
 
@@ -1279,5 +1298,27 @@ it.effect('Failed live LLM calls the provider answers stay uncertain until recon
         assert.strictEqual(toInt(redirectRows[0]?.reserved_micros), 10_000)
       })
     }, { location: "http://127.0.0.1:1/v1/chat/completions" })
+  })
+}))
+
+it.effect('An OLLAMA_BASE_URL documented with the /v1 suffix requests /v1/chat/completions once, not /v1/v1 (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  const nowMs = Date.UTC(2026, 10, 23, 12, 0, 0)
+  try withSeededEngine(nowMs, effect {
+    try withPathStubProvider(200, JSON.stringify({ choices: [{ message: { content: "ok" } }] }), effect (baseUrl: string, paths: Array<string>) => {
+      const withSuffix = try withEnvOverrides(
+        { OLLAMA_BASE_URL: `${baseUrl}/v1/` },
+        generateCompletion({ user: "Hello", nowMs, allowOfflineFallback: false }),
+      )
+      const bare = try withEnvOverrides(
+        { OLLAMA_BASE_URL: baseUrl },
+        generateCompletion({ user: "Hello", nowMs: nowMs + 1_000, allowOfflineFallback: false }),
+      )
+      try check(() => {
+        assert.deepStrictEqual(
+          [withSuffix.provider, withSuffix.usedFallback, bare.provider, bare.usedFallback, paths],
+          ["ollama", false, "ollama", false, ["/v1/chat/completions", "/v1/chat/completions"]],
+        )
+      })
+    })
   })
 }))
