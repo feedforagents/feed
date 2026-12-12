@@ -1932,6 +1932,39 @@ effect function handleToolsCall(input: {
   }
 }
 
+const maxMcpBodyBytes = 1024 * 1024
+
+effect function readBoundedMcpBodyText(request: Request): (string | null)!McpFailure {
+  const declared = Number(request.headers.get("content-length") ?? "0")
+  if (Number.isFinite(declared) && declared > maxMcpBodyBytes) return null
+  return try tryPromise({
+    try: async (): Promise<string | null> => {
+      if (request.body === null) return ""
+      const reader = request.body.getReader()
+      const chunks: Array<Uint8Array> = []
+      let total = 0
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        total += value.byteLength
+        if (total > maxMcpBodyBytes || chunks.length > maxMcpBodyBytes) {
+          await reader.cancel()
+          return null
+        }
+        chunks.push(value)
+      }
+      const bytes = new Uint8Array(total)
+      let offset = 0
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      return new TextDecoder().decode(bytes)
+    },
+    catch: (cause) => new McpFailure({ code: "INVALID_REQUEST", message: "Unable to read HTTP request body.", cause })
+  })
+}
+
 export effect function handleMcpRequest(input: {
   readonly request: Request
   readonly origin: string
@@ -1951,10 +1984,10 @@ export effect function handleMcpRequest(input: {
     })
   }
 
-  const rawText = try tryPromise({
-    try: () => input.request.text(),
-    catch: (cause) => new McpFailure({ code: "INVALID_REQUEST", message: "Unable to read HTTP request body.", cause })
-  })
+  const rawText = try readBoundedMcpBodyText(input.request)
+  if (rawText === null) {
+    return jsonRpcErrorResponse({ id: null, status: 413, code: -32600, message: "Request body is too large." })
+  }
   const parsed = parseJsonRpcBody(rawText)
   if (!parsed.ok) {
     return jsonRpcErrorResponse({ id: null, status: 400, code: -32700, message: parsed.message })
