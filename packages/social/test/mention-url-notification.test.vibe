@@ -1,32 +1,63 @@
-import assert from "node:assert/strict"
-import { describe, test } from "node:test"
-import { createHarness, createSocial } from "./harness.vibe"
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { createPost, listNotifications } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 
-async function seed() {
-  const harness = await createHarness()
-  const social = createSocial(harness)
-  const alice = await social.createUser({ handle: "alice", displayName: "Alice" })
-  const bob = await social.createUser({ handle: "bob", displayName: "Bob" })
-  return { harness, social, alice, bob }
+effect function mentionPostIds(accountId: string) {
+  const notifications = try listNotifications(accountId)
+  return notifications
+    .filter((n) => n.kind === "mention")
+    .map((n) => n.postId)
+    .sort()
 }
 
-async function notificationsFor(harness, userId: string) {
-  const result = await harness.call("notifications", "list", { userId })
-  return result.notifications
-}
+it.effect(
+  'a mention inside a URL does not notify, a plain mention after a URL does (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_000_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["alice", "Alice Player"],
+        ["bob", "Bob Trader"],
+      ])
 
-describe("mention notifications and URLs", () => {
-  test("a mention inside a URL does not notify, a plain mention after a URL does", async () => {
-    const { harness, social, alice, bob } = await seed()
-    await social.createPost({ actorId: bob.id, text: "profile https://example.com/@alice" })
-    assert.deepStrictEqual(
-      (await notificationsFor(harness, alice.id)).map((n) => n.type).includes("mention"),
-      false,
-    )
-    await social.createPost({ actorId: bob.id, text: "see https://example.com/path @alice" })
-    assert.deepStrictEqual(
-      (await notificationsFor(harness, alice.id)).map((n) => n.type).includes("mention"),
-      true,
-    )
-  })
-})
+      const insideUrl = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "profile https://example.com/@alice",
+        nowMs: 1_760_000_800_000
+      })
+      const afterUrl = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "see https://example.com/path @alice",
+        nowMs: 1_760_000_800_100
+      })
+      // Pinned behaviour: maskUrls blanks the whole non-space URL token, so a
+      // mention glued to URL punctuation (https://example.com/path,@alice) is
+      // masked with the URL and does not notify. Extracting it would need URL
+      // boundary trimming, which this change deliberately does not add.
+      const afterUrlPunctuation = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "see https://example.com/path,@alice",
+        nowMs: 1_760_000_800_200
+      })
+
+      const notifiedPostIds = try mentionPostIds("alice")
+      assert.deepStrictEqual(
+        {
+          insideUrl: notifiedPostIds.includes(insideUrl.id),
+          afterUrl: notifiedPostIds.includes(afterUrl.id),
+          afterUrlPunctuation: notifiedPostIds.includes(afterUrlPunctuation.id),
+        },
+        {
+          insideUrl: false,
+          afterUrl: true,
+          afterUrlPunctuation: false,
+        },
+      )
+    }
+  },
+)
