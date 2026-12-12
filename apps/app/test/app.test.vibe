@@ -329,6 +329,23 @@ it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app
     })
     try check(() => assert.strictEqual(deviceStart.status, 200))
     const deviceBody = try readJson(deviceStart)
+    const malformedResourceDevice = try callApp("/oauth/device", {
+      json: { client_id: "device-agent-b", client_name: "JourneyAgentB", scope: "read", resource: 123 }
+    })
+    const malformedResourceDeviceBody = try readJson(malformedResourceDevice)
+    const malformedResourceToken = try callApp("/oauth/token", {
+      json: {
+        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+        device_code: String(deviceBody.device_code ?? ""),
+        client_id: "device-agent-b",
+        resource: ["https://evil.example/mcp"]
+      }
+    })
+    const malformedResourceTokenBody = try readJson(malformedResourceToken)
+    try check(() => assert.deepStrictEqual(
+      [malformedResourceDevice.status, malformedResourceDeviceBody.code, malformedResourceToken.status, malformedResourceTokenBody.code],
+      [400, "invalid_input", 400, "invalid_input"]
+    ))
     // spec/auth/oauth.md, "Exchanging an approved device code issues tokens and atomically replaces any prior connected agent"
     const noScopeApprove = try callApp("/api/oauth/device/approve", {
       cookie: player.cookie,
