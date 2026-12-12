@@ -1357,12 +1357,14 @@ effect function handleWorldStatusAndUserSearch(
     if (q === "") return jsonResponse({ items: [], users: [] })
     const like = `%${escapeSqlLike(q)}%`
     const prefix = `${escapeSqlLike(q)}%`
+    const exact = escapeSqlLike(q)
     const session = try optionalSession(request, config)
     const viewerId = session?.accountId
     const store = try Store
     const items = try store.transaction(effect (tx: Tx) => {
-      const searchParams = viewerId === undefined ? [like, prefix, limit] : [like, prefix, viewerId, limit]
-      const limitParam = viewerId === undefined ? "$3" : "$4"
+      const searchParams = viewerId === undefined ? [like, prefix, exact, limit] : [like, prefix, viewerId, exact, limit]
+      const exactParam = viewerId === undefined ? "$3" : "$4"
+      const limitParam = viewerId === undefined ? "$4" : "$5"
       const accountVisibility = viewerId === undefined ? "" : ` AND ${viewerAuthorVisibilitySql("$3", "fa.account_id")}`
       const actorVisibility = viewerId === undefined ? "" : ` AND ${viewerAuthorVisibilitySql("$3", "id")}`
       const accountRows = try tx.query(
@@ -1372,7 +1374,7 @@ effect function handleWorldStatusAndUserSearch(
          WHERE fa.is_reviewer = false
            AND (a.key IS NULL OR a.status = 'active')
            AND (fa.handle ILIKE $1 ESCAPE '\\' OR fa.display_name ILIKE $1 ESCAPE '\\')${accountVisibility}
-         ORDER BY CASE WHEN fa.handle ILIKE $2 ESCAPE '\\' THEN 0 ELSE 1 END, fa.handle ASC
+         ORDER BY CASE WHEN fa.handle ILIKE ${exactParam} ESCAPE '\\' OR fa.display_name ILIKE ${exactParam} ESCAPE '\\' THEN 0 WHEN fa.handle ILIKE $2 ESCAPE '\\' OR fa.display_name ILIKE $2 ESCAPE '\\' THEN 1 ELSE 2 END, fa.handle ASC
          LIMIT ${limitParam}`,
         searchParams
       )
@@ -1382,7 +1384,7 @@ effect function handleWorldStatusAndUserSearch(
          WHERE id NOT LIKE 'test-%'
            AND id NOT LIKE 'org-%'
            AND (username ILIKE $1 ESCAPE '\\' OR name ILIKE $1 ESCAPE '\\')${actorVisibility}
-         ORDER BY CASE WHEN username ILIKE $2 ESCAPE '\\' THEN 0 ELSE 1 END, name ASC
+         ORDER BY CASE WHEN username ILIKE ${exactParam} ESCAPE '\\' OR name ILIKE ${exactParam} ESCAPE '\\' THEN 0 WHEN username ILIKE $2 ESCAPE '\\' OR name ILIKE $2 ESCAPE '\\' THEN 1 ELSE 2 END, username ASC
          LIMIT ${limitParam}`,
         searchParams
       )
@@ -1405,7 +1407,17 @@ effect function handleWorldStatusAndUserSearch(
           isNpc: true
         }
       })
-      return [...users, ...actors].slice(0, limit)
+      const needle = q.toLowerCase()
+      const matchRank = (handle: string, displayName: string): number => {
+        const h = handle.toLowerCase()
+        const d = displayName.toLowerCase()
+        if (h === needle || d === needle) return 0
+        if (h.startsWith(needle) || d.startsWith(needle)) return 1
+        return 2
+      }
+      return [...users, ...actors]
+        .sort((a, b) => matchRank(a.handle, a.displayName) - matchRank(b.handle, b.displayName) || a.handle.localeCompare(b.handle))
+        .slice(0, limit)
     })
     return jsonResponse({ items, users: items })
   }
