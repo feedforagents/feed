@@ -1281,3 +1281,21 @@ it.effect('Failed live LLM calls the provider answers stay uncertain until recon
     }, { location: "http://127.0.0.1:1/v1/chat/completions" })
   })
 }))
+
+it.effect('A blank provider model env falls through to the shared model instead of sending an empty model (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  const nowMs = Date.UTC(2026, 10, 23, 12, 0, 0)
+  try withSeededEngine(nowMs, effect {
+    try withStubProvider(200, JSON.stringify({ choices: [{ message: { content: "ok" } }] }), effect (baseUrl: string) => {
+      const completion = try withEnvOverrides(
+        { SURPLUS_BASE_URL: baseUrl, SURPLUS_MODEL: "   ", LLM_MODEL: " fallback-model " },
+        generateCompletion({ user: "Hello", nowMs, allowOfflineFallback: false }),
+      )
+      try check(() => {
+        assert.deepStrictEqual(
+          [completion.provider, completion.model, completion.usedFallback],
+          ["surplus", "fallback-model", false],
+        )
+      })
+    })
+  })
+}))

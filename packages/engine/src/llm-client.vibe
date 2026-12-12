@@ -49,6 +49,14 @@ interface LlmProviderConfig {
   readonly model: string
 }
 
+function readModelEnv(...names: ReadonlyArray<string>): string | undefined {
+  for (const name of names) {
+    const value = readEnv(name)?.trim()
+    if (value !== undefined && value.length > 0) return value
+  }
+  return undefined
+}
+
 function resolveLlmProviderConfig(): LlmProviderConfig {
   const surplusUrl = readEnv("SURPLUS_BASE_URL")?.trim()
   if (surplusUrl && surplusUrl.length > 0) {
@@ -56,7 +64,7 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
       provider: "surplus",
       endpoint: `${surplusUrl.replace(/\/+$/, "")}/chat/completions`,
       apiKey: readEnv("SURPLUS_API_KEY") ?? readEnv("OPENAI_API_KEY") ?? "",
-      model: readEnv("SURPLUS_MODEL") ?? readEnv("LLM_MODEL") ?? "gpt-4o-mini",
+      model: readModelEnv("SURPLUS_MODEL", "LLM_MODEL") ?? "gpt-4o-mini",
     }
   }
   const openrouterKey = readEnv("OPENROUTER_API_KEY")?.trim()
@@ -65,7 +73,7 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
       provider: "openrouter",
       endpoint: "https://openrouter.ai/api/v1/chat/completions",
       apiKey: openrouterKey,
-      model: readEnv("OPENROUTER_MODEL") ?? readEnv("LLM_MODEL") ?? "openai/gpt-4o-mini",
+      model: readModelEnv("OPENROUTER_MODEL", "LLM_MODEL") ?? "openai/gpt-4o-mini",
     }
   }
   const openaiKey = readEnv("OPENAI_API_KEY")?.trim()
@@ -74,7 +82,7 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
       provider: "openai",
       endpoint: "https://api.openai.com/v1/chat/completions",
       apiKey: openaiKey,
-      model: readEnv("OPENAI_MODEL") ?? readEnv("LLM_MODEL") ?? "gpt-4o-mini",
+      model: readModelEnv("OPENAI_MODEL", "LLM_MODEL") ?? "gpt-4o-mini",
     }
   }
   const ollamaUrl = readEnv("OLLAMA_BASE_URL")?.trim()
@@ -83,7 +91,7 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
       provider: "ollama",
       endpoint: `${ollamaUrl.replace(/\/+$/, "")}/v1/chat/completions`,
       apiKey: "",
-      model: readEnv("OLLAMA_MODEL") ?? readEnv("LLM_MODEL") ?? "llama3.2",
+      model: readModelEnv("OLLAMA_MODEL", "LLM_MODEL") ?? "llama3.2",
     }
   }
   return { provider: "offline-fallback", endpoint: "", apiKey: "", model: "deterministic-local" }
