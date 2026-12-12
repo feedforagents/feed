@@ -207,6 +207,24 @@ effect function connectAgentOAuthPkce(cookie: string, clientName: string) {
   const clientId = String(regBody.client_id ?? "")
   const verifier = `pkce-verifier-${clientName.replace(/\s+/g, "-")}-0123456789abcdef`
   const metadata = try readJson(try callApp("/.well-known/oauth-authorization-server"))
+  const consentQuery = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: "code",
+    code_challenge: pkceChallenge(verifier),
+    code_challenge_method: "S256",
+    state: "consent-state",
+    format: " JSON "
+  })
+  const consentRes = try callApp(`/oauth/authorize?${consentQuery.toString()}`, {
+    cookie,
+    headers: { accept: "text/html" }
+  })
+  const consentBody = try readJson(consentRes)
+  try check(() => assert.deepStrictEqual(
+    [consentRes.status, consentBody.clientId, consentBody.state],
+    [200, clientId, "consent-state"]
+  ))
   const denyRes = try callApp("/api/oauth/authorize", {
     cookie,
     json: { clientId, redirectUri, codeChallenge: pkceChallenge(verifier), state: "denied-state", approved: false }
