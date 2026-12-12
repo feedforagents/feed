@@ -50,7 +50,7 @@ import {
   type SubjectKind,
   type SubjectProfile
 } from "./shared.vibe"
-import { viewerAuthorVisibilitySql, viewerBlockVisibilitySql } from "./visibility.vibe"
+import { viewerAuthorVisibilitySql } from "./visibility.vibe"
 
 export { SocialFailure, type SocialPresentationMode } from "./shared.vibe"
 
@@ -593,11 +593,11 @@ effect function hydratePostRowsTx(
   if (replyParentIds.length > 0) {
     const parentRows = viewerId !== undefined && viewerId !== ""
       ? try tx.query(
-          `SELECT id, author_id, author_kind FROM feed_posts WHERE id = ANY($1) AND ${viewerBlockVisibilitySql("$2", "author_id")}`,
+          `SELECT id, author_id, author_kind FROM feed_posts WHERE id = ANY($1) AND deleted_at IS NULL AND ${viewerAuthorVisibilitySql("$2", "author_id")}`,
           [replyParentIds, viewerId]
         )
       : try tx.query(
-          "SELECT id, author_id, author_kind FROM feed_posts WHERE id = ANY($1)",
+          "SELECT id, author_id, author_kind FROM feed_posts WHERE id = ANY($1) AND deleted_at IS NULL",
           [replyParentIds]
         )
     for (const parentRow of parentRows) {
