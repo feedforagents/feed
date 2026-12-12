@@ -1071,7 +1071,10 @@ export effect function runRssRefreshTick(nowMs?: number): RssRefreshResult!(Engi
       const envUrls = readEnv("FEED_RSS_URLS")?.trim()
       const configuredUrls = (envUrls && envUrls.length > 0 ? envUrls.split(",") : [...DEFAULT_RSS_URLS])
         .map((u) => u.trim())
-        .filter((u) => u.startsWith("http"))
+        .filter((u) => /^https?:\/\//i.test(u))
+      if (configuredUrls.length === 0) {
+        throw new EngineFailure({ code: "RSS_FAILED", message: "FEED_RSS_URLS contains no http(s) URLs." })
+      }
       const bucket = Math.floor(resolvedNow / cadenceMs)
       const feedCount = Math.min(6, configuredUrls.length)
       const selectedUrls: string[] = []
