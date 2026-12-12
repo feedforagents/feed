@@ -888,7 +888,7 @@ export effect function markChatRead(accountId: string, chatId: string): MarkChat
         throw new SocialFailure({ code: "Forbidden", message: "Chat read refused by messaging rules" })
       }
     }
-    const nextReadAt = Math.max(now, latestAt, currentLastReadAt)
+    const nextReadAt = Math.max(latestAt, currentLastReadAt)
     try tx.query(
       "UPDATE feed_chat_members SET last_read_at = $3 WHERE chat_id = $1 AND member_id = $2",
       [chatId, account.id, nextReadAt]
@@ -1193,7 +1193,7 @@ export effect function respondGroupInvite(input: RespondGroupInviteInput): Group
     )
     if (input.accept) {
       try tx.query(
-        "INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at) VALUES ($1, $2, $3, 'member', $4, $4) ON CONFLICT (chat_id, member_id) DO NOTHING",
+        "INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at) VALUES ($1, $2, $3, 'member', $4, COALESCE((SELECT MAX(created_at) FROM feed_messages WHERE chat_id = $1), 0)) ON CONFLICT (chat_id, member_id) DO NOTHING",
         [chatId, account.id, account.kind === "npc" ? "npc" : "user", now]
       )
     } else if (isAlpha) {
