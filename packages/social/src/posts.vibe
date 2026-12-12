@@ -1199,6 +1199,15 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
     }
     const replyTarget = try resolveReferencePostTx(tx, input.authorId, replyToPostId, "Reply", true)
     const quoteTarget = try resolveReferencePostTx(tx, input.authorId, quotePostId, "Quote", false)
+    if (marketId !== null) {
+      const marketRows = try tx.query(
+        "SELECT id FROM feed_prediction_markets WHERE id = $1 LIMIT 1",
+        [marketId]
+      )
+      if (marketRows.length === 0) {
+        throw new SocialFailure({ code: "NotFound", message: "Linked prediction market not found" })
+      }
+    }
     const specAccounts: AccountInfo[] = [
       {
         id: input.authorId,
