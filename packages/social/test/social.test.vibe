@@ -249,6 +249,8 @@ it.effect(
     const releasedList = try listArticles(50, "game")
     const releasedGame = try getArticle("proof-article-1", "game")
     const releasedSocial = try getArticle("proof-article-1", "social")
+    const paddedGet = try getArticle("  proof-article-1  ", "game")
+    try check(() => assert.deepStrictEqual(paddedGet.id, "proof-article-1"))
 
     try TestClock.adjust(Duration.minutes(5))
     try unlikePost("bob", root.id)
