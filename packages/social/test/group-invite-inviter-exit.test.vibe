@@ -1,0 +1,77 @@
+// spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
+import {
+  createUserGroupChat,
+  inviteToUserGroupChat,
+  leaveGroupChat,
+  listNotifications,
+  listPendingGroupInvites,
+  realtimeBusLayer,
+  removeGroupMember,
+  respondGroupInvite
+} from "../src/index.vibe"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { it, assert } from "@effect/vitest"
+
+effect function registerSocialUser(userId: string, label: string) {
+  const db = try Store
+  const ts = try Clock.currentTimeMillis
+  try db.transaction((tx) =>
+    tx.query(
+      "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
+      [userId, userId, label, `${label} profile`, ts]
+    )
+  )
+}
+
+effect function joinGroup(accountId: string, chatId: string) {
+  const invites = try listPendingGroupInvites(accountId, "user_group")
+  const match = invites.find((item) => item.chatId === chatId)
+  if (match !== undefined) {
+    try respondGroupInvite({ accountId, inviteId: match.id, accept: true })
+  }
+}
+
+it.effect(
+  'pending invites issued by a member who leaves or is removed are declined and their notifications cleared (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
+  () => effect {
+    try TestClock.setTime(1_762_100_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      for (const userId of ["owner-a", "leaver-a", "guest-a", "owner-b", "removed-b", "guest-b", "keeper-b"]) {
+        try registerSocialUser(userId, userId)
+      }
+
+      const groupA = try createUserGroupChat("owner-a", "Leave Desk", ["leaver-a"])
+      try joinGroup("leaver-a", groupA.id)
+      const leaveInvite = try inviteToUserGroupChat({ accountId: "leaver-a", chatId: groupA.id, targetHandleOrId: "guest-a" })
+      const guestABefore = try listPendingGroupInvites("guest-a", "user_group")
+      try leaveGroupChat("leaver-a", groupA.id)
+      const guestAAfter = try listPendingGroupInvites("guest-a", "user_group")
+      const guestANotifs = try listNotifications("guest-a")
+
+      const groupB = try createUserGroupChat("owner-b", "Remove Desk", ["removed-b", "keeper-b"])
+      try joinGroup("removed-b", groupB.id)
+      try joinGroup("keeper-b", groupB.id)
+      const removeInvite = try inviteToUserGroupChat({ accountId: "removed-b", chatId: groupB.id, targetHandleOrId: "guest-b" })
+      try removeGroupMember("owner-b", groupB.id, "removed-b")
+      const guestBAfter = try listPendingGroupInvites("guest-b", "user_group")
+      const guestBNotifs = try listNotifications("guest-b")
+      const keeperInvite = try inviteToUserGroupChat({ accountId: "keeper-b", chatId: groupB.id, targetHandleOrId: "guest-b" })
+      const guestBReinvited = try listPendingGroupInvites("guest-b", "user_group")
+
+      assert.strictEqual(guestABefore.length, 1)
+      assert.strictEqual(guestABefore[0]?.id, leaveInvite.inviteId)
+      assert.strictEqual(guestAAfter.length, 0)
+      assert.strictEqual(guestANotifs.filter((n) => n.kind === "group_invite").length, 0)
+      assert.strictEqual(guestBAfter.length, 0)
+      assert.strictEqual(guestBNotifs.filter((n) => n.kind === "group_invite").length, 0)
+      assert.strictEqual(removeInvite.status, "pending")
+      assert.strictEqual(keeperInvite.status, "pending")
+      assert.strictEqual(guestBReinvited.length, 1)
+      assert.strictEqual(guestBReinvited[0]?.id, keeperInvite.inviteId)
+      assert.strictEqual(guestBReinvited[0]?.inviterId, "keeper-b")
+    }
+  }
+)
