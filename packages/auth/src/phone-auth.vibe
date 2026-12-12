@@ -642,6 +642,16 @@ export effect function requireActiveNonReviewerAccount(
   }
 }
 
+function truncateOnboardingProfileText(value: string, limit: number): string {
+  if (value.length <= limit) return value
+  const lastIncluded = value.charCodeAt(limit - 1)
+  const firstExcluded = value.charCodeAt(limit)
+  const splitsSurrogatePair =
+    lastIncluded >= 0xd800 && lastIncluded <= 0xdbff &&
+    firstExcluded >= 0xdc00 && firstExcluded <= 0xdfff
+  return value.slice(0, splitsSurrogatePair ? limit - 1 : limit)
+}
+
 export interface CompleteOnboardingInput {
   readonly pendingToken: string
   readonly username: string
@@ -686,8 +696,11 @@ effect function parseOnboardingInputAndVerifyJwt<C>(
   if (claims === undefined) {
     throw new AuthFailure({ code: "invalid_onboarding_token", message: "Invalid onboarding token.", status: 401 })
   }
-  const bio = (input.bio ?? "").trim().slice(0, 280)
-  const displayName = (input.displayName?.trim() ?? "") !== "" ? input.displayName!.trim().slice(0, 80) : username
+  const bio = truncateOnboardingProfileText((input.bio ?? "").trim(), 280)
+  const trimmedDisplayName = input.displayName?.trim() ?? ""
+  const displayName = trimmedDisplayName !== ""
+    ? truncateOnboardingProfileText(trimmedDisplayName, 60)
+    : username
   return { username, bio, displayName, claims }
 }
 
