@@ -1441,6 +1441,15 @@ it.effect('Flipping a perp does not count the new leg in the closed leg cost bas
       leverage: 20,
       mode: "flip"
     })
+    try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 500,
+      leverage: 20,
+      mode: "add"
+    })
     const ledger = try getPointLedger("user-alice", 10)
     const closeLedgerDelta = ledger.find((entry) => entry.kind === "perp_close")?.deltaCents ?? null
     const closed = try listClosedPositions({ accountId: "user-alice" })
@@ -1487,7 +1496,7 @@ it.effect('Flipping a perp does not count the new leg in the closed leg cost bas
       },
       {
         totalClosedCount: 2,
-        shortCostBasisCents: 1020,
+        shortCostBasisCents: 1530,
         shortPayoutCents: shortCloseDelta,
         shortPayoutEqualsCashCredited: true,
         shortPayoutMinusCostEqualsRealizedPnl: true,

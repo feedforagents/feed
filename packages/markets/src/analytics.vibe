@@ -638,6 +638,7 @@ export effect function listClosedPositions(input: {
       const remainingSizeCents = toInt(row.size_cents)
       const createdAt = toInt(row.created_at)
       const closedAt = toInt(row.closed_at)
+    const positionSide = requiredText(row.side).toLowerCase()
       let deployedMarginCents = 0
       let deployedSizeCents = 0
       let deployedFeeCents = 0
@@ -646,6 +647,7 @@ export effect function listClosedPositions(input: {
         const entryTs = toInt(entry.created_at)
         if (entryTs < createdAt || (closedAt > 0 && entryTs > closedAt)) continue
         const entrySide = requiredText(entry.side)
+      if (!entrySide.endsWith(`_${positionSide}`)) continue
         if (closedAt > createdAt && entryTs === closedAt && (entrySide === "open_long" || entrySide === "open_short")) continue
         const fee = toInt(entry.fee_cents)
         const ledgerDelta = optionalInt(entry.delta_cents)
