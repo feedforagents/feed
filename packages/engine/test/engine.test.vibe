@@ -1020,6 +1020,8 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     const trimmedSentence = trimToWordBoundary("Cybercab v14 shipped today. Orderbook looks wild! #TeslAI #Autonomous", 54)
     const cleanedSlugText = replaceActorSlugsWithNames("Sources close to glenn-greenaiwald and org-politaico confirmed the leak.")
     const scrubbedNarrative = sanitizeNarrativeText("OpenAI and Elon Musk spoke to Bloomberg about NVIDIA 🚀 #AI #crypto", 240)
+const emojiNarrative = sanitizeNarrativeText("Launch day 🇮🇩, wave 👋🏽, top 1️⃣ pick", 240)
+assert.strictEqual(emojiNarrative, "Launch day, wave, top 1 pick")
     const minNotionalPerpDecision = validateNpcTradingDecision(
       { actions: [{ kind: "PERP_TRADE", ticker: "NVDAI", side: "long", collateralCents: 500, leverage: 1 }] },
       4,
