@@ -12,7 +12,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
   Avatar,
-  Button,
+  Button,  
+  countryAllowlist,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -21,6 +22,7 @@ import {
   Input,
   Label,
   ModeToggle,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Skeleton,
   Tabs,
   TabsList,
@@ -72,17 +74,19 @@ function TurnstileSlot({
 function PhoneChangeDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void }) {
   const s = useAppStore();
   const [step, setStep] = useState<"phone" | "code">("phone");
-  const [newPhone, setNewPhone] = useState("");
+  const [newPhone, setNewPhone] = useState(""); 
+  const [country, setCountry] = useState("US");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const { activeTurnstileKey, turnstileToken, turnstileResetKey, turnstileRef, consumeToken } = useTurnstileChallenge(s.turnstileSiteKey);
 
-  const formattedPhone = storeActions.formatPhoneToE164("US", newPhone);
+  const formattedPhone = storeActions.formatPhoneToE164(country, newPhone);
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
       setStep("phone");
       setNewPhone("");
+        setCountry("US");
       setCode("");
     }
     onOpenChange(nextOpen);
@@ -94,7 +98,7 @@ function PhoneChangeDialog({ open, onOpenChange }: { readonly open: boolean; rea
     if (activeTurnstileKey && !turnstileToken) return;
     const token = consumeToken();
     setBusy(true);
-    const ok = await storeActions.startPhoneChange(formattedPhone, token);
+    const ok = await storeActions.startPhoneChange(country, formattedPhone, token);
     setBusy(false);
     if (ok) setStep("code");
   };
@@ -103,7 +107,7 @@ function PhoneChangeDialog({ open, onOpenChange }: { readonly open: boolean; rea
     e.preventDefault();
     if (code.trim().length !== 6) return;
     setBusy(true);
-    const ok = await storeActions.confirmPhoneChange(formattedPhone, code.trim());
+    const ok = await storeActions.confirmPhoneChange(country, formattedPhone, code.trim());
     setBusy(false);
     if (ok) {
       setNewPhone("");
@@ -122,11 +126,26 @@ function PhoneChangeDialog({ open, onOpenChange }: { readonly open: boolean; rea
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-sm">
         <DialogTitle>{s.viewer?.phoneLast2 ? "Change phone number" : "Add phone number"}</DialogTitle>
-        <DialogDescription>Verify an unused non-VoIP number in E.164 format. Updating numbers signs out other sessions.</DialogDescription>
+        <DialogDescription>Verify an unused non-VoIP number. Updating numbers signs out other sessions.</DialogDescription>
         {step === "phone" ? (
           <form onSubmit={(e) => { void handleStart(e); }} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="change-phone-input">Phone number</Label>
+                <Label htmlFor="change-phone-country">Eligible country</Label>
+                <Select value={country} onValueChange={setCountry}>
+                    <SelectTrigger id="change-phone-country" aria-label="Country">
+                        <SelectValue />
+                </SelectTrigger>
+                  <SelectContent>
+                      {countryAllowlist.map((entry) => (
+              <SelectItem key={entry.code} value={entry.code}>
+                  {entry.label}
+          </SelectItem> 
+      )}
+              </SelectContent>
+            </Select>
+          </div>
+            <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="change-phone-input">Phone number</Label>
               <Input
                 id="change-phone-input"
                 type="tel"
