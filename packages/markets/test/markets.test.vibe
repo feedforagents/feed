@@ -1420,6 +1420,44 @@ it.effect('Closed perp positions report payout equal to cash credited with open 
   })
 )
 
+it.effect('Perp reduce and close previews require no balance debit because the close fee comes from proceeds (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/shared/money.md, "Every trade pays a 0.1% fee rounded up to whole cents on the settled amount")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try seedAliceHundredDay(now)
+    try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 5
+    })
+    const reducePreview = try previewPerpOrder({
+      ownerId: "user-alice",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 400,
+      leverage: 5
+    })
+    const closePreview = try previewPerpOrder({
+      ownerId: "user-alice",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 1_000,
+      leverage: 5
+    })
+    try check(() => assert.deepStrictEqual(
+      {
+        reduce: [reducePreview.action, reducePreview.collateralCents, reducePreview.feeCents, reducePreview.totalDebitCents],
+        close: [closePreview.action, closePreview.collateralCents, closePreview.feeCents, closePreview.totalDebitCents]
+      },
+      {
+        reduce: ["reduce", 0, 2, 0],
+        close: ["close", 0, 5, 0]
+      }
+    ))
+  })
+)
+
 it.effect('Flipping a perp does not count the new leg in the closed leg cost basis in listClosedPositions (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () =>
   runWithSeededMarketDay(effect (now) => {
     try seedAliceHundredDay(now)

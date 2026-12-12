@@ -1227,7 +1227,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
           sizeCents,
           leverage: existing.leverage,
           feeCents,
-          totalDebitCents: feeCents,
+          totalDebitCents: 0,
           indexPriceCents,
           preMarkPriceCents,
           executionPriceCents,
