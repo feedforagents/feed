@@ -871,6 +871,9 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const charlieInvites = (try readJson(charlieInvitesRes)).invites as ReadonlyArray<Record<string, unknown>>
     try check(() => assert.strictEqual(charlieInvitesRes.status, 200))
     try check(() => assert.strictEqual(charlieInvites.length, 1))
+    const charlieUpperKindRes = try callApp("/api/chats/invites?kind=NPC_ALPHA", { cookie: charlie.cookie })
+    const charlieUpperKindInvites = (try readJson(charlieUpperKindRes)).invites as ReadonlyArray<Record<string, unknown>>
+    try check(() => assert.deepStrictEqual([charlieUpperKindRes.status, charlieUpperKindInvites.length], [200, 0]))
     const charlieAlphaInvitesRes = try callApp("/api/chats/alpha-invites", { cookie: charlie.cookie })
     const charlieAlphaInvites = (try readJson(charlieAlphaInvitesRes)).invites as ReadonlyArray<Record<string, unknown>>
     const charlieAllInvitesRes = try callApp("/api/chats/invites", { cookie: charlie.cookie })
