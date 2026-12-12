@@ -925,7 +925,7 @@ effect function executePublicMarketTool(
         }
       }
       const maybePred = getPredictionMarket(marketId) catch effect (err) => {
-        if (err instanceof StoreFailure) throw err
+        if (err instanceof StoreFailure || kind === "prediction") throw err
         return undefined
       }
       if (maybePred !== undefined && kind !== "perp") {
