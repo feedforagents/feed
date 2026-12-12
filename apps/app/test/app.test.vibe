@@ -865,14 +865,16 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       cookie: alice.cookie,
       json: { title: "Alpha Desk", memberHandles: ["parity_charlie", 123] }
     })
+    const malformedGroupBody = try readJson(malformedGroupRes)
     try check(() => assert.strictEqual(malformedGroupRes.status, 400))
-    try check(() => assert.strictEqual((try readJson(malformedGroupRes)).code, "invalid_input"))
+    try check(() => assert.strictEqual(malformedGroupBody.code, "invalid_input"))
     const malformedKindGroupRes = try callApp("/api/chats/group", {
       cookie: alice.cookie,
       json: { title: "Alpha Desk", memberHandles: [], kind: 123 }
     })
+    const malformedKindGroupBody = try readJson(malformedKindGroupRes)
     try check(() => assert.strictEqual(malformedKindGroupRes.status, 400))
-    try check(() => assert.strictEqual((try readJson(malformedKindGroupRes)).code, "invalid_input"))
+    try check(() => assert.strictEqual(malformedKindGroupBody.code, "invalid_input"))
     const groupRes = try callApp("/api/chats/group", {
       cookie: alice.cookie,
       json: { title: "Alpha Desk", memberHandles: ["parity_charlie"] }
