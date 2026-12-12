@@ -358,6 +358,19 @@ function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: Readonly
   return undefined
 }
 
+effect function strictOptScopeArrayField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (ReadonlyArray<string> | undefined)!HttpRequestError {
+  for (const key of keys) {
+    const value = obj[key]
+    if (value === undefined || value === null) continue
+    const parsed = strArrayField(obj, key)
+    if (parsed === undefined) {
+      return try badRequest("invalid_scope", `${key} must be a string or an array of strings.`)
+    }
+    return parsed
+  }
+  return undefined
+}
+
 effect function readParsedBody(request: Request): ParsedBody!HttpRequestError {
   const rawText = try tryPromise({
     try: () => request.text(),
@@ -764,7 +777,7 @@ effect function handleOAuthRoute(
     const approved = try approveDeviceAuthorization({
       accountId: session.accountId,
       userCode,
-      scopes: strArrayField(data, "scopes", "scope"),
+      scopes: try strictOptScopeArrayField(data, "scopes", "scope"),
       deny: boolField(data, false, "deny")
     })
     return jsonResponse(approved)
