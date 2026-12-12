@@ -324,7 +324,7 @@ effect function reqStr(obj: Readonly<Record<string, unknown>>, fieldName: string
   return value
 }
 
-effect function strictOptResourceField(obj: Readonly<Record<string, unknown>>): string | undefined!HttpRequestError {
+effect function strictOptResourceField(obj: Readonly<Record<string, unknown>>): (string | undefined)!HttpRequestError {
   const value = obj["resource"]
   if (value === undefined || value === null) return undefined
   if (typeof value !== "string") {
