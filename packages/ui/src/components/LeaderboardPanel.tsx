@@ -5,9 +5,11 @@ import { Avatar } from "./Avatar.tsx";
 import { Badge } from "./Badge.tsx";
 import { Button } from "./Button.tsx";
 import {
+  formatReturnPct,
   type LeaderboardEntry,
   type LeaderboardSortColumn,
   LeaderboardTable,
+  normalizedReturnPct,
 } from "./LeaderboardTable.tsx";
 import { RankBadge, RankNumber } from "./RankBadge.tsx";
 import { Skeleton } from "./Skeleton.tsx";
@@ -84,7 +86,7 @@ function TraderDetailInspector({
   }
 
   const positive = trader.netProfitPts >= 0;
-  const roiPositive = (trader.roiPct ?? 0) >= 0;
+  const roiPositive = normalizedReturnPct(trader.roiPct ?? 0) >= 0;
 
   return (
     <div className="flex flex-col gap-4 border-t border-border bg-background p-4 text-foreground xl:border-t-0 xl:border-l xl:p-5">
@@ -155,7 +157,7 @@ function TraderDetailInspector({
                 trader.roiPct === undefined ? "text-muted-foreground" : roiPositive ? "text-ok" : "text-destructive",
               )}
             >
-              {trader.roiPct !== undefined ? `${trader.roiPct >= 0 ? "+" : ""}${trader.roiPct.toFixed(1)}%` : "—"}
+              {trader.roiPct !== undefined ? formatReturnPct(trader.roiPct) : "—"}
             </dd>
           </div>
           <div className="rounded-lg border border-border bg-background p-3">
@@ -329,8 +331,7 @@ export function LeaderboardPanel({
               </span>
               {viewerPosition.roiPct !== undefined ? (
                 <span className="text-xs text-muted-foreground">
-                  {viewerPosition.roiPct >= 0 ? "+" : ""}
-                  {viewerPosition.roiPct.toFixed(1)}% ROI
+                  {formatReturnPct(viewerPosition.roiPct)} ROI
                 </span>
               ) : null}
             </div>
