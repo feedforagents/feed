@@ -102,8 +102,10 @@ const columnToMetric: Partial<Record<LeaderboardSortColumn, LeaderboardMetric>> 
   volume: "volume",
 };
 
-const formatReturnPct = (value: number): string => {
-  const normalized = Math.abs(value) < 0.05 ? 0 : value;
+export const normalizedReturnPct = (value: number): number => (Math.abs(value) < 0.05 ? 0 : value);
+
+export const formatReturnPct = (value: number): string => {
+  const normalized = normalizedReturnPct(value);
   const prefix = normalized > 0 ? "+" : "";
   return `${prefix}${normalized.toFixed(1)}%`;
 };
@@ -312,7 +314,7 @@ export function LeaderboardTable({
                     <TableCell
                       className={cn(
                         "px-2.5 py-2.5 text-right font-mono whitespace-nowrap tabular-nums",
-                        roi === undefined ? "text-muted-foreground" : roi >= 0 ? "text-ok" : "text-destructive",
+                        roi === undefined ? "text-muted-foreground" : normalizedReturnPct(roi) >= 0 ? "text-ok" : "text-destructive",
                       )}
                     >
                       {roi !== undefined ? formatReturnPct(roi) : "—"}
