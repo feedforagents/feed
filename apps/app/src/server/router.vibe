@@ -643,7 +643,35 @@ effect function submitOAuthDecision(
   const responseType = strField(body, "responseType", "response_type")?.trim() || "code"
   const hasExplicitScopes = Object.prototype.hasOwnProperty.call(body, "scopes") || Object.prototype.hasOwnProperty.call(body, "scope")
   const scopesList = strArrayField(body, "scopes", "scope")
-  const deny = body.approved === false || body.approved === "false" || body.deny === true || body.deny === "true" || body.decision === "deny"
+  const approvedVote = body.approved === undefined || body.approved === null
+    ? undefined
+    : body.approved === true || body.approved === "true"
+      ? false
+      : body.approved === false || body.approved === "false"
+        ? true
+        : null
+  const denyVote = body.deny === undefined || body.deny === null
+    ? undefined
+    : body.deny === true || body.deny === "true"
+      ? true
+      : body.deny === false || body.deny === "false"
+        ? false
+        : null
+  const decisionVote = body.decision === undefined || body.decision === null
+    ? undefined
+    : body.decision === "deny"
+      ? true
+      : body.decision === "approve"
+        ? false
+        : null
+  if (approvedVote === null || denyVote === null || decisionVote === null) {
+    return try badRequest("invalid_decision", "approved, deny and decision must state a clear approve or deny.")
+  }
+  const deny = approvedVote === true || denyVote === true || decisionVote === true
+  const approveVote = approvedVote === false || denyVote === false || decisionVote === false
+  if (deny && approveVote) {
+    return try badRequest("invalid_decision", "approved, deny and decision must not contradict each other.")
+  }
   const client = try resolveOAuthClientRow(clientId, request, config)
   if (!redirectUriMatchesRegistered(client.redirectUris, redirectUri)) {
     throw new AuthFailure({ code: "invalid_redirect_uri", message: "redirect_uri is not registered for this client.", status: 400 })
