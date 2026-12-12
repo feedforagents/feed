@@ -893,8 +893,11 @@ export effect function markChatRead(accountId: string, chatId: string): MarkChat
       "UPDATE feed_chat_members SET last_read_at = $3 WHERE chat_id = $1 AND member_id = $2",
       [chatId, account.id, nextReadAt]
     )
+    const visibleActorFilter = chat.kind === "direct"
+      ? ""
+      : ` AND (actor_id IS NULL OR (NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $1 AND b.blocked_id = actor_id) OR (b.blocker_id = actor_id AND b.blocked_id = $1)) AND NOT EXISTS (SELECT 1 FROM feed_mutes m WHERE m.muter_id = $1 AND m.muted_id = actor_id)))`
     try tx.query(
-      "UPDATE feed_notifications SET read_at = $3 WHERE account_id = $1 AND kind = 'chat_message' AND chat_id = $2 AND read_at IS NULL",
+      `UPDATE feed_notifications SET read_at = $3 WHERE account_id = $1 AND kind = 'chat_message' AND chat_id = $2 AND read_at IS NULL${visibleActorFilter}`,
       [account.id, chatId, now]
     )
     return { chatId, accountId: account.id, lastReadAt: nextReadAt, unreadCount: 0 }
