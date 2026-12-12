@@ -488,6 +488,10 @@ it.effect('Spot BASE_SCALE=100, NPC inventory enforcement, and anti-exploit perp
     const hundDetailAfterPremiumClosed = try getPerpMarket("HUND")
     try TestClock.adjust(Duration.seconds(3_600))
     const hundFlatForADay = try getPerpMarket("HUND")
+    const hundLower = try getPerpMarket("hund")
+    try check(() => assert.strictEqual(hundLower.ticker, "HUND"))
+    const hundHistoryLower = try getPerpPriceHistory({ ticker: "hund", range: "1D" })
+    try check(() => assert.ok(hundHistoryLower.points.length > 0))
 
     try check(() => assert.deepStrictEqual(
       {
