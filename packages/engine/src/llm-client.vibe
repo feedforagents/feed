@@ -79,9 +79,13 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
   }
   const ollamaUrl = readEnv("OLLAMA_BASE_URL")?.trim()
   if (ollamaUrl && ollamaUrl.length > 0) {
+    // .env.example documents OLLAMA_BASE_URL with the OpenAI-compatible
+    // "/v1" suffix (http://127.0.0.1:11434/v1); accept it with or without
+    // that suffix instead of requesting /v1/v1/chat/completions.
+    const ollamaBase = ollamaUrl.replace(/\/+$/, "").replace(/([^/])\/v1$/i, "$1")
     return {
       provider: "ollama",
-      endpoint: `${ollamaUrl.replace(/\/+$/, "")}/v1/chat/completions`,
+      endpoint: `${ollamaBase}/v1/chat/completions`,
       apiKey: "",
       model: readEnv("OLLAMA_MODEL") ?? readEnv("LLM_MODEL") ?? "llama3.2",
     }
