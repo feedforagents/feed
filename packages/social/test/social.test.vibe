@@ -2337,3 +2337,25 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'pending group invites from a muted inviter are hidden until unmuted (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
+  () => withSocialWorld(effect {
+    try seedChatParticipants()
+    const group = try createUserGroupChat("alice", "Muted Invite Desk", ["bob"])
+    const beforeMute = try listPendingGroupInvites("bob", "user_group")
+    try muteAccount("bob", "alice")
+    const whileMuted = try listPendingGroupInvites("bob", "user_group")
+    try unmuteAccount("bob", "alice")
+    const afterUnmute = try listPendingGroupInvites("bob", "user_group")
+    try check(() => assert.deepStrictEqual({
+      beforeMute: beforeMute.map((i) => [i.chatId === group.id, i.inviterId, i.status]),
+      whileMuted: whileMuted.length,
+      afterUnmute: afterUnmute.map((i) => [i.chatId === group.id, i.inviterId, i.status])
+    }, {
+      beforeMute: [[true, "alice", "pending"]],
+      whileMuted: 0,
+      afterUnmute: [[true, "alice", "pending"]]
+    }))
+  })
+)
