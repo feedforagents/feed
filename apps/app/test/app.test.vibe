@@ -560,6 +560,30 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     try check(() => assert.strictEqual(predPreviewRes.status, 200))
     try check(() => assert.ok(Number(predPreview.sharesOut) > 0))
 
+    const malformedSharesPreviewRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", shares: "many", amountCents: 500 }
+    })
+    const malformedSharesPreviewBody = try readJson(malformedSharesPreviewRes)
+    const malformedAmountPreviewRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: "lots" }
+    })
+    const malformedAmountPreviewBody = try readJson(malformedAmountPreviewRes)
+    const conflictingAmountPreviewRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
+      cookie: alice.cookie,
+      json: { side: "yes", amountCents: 500, amountPts: 10 }
+    })
+    const conflictingAmountPreviewBody = try readJson(conflictingAmountPreviewRes)
+    try check(() => assert.deepStrictEqual(
+      [
+        malformedSharesPreviewRes.status, malformedSharesPreviewBody.code,
+        malformedAmountPreviewRes.status, malformedAmountPreviewBody.code,
+        conflictingAmountPreviewRes.status, conflictingAmountPreviewBody.code
+      ],
+      [400, "invalid_input", 400, "invalid_input", 400, "conflicting_amount"]
+    ))
+
     const buyWithKey = effect (side: "yes" | "no", key: string) => {
       const response = try callApp("/api/markets/prediction/seed-market-1/buy", {
         cookie: alice.cookie,
