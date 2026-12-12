@@ -1443,14 +1443,19 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
       [`group-invite:${input.chatId}:${target.id}`]
     )
     const existingPending = try tx.query(
-      "SELECT id, invited_by_id FROM feed_group_invites WHERE chat_id = $1 AND invited_account_id = $2 AND status = 'pending' ORDER BY created_at DESC, id DESC FOR UPDATE",
+      `SELECT i.id, i.invited_by_id,
+              EXISTS (SELECT 1 FROM feed_mutes mu WHERE mu.muter_id = $2 AND mu.muted_id = i.invited_by_id) AS inviter_muted
+       FROM feed_group_invites i
+       WHERE i.chat_id = $1 AND i.invited_account_id = $2 AND i.status = 'pending'
+       ORDER BY i.created_at DESC, i.id DESC
+       FOR UPDATE OF i`,
       [input.chatId, target.id]
     )
     let activePendingId: string | undefined = undefined
     for (const pendingRow of existingPending) {
       const pid = toText(pendingRow.id)
       const priorInviterId = toText(pendingRow.invited_by_id) ?? ""
-      if (pid !== undefined && !(try isBlockedBetweenTx(tx, priorInviterId, target.id))) {
+      if (pid !== undefined && !pendingRow.inviter_muted && !(try isBlockedBetweenTx(tx, priorInviterId, target.id))) {
         activePendingId = pid
         break
       }
