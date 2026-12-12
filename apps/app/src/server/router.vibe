@@ -346,7 +346,7 @@ function numField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
-effect function strictOptNumField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): number | undefined!HttpRequestError {
+effect function strictOptNumField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (number | undefined)!HttpRequestError {
   for (const key of keys) {
     const value = obj[key]
     if (value === undefined || value === null) continue
