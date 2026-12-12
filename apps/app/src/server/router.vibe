@@ -358,11 +358,47 @@ function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: Readonly
   return undefined
 }
 
-effect function readParsedBody(request: Request): ParsedBody!HttpRequestError {
+const maxRequestBodyBytes = 1024 * 1024
+
+effect function readBoundedBodyText(request: Request): string!HttpRequestError {
+  const declared = Number(request.headers.get("content-length") ?? "0")
+  if (Number.isFinite(declared) && declared > maxRequestBodyBytes) {
+    throw new HttpRequestError({ status: 413, code: "body_too_large", message: "Request body is too large." })
+  }
   const rawText = try tryPromise({
-    try: () => request.text(),
+    try: async (): Promise<string | null> => {
+      if (request.body === null) return ""
+      const reader = request.body.getReader()
+      const chunks: Array<Uint8Array> = []
+      let total = 0
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        total += value.byteLength
+        if (total > maxRequestBodyBytes || chunks.length > maxRequestBodyBytes) {
+          await reader.cancel()
+          return null
+        }
+        chunks.push(value)
+      }
+      const bytes = new Uint8Array(total)
+      let offset = 0
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      return new TextDecoder().decode(bytes)
+    },
     catch: () => new HttpRequestError({ status: 400, code: "invalid_body", message: "Unable to read request body." })
   })
+  if (rawText === null) {
+    throw new HttpRequestError({ status: 413, code: "body_too_large", message: "Request body is too large." })
+  }
+  return rawText
+}
+
+effect function readParsedBody(request: Request): ParsedBody!HttpRequestError {
+  const rawText = try readBoundedBodyText(request)
   const trimmed = rawText.trim()
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? ""
   const isForm = contentType.includes("application/x-www-form-urlencoded")

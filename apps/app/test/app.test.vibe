@@ -529,6 +529,12 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const packsRes = try callApp("/api/economy/packs")
     const checkoutRes = try callApp("/api/economy/checkout", { cookie: alice.cookie, json: { packId: "pack_5" } })
     const webhookRes = try callApp("/api/webhooks/stripe", { rawBody: "{}" })
+    const oversizedRegisterRes = try callApp("/oauth/register", {
+      rawBody: JSON.stringify({ client_name: "oversized", redirect_uris: ["https://example.com/callback"], padding: "x".repeat(1024 * 1024) }),
+      headers: { "content-type": "application/json" }
+    })
+    const oversizedRegisterBody = try readJson(oversizedRegisterRes)
+    try check(() => assert.deepStrictEqual([oversizedRegisterRes.status, oversizedRegisterBody.code], [413, "body_too_large"]))
     try check(() => assert.deepStrictEqual(
       {
         startingGrantCents: aliceViewerInitial.startingGrantCents,
