@@ -535,10 +535,10 @@ it.effect('Serve canonical SKILL.md, well-known discovery index with matching SH
   const howToPlayText = try tryPromise(() => howToPlayRes.text())
   const hostsDefault = (try tryPromise(() => hostsDefaultRes.json() as Promise<unknown>)) as SkillHostsPayload
   const hostsUnverified = (try tryPromise(() => hostsUnverifiedRes.json() as Promise<unknown>)) as SkillHostsPayload
-  const hostsSelective = (try tryPromise(() => hostsSelectiveRes.json() as Promise<unknown>)) as SkillHostsPayload
+  const hostsSelective = (try tryPromise(() => hostsSelectiveRes.json() as Promise<unknown>)) as SkillHostsPayload; const conditional = try requireSkillResponse("/.well-known/agent-skills/feed/SKILL.md", "GET", { "if-none-match": skillRes.headers.get("etag") ?? "" }); const conditionalBody = try tryPromise(() => conditional.text()); const mismatched = try requireSkillResponse("/.well-known/agent-skills/feed/SKILL.md", "GET", { "if-none-match": "\"sha256-0000\"" }); const headSkill = try requireSkillResponse("/.well-known/agent-skills/feed/SKILL.md", "HEAD"); const headSkillBody = try tryPromise(() => headSkill.text())
   try check(() => {
     assert.isUndefined(unknownRouteRes)
-    assert.strictEqual(skillRes.status, 200)
+    assert.strictEqual(skillRes.status, 200); assert.strictEqual(conditional.status, 304); assert.strictEqual(conditionalBody, ""); assert.strictEqual(mismatched.status, 200); assert.strictEqual(headSkill.headers.get("content-length"), String(skillBytes.length)); assert.strictEqual(headSkillBody, "")
     assert.strictEqual(mirrorRes.status, 200)
     assert.strictEqual(indexRes.status, 200)
     assert.strictEqual(llmsRes.status, 200)
