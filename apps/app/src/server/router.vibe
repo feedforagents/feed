@@ -316,6 +316,18 @@ function strField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
+effect function strictOptStrField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (string | undefined)!HttpRequestError {
+  for (const key of keys) {
+    const value = obj[key]
+    if (value === undefined || value === null) continue
+    if (typeof value !== "string") {
+      return try badRequest("invalid_input", `${key} must be a string.`)
+    }
+    return value
+  }
+  return undefined
+}
+
 effect function reqStr(obj: Readonly<Record<string, unknown>>, fieldName: string, ...keys: ReadonlyArray<string>): string!HttpRequestError {
   const value = strField(obj, ...keys)?.trim()
   if (value === undefined || value === "") {
@@ -1453,10 +1465,10 @@ effect function handleSocialPostsAndUsers(
       authorId: session.accountId,
       authorKind: "user",
       content: try reqStr(data, "content", "content"),
-      replyToPostId: strField(data, "replyToPostId", "reply_to_post_id"),
-      quotePostId: strField(data, "quotePostId", "quote_post_id"),
-      marketId: strField(data, "marketId", "market_id"),
-      ticker: strField(data, "ticker")
+      replyToPostId: try strictOptStrField(data, "replyToPostId", "reply_to_post_id"),
+      quotePostId: try strictOptStrField(data, "quotePostId", "quote_post_id"),
+      marketId: try strictOptStrField(data, "marketId", "market_id"),
+      ticker: try strictOptStrField(data, "ticker")
     })
     return jsonResponse(post, 201)
   }
