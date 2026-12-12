@@ -905,6 +905,35 @@ it.effect('RSS refresh records a total outage and can recover before the next in
   })
 }))
 
+
+it.effect('RSS refresh accepts an upper-case URL scheme and fails instead of succeeding empty when FEED_RSS_URLS has no http(s) URL (spec/engine/worldClock.md, "RSS ingestion and parody generation have one scheduled owner at 5-minute cadence")', () => scoped(effect {
+  const firstMs = Date.UTC(2026, 10, 27, 11, 0, 0)
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel><item><title>Upper scheme headline</title></item></channel></rss>`
+  try withSeededEngine(firstMs, effect {
+    try withStubProvider(200, xml, effect (baseUrl: string) => {
+      const runAt = (nowMs: number, urls: string) => withEnvOverrides({ FEED_RSS_URLS: urls }, runRssRefreshTick(nowMs))
+      const upperScheme = try runAt(firstMs, `${baseUrl.replace("http://", "HTTP://")}/rss.xml`)
+      const invalidOnly = runAt(firstMs + 300_000, "ftp://example.test/feed.xml") catch (error) => failureCode(error)
+      const health = (try queryRows("SELECT last_status, last_success_at FROM feed_tick_health WHERE job_name = 'rss-refresh'"))[0] ?? {}
+      const recovery = try runAt(firstMs + 360_000, `${baseUrl}/rss.xml`)
+      try check(() => assert.deepStrictEqual(
+        {
+          upperScheme,
+          invalidOnly,
+          health: [toText(health.last_status), toInt(health.last_success_at)],
+          recovery
+        },
+        {
+          upperScheme: { skipped: false, fetchedCount: 1, insertedCount: 1 },
+          invalidOnly: "RSS_FAILED",
+          health: ["error", firstMs],
+          recovery: { skipped: false, fetchedCount: 1, insertedCount: 0 }
+        }
+      ))
+    })
+  })
+}))
+
 it.effect('NPCs execute full trading and social actions, alpha invites honor blocks and cooldowns, and atomic settlement publishes clean proof articles and NEW MARKET posts (spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"; spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', () => scoped(effect {
   const liveNow = try TestClock.withLive(Clock.currentTimeMillis)
   try withSeededEngine(liveNow, effect {
