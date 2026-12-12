@@ -1335,6 +1335,26 @@ it.effect(
 )
 
 it.effect(
+  'get_market with kind prediction does not fall back to a perp market (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
+  () => withSeededWorld(effect (authConfig) => {
+    try runSeededTx(effect (tx, now) => {
+      try seedTestPerp(tx, "OPENAGI", now)
+    })
+    const predictionErr = unwrapToolError(
+      try callMcpTool(201, "get_market", { marketId: "OPENAGI", kind: "prediction" }, authConfig)
+    )
+    const perp = unwrapToolPayload(
+      try callMcpTool(202, "get_market", { marketId: "OPENAGI" }, authConfig)
+    )
+    try check(() => {
+      assert.strictEqual(predictionErr.error, "MARKET_NOT_FOUND")
+      assert.strictEqual(perp.kind, "perp")
+      assert.strictEqual(perp.ticker, "OPENAGI")
+    })
+  })
+)
+
+it.effect(
   'get_market does not return a memecoin-index article for the COIN perp (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
   () => withSeededWorld(effect (authConfig) => {
     try runSeededTx(effect (tx, now) => {
