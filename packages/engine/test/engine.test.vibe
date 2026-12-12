@@ -982,6 +982,8 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     const eligibleAfterCooldown = try findEligibleAlphaTarget(actorId, liveNow + 120_000)
 
     const cappedNpcTick = try withEnvOverrides({ NPC_MAX_STEPS_PER_TICK: "2" }, runNpcTick(liveNow))
+    const zeroStepNpcTick = try withEnvOverrides({ NPC_MAX_STEPS_PER_TICK: "0" }, runNpcTick(liveNow))
+    const malformedStepNpcTick = try withEnvOverrides({ NPC_MAX_STEPS_PER_TICK: "abc" }, runNpcTick(liveNow))
 
     const store = try Store
     const worldSnap = try store.transaction(effect (tx: Tx) => try loadPublicWorldSnapshot(tx, liveNow))
@@ -1100,6 +1102,14 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.isNull(eligibleDuringCooldown)
       assert.strictEqual(eligibleAfterCooldown, humanId)
       assert.strictEqual(cappedNpcTick.maxStepsUsed, 2)
+      assert.deepStrictEqual(
+        [zeroStepNpcTick.maxStepsUsed, zeroStepNpcTick.actorsSelected, zeroStepNpcTick.actionsExecuted],
+        [0, 0, 0],
+      )
+      assert.deepStrictEqual(
+        [malformedStepNpcTick.maxStepsUsed, malformedStepNpcTick.actorsSelected, malformedStepNpcTick.actionsExecuted],
+        [0, 0, 0],
+      )
       assert.isTrue(worldSnap.tickers.includes("NVDAI"))
       assert.isTrue(worldSnap.tickers.includes("OPENAGI"))
       assert.isTrue(worldSnap.tickers.includes("TSLAI"))
