@@ -1792,11 +1792,12 @@ effect function handleSocialChatsAndNotifications(
 }
 
 function parseLeaderboardScope(raw: string | null): LeaderboardScope {
-  return raw === "characters" ? "characters" : "players"
+  return raw?.trim().toLowerCase() === "characters" ? "characters" : "players"
 }
 
 function parseLeaderboardMetric(raw: string | null): LeaderboardMetric {
-  if (raw === "return_pct" || raw === "win_rate" || raw === "volume") return raw
+  const norm = raw?.trim().toLowerCase()
+  if (norm === "return_pct" || norm === "win_rate" || norm === "volume") return norm
   return "net_profit"
 }
 
