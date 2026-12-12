@@ -1,0 +1,67 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import {
+  createPost,
+  deletePost,
+  getPostThread,
+  muteAccount,
+  unmuteAccount,
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'reply-to attribution follows mute and parent deletion, not just blocks (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_001_100_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["rmp-viewer", "Rmp Viewer"],
+        ["rmp-parent", "Rmp Parent"],
+        ["rmp-replier", "Rmp Replier"],
+      ])
+
+      const parent = try createPost({
+        authorId: "rmp-parent",
+        authorKind: "user",
+        content: "Parent whose handle must follow visibility",
+        nowMs: 1_760_001_100_000
+      })
+      const reply = try createPost({
+        authorId: "rmp-replier",
+        authorKind: "user",
+        content: "Reply that stays visible throughout",
+        replyToPostId: parent.id,
+        nowMs: 1_760_001_100_100
+      })
+
+      const attributionFor = effect (viewerId: string | undefined) => {
+        const thread = try getPostThread(reply.id, viewerId, "game")
+        return [thread.post.replyToHandle, thread.post.replyToAuthorId, thread.parentPost?.id ?? null]
+      }
+
+      const beforeMute = try attributionFor("rmp-viewer")
+      try muteAccount("rmp-viewer", "rmp-parent")
+      const whileMuted = try attributionFor("rmp-viewer")
+      const replierWhileViewerMutes = try attributionFor("rmp-replier")
+      try unmuteAccount("rmp-viewer", "rmp-parent")
+      const afterUnmute = try attributionFor("rmp-viewer")
+
+      try deletePost("rmp-parent", parent.id)
+      const viewerAfterDelete = try attributionFor("rmp-viewer")
+      const anonAfterDelete = try attributionFor(undefined)
+
+      assert.deepStrictEqual(
+        { beforeMute, whileMuted, replierWhileViewerMutes, afterUnmute, viewerAfterDelete, anonAfterDelete },
+        {
+          beforeMute: ["rmp-parent", "rmp-parent", parent.id],
+          whileMuted: [null, null, null],
+          replierWhileViewerMutes: ["rmp-parent", "rmp-parent", parent.id],
+          afterUnmute: ["rmp-parent", "rmp-parent", parent.id],
+          viewerAfterDelete: [null, null, null],
+          anonAfterDelete: [null, null, null],
+        },
+      )
+    }
+  },
+)
