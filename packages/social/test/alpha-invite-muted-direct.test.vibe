@@ -1,0 +1,53 @@
+// spec/social/messaging.md, "Group and NPC alpha-group invites require active membership and exclude blocked or already-invited targets"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import {
+  SocialFailure,
+  createNpcAlphaInvite,
+  listPendingGroupInvites,
+  muteAccount,
+  realtimeBusLayer,
+  unmuteAccount
+} from "../src/index.vibe"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { it, assert } from "@effect/vitest"
+
+it.effect(
+  'a direct NPC alpha invite is refused while the target muted the NPC and succeeds after unmute (spec/social/messaging.md, "Group and NPC alpha-group invites require active membership and exclude blocked or already-invited targets"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_762_000_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const npcActor = "sam-ailtman"
+      const db = try Store
+      const ts = try Clock.currentTimeMillis
+      try db.transaction((tx) =>
+        tx.query(
+          "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
+          ["alpha-muted-direct", "alpha_muted_direct_h", "Alpha Muted Direct", "profile", ts]
+        )
+      )
+
+      try muteAccount("alpha-muted-direct", npcActor)
+      const mutedOutcome = try exit(createNpcAlphaInvite({ actorId: npcActor, targetAccountId: "alpha-muted-direct" }))
+      const mutedCode = Exit.isSuccess(mutedOutcome)
+        ? "invited"
+        : (() => {
+            const err = Cause.squash(mutedOutcome.cause)
+            return err instanceof SocialFailure ? err.code : "other_error"
+          })()
+      const pendingWhileMuted = try listPendingGroupInvites("alpha-muted-direct", "npc_alpha")
+
+      try unmuteAccount("alpha-muted-direct", npcActor)
+      const invite = try createNpcAlphaInvite({ actorId: npcActor, targetAccountId: "alpha-muted-direct" })
+      const pendingAfterUnmute = try listPendingGroupInvites("alpha-muted-direct", "npc_alpha")
+
+      assert.strictEqual(mutedCode, "Forbidden")
+      assert.strictEqual(pendingWhileMuted.length, 0)
+      assert.strictEqual(invite.status, "pending")
+      assert.strictEqual(pendingAfterUnmute.length, 1)
+      assert.strictEqual(pendingAfterUnmute[0]?.id, invite.id)
+    }
+  }
+)

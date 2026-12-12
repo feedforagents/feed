@@ -1284,6 +1284,13 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
     if (try isBlockedBetweenTx(tx, actorId, input.targetAccountId)) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot invite a blocked account" })
     }
+    const muteRows = try tx.query(
+      "SELECT 1 FROM feed_mutes WHERE muter_id = $1 AND muted_id = $2 LIMIT 1",
+      [input.targetAccountId, actorId]
+    )
+    if (muteRows.length > 0) {
+      throw new SocialFailure({ code: "Forbidden", message: "Cannot invite an account that muted this NPC" })
+    }
     const cooldownRows = try tx.query(
       "SELECT next_eligible_at FROM feed_alpha_invite_cooldowns WHERE actor_id = $1 AND account_id = $2 LIMIT 1",
       [actorId, input.targetAccountId]
