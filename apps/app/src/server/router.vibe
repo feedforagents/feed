@@ -346,6 +346,19 @@ function numField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
+effect function strictOptNumField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): number | undefined!HttpRequestError {
+  for (const key of keys) {
+    const value = obj[key]
+    if (value === undefined || value === null) continue
+    const parsed = numField(obj, key)
+    if (parsed === undefined) {
+      return try badRequest("invalid_input", `${key} must be a number.`)
+    }
+    return parsed
+  }
+  return undefined
+}
+
 function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): ReadonlyArray<string> | undefined {
   for (const key of keys) {
     const value = obj[key]
@@ -1850,13 +1863,17 @@ effect function parsePerpOrderParams(
   if (rawSide !== "long" && rawSide !== "short") {
     return try badRequest("invalid_side", "Side must be long or short.")
   }
-  const explicitCollateralCents = numField(data, "collateralCents", "collateral_cents")
-  const collateralPts = numField(data, "collateralPts")
+  const explicitCollateralCents = try strictOptNumField(data, "collateralCents", "collateral_cents")
+  const collateralPts = try strictOptNumField(data, "collateralPts")
   const collateralCents = explicitCollateralCents ?? Math.round((collateralPts ?? 0) * 100)
   if (explicitCollateralCents !== undefined && collateralPts !== undefined && Math.round(collateralPts * 100) !== explicitCollateralCents) {
     return try badRequest("conflicting_amount", "collateralPts and collateralCents disagree; provide only one or matching values.")
   }
-  const leverage = numField(data, "leverage") ?? 1
+  const parsedLeverage = try strictOptNumField(data, "leverage")
+  const leverage = parsedLeverage ?? 1
+  if (data["mode"] !== undefined && data["mode"] !== null && typeof data["mode"] !== "string") {
+    return try badRequest("invalid_mode", "Perp order mode must be open, add, reduce, or flip.")
+  }
   const rawMode = strField(data, "mode")?.trim().toLowerCase()
   let mode: PerpOrderMode | undefined = undefined
   if (rawMode !== undefined && rawMode !== "") {
@@ -2190,7 +2207,7 @@ effect function handleMarketRoute(
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const order = try parsePerpOrderParams(data)
-    const maxSlippageBps = numField(data, "maxSlippageBps", "max_slippage_bps")
+    const maxSlippageBps = try strictOptNumField(data, "maxSlippageBps", "max_slippage_bps")
     try checkAndConsumeRateLimit({ accountId: session.accountId, action: "trade", surface: "web" })
     const opened = try openPerpPosition({
       ownerId: session.accountId,
