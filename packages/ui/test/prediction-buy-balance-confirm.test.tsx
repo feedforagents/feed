@@ -37,3 +37,14 @@ it("does not submit a confirmed buy after the balance drops below the amount whi
   expect(submitted).toEqual([]);
   expect(container()?.textContent).toContain("Insufficient balance");
 });
+
+it("keeps a cent-exact balance intact in the percent presets", () => {
+  const submitted: PredictionOrderInput[] = [];
+  renderPanel({ balancePts: 4.35 }, submitted);
+  clickButton("MAX");
+  expect(container()?.querySelector<HTMLInputElement>("input[type='number']")?.value).toBe("4.35");
+
+  renderPanel({ balancePts: 8.7 }, submitted);
+  clickButton("50%");
+  expect(container()?.querySelector<HTMLInputElement>("input[type='number']")?.value).toBe("4.35");
+});
