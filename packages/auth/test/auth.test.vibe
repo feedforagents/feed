@@ -1250,6 +1250,12 @@ it.effect('Email magic link signup, superseding, expiry, replay refusal, onboard
       )
     })
 
+    const futureDeleteRefusal = try refusedCode(deleteAccountSelfServe({
+      accountId: onboarded.account.accountId,
+      authAt: nowMs + 86_400_000,
+      config: emailConfig
+    }))
+    try check(() => assert.strictEqual(futureDeleteRefusal, "recent_signin_required"))
     const deleted = try deleteAccountSelfServe({
       accountId: onboarded.account.accountId,
       authAt: nowMs,
