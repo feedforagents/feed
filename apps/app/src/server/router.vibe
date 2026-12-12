@@ -346,6 +346,16 @@ function numField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray
   return undefined
 }
 
+effect function reqOptNumField(obj: Readonly<Record<string, unknown>>, key: string): (number | undefined)!HttpRequestError {
+  const value = obj[key]
+  if (value === undefined || value === null) return undefined
+  const parsed = numField(obj, key)
+  if (parsed === undefined) {
+    return try badRequest("invalid_input", `${key} must be a number.`)
+  }
+  return parsed
+}
+
 function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): ReadonlyArray<string> | undefined {
   for (const key of keys) {
     const value = obj[key]
@@ -1905,8 +1915,25 @@ effect function handlePredictionMarketRoute(
     const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
     const rawAction = strField(data, "action")?.trim().toLowerCase()
-    const rawShares = numField(data, "shareUnits", "share_units", "shares")
-    const rawAmount = numField(data, "amountCents", "amount_cents") ?? (numField(data, "amountPts") !== undefined ? Math.round((numField(data, "amountPts") ?? 0) * 100) : undefined)
+    const shareUnits = try reqOptNumField(data, "shareUnits")
+    const shareUnitsSnake = try reqOptNumField(data, "share_units")
+    const sharesField = try reqOptNumField(data, "shares")
+    const shareValues = [shareUnits, shareUnitsSnake, sharesField].filter((value) => value !== undefined)
+    if (shareValues.some((value) => value !== shareValues[0])) {
+      return try badRequest("conflicting_amount", "shares and shareUnits disagree; provide only one or matching values.")
+    }
+    const rawShares = shareValues[0]
+    const amountCentsField = try reqOptNumField(data, "amountCents")
+    const amountCentsSnake = try reqOptNumField(data, "amount_cents")
+    const amountPts = try reqOptNumField(data, "amountPts")
+    if (amountCentsField !== undefined && amountCentsSnake !== undefined && amountCentsField !== amountCentsSnake) {
+      return try badRequest("conflicting_amount", "amountCents and amount_cents disagree; provide only one or matching values.")
+    }
+    const explicitAmount = amountCentsField ?? amountCentsSnake
+    if (explicitAmount !== undefined && amountPts !== undefined && Math.round(amountPts * 100) !== explicitAmount) {
+      return try badRequest("conflicting_amount", "amountPts and amountCents disagree; provide only one or matching values.")
+    }
+    const rawAmount = explicitAmount ?? (amountPts !== undefined ? Math.round(amountPts * 100) : undefined)
     const isSell = rawAction === "sell" || (rawAction !== "buy" && rawShares !== undefined && rawAmount === undefined)
     if (rawAction !== "buy" && rawAction !== "sell" && rawShares !== undefined && rawAmount !== undefined) {
       return try badRequest("conflicting_amount", "Provide only one of shares/amountCents, or an explicit action.")
