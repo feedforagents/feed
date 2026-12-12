@@ -170,10 +170,10 @@ function textResponse(
   body: string,
   contentType: string,
   method: string,
-  extraHeaders: Readonly<Record<string, string>> = {}
+  extraHeaders: Readonly<Record<string, string>> = {}, ifNoneMatch?: string | null
 ): Response {
-  const headers = { ...PUBLIC_HEADERS, "content-type": contentType, ...extraHeaders }
-  return method === "HEAD" ? makeResponse(null, { status: 200, headers }) : makeResponse(body, { status: 200, headers })
+  const headers = { ...PUBLIC_HEADERS, "content-type": contentType, "content-length": String(new TextEncoder().encode(body).length), ...extraHeaders }
+  const etag = extraHeaders.etag; const matches = etag !== undefined && ifNoneMatch != null && ifNoneMatch.split(",").some((candidate) => { const trimmed = candidate.trim(); return trimmed === "*" || trimmed.replace(/^W\//, "") === etag }); return matches ? makeResponse(null, { status: 304, headers }) : method === "HEAD" ? makeResponse(null, { status: 200, headers }) : makeResponse(body, { status: 200, headers })
 }
 
 function parseVerifiedParam(url: URL): ReadonlySet<AgentHostId> | undefined {
@@ -226,11 +226,11 @@ export effect function handleSkillRoute(
   switch (pathname) {
     case "/SKILL.md":
     case "/.well-known/agent-skills/feed/SKILL.md":
-      return textResponse(renderFeedSkillMd(base), "text/markdown; charset=utf-8", request.method, { etag })
+      return textResponse(renderFeedSkillMd(base), "text/markdown; charset=utf-8", request.method, { etag }, request.headers.get("if-none-match"))
     case "/.well-known/agent-skills/index.json":
-      return textResponse(`${JSON.stringify(index, null, 2)}\n`, "application/json; charset=utf-8", request.method, { etag })
+      return textResponse(`${JSON.stringify(index, null, 2)}\n`, "application/json; charset=utf-8", request.method, { etag }, request.headers.get("if-none-match"))
     case "/llms.txt":
-      return textResponse(renderLlmsTxt(base, hex), "text/plain; charset=utf-8", request.method, { etag })
+      return textResponse(renderLlmsTxt(base, hex), "text/plain; charset=utf-8", request.method, { etag }, request.headers.get("if-none-match"))
     case "/how-to-play.md":
       return textResponse(renderHowToPlayMd(base), "text/markdown; charset=utf-8", request.method)
     case "/api/skills/hosts": {
