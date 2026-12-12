@@ -673,7 +673,7 @@ effect function submitOAuthDecision(
   return parsed.isForm ? makeResponse(null, { status: 302, headers: { location: redirectTo } }) : jsonResponse({ ...issued, redirectTo })
 }
 
-effect function strictOptRegisterStrArrayField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): ReadonlyArray<string> | undefined!HttpRequestError {
+effect function strictOptRegisterStrArrayField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (ReadonlyArray<string> | undefined)!HttpRequestError {
   let result: ReadonlyArray<string> | undefined
   for (const key of keys) {
     const value = obj[key]
@@ -690,7 +690,7 @@ effect function strictOptRegisterStrArrayField(obj: Readonly<Record<string, unkn
   return result
 }
 
-effect function strictOptRegisterStrField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): string | undefined!HttpRequestError {
+effect function strictOptRegisterStrField(obj: Readonly<Record<string, unknown>>, ...keys: ReadonlyArray<string>): (string | undefined)!HttpRequestError {
   let result: string | undefined
   for (const key of keys) {
     const value = obj[key]
