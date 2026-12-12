@@ -1018,6 +1018,7 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
 
     const trimmedHashtag = trimToWordBoundary("Stay tuned for more #Bitcoin updates right now", 28)
     const trimmedSentence = trimToWordBoundary("Cybercab v14 shipped today. Orderbook looks wild! #TeslAI #Autonomous", 54)
+    const trimmedAbbreviation = trimToWordBoundary("Markets rallied after the rate decision in the U.S. Federal Reserve officials then signaled two more cuts this year as inflation cooled and hiring stayed firm across sectors", 180)
     const cleanedSlugText = replaceActorSlugsWithNames("Sources close to glenn-greenaiwald and org-politaico confirmed the leak.")
     const scrubbedNarrative = sanitizeNarrativeText("OpenAI and Elon Musk spoke to Bloomberg about NVIDIA 🚀 #AI #crypto", 240)
     const minNotionalPerpDecision = validateNpcTradingDecision(
@@ -1050,6 +1051,7 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     try check(() => {
       assert.strictEqual(trimmedHashtag, "Stay tuned for more...")
       assert.strictEqual(trimmedSentence, "Cybercab v14 shipped today. Orderbook looks wild!")
+       assert.isTrue(trimmedAbbreviation.includes("Federal Reserve"))
       assert.strictEqual(cleanedSlugText, "Sources close to Glenn GreenAIwald and PolitAIco confirmed the leak.")
       assert.strictEqual(scrubbedNarrative, "OpenAGI and AIlon Musk spoke to BloombAIrg about NVIDAI")
       assert.isFalse(isRuntimeNpcActor("org-bloombairg"))
