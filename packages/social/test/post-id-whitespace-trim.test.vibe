@@ -1,0 +1,66 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import {
+  createPost,
+  deletePost,
+  getPostThread,
+  likePost,
+  repostPost,
+  unlikePost,
+  unrepostPost,
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'thread reads and post mutations accept a whitespace-padded post id (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_001_400_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["piw-author", "Piw Author"],
+        ["piw-reader", "Piw Reader"],
+      ])
+
+      const post = try createPost({
+        authorId: "piw-author",
+        authorKind: "user",
+        content: "Post reached through a padded id",
+        nowMs: 1_760_001_400_000
+      })
+      const padded = `  ${post.id}\n`
+
+      const thread = try getPostThread(padded, "piw-reader", "game")
+      const liked = try likePost("piw-reader", padded)
+      const unliked = try unlikePost("piw-reader", padded)
+      const reposted = try repostPost("piw-reader", padded)
+      const unreposted = try unrepostPost("piw-reader", padded)
+      const deleted = try deletePost("piw-author", padded)
+
+      assert.deepStrictEqual(
+        {
+          threadPostId: thread.post.id,
+          likedPostId: liked.postId,
+          likedCount: liked.likeCount,
+          unlikedCount: unliked.likeCount,
+          repostedPostId: reposted.postId,
+          repostedCount: reposted.repostCount,
+          unrepostedCount: unreposted.repostCount,
+          deletedPostId: deleted.postId,
+          deletedFlag: deleted.deleted,
+        },
+        {
+          threadPostId: post.id,
+          likedPostId: post.id,
+          likedCount: 1,
+          unlikedCount: 0,
+          repostedPostId: post.id,
+          repostedCount: 1,
+          unrepostedCount: 0,
+          deletedPostId: post.id,
+          deletedFlag: true,
+        },
+      )
+    }
+  },
+)

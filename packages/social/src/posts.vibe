@@ -1043,7 +1043,8 @@ export effect function getPostThread(
   mode?: SocialPresentationMode,
   sort?: PostThreadSort
 ): PostThreadView!(SocialFailure | StoreFailure)!Store {
-  if (postId.trim() === "") {
+  const trimmedPostId = postId.trim()
+  if (trimmedPostId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Post ID is required" })
   }
   const store = try Store
@@ -1053,7 +1054,7 @@ export effect function getPostThread(
     const socialExclusion = effectiveMode === "social" ? ` AND ${socialModeMarketExclusionSql("p")}` : ""
     const rootRows = try tx.query(
       `SELECT p.* FROM feed_posts p WHERE p.id = $1 AND p.deleted_at IS NULL${socialExclusion} LIMIT 1`,
-      [postId]
+      [trimmedPostId]
     )
     const rootRow = rootRows[0]
     if (rootRow === undefined) {
@@ -1069,7 +1070,7 @@ export effect function getPostThread(
       : sort === "newest"
         ? "p.created_at DESC, p.id DESC"
         : "p.created_at ASC, p.id ASC"
-    const replyParams: unknown[] = viewer === undefined ? [postId] : [postId, viewer]
+    const replyParams: unknown[] = viewer === undefined ? [trimmedPostId] : [trimmedPostId, viewer]
     const replyRows = try tx.query(
       `SELECT p.* FROM feed_posts p WHERE p.reply_to_post_id = $1 AND p.deleted_at IS NULL${socialExclusion}${visibilitySuffix} ORDER BY ${replyOrderBy}`,
       replyParams
@@ -1097,8 +1098,8 @@ export effect function getPostThread(
            WHERE p.deleted_at IS NULL${socialExclusion}${ancestorVisibility}
            ORDER BY c.depth DESC`,
           viewer === undefined
-            ? [postId, parentId, MAX_REPLY_ANCESTOR_DEPTH]
-            : [postId, parentId, MAX_REPLY_ANCESTOR_DEPTH, viewer]
+            ? [trimmedPostId, parentId, MAX_REPLY_ANCESTOR_DEPTH]
+            : [trimmedPostId, parentId, MAX_REPLY_ANCESTOR_DEPTH, viewer]
         )
     const allHydrated = try hydratePostRowsTx(tx, [rootRow, ...ancestorRows, ...replyRows], viewer, effectiveMode)
     const post = allHydrated[0]!
@@ -1392,14 +1393,16 @@ effect function recordEngagementNotificationTx(
 effect function runPostMutation<A>(
   accountId: string,
   postId: string,
-  run: (tx: Tx, now: number) => { readonly value: A; readonly events: ReadonlyArray<FeedRealtimeEvent> }!(SocialFailure | StoreFailure)
+  run: (tx: Tx, now: number, accountId: string, postId: string) => { readonly value: A; readonly events: ReadonlyArray<FeedRealtimeEvent> }!(SocialFailure | StoreFailure)
 ): A!(SocialFailure | StoreFailure)!Store {
-  if (accountId.trim() === "" || postId.trim() === "") {
+  const trimmedAccountId = accountId.trim()
+  const trimmedPostId = postId.trim()
+  if (trimmedAccountId === "" || trimmedPostId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Account ID and post ID are required" })
   }
   const store = try Store
   const now = try Clock.currentTimeMillis
-  const committed = try store.transaction(effect (tx: Tx) => try run(tx, now))
+  const committed = try store.transaction(effect (tx: Tx) => try run(tx, now, trimmedAccountId, trimmedPostId))
   try emitAfterCommit(committed.events)
   return committed.value
 }
@@ -1410,7 +1413,7 @@ effect function engagePost(
   kind: "like" | "repost",
   active: boolean
 ): { readonly postId: string; readonly likeCount: number; readonly repostCount: number }!(SocialFailure | StoreFailure)!Store {
-  return try runPostMutation(accountId, postId, effect (tx: Tx, now: number) => {
+  return try runPostMutation(accountId, postId, effect (tx: Tx, now: number, accountId: string, postId: string) => {
     const actorRows = try tx.query(
       "SELECT account_id AS id, 'user' AS kind FROM feed_accounts WHERE account_id = $1 UNION ALL SELECT id, 'npc' AS kind FROM feed_actors WHERE id = $1 LIMIT 1",
       [accountId]
@@ -1540,7 +1543,7 @@ export effect function unrepostPost(accountId: string, postId: string): RepostRe
 }
 
 export effect function deletePost(accountId: string, postId: string): DeletePostResult!(SocialFailure | StoreFailure)!Store {
-  return try runPostMutation(accountId, postId, effect (tx: Tx, now: number) => {
+  return try runPostMutation(accountId, postId, effect (tx: Tx, now: number, accountId: string, postId: string) => {
     const rows = try tx.query(
       "SELECT id, author_id, author_kind, content, reply_to_post_id FROM feed_posts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
       [postId]
