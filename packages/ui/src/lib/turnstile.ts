@@ -29,27 +29,31 @@ function loadTurnstileApi(): Promise<TurnstileApi | null> {
   if (typeof document === "undefined") return Promise.resolve(null);
   if (turnstileLoadPromise !== null) return turnstileLoadPromise;
   turnstileLoadPromise = new Promise<TurnstileApi | null>((resolve) => {
-    const resolveLoaded = () => {
+    const resolveLoaded = (script: HTMLScriptElement) => () => {
       const api = getTurnstileApi();
-      if (!api) turnstileLoadPromise = null;
+      if (!api) {
+        turnstileLoadPromise = null;
+        script.remove();
+      }
       resolve(api);
     };
-    const resolveFailed = () => {
+    const resolveFailed = (script: HTMLScriptElement) => () => {
       turnstileLoadPromise = null;
+      script.remove();
       resolve(null);
     };
     const existingScript = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SCRIPT_SRC}"]`);
     if (existingScript) {
-      existingScript.addEventListener("load", resolveLoaded, { once: true });
-      existingScript.addEventListener("error", resolveFailed, { once: true });
+      existingScript.addEventListener("load", resolveLoaded(existingScript), { once: true });
+      existingScript.addEventListener("error", resolveFailed(existingScript), { once: true });
       return;
     }
     const script = document.createElement("script");
     script.src = TURNSTILE_SCRIPT_SRC;
     script.async = true;
     script.defer = true;
-    script.addEventListener("load", resolveLoaded, { once: true });
-    script.addEventListener("error", resolveFailed, { once: true });
+    script.addEventListener("load", resolveLoaded(script), { once: true });
+    script.addEventListener("error", resolveFailed(script), { once: true });
     document.head.appendChild(script);
   });
   return turnstileLoadPromise;
