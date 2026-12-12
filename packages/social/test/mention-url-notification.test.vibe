@@ -38,6 +38,18 @@ it.effect(
       // mention glued to URL punctuation (https://example.com/path,@alice) is
       // masked with the URL and does not notify. Extracting it would need URL
       // boundary trimming, which this change deliberately does not add.
+      const insideUppercaseUrl = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "profile HTTPS://example.com/@alice",
+        nowMs: 1_760_000_800_300
+      })
+      const afterUppercaseUrl = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "see Http://example.com/path @alice",
+        nowMs: 1_760_000_800_400
+      })
       const afterUrlPunctuation = try createPost({
         authorId: "bob",
         authorKind: "user",
@@ -51,11 +63,15 @@ it.effect(
           insideUrl: notifiedPostIds.includes(insideUrl.id),
           afterUrl: notifiedPostIds.includes(afterUrl.id),
           afterUrlPunctuation: notifiedPostIds.includes(afterUrlPunctuation.id),
+          insideUppercaseUrl: notifiedPostIds.includes(insideUppercaseUrl.id),
+          afterUppercaseUrl: notifiedPostIds.includes(afterUppercaseUrl.id),
         },
         {
           insideUrl: false,
           afterUrl: true,
           afterUrlPunctuation: false,
+          insideUppercaseUrl: false,
+          afterUppercaseUrl: true,
         },
       )
     }
