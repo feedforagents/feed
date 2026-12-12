@@ -358,6 +358,15 @@ function strArrayField(obj: Readonly<Record<string, unknown>>, ...keys: Readonly
   return undefined
 }
 
+effect function notificationIdsField(data: Readonly<Record<string, unknown>>): (ReadonlyArray<string> | undefined)!HttpRequestError {
+  if (!("notificationIds" in data) && !("ids" in data)) return undefined
+  const ids = strArrayField(data, "notificationIds", "ids")
+  if (ids === undefined) {
+    return try badRequest("invalid_input", "notificationIds must be an array of strings.")
+  }
+  return ids
+}
+
 effect function readParsedBody(request: Request): ParsedBody!HttpRequestError {
   const rawText = try tryPromise({
     try: () => request.text(),
@@ -1637,12 +1646,12 @@ effect function handleSocialChatsAndNotifications(
   if (method === "DELETE" && path === "/api/notifications") {
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
-    return jsonResponse(try clearNotifications(session.accountId, strArrayField(data, "notificationIds", "ids"), session.uiMode))
+    return jsonResponse(try clearNotifications(session.accountId, try notificationIdsField(data), session.uiMode))
   }
   if (method === "POST" && path === "/api/notifications/read") {
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
-    return jsonResponse(try markNotificationsRead(session.accountId, strArrayField(data, "notificationIds", "ids"), session.uiMode))
+    return jsonResponse(try markNotificationsRead(session.accountId, try notificationIdsField(data), session.uiMode))
   }
   if (method === "GET" && path === "/api/chats") {
     const session = try requireSession(request, config)
