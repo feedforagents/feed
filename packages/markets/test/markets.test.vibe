@@ -352,6 +352,7 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
           remainingWorkRows.length,
           resolvedView.resolutionArticleId
         ],
+        resolvedPrices: [resolvedView.yesPriceBps, resolvedView.noPriceBps, resolvedView.yesPrice],
         balancesAfterResolve: [
           aliceAfterResolve.balanceCents,
           bobAfterResolve.balanceCents,
@@ -375,6 +376,7 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
         expiredBuyCode: "MARKET_CLOSED",
         resolved: ["resolved", "yes", 2, remainingShares, false, 0],
         atomicProofAndWorkCleanup: [1, true, 0, "art-proof-seed-1"],
+        resolvedPrices: [10000, 0, 1],
         balancesAfterResolve: [
           aliceSell.balanceAfterCents + remainingShares,
           9_000,
