@@ -1,0 +1,72 @@
+// spec/social/posts.md, "Creating a post enforces 1..280 length, valid reply/quote targets, block isolation, and shared per-account rate limits"; spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
+import { assert, it } from "@effect/vitest"
+import { Store, StoreFailure } from "@repo/db"
+import { TestClock } from "effect/testing"
+import { SocialFailure, createDirectChat, createPost, sendChatMessage } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+effect function expectSocialCode<A>(program: A!(SocialFailure | StoreFailure)!Store): string!StoreFailure!Store {
+  const attempt = effect {
+    try program
+    return "accepted"
+  }
+  return attempt catch effect (err) => {
+    if (err instanceof SocialFailure) return err.code
+    throw err
+  }
+}
+
+it.effect(
+  'the server counts post and chat length in characters, not UTF-16 units (spec/social/posts.md, "Creating a post enforces 1..280 length, valid reply/quote targets, block isolation, and shared per-account rate limits"; spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_760_000_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["alice", "Alice Player"],
+        ["bob", "Bob Trader"],
+      ])
+
+      const post = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "😀".repeat(280),
+        nowMs: 1_760_000_800_000
+      })
+      const postOverCode = try expectSocialCode(createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "😀".repeat(281),
+        nowMs: 1_760_000_800_100
+      }))
+
+      const dm = try createDirectChat("alice", "bob")
+      const message = try sendChatMessage({
+        senderId: "alice",
+        senderKind: "user",
+        chatId: dm.id,
+        content: "😀".repeat(500)
+      })
+      const messageOverCode = try expectSocialCode(sendChatMessage({
+        senderId: "alice",
+        senderKind: "user",
+        chatId: dm.id,
+        content: "😀".repeat(501)
+      }))
+
+      assert.deepStrictEqual(
+        {
+          postContent: post.content,
+          postOverCode,
+          messageContent: message.content,
+          messageOverCode,
+        },
+        {
+          postContent: "😀".repeat(280),
+          postOverCode: "InvalidInput",
+          messageContent: "😀".repeat(500),
+          messageOverCode: "InvalidInput",
+        },
+      )
+    }
+  },
+)

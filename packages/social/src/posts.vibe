@@ -1165,7 +1165,7 @@ effect function resolveReferencePostTx(
 }
 
 export effect function createPost(input: CreatePostInput): PostView!(SocialFailure | StoreFailure)!Store {
-  if (input.content.trim() === "" || input.content.length > maxPostChars) {
+  if (input.content.trim() === "" || Array.from(input.content).length > maxPostChars) {
     throw new SocialFailure({
       code: "InvalidInput",
       message: `Post content must be between 1 and ${maxPostChars} characters`
@@ -1241,7 +1241,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       unrepostEvents: 0
     }
     const caller: Caller = { accountId: input.authorId, viaClientName: viaClientName ?? "" }
-    if (!canCreatePost(specState, input.content.length, quoteRefNum, replyRefNum, caller)) {
+    if (!canCreatePost(specState, Array.from(input.content).length, quoteRefNum, replyRefNum, caller)) {
       throw new SocialFailure({ code: "InvalidInput", message: "Post failed specification validation" })
     }
     const postId = freshId()
