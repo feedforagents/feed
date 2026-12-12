@@ -812,7 +812,7 @@ effect function executePublicSocialTool(
             .map(formatPerpMarketForMcp)
         : []
       const articleMatches = includeArticles
-        ? (try listArticles(limit, viewer.playMode, query)).slice(0, limit)
+        ? (try listArticles(limit, viewer.playMode, query, viewer.viewerId)).slice(0, limit)
         : []
       return {
         query,
