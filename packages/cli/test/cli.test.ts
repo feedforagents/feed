@@ -1,7 +1,13 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
+import {
+  commands,
+  defineCommand,
+  runCli,
+  shouldSendCronSecretToUrl,
+  type CliIo,
+} from "../src/index.ts";
 
 const templateRoot = path.resolve(import.meta.dirname, "../../..");
 const mainPath = path.resolve(import.meta.dirname, "../src/main.ts");
@@ -34,6 +40,18 @@ async function runJsonCommand(argv: readonly string[]): Promise<{ readonly exitC
 }
 
 describe("project CLI", () => {
+  test("only sends the cron secret to Feed hosts and loopback", () => {
+    expect(shouldSendCronSecretToUrl("https://feed.fun")).toBe(true);
+    expect(shouldSendCronSecretToUrl("https://staging.feed.fun")).toBe(true);
+    expect(shouldSendCronSecretToUrl("http://127.0.0.1:8787")).toBe(true);
+    expect(shouldSendCronSecretToUrl("http://localhost:8787")).toBe(true);
+    expect(shouldSendCronSecretToUrl("https://attacker.example")).toBe(false);
+    expect(shouldSendCronSecretToUrl("http://feed.fun")).toBe(false);
+    expect(shouldSendCronSecretToUrl("https://feed.fun.attacker.example")).toBe(false);
+    expect(shouldSendCronSecretToUrl("https://attackerfeed.fun")).toBe(false);
+    expect(shouldSendCronSecretToUrl("not-a-url")).toBe(false);
+  });
+
   test("lists registered commands in human and JSON help output", async () => {
     const human = createRecorder();
     expect(await runCli({ argv: ["--help"], commands, rootDir: templateRoot, cwd: templateRoot, io: human.io })).toBe(0);
