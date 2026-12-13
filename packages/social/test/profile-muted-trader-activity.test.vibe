@@ -1,0 +1,55 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { getProfile, muteAccount, unmuteAccount } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
+import { Store } from "@repo/db"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'getProfile suppresses tradeCount and openPositionCount for a muted trader and restores them after unmute (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_762_200_000_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["mt-viewer", "Mute Viewer"],
+        ["mt-trader", "Muted Trader"],
+        ["mt-other", "Other Viewer"],
+      ])
+      const store = try Store
+      try store.transaction(effect (tx) => {
+        try tx.query(
+          "INSERT INTO feed_trades (id, trader_id, trader_kind, market_kind, market_ref, side, shares_or_size, price_cents, notional_cents, fee_cents, created_at) VALUES ('mt-trade-1', 'mt-trader', 'user', 'prediction', 'seed-market-1', 'buy_yes', 400, 50, 200, 2, $1)",
+          [1_762_200_000_000],
+        )
+        try tx.query(
+          "INSERT INTO feed_prediction_positions (market_id, holder_id, holder_kind, side, shares, cost_basis_cents, settled_at, payout_cents) VALUES ('seed-market-1', 'mt-trader', 'user', 'YES', 400, 200, NULL, 0)",
+        )
+      })
+
+      const beforeMute = try getProfile("mt-trader", "mt-viewer", "game")
+      try muteAccount("mt-viewer", "mt-trader")
+      const whileMuted = try getProfile("mt-trader", "mt-viewer", "game")
+      const otherWhileMuted = try getProfile("mt-trader", "mt-other", "game")
+      const selfWhileMuted = try getProfile("mt-trader", "mt-trader", "game")
+      try unmuteAccount("mt-viewer", "mt-trader")
+      const afterUnmute = try getProfile("mt-trader", "mt-viewer", "game")
+
+      assert.deepStrictEqual(
+        {
+          beforeMute: [beforeMute.tradeCount, beforeMute.openPositionCount],
+          whileMuted: [whileMuted.viewerMutes, whileMuted.tradeCount, whileMuted.openPositionCount],
+          otherWhileMuted: [otherWhileMuted.tradeCount, otherWhileMuted.openPositionCount],
+          selfWhileMuted: [selfWhileMuted.tradeCount, selfWhileMuted.openPositionCount],
+          afterUnmute: [afterUnmute.tradeCount, afterUnmute.openPositionCount],
+        },
+        {
+          beforeMute: [1, 1],
+          whileMuted: [true, null, null],
+          otherWhileMuted: [1, 1],
+          selfWhileMuted: [1, 1],
+          afterUnmute: [1, 1],
+        },
+      )
+    }
+  },
+)
