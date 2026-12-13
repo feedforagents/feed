@@ -304,7 +304,7 @@ export const verifyLiveCommand = defineCommand({
       secondaryUrls,
       includeCron: !flags["skip-cron"],
       
-      ...(commitSha ? { commitSha } : {}),
+    ...(commitSha ? { commitSha } : {}),
       ...(cronSecret ? { cronSecret } : {}),
       throwOnFailure: false,
     });
