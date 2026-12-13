@@ -1021,7 +1021,7 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     const cleanedSlugText = replaceActorSlugsWithNames("Sources close to glenn-greenaiwald and org-politaico confirmed the leak.")
     const scrubbedNarrative = sanitizeNarrativeText("OpenAI and Elon Musk spoke to Bloomberg about NVIDIA 🚀 #AI #crypto", 240)
     const minNotionalPerpDecision = validateNpcTradingDecision(
-      { actions: [{ kind: "PERP_TRADE", ticker: "NVDAI", side: "long", collateralCents: 500, leverage: 1 }] },
+      { actions: [{ kind: "PERP_TRADE!", ticker: "NVDAI", side: "long", collateralCents: 500, leverage: 1 }] },
       4,
       ["NVDAI"],
       ["seed-market-1"],
