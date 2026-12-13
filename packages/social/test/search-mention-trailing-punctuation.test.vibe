@@ -23,9 +23,9 @@ it.effect(
 
       assert.deepStrictEqual(
         {
-          bareAccounts: bare.accounts.map((account) => account.id),
-          punctAccounts: punct.accounts.map((account) => account.id),
-          commaAccounts: comma.accounts.map((account) => account.id),
+          bareAccounts: bare.accounts.map((account) => account.accountId),
+          punctAccounts: punct.accounts.map((account) => account.accountId),
+          commaAccounts: comma.accounts.map((account) => account.accountId),
           punctHasPost: punct.posts.some((item) => item.id === post.id),
           punctOnly: [punctOnly.posts.length, punctOnly.accounts.length],
         },
