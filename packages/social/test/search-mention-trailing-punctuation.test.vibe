@@ -1,0 +1,42 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { createPost, searchWorld } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'searchWorld reads a mention query with trailing punctuation as the bare handle (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    try TestClock.setTime(1_760_003_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["mnt-alice", "Mention Alice"]])
+      const post = try createPost({
+        authorId: "mnt-alice",
+        authorKind: "user",
+        content: "hello from @mnt-alice today",
+      })
+
+      const bare = try searchWorld({ query: "@mnt-alice", viewerId: "mnt-alice", mode: "game" })
+      const punct = try searchWorld({ query: "@mnt-alice!", viewerId: "mnt-alice", mode: "game" })
+      const comma = try searchWorld({ query: "@mnt-alice,", viewerId: "mnt-alice", mode: "game" })
+      const punctOnly = try searchWorld({ query: "@!", viewerId: "mnt-alice", mode: "game" })
+
+      assert.deepStrictEqual(
+        {
+          bareAccounts: bare.accounts.map((account) => account.accountId),
+          punctAccounts: punct.accounts.map((account) => account.accountId),
+          commaAccounts: comma.accounts.map((account) => account.accountId),
+          punctHasPost: punct.posts.some((item) => item.id === post.id),
+          punctOnly: [punctOnly.posts.length, punctOnly.accounts.length],
+        },
+        {
+          bareAccounts: ["mnt-alice"],
+          punctAccounts: ["mnt-alice"],
+          commaAccounts: ["mnt-alice"],
+          punctHasPost: true,
+          punctOnly: [0, 0],
+        },
+      )
+    }
+  },
+)
