@@ -552,6 +552,7 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
   }
   const spotValueMap = new Map<string, number>()
   const spotBaselineMap = new Map<string, number>()
+  const spotSeedMap = new Map<string, { readonly actorId: string; units: number; costCents: number }>()
   for (const row of holdingRows) {
     const actorId = requiredText(row.actor_id)
     const ticker = requiredText(row.ticker)
@@ -564,6 +565,52 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
     const baselineValue = Math.floor((initialUnits * initialPriceCents) / SPOT_BASE_SCALE)
     spotValueMap.set(actorId, (spotValueMap.get(actorId) ?? 0) + currentValue)
     spotBaselineMap.set(actorId, (spotBaselineMap.get(actorId) ?? 0) + baselineValue)
+    spotSeedMap.set(`${actorId}:${ticker}`, { actorId, units: initialUnits, costCents: baselineValue })
+  }
+  const spotTradeRows = try tx.query(
+    `SELECT trader_id, market_ref AS ticker, side, notional_cents, shares_or_size, created_at
+     FROM feed_trades
+     WHERE trader_kind = 'npc' AND market_kind = 'spot'
+     ORDER BY created_at ASC, id ASC`
+  )
+  const spotStateMap = new Map<string, { readonly actorId: string; units: number; costCents: number }>()
+  const spotWindowRealizedMap = new Map<string, number>()
+  const spotStatsMap = new Map<string, { wins: number; settledCount: number }>()
+  for (const row of spotTradeRows) {
+    const actorId = requiredText(row.trader_id)
+    const key = `${actorId}:${requiredText(row.ticker)}`
+    const seed = spotSeedMap.get(key)
+    const state = spotStateMap.get(key) ?? { actorId, units: seed?.units ?? 0, costCents: seed?.costCents ?? 0 }
+    const shares = toInt(row.shares_or_size)
+    const notionalCents = toInt(row.notional_cents)
+    if (requiredText(row.side) === "buy") {
+      state.units += shares
+      state.costCents += notionalCents
+    } else {
+      const remainingUnits = Math.max(0, state.units - shares)
+      const allocatedCostCents = state.units > 0 ? state.costCents - Math.floor((state.costCents * remainingUnits) / state.units) : 0
+      const realizedCents = notionalCents - allocatedCostCents
+      state.units = remainingUnits
+      state.costCents -= allocatedCostCents
+      if (cutoffMs === null || toInt(row.created_at) >= cutoffMs) {
+        spotWindowRealizedMap.set(actorId, (spotWindowRealizedMap.get(actorId) ?? 0) + realizedCents)
+        const spotStat = spotStatsMap.get(actorId) ?? { wins: 0, settledCount: 0 }
+        spotStatsMap.set(actorId, {
+          wins: spotStat.wins + (realizedCents > 0 ? 1 : 0),
+          settledCount: spotStat.settledCount + 1
+        })
+      }
+    }
+    spotStateMap.set(key, state)
+  }
+  const spotCostRemainingMap = new Map<string, number>()
+  for (const state of spotStateMap.values()) {
+    spotCostRemainingMap.set(state.actorId, (spotCostRemainingMap.get(state.actorId) ?? 0) + state.costCents)
+  }
+  for (const [key, seed] of spotSeedMap.entries()) {
+    if (!spotStateMap.has(key)) {
+      spotCostRemainingMap.set(seed.actorId, (spotCostRemainingMap.get(seed.actorId) ?? 0) + seed.costCents)
+    }
   }
   return actors.map((actor) => {
     const actorId = requiredText(actor.id)
@@ -572,6 +619,8 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
     const startingGrantCents = tierStartingBalanceCents(requiredText(actor.tier)) + (spotBaselineMap.get(actorId) ?? 0)
     const equity = balanceCents + positionValueCents
     const stat = statsMap.get(actorId) ?? { wins: 0, settledCount: 0, realizedPnlCents: 0 }
+    const spotStat = spotStatsMap.get(actorId) ?? { wins: 0, settledCount: 0 }
+    const spotUnrealizedCents = (spotValueMap.get(actorId) ?? 0) - (spotCostRemainingMap.get(actorId) ?? 0)
     return buildUnrankedLeaderboardRow({
       accountId: actorId,
       handle: requiredText(actor.username, actorId).toLowerCase(),
@@ -582,9 +631,9 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
       positionValueCents,
       equityCents: equity,
       startingGrantCents,
-      profitCents: cutoffMs === null ? equity - startingGrantCents : stat.realizedPnlCents + (openUnrealizedMap.get(actorId) ?? 0),
+      profitCents: cutoffMs === null ? equity - startingGrantCents : stat.realizedPnlCents + (spotWindowRealizedMap.get(actorId) ?? 0) + (openUnrealizedMap.get(actorId) ?? 0) + spotUnrealizedCents,
       volume: volumeMap.get(actorId) ?? { volumeCents: 0, tradeCount: 0 },
-      stat
+      stat: { wins: stat.wins + spotStat.wins, settledCount: stat.settledCount + spotStat.settledCount }
     })
   })
 }
