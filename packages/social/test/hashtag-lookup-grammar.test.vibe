@@ -60,6 +60,9 @@ it.effect(
       const byJapanese = try listPostsByTag({ tag: "#日本語" })
       const searchCafe = try searchWorld({ query: "#café" })
       const searchJapanese = try searchWorld({ query: "#日本語" })
+      const byPairPunct = try listPostsByTag({ tag: "#ab!" })
+      const bySinglePunct = try listPostsByTag({ tag: "#a!" })
+      const searchPairPunct = try searchWorld({ query: "#ab," })
 
       assert.deepStrictEqual(
         {
@@ -84,6 +87,9 @@ it.effect(
           searchPairHasUnicodeSuffix: searchPair.posts.some(
             (post) => post.id === unicodeSuffix.id,
           ),
+          byPairPunctIds: byPairPunct.map((post) => post.id),
+          bySinglePunctIds: bySinglePunct.map((post) => post.id),
+          searchPairPunctHasPair: searchPairPunct.posts.some((post) => post.id === pair.id),
         },
         {
           singleIndexed: [],
@@ -105,6 +111,9 @@ it.effect(
           searchJapanesePostIds: [],
           searchJapaneseTags: [],
           searchPairHasUnicodeSuffix: true,
+          byPairPunctIds: [unicodeSuffix.id, pair.id],
+          bySinglePunctIds: [],
+          searchPairPunctHasPair: true,
         },
       )
     }
