@@ -1,0 +1,34 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { getProfile, updateProfile } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'updateProfile accepts a whitespace-padded account id (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_002_500_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["upd-alice", "Update Alice"]])
+
+      const updated = try updateProfile("  upd-alice\n", { bio: "padded id bio" })
+      const profile = try getProfile("upd-alice", "upd-alice", "game")
+      const blank = try updateProfile("   ", { bio: "nobody" })
+
+      assert.deepStrictEqual(
+        {
+          updatedAccountId: updated?.accountId ?? null,
+          updatedBio: updated?.bio ?? null,
+          storedBio: profile.bio ?? null,
+          blankIsUndefined: blank === undefined,
+        },
+        {
+          updatedAccountId: "upd-alice",
+          updatedBio: "padded id bio",
+          storedBio: "padded id bio",
+          blankIsUndefined: true,
+        },
+      )
+    }
+  },
+)
