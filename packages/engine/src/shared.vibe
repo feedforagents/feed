@@ -158,7 +158,7 @@ export function safeNonNegInt(value: unknown, fallback: number = 0): number {
 
 const realNameReplacements: ReadonlyArray<{ readonly pattern: RegExp; readonly parody: string }> = REAL_TO_PARODY_MAPPINGS.map((entry) => ({
   pattern: new RegExp(
-    `(?<![a-zA-Z0-9_@$])${escapeSlugRegExp(entry.real)}(?![a-zA-Z0-9_])`,
+    `(?<![a-zA-Z0-9_])${escapeSlugRegExp(entry.real)}(?![a-zA-Z0-9_])`,
     entry.caseSensitive ? "g" : "gi",
   ),
   parody: entry.parody,
