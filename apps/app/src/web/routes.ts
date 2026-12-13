@@ -129,6 +129,16 @@ function parseSettingsTab(raw: string | null): SettingsTabId | null {
 
 export function parseLocation(pathname: string, search: string): ParsedLocation {
   const cleanPath = pathname.replace(/\/+$/u, "") || "/";
+  // Static route segments are read case-insensitively ("/Explore" is the
+  // Explore route, not an unknown path that falls back home); a dynamic
+  // final segment (post/article/market id, handle) keeps its own case.
+  const lowerPath = cleanPath.toLowerCase();
+  const lastSlash = cleanPath.lastIndexOf("/");
+  const dynamicPrefix = /^\/(?:post|comment|article|trending|markets\/perps|markets\/predictions|u\/id|u|actors|orgs|profile)\//iu;
+  const canonicalBasePath = dynamicPrefix.test(cleanPath)
+    ? `${cleanPath.slice(0, lastSlash).toLowerCase()}${cleanPath.slice(lastSlash)}`
+    : lowerPath;
+  const staticCaseDiffers = canonicalBasePath !== cleanPath;
   const params = new URLSearchParams(search);
   const exploreQuery = params.get("q");
   const settingsTab = parseSettingsTab(params.get("tab"));
@@ -148,20 +158,20 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
     settingsTab: null,
     chatId: null,
     emailMagicToken: null,
-    canonicalPath: `${cleanPath}${search}`,
-    replaceCanonical: false,
+    canonicalPath: `${canonicalBasePath}${search}`,
+    replaceCanonical: staticCaseDiffers,
   };
 
-  if (cleanPath === "/" || cleanPath === "/feed") {
+  if (lowerPath === "/" || lowerPath === "/feed") {
     return {
       ...base,
       route: "Home",
       canonicalPath: `/${search}`,
-      replaceCanonical: cleanPath === "/feed",
+      replaceCanonical: lowerPath === "/feed",
     };
   }
 
-  const postMatch = /^\/(?:post|comment)\/([^/]+)$/u.exec(cleanPath);
+  const postMatch = /^\/(?:post|comment)\/([^/]+)$/iu.exec(cleanPath);
   if (postMatch?.[1]) {
     const postId = decodePart(postMatch[1]);
     return {
@@ -169,11 +179,11 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
       route: "PostDetail",
       postId,
       canonicalPath: `/post/${encodeURIComponent(postId)}${search}`,
-      replaceCanonical: cleanPath.startsWith("/comment/"),
+      replaceCanonical: lowerPath.startsWith("/comment/") || staticCaseDiffers,
     };
   }
 
-  const articleMatch = /^\/article\/([^/]+)$/u.exec(cleanPath);
+  const articleMatch = /^\/article\/([^/]+)$/iu.exec(cleanPath);
   if (articleMatch?.[1]) {
     const articleId = decodePart(articleMatch[1]);
     return {
@@ -181,10 +191,11 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
       route: "Explore",
       articleId,
       canonicalPath: `/article/${encodeURIComponent(articleId)}${search}`,
+      replaceCanonical: staticCaseDiffers,
     };
   }
 
-  const trendingMatch = /^\/trending\/([^/]+)$/u.exec(cleanPath);
+  const trendingMatch = /^\/trending\/([^/]+)$/iu.exec(cleanPath);
   if (trendingMatch?.[1]) {
     const tag = decodePart(trendingMatch[1]);
     return {
@@ -193,10 +204,11 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
       trendingTag: tag,
       exploreQuery: tag,
       canonicalPath: `/trending/${encodeURIComponent(tag)}`,
+      replaceCanonical: staticCaseDiffers,
     };
   }
 
-  if (cleanPath === "/explore") {
+  if (lowerPath === "/explore") {
     return {
       ...base,
       route: "Explore",
@@ -204,15 +216,15 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
     };
   }
 
-  if (cleanPath === "/leaderboard") {
+  if (lowerPath === "/leaderboard") {
     return { ...base, route: "Leaderboard" };
   }
 
-  if (cleanPath === "/wallet") {
+  if (lowerPath === "/wallet") {
     return { ...base, route: "Markets", walletView: true };
   }
 
-  const perpMatch = /^\/markets\/perps\/([^/]+)$/u.exec(cleanPath);
+  const perpMatch = /^\/markets\/perps\/([^/]+)$/iu.exec(cleanPath);
   if (perpMatch?.[1]) {
     const ticker = decodePart(perpMatch[1]).toUpperCase();
     return {
@@ -224,7 +236,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
     };
   }
 
-  const predMatch = /^\/markets\/predictions\/([^/]+)$/u.exec(cleanPath);
+  const predMatch = /^\/markets\/predictions\/([^/]+)$/iu.exec(cleanPath);
   if (predMatch?.[1]) {
     const marketId = decodePart(predMatch[1]);
     const rawSide = params.get("side")?.trim().toLowerCase();
@@ -237,7 +249,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
     };
   }
 
-  if (cleanPath === "/markets") {
+  if (lowerPath === "/markets") {
     const rawTicker = params.get("ticker")?.trim() || null;
     const queryTicker = rawTicker ? rawTicker.toUpperCase() : null;
     return {
@@ -249,16 +261,16 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
     };
   }
 
-  if (cleanPath === "/chats") {
+  if (lowerPath === "/chats") {
     const chatId = params.get("chat")?.trim() || null;
     return { ...base, route: "Chats", chatId };
   }
 
-  if (cleanPath === "/notifications") {
+  if (lowerPath === "/notifications") {
     return { ...base, route: "Notifications" };
   }
 
-  if (cleanPath === "/settings/moderation") {
+  if (lowerPath === "/settings/moderation") {
     return {
       ...base,
       route: "Settings",
@@ -268,42 +280,42 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
     };
   }
 
-  if (cleanPath === "/settings") {
+  if (lowerPath === "/settings") {
     return { ...base, route: "Settings", settingsTab };
   }
 
-  if (cleanPath === "/how-to-play") {
+  if (lowerPath === "/how-to-play") {
     return { ...base, route: "HowToPlay" };
   }
 
-  if (cleanPath === "/link") {
+  if (lowerPath === "/link") {
     return { ...base, route: "Link" };
   }
 
-  if (cleanPath === "/oauth/authorize") {
+  if (lowerPath === "/oauth/authorize") {
     return { ...base, route: "OAuthConsent" };
   }
 
-  if (cleanPath === "/auth/email") {
+  if (lowerPath === "/auth/email") {
     const emailMagicToken = params.get("token")?.trim() || null;
     return {
       ...base,
       route: "AuthEmail",
       emailMagicToken,
       canonicalPath: "/auth/email",
-      replaceCanonical: Boolean(emailMagicToken),
+      replaceCanonical: Boolean(emailMagicToken) || staticCaseDiffers,
     };
   }
 
-  if (cleanPath === "/admin") {
+  if (lowerPath === "/admin") {
     return { ...base, route: "Admin" };
   }
 
-  if (cleanPath === "/profile") {
+  if (lowerPath === "/profile") {
     return { ...base, route: "Profile" };
   }
 
-  const profileAliasMatch = /^\/(?:u\/id|u|actors|orgs|profile)\/([^/]+)$/u.exec(cleanPath);
+  const profileAliasMatch = /^\/(?:u\/id|u|actors|orgs|profile)\/([^/]+)$/iu.exec(cleanPath);
   if (profileAliasMatch?.[1]) {
     const handle = decodePart(profileAliasMatch[1]).replace(/^@/, "").trim();
     return {
