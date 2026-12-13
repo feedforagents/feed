@@ -707,7 +707,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const lbPlayers = try readJson(lbPlayersRes)
     const lbCharsRes = try callApp("/api/leaderboard?scope=characters&metric=net_profit&page=1&pageSize=5")
     const lbChars = try readJson(lbCharsRes)
-    const lbFilteredRes = try callApp("/api/leaderboard?filter=traders&timeframe=all&page=1&pageSize=10")
+    const lbFilteredRes = try callApp("/api/leaderboard?filter=traders!&timeframe=all!&page=1&pageSize=10")
     const lbFiltered = try readJson(lbFilteredRes)
     const lbMeRes = try callApp("/api/leaderboard/me?metric=volume&pageSize=2", { cookie: alice.cookie })
     const lbMe = try readJson(lbMeRes)
