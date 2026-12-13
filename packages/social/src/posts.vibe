@@ -815,7 +815,7 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
       }
     }
     const rawTickerFilter = normalizeOptionalText(input.ticker)
-    const bareTickerFilter = rawTickerFilter === null ? null : rawTickerFilter.replace(/[\s.,!?;:)\\]]+$/, "")
+    const bareTickerFilter = rawTickerFilter === null ? null : rawTickerFilter.replace(/[\s.,!?;:)\]]+$/, "")
     const tickerFilter = bareTickerFilter === "" ? rawTickerFilter : bareTickerFilter
     const rawMarketFilter = normalizeOptionalText(input.marketId)
     const bareMarketFilter = rawMarketFilter === null ? null : rawMarketFilter.replace(/[^a-zA-Z0-9_-]+$/, "")
