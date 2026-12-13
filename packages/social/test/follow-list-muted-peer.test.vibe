@@ -1,0 +1,45 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { followAccount, getProfile, listFollowers, listFollowing, muteAccount } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'follow lists and profile follow counts hide peers the viewer muted (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_002_300_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["flw-alice", "Follow Alice"],
+        ["flw-bob", "Follow Bob"],
+        ["flw-carol", "Follow Carol"],
+      ])
+      try followAccount("flw-bob", "flw-carol")
+      try followAccount("flw-carol", "flw-bob")
+      try muteAccount("flw-alice", "flw-bob")
+
+      const followersForAlice = try listFollowers("flw-carol", "flw-alice")
+      const followingForAlice = try listFollowing("flw-carol", "flw-alice")
+      const profileForAlice = try getProfile("flw-carol", "flw-alice", "game")
+      const followersForCarol = try listFollowers("flw-carol", "flw-carol")
+      const profileForCarol = try getProfile("flw-carol", "flw-carol", "game")
+
+      assert.deepStrictEqual(
+        {
+          followersForAlice: followersForAlice.map((entry) => entry.id),
+          followingForAlice: followingForAlice.map((entry) => entry.id),
+          countsForAlice: [profileForAlice.followersCount, profileForAlice.followingCount],
+          followersForCarol: followersForCarol.map((entry) => entry.id),
+          countsForCarol: [profileForCarol.followersCount, profileForCarol.followingCount],
+        },
+        {
+          followersForAlice: [],
+          followingForAlice: [],
+          countsForAlice: [0, 0],
+          followersForCarol: ["flw-bob"],
+          countsForCarol: [1, 1],
+        },
+      )
+    }
+  },
+)
