@@ -1,3 +1,4 @@
+// spec/app/navigation.md, "Story: Switch between Game mode and Social mode"
 import { expect, it } from "vitest";
 import { decodeAdminUsers, decodeViewer } from "../src/web/types.ts";
 
