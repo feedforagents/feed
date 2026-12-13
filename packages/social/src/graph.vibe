@@ -881,10 +881,7 @@ export effect function listNotifications(
   mode?: SocialPresentationMode,
   unreadOnly?: boolean
 ): ReadonlyArray<NotificationView>!(SocialFailure | StoreFailure)!Store {
-  const accountId = rawAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
-  if (accountId === "") {
-    throw new SocialFailure({ code: "InvalidInput", message: "Account ID is required" })
-  }
+  const accountId = try requireNonEmptyAccountId(rawAccountId)
   const effectiveLimit = clampLimit(limit, 50, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
