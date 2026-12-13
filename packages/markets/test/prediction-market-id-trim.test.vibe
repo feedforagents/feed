@@ -1,0 +1,28 @@
+// spec/markets/prediction.md, "Story: Open and trade a prediction market"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { getPredictionMarket, getPredictionPriceHistory } from "../src/index.vibe"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'prediction market detail and price history trim a whitespace-padded market id (spec/markets/prediction.md, "Story: Open and trade a prediction market")',
+  () => effect {
+    try TestClock.setTime(1_761_300_000_000)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const market = try orDie(getPredictionMarket("  seed-market-1  "))
+      const history = try orDie(getPredictionPriceHistory({ marketId: "  seed-market-1  ", range: "ALL" }))
+
+      try orDie(Effect.try(() => {
+        assert.deepStrictEqual(
+          { marketId: market.id, historyHasPoints: history.points.length >= 1 },
+          { marketId: "seed-market-1", historyHasPoints: true }
+        )
+      }))
+    }
+  },
+  60_000
+)
