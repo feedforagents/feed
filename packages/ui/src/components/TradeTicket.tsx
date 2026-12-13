@@ -269,7 +269,7 @@ function TradeTicketSummary({
                 <dt className="text-muted-foreground">Est. fill</dt>
                 <dd className="font-mono font-medium text-foreground tabular-nums">
                   {formatPts(perpPreview.entryPriceCents / 100)}
-                  {perpPreview.priceImpactBps > 0 ? ` (${(perpPreview.priceImpactBps / 100).toFixed(2)}%)` : ""}
+                  {Number.isFinite(perpPreview.priceImpactBps) && perpPreview.priceImpactBps > 0 ? ` (${(perpPreview.priceImpactBps / 100).toFixed(2)}%)` : ""}
                 </dd>
               </div>
               <div className="flex items-center justify-between">
