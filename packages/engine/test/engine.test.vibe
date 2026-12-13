@@ -1032,9 +1032,9 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     const multiPostDecisions = validateNpcTradingDecision(
       {
         actions: [
-          { kind: "CREATE_POST", content: "First post on $NVDAI" },
-          { kind: "CREATE_POST", content: "Second duplicate spam post" },
-          { kind: "CREATE_POST", content: "Third spam post" },
+          { kind: "CREATE_POST!", content: "First post on $NVDAI" },
+          { kind: "CREATE_POST!", content: "Second duplicate spam post" },
+          { kind: "CREATE_POST!", content: "Third spam post" },
         ],
       },
       4,
