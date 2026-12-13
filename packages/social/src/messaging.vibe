@@ -402,8 +402,9 @@ export effect function listChats(accountId: string): ReadonlyArray<ChatSummaryVi
   })
 }
 
-export effect function getChat(accountId: string, chatId: string): ChatSummaryView!(SocialFailure | StoreFailure)!Store {
-  if (chatId.trim() === "") {
+export effect function getChat(accountId: string, rawChatId: string): ChatSummaryView!(SocialFailure | StoreFailure)!Store {
+  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (chatId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Chat ID is required" })
   }
   const store = try Store
@@ -423,10 +424,11 @@ export effect function getChat(accountId: string, chatId: string): ChatSummaryVi
 
 export effect function getChatMessages(
   accountId: string,
-  chatId: string,
+  rawChatId: string,
   limit?: number
 ): ReadonlyArray<ChatMessageView>!(SocialFailure | StoreFailure)!Store {
-  if (chatId.trim() === "") {
+  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (chatId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Chat ID is required" })
   }
   const effectiveLimit = clampLimit(limit, 50, 200)
