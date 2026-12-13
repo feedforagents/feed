@@ -2067,6 +2067,36 @@ it.effect(
 )
 
 it.effect(
+  'world search tag counts stop scanning after the tag-count row cap (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => withSocialWorld(effect {
+    try seedAccount("alice", "alice", "Alice Player")
+    const baseNow = try Clock.currentTimeMillis
+    const store = try Store
+    try store.transaction(effect (tx) => {
+      for (let i = 0; i < 1005; i += 1) {
+        try tx.query(
+          "INSERT INTO feed_posts (id, author_id, author_kind, content, reply_to_post_id, quote_post_id, via_client_name, market_id, ticker, like_count, repost_count, reply_count, deleted_at, created_at) VALUES ($1, $2, 'user', $3, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, NULL, $4)",
+          [`search-cap-post-${i}`, "alice", `dispatch ${i} on #zzcapfoo`, baseNow - (1005 - i)]
+        )
+      }
+    })
+    const result = try searchWorld({ query: "zzcapfoo", mode: "game", limit: 15 })
+    const fooTag = result.tags.find((t) => t.tag === "#zzcapfoo")
+    const hashResult = try searchWorld({ query: "#zzcapfoo", mode: "game", limit: 15 })
+    const hashFooTag = hashResult.tags.find((t) => t.tag === "#zzcapfoo")
+    try check(() => assert.deepStrictEqual(
+      {
+        pageSize: result.posts.length,
+        fooCount: fooTag?.postCount,
+        hashPageSize: hashResult.posts.length,
+        hashFooCount: hashFooTag?.postCount
+      },
+      { pageSize: 15, fooCount: 1000, hashPageSize: 15, hashFooCount: 1000 }
+    ))
+  })
+)
+
+it.effect(
   "Articles linked to a market remain available even when older than the 50 newest articles (spec/social/posts.md, \"Story: Feed surface, articles, and Social mode rules\")",
   () => withSocialWorld(effect {
     const store = try Store
