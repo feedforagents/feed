@@ -231,7 +231,7 @@ function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | und
   if (explicitUrl) {
     return { ok: true, primaryUrl: explicitUrl, secondaryUrls: [] };
   }
-  const normalized = stage?.trim().toLowerCase();
+  const normalized = stage?.trim().toLowerCase().replace(/[^a-z]+$/, "");
   if (normalized === "production" || normalized === "prod") {
     return { ok: true, primaryUrl: "https://feed.fun", secondaryUrls: ["https://www.feed.fun"] };
   }

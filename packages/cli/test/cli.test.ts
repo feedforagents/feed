@@ -211,6 +211,12 @@ describe("project CLI", () => {
     });
   });
 
+  test("verify-live reads a stage spelled with trailing punctuation as the bare stage", async () => {
+    const { exitCode, output } = await runJsonCommand(["verify-live", "--stage=produciton!", "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output).error).toContain('Unknown stage "produciton!"');
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
