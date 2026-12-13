@@ -1996,10 +1996,13 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
 
 function decodeScopeList(scopeRaw: unknown): ReadonlyArray<string> {
   if (Array.isArray(scopeRaw)) {
-    return scopeRaw.filter((s): s is string => typeof s === "string").map((s) => s.replace(/[^a-z0-9:]+$/u, ""));
+    return scopeRaw
+      .filter((s): s is string => typeof s === "string")
+      .map((s) => s.trim().replace(/[^a-z0-9]+$/u, ""))
+      .filter(Boolean);
   }
   if (typeof scopeRaw === "string") {
-    return scopeRaw.trim().split(/\s+/u).filter(Boolean).map((s) => s.replace(/[^a-z0-9:]+$/u, ""));
+    return scopeRaw.trim().split(/\s+/u).filter(Boolean).map((s) => s.replace(/[^a-z0-9]+$/u, "")).filter(Boolean);
   }
   return ["read", "social:write", "messages", "trade"];
 }
