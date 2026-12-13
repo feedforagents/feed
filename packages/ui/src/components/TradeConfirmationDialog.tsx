@@ -94,6 +94,10 @@ export interface TradeConfirmationDialogProps {
   submitting?: boolean;
 }
 
+function formatPct(value: number, digits: number): string {
+  return Number.isFinite(value) ? `${value.toFixed(digits)}%` : "—%";
+}
+
 function SummaryRow({ label, value, tone }: { label: string; value: string; tone?: "ok" | "destructive" | "warn" }) {
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
@@ -162,7 +166,7 @@ function collectWarnings(details: TradeConfirmationDetails): string[] {
     if (details.leverage >= 10) {
       warnings.push(`High leverage (${details.leverage}x) increases liquidation risk on sharp moves.`);
     }
-    if (details.liquidationDistancePct < 10) {
+    if (Number.isFinite(details.liquidationDistancePct) && details.liquidationDistancePct < 10) {
       warnings.push(`Liquidation price is only ${details.liquidationDistancePct.toFixed(1)}% from entry.`);
     }
   } else if (details.kind === "rebalance-perp") {
@@ -189,8 +193,8 @@ function DetailsSummary({ details }: { details: TradeConfirmationDetails }) {
           <SummaryRow label="Est. Entry" value={formatPts(details.entryPrice)} />
           <SummaryRow
             label="Est. Liquidation"
-            value={`${formatPts(details.liquidationPrice)} (${details.liquidationDistancePct.toFixed(1)}%)`}
-            tone={details.liquidationDistancePct < 10 ? "warn" : undefined}
+            value={`${formatPts(details.liquidationPrice)} (${formatPct(details.liquidationDistancePct, 1)})`}
+            tone={Number.isFinite(details.liquidationDistancePct) && details.liquidationDistancePct < 10 ? "warn" : undefined}
           />
           <SummaryRow label="Fee" value={formatPts(details.estimatedFeePts)} />
           <SummaryRow label="Total Required" value={formatPts(details.totalRequiredPts)} />
