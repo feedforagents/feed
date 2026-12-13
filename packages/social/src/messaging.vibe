@@ -1251,7 +1251,9 @@ export effect function respondAlphaInvite(input: RespondAlphaInviteInput): Alpha
 }
 
 export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): AlphaInviteView!(SocialFailure | StoreFailure)!Store {
-  if (input.actorId.trim() === "" || input.targetAccountId.trim() === "") {
+  const requestedActorId = requestedActorId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const targetAccountId = targetAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (requestedActorId === "" || targetAccountId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Actor ID and target account ID are required" })
   }
   const store = try Store
@@ -1259,13 +1261,13 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
   const committed = try store.transaction(effect (tx: Tx) => {
     const actorRows = try tx.query(
       "SELECT id, username, name, tier, profile_image_url FROM feed_actors WHERE id = $1 LIMIT 1",
-      [input.actorId]
+      [requestedActorId]
     )
     const actorRow = actorRows[0]
     if (actorRow === undefined) {
-      throw new SocialFailure({ code: "NotFound", message: `NPC actor not found: ${input.actorId}` })
+      throw new SocialFailure({ code: "NotFound", message: `NPC actor not found: ${requestedActorId}` })
     }
-    const actorId = toText(actorRow.id) ?? input.actorId
+    const actorId = toText(actorRow.id) ?? requestedActorId
     const actorUsername = (toText(actorRow.username) ?? actorId.replace(/^org-/, "")).toLowerCase()
     const actorName = toText(actorRow.name) ?? actorId
     const actorAvatarUrl = actorId !== "" ? resolveActorAvatarUrl(actorId, toText(actorRow.profile_image_url)) : null
@@ -1276,17 +1278,17 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
        WHERE fa.account_id = $1
          AND NOT EXISTS (SELECT 1 FROM accounts acct WHERE acct.key = fa.account_id AND acct.status <> 'active')
        LIMIT 1`,
-      [input.targetAccountId]
+      [targetAccountId]
     )
     if (targetRows.length === 0) {
-      throw new SocialFailure({ code: "NotFound", message: `Target account not found: ${input.targetAccountId}` })
+      throw new SocialFailure({ code: "NotFound", message: `Target account not found: ${targetAccountId}` })
     }
-    if (try isBlockedBetweenTx(tx, actorId, input.targetAccountId)) {
+    if (try isBlockedBetweenTx(tx, actorId, targetAccountId)) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot invite a blocked account" })
     }
     const cooldownRows = try tx.query(
       "SELECT next_eligible_at FROM feed_alpha_invite_cooldowns WHERE actor_id = $1 AND account_id = $2 LIMIT 1",
-      [actorId, input.targetAccountId]
+      [actorId, targetAccountId]
     )
     const nextEligibleAt = safeInt(cooldownRows[0]?.next_eligible_at, 0)
     if (nextEligibleAt > now) {
@@ -1301,7 +1303,7 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
     let chatTier = toText(existingChatRows[0]?.tier) ?? actorTier
     const specAccounts: SpecAccount[] = [
       { id: actorId, role: "NpcActor" },
-      { id: input.targetAccountId, role: "HumanUser" }
+      { id: targetAccountId, role: "HumanUser" }
     ]
     if (chatId === undefined) {
       const createState: MessagingState = { ...initialMessagingState, accounts: specAccounts }
@@ -1322,14 +1324,14 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
     }
     const existingMember = try tx.query(
       "SELECT 1 FROM feed_chat_members WHERE chat_id = $1 AND member_id = $2 LIMIT 1",
-      [chatId, input.targetAccountId]
+      [chatId, targetAccountId]
     )
     if (existingMember.length > 0) {
       throw new SocialFailure({ code: "Conflict", message: "Account is already a member of this alpha group" })
     }
     const existingInviteRows = try tx.query(
       `${INVITE_SELECT_SQL} WHERE i.chat_id = $1 AND i.invited_account_id = $2 AND i.status = 'pending' LIMIT 1`,
-      [chatId, input.targetAccountId]
+      [chatId, targetAccountId]
     )
     if (existingInviteRows[0] !== undefined) {
       return { invite: rowToGroupInvite(existingInviteRows[0]), events: [] as FeedRealtimeEvent[] }
@@ -1341,10 +1343,10 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
       members: [{ chatId: 1, userId: actorId, role: "Owner", active: true, joinedViaInvite: false, hasRead: true }],
       lastChatId: 1
     }
-    if (!canInviteAlphaGroup(inviteState, 1, input.targetAccountId, actorId)) {
+    if (!canInviteAlphaGroup(inviteState, 1, targetAccountId, actorId)) {
       throw new SocialFailure({ code: "Forbidden", message: "Alpha group invite refused by messaging rules" })
     }
-    const inviteId = try insertPendingGroupInviteTx(tx, chatId, input.targetAccountId, actorId, now)
+    const inviteId = try insertPendingGroupInviteTx(tx, chatId, targetAccountId, actorId, now)
     const invite: AlphaInviteView = {
       id: inviteId,
       chatId,
@@ -1359,7 +1361,7 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
       actorDisplayName: actorName,
       actorAvatarUrl,
       chatTitle,
-      invitedAccountId: input.targetAccountId,
+      invitedAccountId: targetAccountId,
       tier: chatTier,
       status: "pending",
       respondedAt: null,
@@ -1370,15 +1372,15 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
         type: "chat.invite",
         inviteId,
         chatId,
-        invitedAccountId: input.targetAccountId,
+        invitedAccountId: targetAccountId,
         invitedById: actorId,
         invitedByNpcId: actorId,
         status: "pending",
-        recipientIds: [input.targetAccountId]
+        recipientIds: [targetAccountId]
       }
     ]
     const notifEvent = try insertNotificationTx(tx, {
-      accountId: input.targetAccountId,
+      accountId: targetAccountId,
       kind: "group_invite",
       actorId,
       postId: null,
