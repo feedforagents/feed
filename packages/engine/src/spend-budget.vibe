@@ -233,7 +233,7 @@ export effect function confirmLlmSpend(input: ConfirmSpendInput): void!(EngineFa
   const utcDay = utcDayString(resolvedNow)
   const actualMicros = Math.round(input.actualMicros)
   const store = try Store
-  const refused = try store.transaction(effect (tx: Tx) => {
+  const refusal = try store.transaction(effect (tx: Tx) => {
     try tx.query("SELECT pg_advisory_xact_lock(2525001)")
     const open = try tx.query(
       `SELECT reserved_micros FROM feed_llm_spend_reservations
@@ -251,21 +251,79 @@ export effect function confirmLlmSpend(input: ConfirmSpendInput): void!(EngineFa
          WHERE attempt_id = $1 AND status IN ('reserved', 'uncertain')`,
         [input.attemptId.trim(), bookedMicros, resolvedNow],
       )
-      return { reservedMicros, bookedMicros }
+      return {
+        code: "BUDGET_EXCEEDED",
+        message: `confirmLlmSpend actual ${actualMicros} exceeds the reserved bound ${reservedMicros} for attempt ${input.attemptId.trim()}; booked ${bookedMicros} against the daily budget and dropped the paid answer.`,
+      }
     }
+    if (reservedMicros !== undefined) {
+      try tx.query(
+        `UPDATE feed_llm_spend_reservations
+         SET status = 'settled', actual_micros = $2, updated_at = $3
+         WHERE attempt_id = $1 AND status IN ('reserved', 'uncertain')`,
+        [input.attemptId.trim(), actualMicros, resolvedNow],
+      )
+      return undefined
+    }
+    const settledRows = try tx.query(
+      `SELECT reserved_micros, actual_micros, utc_day FROM feed_llm_spend_reservations
+       WHERE attempt_id = $1 AND status = 'settled'`,
+      [input.attemptId.trim()],
+    )
+    if (settledRows[0] === undefined) {
+      return {
+        code: "INVALID_ARGUMENT",
+        message: `confirmLlmSpend attempt ${input.attemptId.trim()} has no spend reservation to settle.`,
+      }
+    }
+    const settledActualMicros = Math.max(0, toInt(settledRows[0].actual_micros))
+    if (settledActualMicros > 0 || actualMicros === 0) {
+      return undefined
+    }
+    const settledUtcDay = typeof settledRows[0].utc_day === "string" ? settledRows[0].utc_day : utcDay
+    const settledReservedMicros = Math.max(0, toInt(settledRows[0].reserved_micros))
+    const overReservedBound = actualMicros > settledReservedMicros
+    if (settledUtcDay !== utcDay) {
+      const bookedMicros = Math.min(actualMicros, settledReservedMicros)
+      try tx.query(
+        `UPDATE feed_llm_spend_reservations
+         SET actual_micros = $2, updated_at = $3
+         WHERE attempt_id = $1 AND status = 'settled' AND COALESCE(actual_micros, 0) = 0`,
+        [input.attemptId.trim(), bookedMicros, resolvedNow],
+      )
+      if (overReservedBound) {
+        return {
+          code: "BUDGET_EXCEEDED",
+          message: `confirmLlmSpend actual ${actualMicros} exceeds the reserved bound ${settledReservedMicros} for attempt ${input.attemptId.trim()}; booked ${bookedMicros} against the daily budget and dropped the paid answer.`,
+        }
+      }
+      return undefined
+    }
+    const status = try querySpendStatusTx(tx, utcDay)
+    const headroomMicros = Math.max(0, status.budgetMicros - status.committedMicros)
+    const bookedMicros = Math.min(actualMicros, headroomMicros)
     try tx.query(
       `UPDATE feed_llm_spend_reservations
-       SET status = 'settled', actual_micros = $2, updated_at = $3
-       WHERE attempt_id = $1 AND status IN ('reserved', 'uncertain')`,
-      [input.attemptId.trim(), actualMicros, resolvedNow],
+       SET actual_micros = $2, updated_at = $3
+       WHERE attempt_id = $1 AND status = 'settled' AND COALESCE(actual_micros, 0) = 0`,
+      [input.attemptId.trim(), bookedMicros, resolvedNow],
     )
+    if (overReservedBound) {
+      return {
+        code: "BUDGET_EXCEEDED",
+        message: `confirmLlmSpend actual ${actualMicros} exceeds the reserved bound ${settledReservedMicros} for attempt ${input.attemptId.trim()}; booked ${bookedMicros} against the daily budget and dropped the paid answer.`,
+      }
+    }
+    if (bookedMicros < actualMicros) {
+      return {
+        code: "BUDGET_EXCEEDED",
+        message: `confirmLlmSpend actual ${actualMicros} for attempt ${input.attemptId.trim()} arrived after its reservation was released and exceeds the remaining daily headroom; booked ${bookedMicros} against the daily budget and dropped the paid answer.`,
+      }
+    }
     return undefined
   })
-  if (refused !== undefined) {
-    throw new EngineFailure({
-      code: "BUDGET_EXCEEDED",
-      message: `confirmLlmSpend actual ${actualMicros} exceeds the reserved bound ${refused.reservedMicros} for attempt ${input.attemptId.trim()}; booked ${refused.bookedMicros} against the daily budget and dropped the paid answer.`,
-    })
+  if (refusal !== undefined) {
+    throw new EngineFailure({ code: refusal.code, message: refusal.message })
   }
 }
 
