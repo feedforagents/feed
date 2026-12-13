@@ -244,12 +244,14 @@ export effect function getAccountEconomyIn(tx: Tx, accountId: string): AccountEc
   }
 }
 
-export effect function getAccountEconomy(accountId: string): AccountEconomyView!(MarketFailure | StoreFailure)!Store {
+export effect function getAccountEconomy(rawAccountId: string): AccountEconomyView!(MarketFailure | StoreFailure)!Store {
+  const accountId = rawAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const store = try Store
   return try store.transaction((tx: Tx) => getAccountEconomyIn(tx, accountId))
 }
 
-export effect function getPointLedger(accountId: string, limit = 50): ReadonlyArray<PointLedgerEntry>!StoreFailure!Store {
+export effect function getPointLedger(rawAccountId: string, limit = 50): ReadonlyArray<PointLedgerEntry>!StoreFailure!Store {
+  const accountId = rawAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const rowLimit = Math.max(1, Math.min(200, Math.floor(limit)))
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
