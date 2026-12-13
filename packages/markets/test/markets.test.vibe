@@ -1294,7 +1294,7 @@ it.effect('The perp price chart counts each NPC spot trade once, matching its tr
     try TestClock.adjust("1 minute")
     const sell = try executeNpcSpotTrade({ actorId: "ailon-musk", ticker: "HUND", side: "sell", quoteCents: 1_000 })
     const traded = (range: "1D" | "ALL") => effect {
-      const history = try getPerpPriceHistory({ ticker: "HUND", range })
+      const history = try getPerpPriceHistory({ ticker: "HUND! !", range })
       return history.points.filter((p) => p.volumeCents > 0).map((p) => [p.volumeCents, p.indexPriceCents])
     }
     const day = try traded("1D")

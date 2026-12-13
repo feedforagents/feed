@@ -220,13 +220,14 @@ effect function withPriceHistoryTx(
 export effect function getPerpPriceHistory(
   input: HistoryWindowInput & { readonly ticker: string }
 ): PriceHistoryResult {
+  const ticker = input.ticker.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   return try withPriceHistoryTx(input, effect (tx, { range, safeLimit, now }) => {
     const marketRows = try tx.query(
       "SELECT ticker, index_price_cents, mark_price_cents, updated_at FROM feed_perp_markets WHERE ticker = $1 LIMIT 1",
-      [input.ticker]
+      [ticker]
     )
     if (marketRows.length === 0) {
-      throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${input.ticker}`)
+      throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${ticker}`)
     }
     const market = marketRows[0]!
     const liveIndex = toInt(market.index_price_cents)
@@ -239,14 +240,14 @@ export effect function getPerpPriceHistory(
            FROM feed_market_price_history
            WHERE market_kind = 'perp' AND market_ref = $1
            ORDER BY recorded_at ASC, id ASC`,
-          [input.ticker]
+          [ticker]
         )
       : try tx.query(
           `SELECT price_cents, mark_price_cents, volume_cents, recorded_at
            FROM feed_market_price_history
            WHERE market_kind = 'perp' AND market_ref = $1 AND recorded_at >= $2
            ORDER BY recorded_at ASC, id ASC`,
-          [input.ticker, cutoffMs]
+          [ticker, cutoffMs]
         )
     if (cutoffMs !== null && rows.length < 2) {
       const priorRows = try tx.query(
@@ -255,7 +256,7 @@ export effect function getPerpPriceHistory(
          WHERE market_kind = 'perp' AND market_ref = $1 AND recorded_at < $2
          ORDER BY recorded_at DESC, id DESC
          LIMIT 1`,
-        [input.ticker, cutoffMs]
+        [ticker, cutoffMs]
       )
       if (priorRows.length > 0) {
         rows = [priorRows[0]!, ...rows]
