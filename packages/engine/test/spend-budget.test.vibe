@@ -157,6 +157,35 @@ it.effect('A late confirm after reconcile released the reservation still books t
   }
 }))
 
+it.effect('A late confirm past the reserved bound is refused like an on-time one, same-day and prior-day (spec/engine/spendBudget.md, "Confirming spend charges actual cost and releases unused reservation"; spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs, day2Ms } = spendDays()
+    try reserveLlmBudget({ attemptId: "over-reserved-late", estimatedMicros: 10_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs })
+    const firstPassMs = dayMs + UNCERTAIN_RESERVATION_TTL_MS + 60_000
+    try reconcileStaleUncertainSpend(firstPassMs)
+    const secondPassMs = firstPassMs + UNCERTAIN_RESERVATION_TTL_MS + 60_000
+    const released = try reconcileStaleUncertainSpend(secondPassMs)
+    assert.strictEqual(released.reconciledCount, 1)
+    const refusal = try Effect.flip(confirmLlmSpend({ attemptId: "over-reserved-late", actualMicros: 90_000_000, nowMs: secondPassMs + 1_000 }))
+    assert.strictEqual(failureCode(refusal), "BUDGET_EXCEEDED")
+    const afterLate = try getDailySpendStatus(secondPassMs + 2_000)
+    assert.strictEqual(afterLate.committedMicros, 90_000_000)
+    assert.strictEqual(afterLate.confirmedCents, 9_000)
+    try reserveLlmBudget({ attemptId: "over-reserved-prior-day", estimatedMicros: 10_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs })
+    const thirdPassMs = dayMs + UNCERTAIN_RESERVATION_TTL_MS + 60_000
+    try reconcileStaleUncertainSpend(thirdPassMs)
+    const fourthPassMs = thirdPassMs + UNCERTAIN_RESERVATION_TTL_MS + 60_000
+    try reconcileStaleUncertainSpend(fourthPassMs)
+    const priorRefusal = try Effect.flip(confirmLlmSpend({ attemptId: "over-reserved-prior-day", actualMicros: 90_000_000, nowMs: day2Ms }))
+    assert.strictEqual(failureCode(priorRefusal), "BUDGET_EXCEEDED")
+    const day1 = try getDailySpendStatus(dayMs + 3_000)
+    assert.strictEqual(day1.committedMicros, 100_000_000)
+    const day2 = try getDailySpendStatus(day2Ms + 1_000)
+    assert.strictEqual(day2.committedMicros, 0)
+  }
+}))
+
 it.effect('A reservation its worker never settled turns uncertain after the TTL and is then released, so it stops holding budget (spec/engine/spendBudget.md, "Timeouts and worker restarts mark open reservations uncertain without releasing funds"; spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
   provide localStoreLayer({ kind: "pglite", file: undefined }) {
     try migrateFeedSchema()
