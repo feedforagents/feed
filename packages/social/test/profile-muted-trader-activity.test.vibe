@@ -1,9 +1,9 @@
 // spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { getProfile, muteAccount, unmuteAccount } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 import { assert, it } from "@effect/vitest"
 import { Store } from "@repo/db"
 import { TestClock } from "effect/testing"
-import { getProfile, muteAccount, unmuteAccount } from "../src/index.vibe"
-import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 
 it.effect(
   'getProfile suppresses tradeCount and openPositionCount for a muted trader and restores them after unmute (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
