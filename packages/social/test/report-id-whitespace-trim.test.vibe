@@ -1,0 +1,55 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { TestClock } from "effect/testing"
+import { assert, it } from "@effect/vitest"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { reportTarget, resolveModerationReport } from "../src/index.vibe"
+
+it.effect(
+  'resolveModerationReport accepts a whitespace-padded report id (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_001_700_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["rwt-reporter", "Report Reporter"],
+        ["rwt-target", "Report Target"],
+      ])
+
+      const first = try reportTarget({
+        reporterId: "rwt-reporter",
+        targetKind: "account",
+        targetId: "rwt-target",
+        reason: "First padded resolve",
+      })
+      const reviewed = try resolveModerationReport({
+        reportId: `  ${first.id}\n`,
+        status: "reviewed",
+      })
+
+      const second = try reportTarget({
+        reporterId: "rwt-reporter",
+        targetKind: "account",
+        targetId: "rwt-target",
+        reason: "Second padded resolve",
+      })
+      const dismissed = try resolveModerationReport({
+        reportId: `\t${second.id}  `,
+        status: "dismissed",
+      })
+
+      assert.deepStrictEqual(
+        {
+          reviewedId: reviewed.id,
+          reviewedStatus: reviewed.status,
+          dismissedId: dismissed.id,
+          dismissedStatus: dismissed.status,
+        },
+        {
+          reviewedId: first.id,
+          reviewedStatus: "reviewed",
+          dismissedId: second.id,
+          dismissedStatus: "dismissed",
+        },
+      )
+    }
+  },
+)
