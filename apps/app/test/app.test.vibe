@@ -929,7 +929,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     try store.transaction((tx: Tx) =>
       tx.query("UPDATE feed_accounts SET is_admin = true WHERE account_id = $1", [aliceId])
     )
-    const adminReportsRes = try callApp("/api/admin/reports?status=open", { cookie: alice.cookie })
+    const adminReportsRes = try callApp("/api/admin/reports?status=open!", { cookie: alice.cookie })
     const adminReports = (try readJson(adminReportsRes)).reports as ReadonlyArray<Record<string, unknown>>
     const patchReportRes = try callApp(`/api/admin/reports/${encodeURIComponent(reportId)}`, {
       method: "PATCH",
