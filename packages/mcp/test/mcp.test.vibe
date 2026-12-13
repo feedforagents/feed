@@ -837,6 +837,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
     const aliceMutesAfter = unwrapToolPayload(try callMcpTool(1075, "get_mutes", { limit: 20 }, authConfig, aliceToken))
     const inviteBlockedErr = unwrapToolError(try callMcpTool(108, "invite_to_group", { chatId: groupChat.id, targetHandleOrId: "charlie_parity" }, authConfig, aliceToken))
     const bobFollowingSeenByAlice = unwrapToolPayload(try callMcpTool(109, "get_following", { handleOrId: "bob_parity", limit: 20 }, authConfig, aliceToken))
+    const mcpReport = unwrapToolPayload(try callMcpTool(1091, "report", { targetKind: "account!", targetId: "charlie_parity", reason: "Spam bot behavior", category: "Spam!" }, authConfig, aliceToken))
 
     const whoamiBefore = unwrapToolPayload(try callMcpTool(110, "whoami", {}, authConfig, aliceToken))
     unwrapToolPayload(try callMcpTool(111, "create_post", { content: "Parity post checking canonical rate limit" }, authConfig, aliceToken))
@@ -989,6 +990,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
     const whoamiAfterTrades = unwrapToolPayload(try callMcpTool(128, "whoami", {}, authConfig, aliceToken))
 
     try check(() => {
+      assert.deepStrictEqual([mcpReport.targetKind, mcpReport.category], ["account", "Spam"])
       assert.strictEqual(invitedBob.status, "pending")
       assert.strictEqual(invitedBob.added, false)
       assert.isString(invitedBob.inviteId)
