@@ -44,10 +44,12 @@ export async function requestJson<T>(
     });
     const text = await response.text();
     let parsed: unknown = null;
+    let invalidJson = false;
     if (text.trim() !== "") {
       try {
         parsed = JSON.parse(text) as unknown;
       } catch {
+        invalidJson = true;
         parsed = { message: text };
       }
     }
@@ -55,7 +57,14 @@ export async function requestJson<T>(
       const err = extractApiError(parsed, response.status);
       return { ok: false, status: response.status, code: err.code, message: err.message };
     }
-    return { ok: true, status: response.status, data: options.parse(parsed) };
+    if (invalidJson) {
+      return { ok: false, status: response.status, code: "invalid_response", message: `Request failed (${response.status})` };
+    }
+    try {
+      return { ok: true, status: response.status, data: options.parse(parsed) };
+    } catch {
+      return { ok: false, status: response.status, code: "invalid_response", message: `Request failed (${response.status})` };
+    }
   } catch (err) {
     return {
       ok: false,
