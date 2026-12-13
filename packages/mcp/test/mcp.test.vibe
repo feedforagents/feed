@@ -523,7 +523,7 @@ it.effect('Serve canonical SKILL.md, well-known discovery index with matching SH
   const howToPlayRes = try requireSkillResponse("/how-to-play.md")
   const hostsDefaultRes = try requireSkillResponse("/api/skills/hosts")
   const hostsUnverifiedRes = try requireSkillResponse("/api/skills/hosts?verified=")
-  const hostsSelectiveRes = try requireSkillResponse("/api/skills/hosts?verified=claude,openclaw")
+  const hostsSelectiveRes = try requireSkillResponse("/api/skills/hosts?verified=claude!,openclaw.")
   const directIndex = try getSkillDiscoveryIndex(TEST_ORIGIN)
   const diskBytes = try Effect.try(() => readDiskSkillBytes(DISK_SKILL_URL))
   const skillBytes = try tryPromise(() => readResponseBytes(skillRes))
