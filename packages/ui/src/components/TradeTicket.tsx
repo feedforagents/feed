@@ -510,7 +510,9 @@ export function TradeTicket({
 
   const activeHeldCentShares = predSide === "YES" ? heldYesShares : heldNoShares;
   const activeHeldWholeShares =
-    activeHeldCentShares !== undefined && activeHeldCentShares > 0 ? activeHeldCentShares / CENT_SHARES_PER_SHARE : 0;
+    activeHeldCentShares !== undefined && Number.isFinite(activeHeldCentShares) && activeHeldCentShares > 0
+      ? activeHeldCentShares / CENT_SHARES_PER_SHARE
+      : 0;
 
   const notifyPerpChange = (nextSide: "Long" | "Short", nextAmountText: string, nextLeverage: number) => {
     if (marketKind !== "perp" || !onPerpParamsChange) return;
