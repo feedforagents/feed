@@ -820,6 +820,12 @@ it.effect('RSS headlines decode decimal and hexadecimal character references bef
   const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><item><title>OpenAGI &amp; MetAI &#8217; the &#x2014; deal</title></item></channel></rss>`
   const headlines = extractRssHeadlinesFromXml(xml, "https://example.test/feed.xml")
   assert.deepStrictEqual(headlines, [{ title: "OpenAGI & MetAI ’ the — deal", sourceUrl: "https://example.test/feed.xml" }])
+  const escapedXml = `<?xml version="1.0"?><rss version="2.0"><channel><item><title>It&amp;#8217;s &lt;final&gt; &apos;showtime&apos;</title></item><item><title><![CDATA[Stocks <rally> &amp; bonds]]></title></item></channel></rss>`
+  const escapedHeadlines = extractRssHeadlinesFromXml(escapedXml, "https://example.test/feed.xml")
+  assert.deepStrictEqual(escapedHeadlines, [
+    { title: "It&#8217;s <final> 'showtime'", sourceUrl: "https://example.test/feed.xml" },
+    { title: "Stocks <rally> &amp; bonds", sourceUrl: "https://example.test/feed.xml" }
+  ])
 })
 
 it.effect('An exhausted LLM budget defers clues without failing the markets tick, so price snapshots still record (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
