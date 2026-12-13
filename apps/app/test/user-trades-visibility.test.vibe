@@ -201,7 +201,7 @@ it.effect(
       const bobSocialPerpTape = try sendJson(PERP_TAPE, { cookie: bob.cookie })
       const bobSocialLeaderboard = try sendJson("/api/leaderboard?scope=players&metric=volume&mode=game", { cookie: bob.cookie })
       const bobSocialLeaderboardRank = try sendJson("/api/leaderboard/me?metric=volume", { cookie: bob.cookie })
-      const anonSocialLeaderboard = try sendJson("/api/leaderboard?scope=characters&metric=net_profit&mode=social")
+      const anonSocialLeaderboard = try sendJson("/api/leaderboard?scope=characters&metric=net_profit&mode=social!")
       const anonSocialFilteredLeaderboard = try sendJson("/api/leaderboard?filter=traders&timeframe=all&mode=social")
       const aliceSelfInGameMode = try sendJson(`/api/users/${alice.handle}/trades`, { cookie: alice.cookie })
       const switchBobGame = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "game" } })
