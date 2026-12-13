@@ -909,7 +909,8 @@ effect function mutateMessageReaction(
   if (emoji === "" || emoji.length > 32) {
     throw new SocialFailure({ code: "InvalidInput", message: "Emoji must be between 1 and 32 characters" })
   }
-  if (input.messageId.trim() === "") {
+  const messageId = messageId.trim()
+  if (messageId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Message ID is required" })
   }
   const store = try Store
@@ -918,7 +919,7 @@ effect function mutateMessageReaction(
     const account = try resolveUserOrNpcTx(tx, input.accountId)
     const msgRows = try tx.query(
       "SELECT m.id, m.chat_id, m.sender_id, m.body, c.kind, c.created_by FROM feed_messages m INNER JOIN feed_chats c ON c.id = m.chat_id WHERE m.id = $1 LIMIT 1",
-      [input.messageId]
+      [messageId]
     )
     const msgRow = msgRows[0]
     if (msgRow === undefined) {
@@ -943,24 +944,24 @@ effect function mutateMessageReaction(
     }
     const existingReaction = try tx.query(
       "SELECT 1 FROM feed_message_reactions WHERE message_id = $1 AND account_id = $2 AND emoji = $3 LIMIT 1",
-      [input.messageId, account.id, emoji]
+      [messageId, account.id, emoji]
     )
     const recipientIds = memberRows.map((m) => toText(m.member_id) ?? "").filter(Boolean)
     const events: FeedRealtimeEvent[] = []
     if (existingReaction.length > 0) {
       try tx.query(
         "DELETE FROM feed_message_reactions WHERE message_id = $1 AND account_id = $2 AND emoji = $3",
-        [input.messageId, account.id, emoji]
+        [messageId, account.id, emoji]
       )
-      events.push({ type: "chat.reaction", chatId, messageId: input.messageId, accountId: account.id, emoji, action: "removed", recipientIds })
+      events.push({ type: "chat.reaction", chatId, messageId: messageId, accountId: account.id, emoji, action: "removed", recipientIds })
       return {
-        result: { messageId: input.messageId, chatId, accountId: account.id, emoji, added: false },
+        result: { messageId: messageId, chatId, accountId: account.id, emoji, added: false },
         events
       }
     }
     if (mode === "remove") {
       return {
-        result: { messageId: input.messageId, chatId, accountId: account.id, emoji, added: false },
+        result: { messageId: messageId, chatId, accountId: account.id, emoji, added: false },
         events
       }
     }
@@ -1000,11 +1001,11 @@ effect function mutateMessageReaction(
     }
     try tx.query(
       "INSERT INTO feed_message_reactions (message_id, account_id, emoji, created_at) VALUES ($1, $2, $3, $4) ON CONFLICT (message_id, account_id, emoji) DO NOTHING",
-      [input.messageId, account.id, emoji, now]
+      [messageId, account.id, emoji, now]
     )
-    events.push({ type: "chat.reaction", chatId, messageId: input.messageId, accountId: account.id, emoji, action: "added", recipientIds })
+    events.push({ type: "chat.reaction", chatId, messageId: messageId, accountId: account.id, emoji, action: "added", recipientIds })
     return {
-      result: { messageId: input.messageId, chatId, accountId: account.id, emoji, added: true },
+      result: { messageId: messageId, chatId, accountId: account.id, emoji, added: true },
       events
     }
   })
