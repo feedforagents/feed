@@ -48,6 +48,14 @@ export function CopyButton({
   const failed = activeStatus === "CopyFailed";
   const copying = activeStatus === "Copying";
   const iconOnly = variant === "icon" && !labels;
+  const accessibleLabel = label.trim() ? label : "Copy";
+  const visibleLabels = labels
+    ? {
+        ready: labels.ready.trim() ? labels.ready : accessibleLabel,
+        copied: labels.copied.trim() ? labels.copied : "Copied",
+        failed: labels.failed.trim() ? labels.failed : "Copy failed",
+      }
+    : undefined;
 
   const handlePress = async () => {
     if (disabled || copying) return;
@@ -69,7 +77,7 @@ export function CopyButton({
       <Button
         variant={tone === "primary" ? "primary" : iconOnly ? "ghost" : "outline"}
         size={tone === "primary" ? "md" : iconOnly ? "icon" : "sm"}
-        aria-label={iconOnly || labels ? label : undefined}
+        aria-label={iconOnly || labels ? accessibleLabel : undefined}
         data-copy={activeStatus}
         disabled={disabled}
         aria-disabled={copying || ariaDisabled}
@@ -80,7 +88,7 @@ export function CopyButton({
         {...props}
       >
         {copying ? <Spinner size="sm" aria-hidden /> : failed && tone === "quiet" ? <AlertCircle aria-hidden className="size-4 text-destructive" /> : copied ? <Check aria-hidden className="size-4" /> : <Clipboard aria-hidden className="size-4" />}
-        {labels ? <span data-copy-label>{visibleText(labels, activeStatus)}</span> : variant === "labeled" && label}
+        {visibleLabels ? <span data-copy-label>{visibleText(visibleLabels, activeStatus)}</span> : variant === "labeled" && accessibleLabel}
       </Button>
       <span role="status" className={failed && !labels ? "text-xs text-destructive" : "sr-only"}>
         {statusMessage(activeStatus)}
