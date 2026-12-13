@@ -220,6 +220,24 @@ describe("project CLI", () => {
       error: `Unknown stage "${stage.trim()}". Valid stages: staging, production. Omit --stage to probe the local dev server (http://127.0.0.1:8787).`,
     });
   });
+  test("verify-live rejects a missing cron secret instead of silently skipping cron probes", async () => {
+    const cronSecret = process.env.CRON_SECRET;
+    const runtimeSecrets = process.env.CLOUDFLARE_RUNTIME_SECRETS;
+    delete process.env.CRON_SECRET;
+    delete process.env.CLOUDFLARE_RUNTIME_SECRETS;
+    try {
+      const { exitCode, output } = await runJsonCommand(["verify-live", "--url", "https://staging.feed.fun", "--json"]);
+      expect(exitCode).toBe(2);
+      expect(parseJson(output)).toEqual({
+        ok: false,
+        command: "verify-live",
+        error: "CRON_SECRET is not set (and CLOUDFLARE_RUNTIME_SECRETS has no CRON_SECRET). Cron probes need it; pass --skip-cron to verify without cron probes.",
+      });
+    } finally {
+      if (cronSecret !== undefined) process.env.CRON_SECRET = cronSecret;
+      if (runtimeSecrets !== undefined) process.env.CLOUDFLARE_RUNTIME_SECRETS = runtimeSecrets;
+    }
+  });
 
   test("verify-live checks Feed endpoints against a fake fetch transport", async () => {
     const { buildFeedVerificationChecks, verifyFeedDeployment } = await import("../src/index.ts");
