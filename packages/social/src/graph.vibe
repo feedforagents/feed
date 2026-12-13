@@ -881,19 +881,20 @@ export effect function listNotifications(
   mode?: SocialPresentationMode,
   unreadOnly?: boolean
 ): ReadonlyArray<NotificationView>!(SocialFailure | StoreFailure)!Store {
-  if (accountId.trim() === "") {
+  const ownerId = accountId.trim()
+  if (ownerId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Account ID is required" })
   }
   const effectiveLimit = clampLimit(limit, 50, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
-    const accountMode = try requireAccountUiModeTx(tx, accountId)
+    const accountMode = try requireAccountUiModeTx(tx, ownerId)
     const effectiveMode = mode ?? accountMode
     const specMode = toSpecMode(effectiveMode)
     const unreadFilter = unreadOnly === true ? " AND n.read_at IS NULL" : ""
     const rows = try tx.query(
       `SELECT n.* FROM feed_notifications n LEFT JOIN feed_posts p ON p.id = n.post_id WHERE ${notificationVisibilityWhereSql(effectiveMode)}${unreadFilter} ORDER BY n.created_at DESC, n.id DESC LIMIT $2`,
-      [accountId, effectiveLimit]
+      [ownerId, effectiveLimit]
     )
     if (rows.length === 0) return []
     const actorIds = rows.map((r) => toText(r.actor_id) ?? "").filter(Boolean)
@@ -922,7 +923,7 @@ export effect function listNotifications(
     if (needsLegacyInviteLookup) {
       const inviteRows = try tx.query(
         "SELECT id, chat_id, invited_by_id, status, created_at FROM feed_group_invites WHERE invited_account_id = $1 ORDER BY created_at DESC, id DESC",
-        [accountId]
+        [ownerId]
       )
       for (const inv of inviteRows) {
         const inviter = toText(inv.invited_by_id) ?? ""
@@ -952,7 +953,7 @@ export effect function listNotifications(
          INNER JOIN feed_chat_members cm ON cm.chat_id = m.chat_id AND cm.member_id = $1
          WHERE m.sender_id = ANY($2)
          ORDER BY m.created_at DESC, m.id DESC`,
-        [accountId, legacyChatSenderIds]
+        [ownerId, legacyChatSenderIds]
       )
       for (const msg of msgRows) {
         const sender = toText(msg.sender_id) ?? ""
@@ -996,10 +997,12 @@ export effect function listNotifications(
   })
 }
 
-effect function requireNonEmptyAccountId(accountId: string): void!SocialFailure {
-  if (accountId.trim() === "") {
+effect function requireNonEmptyAccountId(accountId: string): string!SocialFailure {
+  const trimmed = accountId.trim()
+  if (trimmed === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Account ID is required" })
   }
+  return trimmed
 }
 
 export effect function clearNotifications(
@@ -1007,26 +1010,26 @@ export effect function clearNotifications(
   notificationIds?: ReadonlyArray<string>,
   modeOverride?: SocialPresentationMode
 ): ClearNotificationsResult!(SocialFailure | StoreFailure)!Store {
-  try requireNonEmptyAccountId(accountId)
+  const ownerId = try requireNonEmptyAccountId(accountId)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
-    const accountMode = try requireAccountUiModeTx(tx, accountId)
+    const accountMode = try requireAccountUiModeTx(tx, ownerId)
     const mode = modeOverride ?? accountMode
     if (notificationIds !== undefined && notificationIds.length === 0) {
-      return { clearedCount: 0, unreadCount: try countUnreadNotificationsTx(tx, accountId, mode) }
+      return { clearedCount: 0, unreadCount: try countUnreadNotificationsTx(tx, ownerId, mode) }
     }
     const deleted = notificationIds !== undefined
       ? try tx.query(
           "DELETE FROM feed_notifications WHERE account_id = $1 AND id = ANY($2) RETURNING id",
-          [accountId, [...notificationIds]]
+          [ownerId, [...notificationIds]]
         )
       : try tx.query(
           `DELETE FROM feed_notifications n WHERE n.id IN (SELECT n2.id FROM feed_notifications n2 LEFT JOIN feed_posts p ON p.id = n2.post_id WHERE ${notificationVisibilityWhereSql(mode).replace(/\bn\./g, "n2.")}) RETURNING n.id`,
-          [accountId]
+          [ownerId]
         )
     return {
       clearedCount: deleted.length,
-      unreadCount: try countUnreadNotificationsTx(tx, accountId, mode)
+      unreadCount: try countUnreadNotificationsTx(tx, ownerId, mode)
     }
   })
 }
@@ -1098,11 +1101,11 @@ export effect function getUnreadNotificationCount(
   accountId: string,
   mode?: SocialPresentationMode
 ): number!(SocialFailure | StoreFailure)!Store {
-  try requireNonEmptyAccountId(accountId)
+  const ownerId = try requireNonEmptyAccountId(accountId)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
-    const effectiveMode = mode ?? (try readViewerUiModeTx(tx, accountId))
-    return try countUnreadNotificationsTx(tx, accountId, effectiveMode)
+    const effectiveMode = mode ?? (try readViewerUiModeTx(tx, ownerId))
+    return try countUnreadNotificationsTx(tx, ownerId, effectiveMode)
   })
 }
 
@@ -1111,25 +1114,25 @@ export effect function markNotificationsRead(
   notificationIds?: ReadonlyArray<string>,
   modeOverride?: SocialPresentationMode
 ): MarkNotificationsReadResult!(SocialFailure | StoreFailure)!Store {
-  try requireNonEmptyAccountId(accountId)
+  const ownerId = try requireNonEmptyAccountId(accountId)
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
-    const accountMode = try requireAccountUiModeTx(tx, accountId)
+    const accountMode = try requireAccountUiModeTx(tx, ownerId)
     const mode = modeOverride ?? accountMode
     const unreadRows = try tx.query(
       `SELECT n.id, n.kind, n.actor_id, n.is_game_only FROM feed_notifications n LEFT JOIN feed_posts p ON p.id = n.post_id WHERE n.read_at IS NULL AND ${notificationVisibilityWhereSql(mode)}`,
-      [accountId]
+      [ownerId]
     )
     const specNotifs: SpecNotification[] = unreadRows.map((row, idx) => ({
       id: idx + 1,
-      userId: accountId,
+      userId: ownerId,
       actorId: toText(row.actor_id) ?? "",
       notifKind: toSpecNotificationKind(toText(row.kind) ?? "", Boolean(row.is_game_only)),
       read: false
     }))
     const modState: ModerationState = {
-      accounts: [{ id: accountId, mode: toSpecMode(mode), openPositionCount: 0, unreadCount: specNotifs.length }],
+      accounts: [{ id: ownerId, mode: toSpecMode(mode), openPositionCount: 0, unreadCount: specNotifs.length }],
       blocks: [],
       mutes: [],
       follows: [],
@@ -1139,18 +1142,18 @@ export effect function markNotificationsRead(
       lastNotificationId: specNotifs.length,
       blocksClearedFollowsCount: 0
     }
-    if (!canMarkNotificationsRead(modState, accountId) || (notificationIds !== undefined && notificationIds.length === 0)) {
-      return { markedCount: 0, unreadCount: try countUnreadNotificationsTx(tx, accountId, mode) }
+    if (!canMarkNotificationsRead(modState, ownerId) || (notificationIds !== undefined && notificationIds.length === 0)) {
+      return { markedCount: 0, unreadCount: try countUnreadNotificationsTx(tx, ownerId, mode) }
     }
     const idFilter = notificationIds !== undefined ? " AND n.id = ANY($3)" : ""
-    const params: unknown[] = notificationIds !== undefined ? [accountId, now, [...notificationIds]] : [accountId, now]
+    const params: unknown[] = notificationIds !== undefined ? [ownerId, now, [...notificationIds]] : [ownerId, now]
     const updated = try tx.query(
       `UPDATE feed_notifications n SET read_at = $2 WHERE n.read_at IS NULL AND n.id IN (SELECT n2.id FROM feed_notifications n2 LEFT JOIN feed_posts p ON p.id = n2.post_id WHERE n2.read_at IS NULL AND ${notificationVisibilityWhereSql(mode).replace(/\bn\./g, "n2.")})${idFilter} RETURNING n.id`,
       params
     )
     return {
       markedCount: updated.length,
-      unreadCount: try countUnreadNotificationsTx(tx, accountId, mode)
+      unreadCount: try countUnreadNotificationsTx(tx, ownerId, mode)
     }
   })
 }
