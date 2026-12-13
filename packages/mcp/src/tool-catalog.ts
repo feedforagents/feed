@@ -177,6 +177,16 @@ type PropFieldSpec =
       readonly maxItems?: number
     }
 
+function enumFieldZod(values: readonly [string, ...string[]]): z.ZodType<unknown> {
+  return z
+    .string()
+    .transform((value) => {
+      const normalized = value.trim().toLowerCase()
+      return values.find((candidate) => candidate.toLowerCase() === normalized) ?? value.trim()
+    })
+    .pipe(z.enum(values))
+}
+
 function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
   let inner: z.ZodType<unknown>
   switch (field.kind) {
@@ -188,7 +198,7 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
       break
     }
     case "enum":
-      inner = z.enum(field.values)
+      inner = enumFieldZod(field.values)
       break
     case "integer": {
       let n = z.number().int()
@@ -208,7 +218,7 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
       inner = z.boolean()
       break
     case "stringArray": {
-      let item = field.enumValues === undefined ? z.string() : z.enum(field.enumValues)
+      let item: z.ZodType<unknown> = field.enumValues === undefined ? z.string() : enumFieldZod(field.enumValues)
       if (field.enumValues === undefined) {
         let s = z.string()
         if (field.minLength !== undefined) s = s.min(field.minLength)
