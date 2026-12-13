@@ -8,6 +8,11 @@ export error MarketFailure { code: string; message: string; cause?: unknown }
 export type MarketActorKind = "user" | "npc"
 export type MarketKind = "prediction" | "spot" | "perp"
 
+export function clampMarketLimit(limit: number, fallback: number, max: number): number {
+  const raw = Number.isNaN(limit) ? fallback : limit
+  return Math.max(1, Math.min(max, Math.floor(raw)))
+}
+
 export interface MarketPriceHistoryPoint {
   readonly id: string
   readonly marketKind: MarketKind
@@ -323,7 +328,7 @@ export effect function getMarketPriceHistory(
   marketRef: string,
   limit = 100
 ): ReadonlyArray<MarketPriceHistoryPoint>!StoreFailure!Store {
-  const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)))
+  const safeLimit = clampMarketLimit(limit, 100, 500)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const rows = try tx.query(
@@ -353,7 +358,7 @@ export effect function listMarketTrades(
   limit = 50,
   viewerId?: string
 ): ReadonlyArray<MarketTradeView>!StoreFailure!Store {
-  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)))
+  const safeLimit = clampMarketLimit(limit, 50, 200)
   const normalizedViewer = viewerId?.trim()
   const effectiveViewer = normalizedViewer === undefined || normalizedViewer === "" ? null : normalizedViewer
   const store = try Store
