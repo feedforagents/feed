@@ -1251,8 +1251,8 @@ export effect function respondAlphaInvite(input: RespondAlphaInviteInput): Alpha
 }
 
 export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): AlphaInviteView!(SocialFailure | StoreFailure)!Store {
-  const requestedActorId = requestedActorId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
-  const targetAccountId = targetAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const requestedActorId = input.actorId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const targetAccountId = input.targetAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (requestedActorId === "" || targetAccountId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Actor ID and target account ID are required" })
   }
