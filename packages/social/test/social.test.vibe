@@ -2110,13 +2110,17 @@ it.effect(
     }
     const unfiltered = try listArticles(50, "game")
     const filtered = try listArticles(50, "game", "quibberton")
+    const cashtag = try listArticles(50, "game", "$quibberton! !")
+    const punctOnly = try listArticles(50, "game", "!!!")
     try check(() => assert.deepStrictEqual(
       {
         buriedInUnfiltered: unfiltered.some((a) => a.id === "buried-article-1"),
         buriedInFiltered: filtered.some((a) => a.id === "buried-article-1"),
-        filteredCount: filtered.length
+        filteredCount: filtered.length,
+        buriedInCashtag: cashtag.some((a) => a.id === "buried-article-1"),
+        punctOnlyCount: punctOnly.length
       },
-      { buriedInUnfiltered: false, buriedInFiltered: true, filteredCount: 1 }
+      { buriedInUnfiltered: false, buriedInFiltered: true, filteredCount: 1, buriedInCashtag: true, punctOnlyCount: 0 }
     ))
   })
 )
