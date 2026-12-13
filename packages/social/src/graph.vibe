@@ -805,14 +805,15 @@ export effect function listModerationReports(
 export effect function resolveModerationReport(
   input: ResolveModerationReportInput
 ): ReportView!(SocialFailure | StoreFailure)!Store {
-  if (input.reportId.trim() === "") {
+  const reportId = input.reportId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (reportId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Report ID is required" })
   }
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const rows = try tx.query(
       "UPDATE feed_reports SET status = $2 WHERE id = $1 RETURNING *",
-      [input.reportId, input.status]
+      [reportId, input.status]
     )
     const row = rows[0]
     if (row === undefined) {

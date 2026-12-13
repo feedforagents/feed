@@ -1649,7 +1649,7 @@ it.effect(
       reason: "Promotional spam"
     })
     const openReports = try listModerationReports({ status: "open", limit: 20 })
-    const resolvedReport = try resolveModerationReport({ reportId: spamReport.id, status: "reviewed" })
+    const resolvedReport = try resolveModerationReport({ reportId: `${spamReport.id}! !`, status: "reviewed" })
     const openAfterResolve = try listModerationReports({ status: "open", limit: 20 })
 
     try check(() => assert.deepStrictEqual({
