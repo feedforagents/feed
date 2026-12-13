@@ -1047,7 +1047,7 @@ export effect function getPostThread(
     throw new SocialFailure({ code: "InvalidInput", message: "Post ID is required" })
   }
   const store = try Store
-  const viewer = normalizeOptionalText(viewerId) ?? undefined
+  const viewer = normalizeOptionalText(viewerId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || undefined
   return try store.transaction(effect (tx: Tx) => {
     const effectiveMode = mode ?? (try readViewerUiModeTx(tx, viewer))
     const socialExclusion = effectiveMode === "social" ? ` AND ${socialModeMarketExclusionSql("p")}` : ""

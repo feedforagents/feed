@@ -444,7 +444,7 @@ it.effect(
     const bobFollowersAfterBlock = try listFollowers("bob", "bob")
     const latestAfterBlock = try listFeedPosts({ tab: "latest", viewerId: "alice", mode: "game", limit: 50 })
     const followingAfterBlock = try listFeedPosts({ tab: "following", viewerId: "alice", mode: "game", limit: 50 })
-    const blockedThreadCode = try expectSocialCode(getPostThread(bobPost.id, "alice", "game"))
+    const blockedThreadCode = try expectSocialCode(getPostThread(bobPost.id, "alice! !", "game"))
     const blockedFollowCode = try expectSocialCode(followAccount("bob", "alice"))
     const bobChatsWhileBlocked = try listChats("bob")
     const blockedDmSendCode = try expectSocialCode(sendChatMessage({
