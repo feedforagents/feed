@@ -480,7 +480,8 @@ export effect function listPredictionMarkets(status?: "open" | "resolved" | "can
   })
 }
 
-export effect function getPredictionMarket(marketId: string): PredictionMarketView!(MarketFailure | StoreFailure)!Store {
+export effect function getPredictionMarket(rawMarketId: string): PredictionMarketView!(MarketFailure | StoreFailure)!Store {
+  const marketId = rawMarketId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const rows = try tx.query(`${publicMarketWithVolumeSql} WHERE m.id = $1`, [marketId])

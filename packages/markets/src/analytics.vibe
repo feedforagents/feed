@@ -287,13 +287,14 @@ export effect function getPerpPriceHistory(
 export effect function getPredictionPriceHistory(
   input: HistoryWindowInput & { readonly marketId: string }
 ): PriceHistoryResult {
+  const marketId = input.marketId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   return try withPriceHistoryTx(input, effect (tx, { range, safeLimit, now }) => {
     const [market] = try tx.query(
       "SELECT id, yes_shares, no_shares, status, resolved_outcome, resolved_at FROM feed_prediction_markets WHERE id = $1 LIMIT 1",
-      [input.marketId]
+      [marketId]
     )
     if (market === undefined) {
-      throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${input.marketId}`)
+      throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${marketId}`)
     }
     const status = requiredText(market.status, "open")
     const resolvedOutcome = optionalText(market.resolved_outcome)?.toUpperCase() ?? null
@@ -312,14 +313,14 @@ export effect function getPredictionPriceHistory(
            FROM feed_market_price_history
            WHERE market_kind = 'prediction' AND market_ref = $1
            ORDER BY recorded_at ASC, id ASC`,
-          [input.marketId]
+          [marketId]
         )
       : try tx.query(
           `SELECT price_cents, yes_price_bps, volume_cents, recorded_at
            FROM feed_market_price_history
            WHERE market_kind = 'prediction' AND market_ref = $1 AND recorded_at >= $2
            ORDER BY recorded_at ASC, id ASC`,
-          [input.marketId, cutoffMs]
+          [marketId, cutoffMs]
         )
     if (cutoffMs !== null && rows.length < 2) {
       const priorRows = try tx.query(
@@ -328,7 +329,7 @@ export effect function getPredictionPriceHistory(
          WHERE market_kind = 'prediction' AND market_ref = $1 AND recorded_at < $2
          ORDER BY recorded_at DESC, id DESC
          LIMIT 1`,
-        [input.marketId, cutoffMs]
+        [marketId, cutoffMs]
       )
       if (priorRows.length > 0) {
         rows = [priorRows[0]!, ...rows]
