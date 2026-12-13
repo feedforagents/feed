@@ -1,0 +1,40 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/posts.md, "Story: Feed surface, articles, and Social mode rules"
+import { createPost, searchWorld } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'searchWorld returns no matches for a prefix-only query (spec/social/posts.md, "Story: Feed surface, articles, and Social mode rules")',
+  () => effect {
+    try TestClock.setTime(1_760_002_200_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["srch-alice", "Search Alice"]])
+      try createPost({
+        authorId: "srch-alice",
+        authorKind: "user",
+        content: "Watching $FOO and #markets with @srch-alice today",
+      })
+
+      const hashtagOnly = try searchWorld({ query: "#", viewerId: "srch-alice", mode: "game" })
+      const cashtagOnly = try searchWorld({ query: " $ ", viewerId: "srch-alice", mode: "game" })
+      const mentionOnly = try searchWorld({ query: "@", viewerId: "srch-alice", mode: "game" })
+      const realTag = try searchWorld({ query: "#markets", viewerId: "srch-alice", mode: "game" })
+
+      assert.deepStrictEqual(
+        {
+          hashtagOnly: [hashtagOnly.posts.length, hashtagOnly.tags.length],
+          cashtagOnly: [cashtagOnly.posts.length, cashtagOnly.tags.length],
+          mentionOnly: [mentionOnly.posts.length, mentionOnly.accounts.length],
+          realTagPosts: realTag.posts.length,
+        },
+        {
+          hashtagOnly: [0, 0],
+          cashtagOnly: [0, 0],
+          mentionOnly: [0, 0],
+          realTagPosts: 1,
+        },
+      )
+    }
+  },
+)
