@@ -727,7 +727,8 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
       message: `Message content must be between 1 and ${maxMessageChars} characters`
     })
   }
-  if (input.chatId.trim() === "") {
+  const chatId = input.chatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (chatId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Chat ID is required" })
   }
   const viaClientName = normalizeOptionalText(input.viaClientName ?? undefined)
@@ -753,9 +754,9 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
       }
       try consumeHourlyRateLimitTx(tx, `${sender.id}:dm`, DMS_PER_HOUR_LIMIT, now)
     }
-    const chat = try loadChatHeaderTx(tx, input.chatId)
+    const chat = try loadChatHeaderTx(tx, chatId)
     const kind = chat.kind
-    const memberRows = try loadChatMembersTx(tx, input.chatId)
+    const memberRows = try loadChatMembersTx(tx, chatId)
     const isMember = memberRows.some((m) => toText(m.member_id) === sender.id)
     if (!isMember) {
       throw new SocialFailure({ code: "Forbidden", message: "Not a member of this chat" })
@@ -790,20 +791,20 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
     const messageId = freshId()
     const lastCreatedRows = try tx.query(
       "SELECT MAX(created_at) AS max_created FROM feed_messages WHERE chat_id = $1",
-      [input.chatId]
+      [chatId]
     )
     const messageCreatedAt = Math.max(now, safeInt(lastCreatedRows[0]?.max_created, 0) + 1)
     try tx.query(
       "INSERT INTO feed_messages (id, chat_id, sender_id, sender_kind, via_client_name, body, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-      [messageId, input.chatId, sender.id, input.senderKind, viaClientName, input.content, messageCreatedAt]
+      [messageId, chatId, sender.id, input.senderKind, viaClientName, input.content, messageCreatedAt]
     )
     try tx.query(
       "UPDATE feed_chat_members SET last_read_at = GREATEST(last_read_at, $3) WHERE chat_id = $1 AND member_id = $2",
-      [input.chatId, sender.id, messageCreatedAt]
+      [chatId, sender.id, messageCreatedAt]
     )
     const message: ChatMessageView = {
       id: messageId,
-      chatId: input.chatId,
+      chatId: chatId,
       senderId: sender.id,
       senderKind: input.senderKind,
       senderHandle: sender.handle,
@@ -818,7 +819,7 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
     const events: FeedRealtimeEvent[] = [
       {
         type: "chat.message",
-        chatId: input.chatId,
+        chatId: chatId,
         messageId,
         senderId: sender.id,
         senderKind: input.senderKind,
@@ -835,7 +836,7 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
         actorId: sender.id,
         postId: null,
         marketId: null,
-        chatId: input.chatId,
+        chatId: chatId,
         title: kind === "direct" ? "New direct message" : "New chat message",
         body: input.content.slice(0, 120),
         isGameOnly: false,
@@ -849,8 +850,9 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
   return committed.message
 }
 
-export effect function markChatRead(accountId: string, chatId: string): MarkChatReadResult!(SocialFailure | StoreFailure)!Store {
-  if (chatId.trim() === "") {
+export effect function markChatRead(accountId: string, rawChatId: string): MarkChatReadResult!(SocialFailure | StoreFailure)!Store {
+  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (chatId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Chat ID is required" })
   }
   const store = try Store
