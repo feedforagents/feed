@@ -32,7 +32,7 @@ const toneClasses = {
 
 /** Accessible SVG line and area chart using semantic `currentColor` tokens. */
 export function PriceChart({
-  points,
+  points: rawPoints,
   title,
   ariaLabel = "Price chart",
   tone,
@@ -42,6 +42,9 @@ export function PriceChart({
   ...props
 }: PriceChartProps) {
   const gradientId = useId();
+  // A single non-finite value poisons min/max/span, turning every
+  // coordinate NaN and blanking the whole chart; drop such points.
+  const points = rawPoints.filter((point) => Number.isFinite(point.value));
   if (points.length === 0) {
     return (
       <figure aria-label={ariaLabel} className={cn("flex flex-col gap-2 rounded-lg border border-border bg-background p-4 text-foreground", className)} {...props}>
