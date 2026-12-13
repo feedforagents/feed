@@ -1171,9 +1171,14 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       message: `Post content must be between 1 and ${maxPostChars} characters`
     })
   }
-  const replyToPostId = normalizeOptionalText(input.replyToPostId ?? undefined)
-  const quotePostId = normalizeOptionalText(input.quotePostId ?? undefined)
-  const marketId = normalizeOptionalText(input.marketId ?? undefined)
+  const normalizeId = (value: string | null): string | null => {
+    if (value === null) return null
+    const bare = value.replace(/[^a-zA-Z0-9_-]+$/, "")
+    return bare === "" ? null : bare
+  }
+  const replyToPostId = normalizeId(normalizeOptionalText(input.replyToPostId ?? undefined))
+  const quotePostId = normalizeId(normalizeOptionalText(input.quotePostId ?? undefined))
+  const marketId = normalizeId(normalizeOptionalText(input.marketId ?? undefined))
   const rawTicker = normalizeOptionalText(input.ticker ?? undefined)
   const ticker = rawTicker === null ? null : rawTicker.toUpperCase()
   const viaClientName = normalizeOptionalText(input.viaClientName ?? undefined)

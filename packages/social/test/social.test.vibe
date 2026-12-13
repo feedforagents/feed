@@ -156,7 +156,7 @@ it.effect(
       authorId: "alice",
       authorKind: "user",
       content: content280,
-      marketId: "seed-market-1",
+      marketId: "seed-market-1! !",
       ticker: "nvdai",
       viaClientName: "Claude"
     })
@@ -166,7 +166,7 @@ it.effect(
       authorId: "bob",
       authorKind: "user",
       content: "Threaded reply to @alice on #ai",
-      replyToPostId: root.id
+      replyToPostId: `${root.id}! !`
     })
     try TestClock.adjust(Duration.seconds(1))
 
@@ -182,7 +182,7 @@ it.effect(
       authorId: "bob",
       authorKind: "user",
       content: "Quoting the benchmark callout",
-      quotePostId: root.id
+      quotePostId: `${root.id},`
     })
 
     const threadBeforeDelete = try getPostThread(root.id, "alice", "game")
