@@ -1,3 +1,4 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
 import { expect, it } from "vitest";
 import { decodeClosedPositions, decodePerpPreview, decodePositions } from "../src/web/types.ts";
 
