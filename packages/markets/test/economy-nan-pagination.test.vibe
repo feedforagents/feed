@@ -1,0 +1,72 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { getAccountLeaderboardRank, getFilteredLeaderboardPage, getLeaderboard, getPointLedger } from "../src/index.vibe"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'economy pagination and ledger limits fall back on NaN (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")',
+  () => effect {
+    try TestClock.setTime(1_761_300_000_000)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const db = try Store
+      try orDie(db.transaction(effect (tx) => {
+        try tx.query(
+          `INSERT INTO organizations (id, name, credit_balance, created_at)
+           VALUES ('nan-page-org', 'NaN Page Org', 0, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO accounts (key, state, revision, organization_id, status, created_at, updated_at)
+           VALUES ('nan-page-user', '{}'::jsonb, 1, 'nan-page-org', 'active', $1, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO feed_accounts (account_id, handle, display_name, bio, phone_verified_at, ui_mode, balance_cents, created_at, updated_at)
+           VALUES ('nan-page-user', 'nan_page_user', 'NaN Page User', '', $1, 'game', 20000, $1, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO feed_point_ledger (id, account_id, kind, delta_cents, balance_after_cents, ref_id, created_at)
+           VALUES ('nan-page-ledger-1', 'nan-page-user', 'grant', 20000, 20000, NULL, $1)`,
+          [1_761_300_000_000]
+        )
+      }))
+
+      const board = try orDie(getLeaderboard({ scope: "players", page: Number.NaN, pageSize: Number.NaN, viewerAccountId: "nan-page-user" }))
+      const filtered = try orDie(getFilteredLeaderboardPage({ page: Number.NaN, pageSize: Number.NaN, viewerAccountId: "nan-page-user" }))
+      const rank = try orDie(getAccountLeaderboardRank("nan-page-user", "net_profit", Number.NaN))
+      const ledger = try orDie(getPointLedger("nan-page-user", Number.NaN))
+
+      try orDie(Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            boardPage: board.page,
+            boardPageSize: board.pageSize,
+            boardHasUser: board.entries.some((entry) => entry.accountId === "nan-page-user"),
+            filteredPage: filtered.pagination.page,
+            filteredPageSize: filtered.pagination.pageSize,
+            filteredHasUser: filtered.entries.some((entry) => entry.accountId === "nan-page-user"),
+            rankPage: rank?.page,
+            ledgerLength: ledger.length
+          },
+          {
+            boardPage: 1,
+            boardPageSize: 50,
+            boardHasUser: true,
+            filteredPage: 1,
+            filteredPageSize: 50,
+            filteredHasUser: true,
+            rankPage: 1,
+            ledgerLength: 1
+          }
+        )
+      }))
+    }
+  },
+  60_000
+)
