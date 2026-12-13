@@ -476,7 +476,8 @@ export effect function listPerpMarkets(): ReadonlyArray<PerpMarketView>!StoreFai
   })
 }
 
-export effect function getPerpMarket(ticker: string): PerpMarketView!(MarketFailure | StoreFailure)!Store {
+export effect function getPerpMarket(rawTicker: string): PerpMarketView!(MarketFailure | StoreFailure)!Store {
+  const ticker = rawTicker.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {

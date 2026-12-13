@@ -485,7 +485,7 @@ it.effect('Spot BASE_SCALE=100, NPC inventory enforcement, and anti-exploit perp
     })
     try TestClock.adjust(Duration.seconds(23 * 3_600 + 1_800))
     const hundAfterPremiumClosed = (try listPerpMarkets()).find((m) => m.ticker === "HUND")
-    const hundDetailAfterPremiumClosed = try getPerpMarket("HUND")
+    const hundDetailAfterPremiumClosed = try getPerpMarket("HUND! !")
     try TestClock.adjust(Duration.seconds(3_600))
     const hundFlatForADay = try getPerpMarket("HUND")
 
@@ -551,7 +551,7 @@ it.effect('Perp add, partial close, reduce, flip, 8h funding, and cascading liqu
     try createVerifiedAccount("user-alice", "alice", 50_000)
     try createVerifiedAccount("user-bob", "bob", 50_000)
 
-    const initialXtrpc = try getPerpMarket("XTRPC")
+    const initialXtrpc = try getPerpMarket("XTRPC,")
     const overLeverageCode = try marketErrorCode(openPerpPosition({
       ownerId: "user-alice",
       ownerKind: "user",
