@@ -57,6 +57,8 @@ export function ToastBanner({
   className,
   ...props
 }: ToastBannerProps) {
+  const hasDescription = description !== undefined && description.trim() !== "";
+  const hasAction = actionLabel !== undefined && actionLabel.trim() !== "" && onAction !== undefined;
   return (
     <div
       role={tone === "destructive" ? "alert" : "status"}
@@ -71,9 +73,9 @@ export function ToastBanner({
       <ToastIcon tone={tone} />
       <div className="min-w-0 flex-1">
         <p className="font-medium text-foreground">{message}</p>
-        {description ? <p className="mt-0.5 text-xs text-muted-foreground">{description}</p> : null}
+        {hasDescription ? <p className="mt-0.5 text-xs text-muted-foreground">{description}</p> : null}
       </div>
-      {actionLabel && onAction ? (
+      {hasAction ? (
         <button
           type="button"
           onClick={onAction}
