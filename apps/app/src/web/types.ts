@@ -1596,11 +1596,11 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
       const memberId = optStr(m.memberId ?? m.member_id);
       const handle = optStr(m.handle);
       if (!memberId && !handle) return null;
-      const rawRole = str(m.role, "member");
+      const rawRole = str(m.role, "member").replace(/[^a-z0-9_]+$/u, "");
       const role: AppChatMember["role"] = rawRole === "owner" ? "owner" : rawRole === "admin" ? "admin" : "member";
       return {
         memberId: memberId ?? handle ?? "",
-        memberKind: str(m.memberKind ?? m.member_kind) === "npc" ? "npc" : "user",
+        memberKind: str(m.memberKind ?? m.member_kind).replace(/[^a-z0-9_]+$/u, "") === "npc" ? "npc" : "user",
         handle: handle ?? memberId ?? "user",
         displayName: str(m.displayName ?? m.display_name, handle ?? memberId ?? "User"),
         avatarUrl: optStr(m.avatarUrl ?? m.avatar_url),
@@ -1617,7 +1617,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
       if (!isRecord(c)) return null;
       const id = optStr(c.id);
       if (!id) return null;
-      const rawKind = str(c.kind, "direct");
+      const rawKind = str(c.kind, "direct").replace(/[^A-Za-z0-9_]+$/u, "");
       const chatType: ChatKind = rawKind === "npc_alpha" || rawKind === "NpcAlpha"
         ? "NpcAlpha"
         : rawKind === "user_group" || rawKind === "group" || rawKind === "UserGroup"
@@ -1670,7 +1670,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
         senderName: str(m.senderDisplayName ?? m.senderName, senderHandle),
         senderHandle,
         ...(senderAvatarUrl ? { senderAvatarUrl } : {}),
-        isNpc: str(m.senderKind ?? m.sender_kind) === "npc" || bool(m.isNpc, false),
+        isNpc: str(m.senderKind ?? m.sender_kind).replace(/[^a-z0-9_]+$/u, "") === "npc" || bool(m.isNpc, false),
         isOwn: senderId !== "" && senderId === viewerId,
         timestamp: typeof m.timestamp === "string" ? m.timestamp : formatTimeLabel(createdAtMs),
         content: str(m.content, ""),
