@@ -1116,10 +1116,12 @@ export effect function resolvePredictionMarketTx(
 export effect function resolvePredictionMarket(input: ResolvePredictionInput): ResolvePredictionResult!(MarketFailure | StoreFailure)!Store {
   const store = try Store
   const now = try Clock.currentTimeMillis
-  return try store.transaction(effect (tx: Tx) => try resolvePredictionMarketTx(tx, input, now))
+  const resolveInput = { ...input, marketId: input.marketId.trim().replace(/[^a-zA-Z0-9_-]+$/, "") }
+  return try store.transaction(effect (tx: Tx) => try resolvePredictionMarketTx(tx, resolveInput, now))
 }
 
-export effect function cancelPredictionMarket(marketId: string): CancelPredictionResult!(MarketFailure | StoreFailure)!Store {
+export effect function cancelPredictionMarket(rawMarketId: string): CancelPredictionResult!(MarketFailure | StoreFailure)!Store {
+  const marketId = rawMarketId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
