@@ -292,10 +292,18 @@ export const verifyLiveCommand = defineCommand({
     const { primaryUrl, secondaryUrls } = resolved;
     const commitSha = flags.commit?.trim() || process.env.COMMIT_SHA?.trim() || process.env.GITHUB_SHA?.trim() || undefined;
     const cronSecret = flags["skip-cron"] ? undefined : resolveCronSecretFromEnv(process.env);
+    if (!flags["skip-cron"] && !cronSecret) {
+      return {
+        ok: false,
+        message: "CRON_SECRET is not set (and CLOUDFLARE_RUNTIME_SECRETS has no CRON_SECRET). Cron probes need it; pass --skip-cron to verify without cron probes.",
+        exitCode: 2,
+      };
+    }
     const report = await verifyFeedDeployment({
       baseUrl: primaryUrl,
       secondaryUrls,
       includeCron: !flags["skip-cron"],
+      
       ...(commitSha ? { commitSha } : {}),
       ...(cronSecret ? { cronSecret } : {}),
       throwOnFailure: false,
