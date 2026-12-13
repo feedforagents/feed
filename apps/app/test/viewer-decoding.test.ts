@@ -7,4 +7,7 @@ it("reads viewer and admin user ui modes with trailing punctuation as the bare m
   expect(decodeViewer({ accountId: "alice", handle: "alice", uiMode: "SocialMode!" })?.uiMode).toBe("social");
   expect(decodeViewer({ accountId: "alice", handle: "alice", uiMode: "social2" })?.uiMode).toBe("game");
   expect(decodeAdminUsers([{ accountId: "bob", handle: "bob", uiMode: "social!" }])[0]?.uiMode).toBe("social");
+  expect(decodeAdminUsers([{ accountId: "bob", handle: "bob", uiMode: "Social!" }])[0]?.uiMode).toBe("social");
+  expect(decodeAdminUsers([{ accountId: "bob", handle: "bob", uiMode: "SocialMode!" }])[0]?.uiMode).toBe("social");
+  expect(decodeAdminUsers([{ accountId: "bob", handle: "bob", uiMode: "social2" }])[0]?.uiMode).toBe("game");
 });
