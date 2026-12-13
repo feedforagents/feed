@@ -90,6 +90,7 @@ it.effect(
           byPairPunctIds: byPairPunct.map((post) => post.id),
           bySinglePunctIds: bySinglePunct.map((post) => post.id),
           searchPairPunctHasPair: searchPairPunct.posts.some((post) => post.id === pair.id),
+          searchPairPunctTags: searchPairPunct.tags.map((tag) => tag.tag),
         },
         {
           singleIndexed: [],
@@ -114,6 +115,7 @@ it.effect(
           byPairPunctIds: [unicodeSuffix.id, pair.id],
           bySinglePunctIds: [],
           searchPairPunctHasPair: true,
+          searchPairPunctTags: ["#ab"],
         },
       )
     }
