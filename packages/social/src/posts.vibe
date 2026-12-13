@@ -309,6 +309,10 @@ export interface OrgTickerRef {
   readonly ticker: string
 }
 
+function isIndexedCashtag(raw: string): boolean {
+  return /^[a-zA-Z][a-zA-Z0-9_]{0,11}$/.test(raw)
+}
+
 function escapeRegExp(raw: string): string {
   return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
@@ -1716,11 +1720,19 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
         ? `(^|[^a-zA-Z0-9_])#${escapedTag}([^a-zA-Z0-9_]|$)`
         : `(^|[^a-zA-Z0-9_$])\\$${escapedTag}([^a-zA-Z0-9_]|$)`
       const tagConditions: string[] = ["p.deleted_at IS NULL"]
-      const tagParams: unknown[] = [tagRegex]
-      if (isCashtagQuery && mode === "game") {
-        tagParams.push(entityQuery.toUpperCase())
+      const tagParams: unknown[] = []
+      if (isCashtagQuery && !isIndexedCashtag(entityQuery)) {
+        if (mode === "game") {
+          tagParams.push(entityQuery.toUpperCase())
+          tagConditions.push("upper(COALESCE(p.ticker, '')) = $1")
+        } else {
+          tagConditions.push("false")
+        }
+      } else if (isCashtagQuery && mode === "game") {
+        tagParams.push(tagRegex, entityQuery.toUpperCase())
         tagConditions.push(`(p.content ~* $1 OR upper(COALESCE(p.ticker, '')) = $2)`)
       } else {
+        tagParams.push(tagRegex)
         tagConditions.push("p.content ~* $1")
       }
       if (mode === "social") {
@@ -1813,7 +1825,10 @@ export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray
     const conditions: string[] = ["p.deleted_at IS NULL"]
     if (mode === "social") conditions.push(socialModeMarketExclusionSql("p"))
     const params: unknown[] = []
-    if (isTicker) {
+    if (isTicker && !isIndexedCashtag(cleaned)) {
+      params.push(cleaned.toUpperCase())
+      conditions.push("upper(COALESCE(p.ticker, '')) = $1")
+    } else if (isTicker) {
       params.push(`(^|[^a-zA-Z0-9_$])\\$${escaped}([^a-zA-Z0-9_]|$)`, cleaned.toUpperCase())
       conditions.push("(p.content ~* $1 OR upper(COALESCE(p.ticker, '')) = $2)")
     } else {
