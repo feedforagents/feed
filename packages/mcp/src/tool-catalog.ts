@@ -1607,7 +1607,13 @@ export function validateToolArguments(
   definition: McpToolDefinition,
   rawArgs: unknown
 ): { readonly ok: true; readonly args: Record<string, unknown> } | { readonly ok: false; readonly message: string } {
-  const candidate = rawArgs === undefined ? {} : rawArgs
+  let candidate: unknown = rawArgs === undefined ? {} : rawArgs
+  if (definition.name === "set_mode" && candidate !== null && typeof candidate === "object" && !Array.isArray(candidate)) {
+    const record = candidate as Record<string, unknown>
+    const cleaned: Record<string, unknown> = { ...record }
+    if (typeof record.mode === "string") cleaned.mode = record.mode.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+    candidate = cleaned
+  }
   const secretKey = findForbiddenSecretKey(candidate)
   if (secretKey !== undefined) {
     return {

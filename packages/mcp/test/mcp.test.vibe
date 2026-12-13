@@ -737,7 +737,7 @@ it.effect('Enforce OAuth scopes, single-agent replacement, viaClientName attribu
     const mixedSeed = try seedUnreadPageNotifications(alice.account.accountId, bob.account.accountId)
     const unreadOnlyRes = unwrapToolPayload(try callMcpTool(24, "get_notifications", { unreadOnly: true, limit: 2 }, authConfig, token2Access))
     const allLimitedRes = unwrapToolPayload(try callMcpTool(25, "get_notifications", { limit: 2 }, authConfig, token2Access))
-    const setSocialRes = unwrapToolPayload(try callMcpTool(20, "set_mode", { mode: "social" }, authConfig, token2Access))
+    const setSocialRes = unwrapToolPayload(try callMcpTool(20, "set_mode", { mode: "social!" }, authConfig, token2Access))
     try assertSocialModeRedaction("alice_mcp", authConfig, token2Access)
     const setGameBackRes = unwrapToolPayload(try callMcpTool(21, "set_mode", { mode: "game" }, authConfig, token2Access))
     const portfolioRestored = unwrapToolPayload(try callMcpTool(22, "get_portfolio", {}, authConfig, token2Access))
