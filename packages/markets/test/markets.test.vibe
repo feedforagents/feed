@@ -14,6 +14,7 @@ import {
   closePerpPosition,
   executeNpcSpotTrade,
   getAccountEconomy,
+  getAccountPnlHistory,
   getAccountLeaderboardRank,
   getFilteredLeaderboardPage,
   getLeaderboard,
@@ -1355,7 +1356,8 @@ it.effect('Closed perp positions report payout equal to cash credited with open 
       collateralCents: 500,
       leverage: 20
     })
-    const closed = try listClosedPositions({ accountId: "user-alice" })
+    const closed = try listClosedPositions({ accountId: "user-alice! !" })
+    const pnlHistory = try getAccountPnlHistory({ accountId: "user-alice," })
     const ledger = try getPointLedger("user-alice", 10)
     const closeLedgerDelta = ledger.find((entry) => entry.kind === "perp_close")?.deltaCents ?? null
     const item = closed.items[0]
@@ -1363,6 +1365,7 @@ it.effect('Closed perp positions report payout equal to cash credited with open 
     try check(() => assert.deepStrictEqual(
       {
         ...closedPerpPayoutSummary(closed),
+        pnlHistoryPoints: pnlHistory.points.length > 0,
         payoutEqualsCashCredited: item?.payoutCents === longClose.netCreditCents,
         payoutEqualsLedgerCloseCredit: item?.payoutCents === closeLedgerDelta,
         payoutMinusCostEqualsRealizedPnl: (item?.payoutCents ?? 0) - (item?.costBasisCents ?? 0) === item?.realizedPnlCents,
@@ -1376,6 +1379,7 @@ it.effect('Closed perp positions report payout equal to cash credited with open 
         itemCostBasisCents: 510,
         itemPayoutCents: longClose.netCreditCents,
         itemRealizedPnlCents: longClose.realizedPnlCents,
+        pnlHistoryPoints: true,
         payoutEqualsCashCredited: true,
         payoutEqualsLedgerCloseCredit: true,
         payoutMinusCostEqualsRealizedPnl: true,
