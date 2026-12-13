@@ -1352,7 +1352,7 @@ effect function handleWorldStatusAndUserSearch(
     return jsonResponse(status)
   }
   if (path === "/api/users/search") {
-    const q = (url.searchParams.get("q") ?? "").trim().replace(/^@+/, "").replace(/[.,!?;:)\]]+$/, "").trim()
+    const q = (url.searchParams.get("q") ?? "").trim().replace(/^@+/, "").replace(/[\s.,!?;:)\]]+$/, "")
     const limit = clampIntQuery(url, "limit", 20, 1, 50)
     if (q === "") return jsonResponse({ items: [], users: [] })
     const like = `%${escapeSqlLike(q)}%`

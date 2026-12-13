@@ -745,6 +745,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const userSearchRes = try callApp("/api/users/search?q=parity")
     const userSearch = try readJson(userSearchRes)
     const punctUserSearch = try readJson(try callApp("/api/users/search?q=%40%40parity%21"))
+    const spacedPunctUserSearch = try readJson(try callApp("/api/users/search?q=parity%21%20%21"))
     const symbolUserSearch = try readJson(try callApp("/api/users/search?q=C%2B%2B"))
     try check(() => assert.deepStrictEqual(
       [
@@ -753,9 +754,10 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
         userSearchRes.status,
         (userSearch.items as ReadonlyArray<unknown>).length >= 2,
         (punctUserSearch.items as ReadonlyArray<unknown>).length >= 2,
+        (spacedPunctUserSearch.items as ReadonlyArray<unknown>).length >= 2,
         (symbolUserSearch.items as ReadonlyArray<unknown>).length
       ],
-      [200, true, 200, true, true, 0]
+      [200, true, 200, true, true, true, 0]
     ))
 
     const badPatch = try callApp("/api/users/me", { method: "PATCH", cookie: alice.cookie, json: {} })
