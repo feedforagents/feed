@@ -2055,13 +2055,25 @@ it.effect(
     const result = try searchWorld({ query: "zztagfoo", mode: "game", limit: 15 })
     const fooTag = result.tags.find((t) => t.tag === "#zztagfoo")
     const footballTag = result.tags.find((t) => t.tag === "#zztagfootball")
+    const punctHashtag = try searchWorld({ query: "#zztagfoo! !", mode: "game", limit: 15 })
+    try queryStore(
+      "INSERT INTO feed_posts (id, author_id, author_kind, content, reply_to_post_id, quote_post_id, via_client_name, market_id, ticker, like_count, repost_count, reply_count, deleted_at, created_at) VALUES ($1, $2, 'user', $3, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, NULL, $4)",
+      ["search-cashtag-post", "alice", "watching $zztagfoo today", baseNow]
+    )
+    const punctCashtag = try searchWorld({ query: "$zztagfoo! !", mode: "game", limit: 15 })
+    const punctOnly = try searchWorld({ query: "#!", mode: "game", limit: 15 })
     try check(() => assert.deepStrictEqual(
       {
         pageSize: result.posts.length,
         fooCount: fooTag?.postCount,
-        footballCount: footballTag?.postCount
+        footballCount: footballTag?.postCount,
+        punctHashtagPage: punctHashtag.posts.length,
+        punctHashtagCount: punctHashtag.tags.find((t) => t.tag === "#zztagfoo")?.postCount,
+        punctCashtagIds: punctCashtag.posts.map((p) => p.id),
+        punctCashtagCount: punctCashtag.tags.find((t) => t.tag === "$ZZTAGFOO")?.postCount,
+        punctOnlyPosts: punctOnly.posts.length
       },
-      { pageSize: 15, fooCount: 20, footballCount: 1 }
+      { pageSize: 15, fooCount: 20, footballCount: 1, punctHashtagPage: 15, punctHashtagCount: 20, punctCashtagIds: ["search-cashtag-post"], punctCashtagCount: 1, punctOnlyPosts: 0 }
     ))
   })
 )
