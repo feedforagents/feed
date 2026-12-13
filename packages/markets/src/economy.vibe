@@ -469,9 +469,10 @@ function buildUnrankedLeaderboardRow(params: {
 effect function hydrateLeaderboardFollowStateTx(
   tx: Tx,
   entries: ReadonlyArray<LeaderboardEntry>,
-  viewerAccountId: string | undefined
+  rawViewerAccountId: string | undefined
 ): ReadonlyArray<LeaderboardEntry>!StoreFailure {
-  if (viewerAccountId === undefined || viewerAccountId.trim() === "" || entries.length === 0) {
+  const viewerAccountId = rawViewerAccountId?.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (viewerAccountId === undefined || viewerAccountId === "" || entries.length === 0) {
     return entries
   }
   const targetIds = [...new Set(entries.map((entry) => entry.accountId).filter((id) => id !== "" && id !== viewerAccountId))]
@@ -606,9 +607,10 @@ export effect function getLeaderboard(input: GetLeaderboardInput = {}): Leaderbo
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
     const page = Math.min(requestedPage, totalPages)
     const offset = (page - 1) * pageSize
-    const entries = try hydrateLeaderboardFollowStateTx(tx, ranked.slice(offset, offset + pageSize), input.viewerAccountId)
-    const currentUser = input.viewerAccountId !== undefined
-      ? (ranked.find((entry) => entry.accountId === input.viewerAccountId) ?? null)
+    const viewerAccountId = input.viewerAccountId?.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+    const entries = try hydrateLeaderboardFollowStateTx(tx, ranked.slice(offset, offset + pageSize), viewerAccountId)
+    const currentUser = viewerAccountId !== undefined
+      ? (ranked.find((entry) => entry.accountId === viewerAccountId) ?? null)
       : null
     return {
       scope,
@@ -624,10 +626,11 @@ export effect function getLeaderboard(input: GetLeaderboardInput = {}): Leaderbo
 }
 
 export effect function getAccountLeaderboardRank(
-  accountId: string,
+  rawAccountId: string,
   metric: LeaderboardMetric = "net_profit",
   pageSize = 50
 ): (AccountLeaderboardPosition | null)!StoreFailure!Store {
+  const accountId = rawAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const safePageSize = Math.max(1, Math.min(200, Math.floor(pageSize)))
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
@@ -685,9 +688,10 @@ export effect function getFilteredLeaderboardPage(
     const totalPages = Math.max(1, Math.ceil(totalCount / safePageSize))
     const safePage = Math.min(requestedPage, totalPages)
     const offset = (safePage - 1) * safePageSize
-    const entries = try hydrateLeaderboardFollowStateTx(tx, ranked.slice(offset, offset + safePageSize), options.viewerAccountId)
-    const currentUser = options.viewerAccountId !== undefined
-      ? (ranked.find((entry) => !entry.isNpc && entry.accountId === options.viewerAccountId) ?? null)
+    const viewerAccountId = options.viewerAccountId?.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+    const entries = try hydrateLeaderboardFollowStateTx(tx, ranked.slice(offset, offset + safePageSize), viewerAccountId)
+    const currentUser = viewerAccountId !== undefined
+      ? (ranked.find((entry) => !entry.isNpc && entry.accountId === viewerAccountId) ?? null)
       : null
     return {
       metric,
@@ -705,9 +709,10 @@ export effect function getFilteredLeaderboardPage(
 }
 
 export effect function getFilteredLeaderboardViewerRank(
-  accountId: string,
+  rawAccountId: string,
   options: Omit<LeaderboardQueryOptions, "page"> = {}
 ): LeaderboardViewerRank!StoreFailure!Store {
+  const accountId = rawAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const { filter, timeframe, metric, safePageSize } = normalizeLeaderboardQuery(options)
   const store = try Store
   const now = try Clock.currentTimeMillis
