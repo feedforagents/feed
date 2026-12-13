@@ -660,7 +660,9 @@ it.effect(
     const carolLeft = try leaveGroupChat("carol", group.id)
     const carolAfterLeaveCode = try expectSocialCode(getChatMessages("carol", group.id))
 
-    const helperTeamCode = try expectSocialCode(assertAllowedChatKind("team"))
+    const helperTeamCode = try expectSocialCode(assertAllowedChatKind("team!"))
+    const helperTeamHyphenCode = try expectSocialCode(assertAllowedChatKind("team-"))
+    const helperTeamUnderscoreCode = try expectSocialCode(assertAllowedChatKind("team_"))
     const createTeamCode = try expectSocialCode(createUserGroupChat("alice", "Retired Team", ["bob"], "team"))
     const rawTeamRefused = try expectStoreFailure(queryStore(
       "INSERT INTO feed_chats (id, kind, name, created_by, tier, created_at) VALUES ('retired-team', 'team', 'Team', 'alice', NULL, 1)"
@@ -722,7 +724,7 @@ it.effect(
         carolLeft.left,
         carolAfterLeaveCode
       ],
-      retiredTeam: [helperTeamCode, createTeamCode, rawTeamRefused, teamChatRows.length],
+      retiredTeam: [helperTeamCode, helperTeamHyphenCode, helperTeamUnderscoreCode, createTeamCode, rawTeamRefused, teamChatRows.length],
       alpha: [
         alphaInvite.status,
         alphaInvite.actorId,
@@ -772,7 +774,7 @@ it.effect(
         true,
         "Forbidden"
       ],
-      retiredTeam: ["TeamChatRetired", "TeamChatRetired", true, 0],
+      retiredTeam: ["TeamChatRetired", "TeamChatRetired", "TeamChatRetired", "TeamChatRetired", true, 0],
       alpha: [
         "pending",
         "ailon-musk",
