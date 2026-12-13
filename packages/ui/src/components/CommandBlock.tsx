@@ -34,10 +34,12 @@ export function CommandBlock({
   className,
   ...props
 }: CommandBlockProps) {
+  const regionLabel = label.trim() === "" ? "Command" : label;
+  const copyButtonLabel = copyLabel.trim() === "" ? "Copy command" : copyLabel;
   if (layout === "inline") {
     return (
       <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-lg border border-border bg-muted/40 p-4", className)} {...props}>
-        <code role="group" aria-label={label} className="min-w-0 font-mono text-sm font-medium break-normal whitespace-normal text-foreground wrap-anywhere">
+        <code role="group" aria-label={regionLabel} className="min-w-0 font-mono text-sm font-medium break-normal whitespace-normal text-foreground wrap-anywhere">
           {splitTextSegments(command, breaks).map((segment) => (
             <span key={segment.key}>
               {segment.text}
@@ -47,19 +49,19 @@ export function CommandBlock({
         </code>
         <span className="flex items-center gap-3">
           {links}
-          <CopyButton text={command} label={copyLabel} onCopy={onCopy} labels={copyLabels} tone="primary" className="min-w-24" />
+          <CopyButton text={command} label={copyButtonLabel} onCopy={onCopy} labels={copyLabels} tone="primary" className="min-w-24" />
         </span>
       </div>
     );
   }
   return (
     <div className={cn("flex min-w-0 flex-col gap-2 rounded-md border border-border bg-muted p-3", className)} {...props}>
-      <pre role="group" aria-label={label} tabIndex={0} className={cn(focusRing, "min-w-0 overflow-x-auto rounded-sm font-mono text-sm whitespace-pre text-foreground tabular-nums")}>
+      <pre role="group" aria-label={regionLabel} tabIndex={0} className={cn(focusRing, "min-w-0 overflow-x-auto rounded-sm font-mono text-sm whitespace-pre text-foreground tabular-nums")}>
         <code>{command}</code>
       </pre>
       <div className="flex items-center justify-end gap-3 text-sm">
         {links}
-        <CopyButton text={command} label={copyLabel} onCopy={onCopy} labels={copyLabels} variant="labeled" />
+        <CopyButton text={command} label={copyButtonLabel} onCopy={onCopy} labels={copyLabels} variant="labeled" />
       </div>
     </div>
   );
