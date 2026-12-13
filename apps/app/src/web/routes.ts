@@ -119,7 +119,8 @@ export function toPublicTarget(route: AppRoute): PublicTarget | null {
   }
 }
 
-function parseSettingsTab(raw: string | null): SettingsTabId | null {
+function parseSettingsTab(rawValue: string | null): SettingsTabId | null {
+  const raw = rawValue?.trim().toLowerCase().replace(/[^a-z0-9]+$/u, "") ?? null;
   if (raw === "profile" || raw === "appearance" || raw === "agent" || raw === "privacy" || raw === "account") {
     return raw;
   }
@@ -227,7 +228,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   const predMatch = /^\/markets\/predictions\/([^/]+)$/u.exec(cleanPath);
   if (predMatch?.[1]) {
     const marketId = decodePart(predMatch[1]);
-    const rawSide = params.get("side")?.trim().toLowerCase();
+    const rawSide = params.get("side")?.trim().toLowerCase().replace(/[^a-z0-9]+$/u, "");
     return {
       ...base,
       route: "Markets",
