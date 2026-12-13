@@ -814,8 +814,12 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
         authorFilter = subject.id
       }
     }
-    const tickerFilter = normalizeOptionalText(input.ticker)
-    const marketFilter = normalizeOptionalText(input.marketId)
+    const rawTickerFilter = normalizeOptionalText(input.ticker)
+    const bareTickerFilter = rawTickerFilter === null ? null : rawTickerFilter.replace(/[\s.,!?;:)\]]+$/, "")
+    const tickerFilter = bareTickerFilter === "" ? rawTickerFilter : bareTickerFilter
+    const rawMarketFilter = normalizeOptionalText(input.marketId)
+    const bareMarketFilter = rawMarketFilter === null ? null : rawMarketFilter.replace(/[^a-zA-Z0-9_-]+$/, "")
+    const marketFilter = bareMarketFilter === "" ? rawMarketFilter : bareMarketFilter
     const includeReposts = effectiveFilter === "posts" && (input.tab === "following" || (authorFilter !== null && input.tab === "latest"))
     if (includeReposts) {
       const params: unknown[] = []
