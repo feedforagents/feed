@@ -284,6 +284,65 @@ effect function checkAndAccrueFunding(nowMs: number, cutoverPeriod: number): boo
   return true
 }
 
+export interface SpotPoolRef {
+  readonly ticker: string
+  readonly orgId: string
+  readonly indexPriceCents: number
+}
+
+export interface PlannedSpotTrade {
+  readonly ticker: string
+  readonly indexPriceCents: number
+  readonly side: "buy" | "sell"
+  readonly quoteCents: number
+  readonly salt: string
+}
+
+// The pack lists some relationships in both directions (e.g. a partner link and
+// its mirrored investor link), and links are matched undirected, so the same
+// target ticker can appear twice. Plan at most one correlated trade per ticker
+// so a mirrored link cannot consume both correlated slots with a double-size
+// move on one pool while another related org is skipped.
+export function planCorrelatedSpotTrades(input: {
+  readonly primaryPool: SpotPoolRef
+  readonly primarySide: "buy" | "sell"
+  readonly primaryQuoteCents: number
+  readonly poolByOrg: ReadonlyMap<string, SpotPoolRef>
+}): ReadonlyArray<PlannedSpotTrade> {
+  const plannedTrades: Array<PlannedSpotTrade> = [
+    {
+      ticker: input.primaryPool.ticker,
+      indexPriceCents: input.primaryPool.indexPriceCents,
+      side: input.primarySide,
+      quoteCents: input.primaryQuoteCents,
+      salt: "primary",
+    },
+  ]
+  const plannedTickers = new Set<string>([input.primaryPool.ticker])
+  const relatedLinks = correlations.filter(
+    (c) => (c.orgId === input.primaryPool.orgId || c.relatedOrgId === input.primaryPool.orgId) && Math.abs(c.strength) >= 0.1,
+  )
+  let correlatedAdded = 0
+  for (const link of relatedLinks) {
+    if (correlatedAdded >= 2) break
+    const targetOrgId = link.orgId === input.primaryPool.orgId ? link.relatedOrgId : link.orgId
+    const targetPool = input.poolByOrg.get(targetOrgId)
+    if (!targetPool || plannedTickers.has(targetPool.ticker)) continue
+    const corrSide: "buy" | "sell" = link.strength >= 0 ? input.primarySide : input.primarySide === "buy" ? "sell" : "buy"
+    const corrQuoteCents = Math.max(1_500, Math.min(10_000, Math.round(input.primaryQuoteCents * Math.abs(link.strength) * 2.5)))
+    plannedTrades.push({
+      ticker: targetPool.ticker,
+      indexPriceCents: targetPool.indexPriceCents,
+      side: corrSide,
+      quoteCents: corrQuoteCents,
+      salt: `corr-${correlatedAdded}`,
+    })
+    plannedTickers.add(targetPool.ticker)
+    correlatedAdded += 1
+  }
+  return plannedTrades
+}
+
 effect function simulateCorrelatedSpotActivity(nowMs: number): number!StoreFailure!Store {
   const store = try Store
   const snap = try store.transaction(effect (tx: Tx) => {
@@ -307,8 +366,8 @@ effect function simulateCorrelatedSpotActivity(nowMs: number): number!StoreFailu
     return { pools, actorRows, holdingRows }
   })
   if (snap.pools.length === 0 || snap.actorRows.length === 0) return 0
-  const poolByOrg = new Map<string, { readonly ticker: string; readonly orgId: string; readonly indexPriceCents: number }>()
-  const poolList: Array<{ readonly ticker: string; readonly orgId: string; readonly indexPriceCents: number }> = []
+  const poolByOrg = new Map<string, SpotPoolRef>()
+  const poolList: Array<SpotPoolRef> = []
   for (const row of snap.pools) {
     const ticker = toText(row.ticker) ?? ""
     const orgId = toText(row.organization_id) ?? ""
@@ -339,29 +398,7 @@ effect function simulateCorrelatedSpotActivity(nowMs: number): number!StoreFailu
   const primarySide: "buy" | "sell" = baseSeed % 2 === 0 ? "buy" : "sell"
   const primaryQuoteCents = 3_000 + (baseSeed % 10) * 1_000
 
-  const plannedTrades: Array<{ readonly ticker: string; readonly indexPriceCents: number; readonly side: "buy" | "sell"; readonly quoteCents: number; readonly salt: string }> = [
-    { ticker: primaryPool.ticker, indexPriceCents: primaryPool.indexPriceCents, side: primarySide, quoteCents: primaryQuoteCents, salt: "primary" },
-  ]
-  const relatedLinks = correlations.filter(
-    (c) => (c.orgId === primaryPool.orgId || c.relatedOrgId === primaryPool.orgId) && Math.abs(c.strength) >= 0.1,
-  )
-  let correlatedAdded = 0
-  for (const link of relatedLinks) {
-    if (correlatedAdded >= 2) break
-    const targetOrgId = link.orgId === primaryPool.orgId ? link.relatedOrgId : link.orgId
-    const targetPool = poolByOrg.get(targetOrgId)
-    if (!targetPool || targetPool.ticker === primaryPool.ticker) continue
-    const corrSide: "buy" | "sell" = link.strength >= 0 ? primarySide : primarySide === "buy" ? "sell" : "buy"
-    const corrQuoteCents = Math.max(1_500, Math.min(10_000, Math.round(primaryQuoteCents * Math.abs(link.strength) * 2.5)))
-    plannedTrades.push({
-      ticker: targetPool.ticker,
-      indexPriceCents: targetPool.indexPriceCents,
-      side: corrSide,
-      quoteCents: corrQuoteCents,
-      salt: `corr-${correlatedAdded}`,
-    })
-    correlatedAdded += 1
-  }
+  const plannedTrades = planCorrelatedSpotTrades({ primaryPool, primarySide, primaryQuoteCents, poolByOrg })
 
   let simulatedCount = 0
   for (const trade of plannedTrades) {
