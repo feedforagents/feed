@@ -1389,7 +1389,7 @@ effect function executeProtectedMessagingTool(
     case "leave_group":
       return try leaveGroupChat(caller.accountId, asOptionalString(args.chatId) ?? "")
     case "list_group_invites": {
-      const rawKind = asOptionalString(args.kind).trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+      const rawKind = (asOptionalString(args.kind) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const kind: GroupInviteFilterKind = rawKind === "npc_alpha" || rawKind === "user_group" ? rawKind : "all"
       const invites = try listPendingGroupInvites(caller.accountId, kind)
       return { invites }
