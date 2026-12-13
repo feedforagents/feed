@@ -19,6 +19,8 @@ it.effect(
       const hashtagOnly = try searchWorld({ query: "#", viewerId: "srch-alice", mode: "game" })
       const cashtagOnly = try searchWorld({ query: " $ ", viewerId: "srch-alice", mode: "game" })
       const mentionOnly = try searchWorld({ query: "@", viewerId: "srch-alice", mode: "game" })
+      const spacedMention = try searchWorld({ query: "@ @", viewerId: "srch-alice", mode: "game" })
+      const spacedCashtag = try searchWorld({ query: "$ $", viewerId: "srch-alice", mode: "game" })
       const realTag = try searchWorld({ query: "#markets", viewerId: "srch-alice", mode: "game" })
 
       assert.deepStrictEqual(
@@ -26,12 +28,16 @@ it.effect(
           hashtagOnly: [hashtagOnly.posts.length, hashtagOnly.tags.length],
           cashtagOnly: [cashtagOnly.posts.length, cashtagOnly.tags.length],
           mentionOnly: [mentionOnly.posts.length, mentionOnly.accounts.length],
+          spacedMention: [spacedMention.posts.length, spacedMention.accounts.length],
+          spacedCashtag: [spacedCashtag.posts.length, spacedCashtag.tags.length],
           realTagPosts: realTag.posts.length,
         },
         {
           hashtagOnly: [0, 0],
           cashtagOnly: [0, 0],
           mentionOnly: [0, 0],
+          spacedMention: [0, 0],
+          spacedCashtag: [0, 0],
           realTagPosts: 1,
         },
       )

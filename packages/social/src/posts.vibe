@@ -1604,7 +1604,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
   const isHashtagQuery = queryText.startsWith("#")
   const isCashtagQuery = queryText.startsWith("$")
   const strippedQuery = queryText.replace(/^[@#$]+/, "").trim()
-  if (strippedQuery === "") {
+  if (strippedQuery === "" || /^[@#$\s]+$/.test(queryText)) {
     return { posts: [], accounts: [], actors: [], organizations: [], tags: [] }
   }
   const entityQuery = strippedQuery.toLowerCase()
