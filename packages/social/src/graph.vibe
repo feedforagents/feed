@@ -876,14 +876,12 @@ function notificationVisibilityWhereSql(mode: SocialPresentationMode): string {
 }
 
 export effect function listNotifications(
-  accountId: string,
+  rawAccountId: string,
   limit?: number,
   mode?: SocialPresentationMode,
   unreadOnly?: boolean
 ): ReadonlyArray<NotificationView>!(SocialFailure | StoreFailure)!Store {
-  if (accountId.trim() === "") {
-    throw new SocialFailure({ code: "InvalidInput", message: "Account ID is required" })
-  }
+  const accountId = try requireNonEmptyAccountId(rawAccountId)
   const effectiveLimit = clampLimit(limit, 50, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
@@ -996,18 +994,20 @@ export effect function listNotifications(
   })
 }
 
-effect function requireNonEmptyAccountId(accountId: string): void!SocialFailure {
-  if (accountId.trim() === "") {
+effect function requireNonEmptyAccountId(rawAccountId: string): string!SocialFailure {
+  const accountId = rawAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (accountId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Account ID is required" })
   }
+  return accountId
 }
 
 export effect function clearNotifications(
-  accountId: string,
+  rawAccountId: string,
   notificationIds?: ReadonlyArray<string>,
   modeOverride?: SocialPresentationMode
 ): ClearNotificationsResult!(SocialFailure | StoreFailure)!Store {
-  try requireNonEmptyAccountId(accountId)
+  const accountId = try requireNonEmptyAccountId(rawAccountId)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const accountMode = try requireAccountUiModeTx(tx, accountId)
@@ -1095,10 +1095,10 @@ effect function countUnreadNotificationsTx(
 }
 
 export effect function getUnreadNotificationCount(
-  accountId: string,
+  rawAccountId: string,
   mode?: SocialPresentationMode
 ): number!(SocialFailure | StoreFailure)!Store {
-  try requireNonEmptyAccountId(accountId)
+  const accountId = try requireNonEmptyAccountId(rawAccountId)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const effectiveMode = mode ?? (try readViewerUiModeTx(tx, accountId))
@@ -1107,11 +1107,11 @@ export effect function getUnreadNotificationCount(
 }
 
 export effect function markNotificationsRead(
-  accountId: string,
+  rawAccountId: string,
   notificationIds?: ReadonlyArray<string>,
   modeOverride?: SocialPresentationMode
 ): MarkNotificationsReadResult!(SocialFailure | StoreFailure)!Store {
-  try requireNonEmptyAccountId(accountId)
+  const accountId = try requireNonEmptyAccountId(rawAccountId)
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {

@@ -379,10 +379,10 @@ it.effect(
     })
 
     const followingWithBob = try listFeedPosts({ tab: "following", viewerId: "alice", mode: "game", limit: 50 })
-    const bobNotifsBefore = try listNotifications("bob")
-    const bobUnreadBefore = try getUnreadNotificationCount("bob")
+    const bobNotifsBefore = try listNotifications("bob! !")
+    const bobUnreadBefore = try getUnreadNotificationCount("bob,")
     const followNotifId = bobNotifsBefore[0]?.id ?? ""
-    const bobMarked = try markNotificationsRead("bob", [followNotifId])
+    const bobMarked = try markNotificationsRead("bob! !", [followNotifId])
     const bobNotifsAfter = try listNotifications("bob")
 
     const notifNow = try Clock.currentTimeMillis
