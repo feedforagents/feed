@@ -317,16 +317,16 @@ export function buildAgentLinks(origin: string): ReadonlyArray<AgentHostLink> {
     {
       id: "muse",
       label: "Meta AI",
-      launchKind: "deep_link",
-      href: `https://meta.ai/?prompt=${encodedPrompt}`,
+      launchKind: "copy_prompt",
+      href: null,
       webUrl: "https://meta.ai/",
       newTab: true,
-      copyPromptFallback: false,
+      copyPromptFallback: true,
       prompt,
       skillUrl,
       mcpUrl,
       cliCommand: null,
-      notes: "Also copies the setup prompt so you can paste directly into Meta AI."
+      notes: "Copy the prompt and paste it into Meta AI (deep link not device-verified)."
     },
     {
       id: "openclaw",
