@@ -1471,18 +1471,19 @@ effect function assertPerpOrderMode(mode: PerpOrderMode | undefined, action: Per
 }
 
 export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(MarketFailure | StoreFailure)!Store {
-  const sizeCents = try validatePerpOrderInput(input)
-  const viaClientName = normalizeViaClient(input.viaClientName)
-  const idempotencyKey = try normalizeIdempotencyKey(input.idempotencyKey)
-  const fingerprint = `open:${input.ticker}:${input.side}:${input.collateralCents}:${input.leverage}:${input.mode ?? ""}`
+  const openInput = { ...input, ownerId: input.ownerId.trim().replace(/[^a-zA-Z0-9_-]+$/, ""), ticker: input.ticker.trim().replace(/[^a-zA-Z0-9_-]+$/, "") }
+  const sizeCents = try validatePerpOrderInput(openInput)
+  const viaClientName = normalizeViaClient(openInput.viaClientName)
+  const idempotencyKey = try normalizeIdempotencyKey(openInput.idempotencyKey)
+  const fingerprint = `open:${openInput.ticker}:${openInput.side}:${openInput.collateralCents}:${openInput.leverage}:${openInput.mode ?? ""}`
   const store = try Store
-  const now = try resolveTradeNowMs(input.nowMs)
+  const now = try resolveTradeNowMs(openInput.nowMs)
   const currentPeriod = fundingPeriodFromSeconds(Math.floor(now / 1000))
   return try store.transaction(effect (tx: Tx) => {
     if (idempotencyKey !== null) {
       const replayed = try findIdempotentTradeReceipt(
         tx,
-        input.ownerId,
+        openInput.ownerId,
         idempotencyKey,
         fingerprint,
         StoredOpenPerpReceiptSchema,
@@ -1490,8 +1491,8 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
       )
       if (replayed !== null) return replayed
     }
-    const market = try lockPerpMarket(tx, input.ticker)
-    if (input.leverage > market.maxLeverage) {
+    const market = try lockPerpMarket(tx, openInput.ticker)
+    if (openInput.leverage > market.maxLeverage) {
       throw marketFail("INVALID_LEVERAGE", `Market leverage cap is ${market.maxLeverage}x`)
     }
     const orderCap = getPerpMarketOrderSizeLimitCents(market.longOiCents + market.shortOiCents)
@@ -1500,21 +1501,21 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
     }
     const existingRows = try tx.query(
       "SELECT * FROM feed_perp_positions WHERE holder_id = $1 AND ticker = $2 AND status = 'open' FOR UPDATE",
-      [input.ownerId, input.ticker]
+      [openInput.ownerId, openInput.ticker]
     )
     let receipt: OpenPerpReceipt
     if (existingRows.length === 0) {
-      try assertPerpOrderMode(input.mode, "open")
-      try assertUserPerpExposureAndPositionCap(tx, input.ownerId, input.ownerKind, sizeCents, true)
+      try assertPerpOrderMode(openInput.mode, "open")
+      try assertUserPerpExposureAndPositionCap(tx, openInput.ownerId, openInput.ownerKind, sizeCents, true)
       receipt = try insertFreshPerpPositionTx(tx, {
-        ownerId: input.ownerId,
-        ownerKind: input.ownerKind,
+        ownerId: openInput.ownerId,
+        ownerKind: openInput.ownerKind,
         market,
-        side: input.side,
-        collateralCents: input.collateralCents,
+        side: openInput.side,
+        collateralCents: openInput.collateralCents,
         sizeCents,
-        leverage: input.leverage,
-        ...(input.maxSlippageBps === undefined ? {} : { maxSlippageBps: input.maxSlippageBps }),
+        leverage: openInput.leverage,
+        ...(openInput.maxSlippageBps === undefined ? {} : { maxSlippageBps: openInput.maxSlippageBps }),
         viaClientName,
         currentPeriod,
         action: "open",
@@ -1526,51 +1527,51 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
       const existingRow = existingRows[0]!
       const existing = toSpecPerpPosition(existingRow)
       const existingSide: PerpSide = existing.perpSide === "Short" ? "short" : "long"
-      if (existingSide === input.side) {
-        try assertPerpOrderMode(input.mode, "add")
-        try assertUserPerpExposureAndPositionCap(tx, input.ownerId, input.ownerKind, sizeCents, false)
+      if (existingSide === openInput.side) {
+        try assertPerpOrderMode(openInput.mode, "add")
+        try assertUserPerpExposureAndPositionCap(tx, openInput.ownerId, openInput.ownerKind, sizeCents, false)
         receipt = try addToPerpPositionTx(tx, {
           existingRow,
           market,
-          side: input.side,
-          addCollateralCents: input.collateralCents,
+          side: openInput.side,
+          addCollateralCents: openInput.collateralCents,
           addSizeCents: sizeCents,
-          ...(input.maxSlippageBps === undefined ? {} : { maxSlippageBps: input.maxSlippageBps }),
+          ...(openInput.maxSlippageBps === undefined ? {} : { maxSlippageBps: openInput.maxSlippageBps }),
           viaClientName,
           now
         })
-      } else if (input.mode === "flip") {
+      } else if (openInput.mode === "flip") {
         const { executionPriceCents: finalFlipMark } = computeFlippedOiAndMark(
           market.indexPriceCents,
           market.longOiCents,
           market.shortOiCents,
           existingSide,
           existing.sizeCents,
-          input.side,
+          openInput.side,
           sizeCents
         )
-        try assertSlippageWithinCap(market.markPriceCents, finalFlipMark, input.maxSlippageBps)
+        try assertSlippageWithinCap(market.markPriceCents, finalFlipMark, openInput.maxSlippageBps)
         receipt = try executePerpFlipTx(tx, {
           existingRow,
           market,
           existingSizeCents: existing.sizeCents,
-          ownerId: input.ownerId,
-          ownerKind: input.ownerKind,
-          side: input.side,
-          collateralCents: input.collateralCents,
+          ownerId: openInput.ownerId,
+          ownerKind: openInput.ownerKind,
+          side: openInput.side,
+          collateralCents: openInput.collateralCents,
           sizeCents,
-          leverage: input.leverage,
+          leverage: openInput.leverage,
           viaClientName,
           currentPeriod,
           now
         })
       } else if (sizeCents <= existing.sizeCents) {
-        try assertPerpOrderMode(input.mode, "reduce")
+        try assertPerpOrderMode(openInput.mode, "reduce")
         const settled = try settlePerpCloseSliceTx(tx, {
           posRow: existingRow,
           market,
           closeSizeCents: sizeCents,
-          ...(input.maxSlippageBps === undefined ? {} : { maxSlippageBps: input.maxSlippageBps }),
+          ...(openInput.maxSlippageBps === undefined ? {} : { maxSlippageBps: openInput.maxSlippageBps }),
           viaClientName,
           now
         })
@@ -1595,7 +1596,7 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
           createdAt: now
         }
       } else {
-        try assertPerpOrderMode(input.mode, "flip")
+        try assertPerpOrderMode(openInput.mode, "flip")
         const flipSizeCents = sizeCents - existing.sizeCents
         if (flipSizeCents < MIN_ORDER_SIZE_CENTS) {
           throw marketFail("ORDER_TOO_SMALL", `Flipped position size must be at least ${MIN_ORDER_SIZE_CENTS} cents`)
@@ -1606,21 +1607,21 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
           market.shortOiCents,
           existingSide,
           existing.sizeCents,
-          input.side,
+          openInput.side,
           flipSizeCents
         )
-        try assertSlippageWithinCap(market.markPriceCents, finalFlipMark, input.maxSlippageBps)
-        const flipCollateralCents = ceilDiv(flipSizeCents, input.leverage)
+        try assertSlippageWithinCap(market.markPriceCents, finalFlipMark, openInput.maxSlippageBps)
+        const flipCollateralCents = ceilDiv(flipSizeCents, openInput.leverage)
         receipt = try executePerpFlipTx(tx, {
           existingRow,
           market,
           existingSizeCents: existing.sizeCents,
-          ownerId: input.ownerId,
-          ownerKind: input.ownerKind,
-          side: input.side,
+          ownerId: openInput.ownerId,
+          ownerKind: openInput.ownerKind,
+          side: openInput.side,
           collateralCents: flipCollateralCents,
           sizeCents: flipSizeCents,
-          leverage: input.leverage,
+          leverage: openInput.leverage,
           viaClientName,
           currentPeriod,
           now
@@ -1633,19 +1634,20 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
 }
 
 export effect function closePerpPosition(input: ClosePerpInput): ClosePerpReceipt!(MarketFailure | StoreFailure)!Store {
-  if (input.sizeCents !== undefined && input.closePct !== undefined) {
+  const closeInput = { ...input, ownerId: input.ownerId.trim().replace(/[^a-zA-Z0-9_-]+$/, ""), positionId: input.positionId.trim().replace(/[^a-zA-Z0-9_-]+$/, "") }
+  if (closeInput.sizeCents !== undefined && closeInput.closePct !== undefined) {
     throw marketFail("INVALID_AMOUNT", "provide only one of sizeCents/sizePts/closePct")
   }
-  const viaClientName = normalizeViaClient(input.viaClientName)
-  const idempotencyKey = try normalizeIdempotencyKey(input.idempotencyKey)
-  const fingerprint = `close:${input.positionId}:${input.sizeCents ?? ""}:${input.closePct ?? ""}`
+  const viaClientName = normalizeViaClient(closeInput.viaClientName)
+  const idempotencyKey = try normalizeIdempotencyKey(closeInput.idempotencyKey)
+  const fingerprint = `close:${closeInput.positionId}:${closeInput.sizeCents ?? ""}:${closeInput.closePct ?? ""}`
   const store = try Store
-  const now = try resolveTradeNowMs(input.nowMs)
+  const now = try resolveTradeNowMs(closeInput.nowMs)
   return try store.transaction(effect (tx: Tx) => {
     if (idempotencyKey !== null) {
       const replayed = try findIdempotentTradeReceipt(
         tx,
-        input.ownerId,
+        closeInput.ownerId,
         idempotencyKey,
         fingerprint,
         StoredClosePerpReceiptSchema,
@@ -1653,12 +1655,12 @@ export effect function closePerpPosition(input: ClosePerpInput): ClosePerpReceip
       )
       if (replayed !== null) return replayed
     }
-    const posRows = try tx.query("SELECT * FROM feed_perp_positions WHERE id = $1 FOR UPDATE", [input.positionId])
+    const posRows = try tx.query("SELECT * FROM feed_perp_positions WHERE id = $1 FOR UPDATE", [closeInput.positionId])
     if (posRows.length === 0) {
-      throw marketFail("POSITION_NOT_FOUND", `Position not found: ${input.positionId}`)
+      throw marketFail("POSITION_NOT_FOUND", `Position not found: ${closeInput.positionId}`)
     }
     const pos = posRows[0]!
-    if (requiredText(pos.holder_id) !== input.ownerId) {
+    if (requiredText(pos.holder_id) !== closeInput.ownerId) {
       throw marketFail("FORBIDDEN", "Not your position")
     }
     if (requiredText(pos.status) !== "open") {
@@ -1666,17 +1668,17 @@ export effect function closePerpPosition(input: ClosePerpInput): ClosePerpReceip
     }
     const totalSizeCents = toInt(pos.size_cents)
     let closeSizeCents = totalSizeCents
-    if (input.sizeCents !== undefined) {
-      try assertSafePositiveInt(input.sizeCents, "INVALID_AMOUNT", "sizeCents must be a positive integer")
-      if (input.sizeCents > totalSizeCents) {
+    if (closeInput.sizeCents !== undefined) {
+      try assertSafePositiveInt(closeInput.sizeCents, "INVALID_AMOUNT", "sizeCents must be a positive integer")
+      if (closeInput.sizeCents > totalSizeCents) {
         throw marketFail("INVALID_AMOUNT", "Close size exceeds open position size")
       }
-      closeSizeCents = input.sizeCents
-    } else if (input.closePct !== undefined) {
-      if (!Number.isFinite(input.closePct) || input.closePct < 1 || input.closePct > 100) {
+      closeSizeCents = closeInput.sizeCents
+    } else if (closeInput.closePct !== undefined) {
+      if (!Number.isFinite(closeInput.closePct) || closeInput.closePct < 1 || closeInput.closePct > 100) {
         throw marketFail("INVALID_AMOUNT", "closePct must be between 1 and 100")
       }
-      closeSizeCents = input.closePct >= 100 ? totalSizeCents : Math.floor((totalSizeCents * input.closePct) / 100)
+      closeSizeCents = closeInput.closePct >= 100 ? totalSizeCents : Math.floor((totalSizeCents * closeInput.closePct) / 100)
       if (closeSizeCents <= 0) {
         throw marketFail("ORDER_TOO_SMALL", "Partial close size is zero")
       }
@@ -1686,7 +1688,7 @@ export effect function closePerpPosition(input: ClosePerpInput): ClosePerpReceip
       posRow: pos,
       market,
       closeSizeCents,
-      ...(input.maxSlippageBps === undefined ? {} : { maxSlippageBps: input.maxSlippageBps }),
+      ...(closeInput.maxSlippageBps === undefined ? {} : { maxSlippageBps: closeInput.maxSlippageBps }),
       viaClientName,
       now
     })

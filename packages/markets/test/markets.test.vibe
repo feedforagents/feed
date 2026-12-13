@@ -440,16 +440,16 @@ it.effect('Spot BASE_SCALE=100, NPC inventory enforcement, and anti-exploit perp
     })
 
     const shortOpen = try openPerpPosition({
-      ownerId: "user-bob",
+      ownerId: "user-bob! !",
       ownerKind: "user",
-      ticker: "HUND",
+      ticker: "HUND! !",
       side: "short",
       collateralCents: 500,
       leverage: 20
     })
     const shortClose = try closePerpPosition({
-      ownerId: "user-bob",
-      positionId: shortOpen.positionId
+      ownerId: "user-bob! !",
+      positionId: `${shortOpen.positionId}! !`
     })
 
     const aliceEconAfter = try getAccountEconomy("user-alice")
