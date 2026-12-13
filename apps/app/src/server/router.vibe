@@ -2411,7 +2411,7 @@ effect function handleEngineAdminRoute(
     try requireAdminSession(request, config)
     const reportId = decodeSegment(adminReportResolveMatch[1] ?? "")
     const { data } = try readParsedBody(request)
-    const rawStatus = (try reqStr(data, "status", "status")).toLowerCase()
+    const rawStatus = (try reqStr(data, "status", "status")).trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
     const nextStatus = rawStatus === "resolved" || rawStatus === "reviewed"
       ? "reviewed"
       : rawStatus === "dismissed"
@@ -2427,7 +2427,7 @@ effect function handleEngineAdminRoute(
     try requireAdminSession(request, config)
     const reportId = decodeSegment(adminReportPatchMatch[1] ?? "")
     const { data } = try readParsedBody(request)
-    const rawStatus = (try reqStr(data, "status", "status")).toLowerCase()
+    const rawStatus = (try reqStr(data, "status", "status")).trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
     if (rawStatus === "resolved" || rawStatus === "reviewed" || rawStatus === "dismissed") {
       const nextStatus = rawStatus === "dismissed" ? "dismissed" : "reviewed"
       return jsonResponse(try resolveModerationReport({ reportId, status: nextStatus }))
