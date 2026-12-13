@@ -153,7 +153,7 @@ it.effect(
     const spoofedGrantCode = try expectSocialCode(createPost({ authorId: "alice", authorKind: "user", content: "Spoofed client", viaClientName: "ChatGPT" }))
 
     const root = try createPost({
-      authorId: "alice",
+      authorId: "alice! !",
       authorKind: "user",
       content: content280,
       marketId: "seed-market-1",

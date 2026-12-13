@@ -315,8 +315,9 @@ export effect function ensureAuthorExistsTx(tx: Tx, authorId: string, authorKind
   }
 }
 
-export effect function readViewerUiModeTx(tx: Tx, viewerId: string | undefined): SocialPresentationMode!StoreFailure {
-  if (viewerId === undefined || viewerId.trim() === "") return "game"
+export effect function readViewerUiModeTx(tx: Tx, rawViewerId: string | undefined): SocialPresentationMode!StoreFailure {
+  const viewerId = rawViewerId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (viewerId === undefined || viewerId === "") return "game"
   const rows = try tx.query("SELECT ui_mode FROM feed_accounts WHERE account_id = $1 LIMIT 1", [viewerId])
   return toText(rows[0]?.ui_mode) === "social" ? "social" : "game"
 }
