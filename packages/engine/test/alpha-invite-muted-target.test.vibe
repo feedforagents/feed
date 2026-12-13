@@ -1,0 +1,76 @@
+// spec/engine/npcLoop.md, "Human social engagement unlocks eligibility for private alpha-group invites"; spec/social/messaging.md, "Group and NPC alpha-group invites require active membership and exclude blocked or already-invited targets"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { executeNpcDecision, findEligibleAlphaTarget } from "../src/index.vibe"
+import { createPost, likePost, listPendingGroupInvites, muteAccount, unmuteAccount } from "@repo/social"
+import { Store, migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import { assert, it } from "@effect/vitest"
+
+const npcActor = "sam-ailtman"
+const engagedPlayers = [
+  { accountId: "alpha-muted", handle: "alpha_muted_h", likedPosts: 3 },
+  { accountId: "alpha-live", handle: "alpha_live2_h", likedPosts: 2 },
+] as const
+
+it.effect(
+  'NPC alpha-group eligibility skips an engaged player who muted the NPC in favor of the next active player (spec/engine/npcLoop.md, "Human social engagement unlocks eligibility for private alpha-group invites"; spec/social/messaging.md, "Group and NPC alpha-group invites require active membership and exclude blocked or already-invited targets"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => scoped(effect {
+    try TestClock.setTime(1_762_000_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const db = try Store
+      try db.transaction((tx) =>
+        tx.query(
+          "INSERT INTO feed_accounts (account_id, handle, display_name, balance_cents, starting_grant_cents, created_at, updated_at) VALUES ($1, $2, $2, 15000, 10000, $5, $5), ($3, $4, $4, 15000, 10000, $5, $5)",
+          [
+            engagedPlayers[0].accountId,
+            engagedPlayers[0].handle,
+            engagedPlayers[1].accountId,
+            engagedPlayers[1].handle,
+            1_762_000_000_000,
+          ],
+        )
+      )
+
+      const postIds: string[] = []
+      for (const note of ["mute-1", "mute-2", "mute-3"]) {
+        const post = try createPost({ authorId: npcActor, authorKind: "npc", content: `Desk catalyst alpha note ${note}` })
+        postIds.push(post.id)
+      }
+      for (const player of engagedPlayers) {
+        for (const postId of postIds.slice(0, player.likedPosts)) {
+          try likePost(player.accountId, postId)
+        }
+      }
+
+      try muteAccount("alpha-muted", npcActor)
+      const chosenWhileMuted = try findEligibleAlphaTarget(npcActor, 1_762_000_002_000)
+      const inviteStep = try executeNpcDecision(npcActor, { kind: "INVITE_ALPHA" }, 1_762_000_002_000)
+      const livePending = try listPendingGroupInvites("alpha-live", "npc_alpha")
+      const mutedPending = try listPendingGroupInvites("alpha-muted", "npc_alpha")
+
+      try unmuteAccount("alpha-muted", npcActor)
+      const chosenAfterUnmute = try findEligibleAlphaTarget(npcActor, 1_762_000_002_000)
+
+      try Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            chosenWhileMuted,
+            stepOk: inviteStep.success,
+            pendingCounts: [livePending.length, mutedPending.length],
+            chosenAfterUnmute,
+          },
+          {
+            chosenWhileMuted: "alpha-live",
+            stepOk: true,
+            pendingCounts: [1, 0],
+            chosenAfterUnmute: "alpha-muted",
+          },
+        )
+      })
+    }
+  }),
+  120_000,
+)

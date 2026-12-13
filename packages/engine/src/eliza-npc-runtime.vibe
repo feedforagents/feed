@@ -498,6 +498,10 @@ effect function findEligibleAlphaTargetTx(
           OR (b.blocker_id = eng.account_id AND b.blocked_id = $1)
      )
      AND NOT EXISTS (
+       SELECT 1 FROM feed_mutes mu
+       WHERE mu.muter_id = eng.account_id AND mu.muted_id = $1
+     )
+     AND NOT EXISTS (
        SELECT 1 FROM feed_alpha_invite_cooldowns c
        WHERE c.actor_id = $1 AND c.account_id = eng.account_id AND c.next_eligible_at > $3
      )
