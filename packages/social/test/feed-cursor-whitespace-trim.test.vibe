@@ -1,0 +1,57 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { createPost, listFeedPosts } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'feed paging accepts a whitespace-padded cursor (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_002_600_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["cur-alice", "Cursor Alice"]])
+
+      const oldest = try createPost({
+        authorId: "cur-alice",
+        authorKind: "user",
+        content: "Cursor oldest post",
+        nowMs: 1_760_002_600_000
+      })
+      const middle = try createPost({
+        authorId: "cur-alice",
+        authorKind: "user",
+        content: "Cursor middle post",
+        nowMs: 1_760_002_601_000
+      })
+      const newest = try createPost({
+        authorId: "cur-alice",
+        authorKind: "user",
+        content: "Cursor newest post",
+        nowMs: 1_760_002_602_000
+      })
+
+      const first = try listFeedPosts({ tab: "latest", authorId: "cur-alice", limit: 2 })
+      const cursor = first.nextCursor ?? ""
+      const second = try listFeedPosts({ tab: "latest", authorId: "cur-alice", limit: 2, cursor })
+      const paddedSecond = try listFeedPosts({
+        tab: "latest",
+        authorId: "cur-alice",
+        limit: 2,
+        cursor: `  ${cursor}\n`
+      })
+
+      assert.deepStrictEqual(
+        {
+          firstIds: first.items.map((item) => item.id),
+          secondIds: second.items.map((item) => item.id),
+          paddedSecondIds: paddedSecond.items.map((item) => item.id),
+        },
+        {
+          firstIds: [newest.id, middle.id],
+          secondIds: [oldest.id],
+          paddedSecondIds: [oldest.id],
+        },
+      )
+    }
+  },
+)
