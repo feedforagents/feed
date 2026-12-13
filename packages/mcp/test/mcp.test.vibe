@@ -969,7 +969,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
     const charactersBoard = unwrapToolPayload(try callMcpTool(
       1254,
       "get_leaderboard",
-      { scope: "characters", metric: "net_profit", page: 1, pageSize: 5 },
+      { scope: "characters!", metric: "net_profit!", page: 1, pageSize: 5 },
       authConfig
     ))
     const previewFractionalLeverage = try callMcpTool(

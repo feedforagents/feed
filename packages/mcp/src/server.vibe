@@ -964,8 +964,8 @@ effect function executePublicMarketTool(
       }
     }
     case "get_leaderboard": {
-      const scope = args.scope === "characters" ? "characters" : "players"
-      const rawMetric = asOptionalString(args.metric) ?? "net_profit"
+      const scope = (asOptionalString(args.scope) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "") === "characters" ? "characters" : "players"
+      const rawMetric = (asOptionalString(args.metric) ?? "net_profit").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const metric = rawMetric === "return_pct" || rawMetric === "win_rate" || rawMetric === "volume"
         ? rawMetric
         : "net_profit"
