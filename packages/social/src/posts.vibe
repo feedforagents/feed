@@ -1171,6 +1171,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       message: `Post content must be between 1 and ${maxPostChars} characters`
     })
   }
+  const authorId = input.authorId.trim()
   const replyToPostId = normalizeOptionalText(input.replyToPostId ?? undefined)
   const quotePostId = normalizeOptionalText(input.quotePostId ?? undefined)
   const marketId = normalizeOptionalText(input.marketId ?? undefined)
@@ -1183,11 +1184,11 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
   const store = try Store
   const now = input.nowMs !== undefined && Number.isFinite(input.nowMs) ? Math.trunc(input.nowMs) : try Clock.currentTimeMillis
   const committed = try store.transaction(effect (tx: Tx) => {
-    try ensureAuthorExistsTx(tx, input.authorId, input.authorKind)
+    try ensureAuthorExistsTx(tx, authorId, input.authorKind)
     if (input.authorKind === "user" && viaClientName !== null) {
       const grantRows = try tx.query(
         "SELECT client_name FROM feed_agent_grants WHERE account_id = $1 AND status = 'active' LIMIT 1",
-        [input.authorId]
+        [authorId]
       )
       const activeClient = toText(grantRows[0]?.client_name)
       if (activeClient !== viaClientName) {
@@ -1195,13 +1196,13 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       }
     }
     if (input.authorKind !== "org") {
-      try consumeHourlyRateLimitTx(tx, `${input.authorId}:post`, POSTS_PER_HOUR_LIMIT, now)
+      try consumeHourlyRateLimitTx(tx, `${authorId}:post`, POSTS_PER_HOUR_LIMIT, now)
     }
-    const replyTarget = try resolveReferencePostTx(tx, input.authorId, replyToPostId, "Reply", true)
-    const quoteTarget = try resolveReferencePostTx(tx, input.authorId, quotePostId, "Quote", false)
+    const replyTarget = try resolveReferencePostTx(tx, authorId, replyToPostId, "Reply", true)
+    const quoteTarget = try resolveReferencePostTx(tx, authorId, quotePostId, "Quote", false)
     const specAccounts: AccountInfo[] = [
       {
-        id: input.authorId,
+        id: authorId,
         kind: input.authorKind === "user" ? "HumanAuthor" : "NpcAuthor",
         connectedClient: viaClientName ?? "",
         postsInWindow: 0
@@ -1240,14 +1241,14 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       lastPostId: specPosts.length,
       unrepostEvents: 0
     }
-    const caller: Caller = { accountId: input.authorId, viaClientName: viaClientName ?? "" }
+    const caller: Caller = { accountId: authorId, viaClientName: viaClientName ?? "" }
     if (!canCreatePost(specState, input.content.length, quoteRefNum, replyRefNum, caller)) {
       throw new SocialFailure({ code: "InvalidInput", message: "Post failed specification validation" })
     }
     const postId = freshId()
     try tx.query(
       "INSERT INTO feed_posts (id, author_id, author_kind, content, reply_to_post_id, quote_post_id, via_client_name, market_id, ticker, like_count, repost_count, reply_count, deleted_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, 0, 0, NULL, $10)",
-      [postId, input.authorId, input.authorKind, input.content, replyToPostId, quotePostId, viaClientName, marketId, ticker, now]
+      [postId, authorId, input.authorKind, input.content, replyToPostId, quotePostId, viaClientName, marketId, ticker, now]
     )
     if (replyToPostId !== null) {
       try tx.query("UPDATE feed_posts SET reply_count = reply_count + 1 WHERE id = $1 AND deleted_at IS NULL", [replyToPostId])
@@ -1256,7 +1257,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       {
         type: "post.created",
         postId,
-        authorId: input.authorId,
+        authorId: authorId,
         authorKind: input.authorKind,
         replyToPostId,
         quotePostId,
@@ -1264,13 +1265,13 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
         createdAt: now
       }
     ]
-    const notifiedAccounts = new Set<string>([input.authorId])
+    const notifiedAccounts = new Set<string>([authorId])
     if (replyTarget !== undefined && replyTarget.authorKind === "user" && !notifiedAccounts.has(replyTarget.authorId)) {
       notifiedAccounts.add(replyTarget.authorId)
       const ev = try insertNotificationTx(tx, {
         accountId: replyTarget.authorId,
         kind: "reply",
-        actorId: input.authorId,
+        actorId: authorId,
         postId,
         marketId: null,
         title: "New reply",
@@ -1285,7 +1286,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       const ev = try insertNotificationTx(tx, {
         accountId: quoteTarget.authorId,
         kind: "quote",
-        actorId: input.authorId,
+        actorId: authorId,
         postId,
         marketId: null,
         title: "Quoted your post",
@@ -1308,7 +1309,7 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
           const ev = try insertNotificationTx(tx, {
             accountId: targetAccountId,
             kind: "mention",
-            actorId: input.authorId,
+            actorId: authorId,
             postId,
             marketId: null,
             title: "Mentioned you",
@@ -1321,8 +1322,8 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       }
     }
     const createdRows = try tx.query("SELECT * FROM feed_posts WHERE id = $1 LIMIT 1", [postId])
-    const authorMode = input.authorKind === "user" ? try readViewerUiModeTx(tx, input.authorId) : "game"
-    const hydrated = try hydratePostRowsTx(tx, createdRows, input.authorId, authorMode)
+    const authorMode = input.authorKind === "user" ? try readViewerUiModeTx(tx, authorId) : "game"
+    const hydrated = try hydratePostRowsTx(tx, createdRows, authorId, authorMode)
     const createdPost = hydrated[0]
     if (createdPost === undefined) {
       throw new SocialFailure({ code: "NotFound", message: "Created post missing" })
