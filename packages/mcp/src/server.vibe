@@ -739,7 +739,7 @@ effect function executePublicSocialTool(
 ): object!(SocialFailure | MarketFailure | StoreFailure)!Store {
   switch (toolName) {
     case "get_post": {
-      const postId = asOptionalString(args.postId) ?? ""
+      const postId = (asOptionalString(args.postId) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const thread = try getPostThread(postId, viewer.viewerId, viewer.playMode)
       return {
         post: formatPostForMcp(thread.post, viewer.playMode),
@@ -749,7 +749,7 @@ effect function executePublicSocialTool(
       }
     }
     case "get_replies": {
-      const postId = asOptionalString(args.postId) ?? ""
+      const postId = (asOptionalString(args.postId) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const limit = clampCount(asOptionalInt(args.limit), 25, 100)
       const thread = try getPostThread(postId, viewer.viewerId, viewer.playMode)
       return {
