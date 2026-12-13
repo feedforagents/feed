@@ -1,0 +1,87 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { assert, it } from "@effect/vitest"
+import { Store, StoreFailure, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import {
+  INITIAL_GRANT_CENTS,
+  getAccountLeaderboardRank,
+  getFilteredLeaderboardPage,
+  getFilteredLeaderboardViewerRank,
+  getLeaderboard
+} from "../src/index.vibe"
+
+effect function check(run: () => void) {
+  try Effect.try(run)
+}
+
+const FEED_ACCOUNT_COLUMNS = `account_id, handle, display_name, bio, avatar_url, phone_hash, phone_last2,
+  phone_verified_at, age_confirmed_at, ui_mode, balance_cents, starting_grant_cents,
+  total_fees_paid_cents, is_admin, is_reviewer, reviewer_password_hash,
+  created_at, updated_at`
+
+effect function createVerifiedAccount(accountId: string, handle: string): void!StoreFailure!Store {
+  const store = try Store
+  const now = try Clock.currentTimeMillis
+  try store.transaction(effect (tx: Tx) => {
+    const orgId = `org-${accountId}`
+    try tx.query(
+      "INSERT INTO organizations (id, name, credit_balance, created_at) VALUES ($1, $2, 0, $3) ON CONFLICT (id) DO NOTHING",
+      [orgId, handle, now]
+    )
+    try tx.query(
+      `INSERT INTO accounts (key, state, revision, organization_id, status, email, phone, name, created_at, updated_at)
+       VALUES ($1, '{}'::jsonb, 1, $2, 'active', NULL, NULL, $3, $4, $4)
+       ON CONFLICT (key) DO NOTHING`,
+      [accountId, orgId, handle, now]
+    )
+    try tx.query(
+      `INSERT INTO feed_accounts (${FEED_ACCOUNT_COLUMNS})
+       VALUES ($1, $2, $3, '', NULL, $4, '01', $5, $5, 'game', $6, $6, 0, false, false, NULL, $5, $5)`,
+      [accountId, handle, handle, `phone-hash-${accountId}`, now, INITIAL_GRANT_CENTS]
+    )
+  })
+}
+
+it.effect(
+  'leaderboard viewer and rank lookups trim whitespace-padded account ids (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")',
+  () => effect {
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    try createVerifiedAccount("user-viewer", "viewer")
+    try createVerifiedAccount("user-target", "target")
+    const store = try Store
+    const now = try Clock.currentTimeMillis
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query(
+        "INSERT INTO feed_follows (follower_id, target_id, target_kind, created_at) VALUES ($1, $2, 'user', $3) ON CONFLICT (follower_id, target_id, target_kind) DO NOTHING",
+        ["user-viewer", "user-target", now]
+      )
+    })
+
+    const board = try getLeaderboard({ scope: "players", pageSize: 200, viewerAccountId: "  user-viewer\n" })
+    const filtered = try getFilteredLeaderboardPage({ filter: "traders", pageSize: 200, viewerAccountId: "\tuser-viewer " })
+    const rank = try getAccountLeaderboardRank(" user-viewer ")
+    const viewerRank = try getFilteredLeaderboardViewerRank("\nuser-viewer\t", { filter: "traders" })
+
+    try check(() => assert.deepStrictEqual(
+      {
+        boardCurrentUser: board.currentUser?.accountId ?? null,
+        boardTargetFollowing: board.entries.find((entry) => entry.accountId === "user-target")?.isFollowing ?? null,
+        filteredCurrentUser: filtered.currentUser?.accountId ?? null,
+        filteredTargetFollowing: filtered.entries.find((entry) => entry.accountId === "user-target")?.isFollowing ?? null,
+        rankAccountId: rank?.entry.accountId ?? null,
+        viewerRankAccountId: viewerRank.entry?.accountId ?? null
+      },
+      {
+        boardCurrentUser: "user-viewer",
+        boardTargetFollowing: true,
+        filteredCurrentUser: "user-viewer",
+        filteredTargetFollowing: true,
+        rankAccountId: "user-viewer",
+        viewerRankAccountId: "user-viewer"
+      }
+    ))
+    }
+  }
+)

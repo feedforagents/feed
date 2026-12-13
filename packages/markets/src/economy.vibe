@@ -590,6 +590,7 @@ effect function scoreCharacterLeaderboardTx(tx: Tx, cutoffMs: number | null = nu
 }
 
 export effect function getLeaderboard(input: GetLeaderboardInput = {}): LeaderboardPage!StoreFailure!Store {
+  const viewerAccountId = input.viewerAccountId?.trim()
   const scope: LeaderboardScope = input.scope === "characters" ? "characters" : "players"
   const metric: LeaderboardMetric = input.metric === "return_pct" || input.metric === "win_rate" || input.metric === "volume"
     ? input.metric
@@ -606,9 +607,9 @@ export effect function getLeaderboard(input: GetLeaderboardInput = {}): Leaderbo
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
     const page = Math.min(requestedPage, totalPages)
     const offset = (page - 1) * pageSize
-    const entries = try hydrateLeaderboardFollowStateTx(tx, ranked.slice(offset, offset + pageSize), input.viewerAccountId)
-    const currentUser = input.viewerAccountId !== undefined
-      ? (ranked.find((entry) => entry.accountId === input.viewerAccountId) ?? null)
+    const entries = try hydrateLeaderboardFollowStateTx(tx, ranked.slice(offset, offset + pageSize), viewerAccountId)
+    const currentUser = viewerAccountId !== undefined
+      ? (ranked.find((entry) => entry.accountId === viewerAccountId) ?? null)
       : null
     return {
       scope,
@@ -629,11 +630,12 @@ export effect function getAccountLeaderboardRank(
   pageSize = 50
 ): (AccountLeaderboardPosition | null)!StoreFailure!Store {
   const safePageSize = Math.max(1, Math.min(200, Math.floor(pageSize)))
+  const trimmedAccountId = accountId.trim()
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const scored = try scorePlayerLeaderboardTx(tx)
     const ranked = rankScoredEntries(scored, metric)
-    const idx = ranked.findIndex((entry) => entry.accountId === accountId)
+    const idx = ranked.findIndex((entry) => entry.accountId === trimmedAccountId)
     if (idx === -1) return null
     const entry = ranked[idx]!
     return {
@@ -675,6 +677,7 @@ function normalizeLeaderboardQuery(options: Omit<LeaderboardQueryOptions, "page"
 export effect function getFilteredLeaderboardPage(
   options: LeaderboardQueryOptions = {}
 ): FilteredLeaderboardPage!StoreFailure!Store {
+  const viewerAccountId = options.viewerAccountId?.trim()
   const { filter, timeframe, metric, safePageSize } = normalizeLeaderboardQuery(options)
   const requestedPage = Math.max(1, Math.floor(options.page ?? 1))
   const store = try Store
@@ -685,9 +688,9 @@ export effect function getFilteredLeaderboardPage(
     const totalPages = Math.max(1, Math.ceil(totalCount / safePageSize))
     const safePage = Math.min(requestedPage, totalPages)
     const offset = (safePage - 1) * safePageSize
-    const entries = try hydrateLeaderboardFollowStateTx(tx, ranked.slice(offset, offset + safePageSize), options.viewerAccountId)
-    const currentUser = options.viewerAccountId !== undefined
-      ? (ranked.find((entry) => !entry.isNpc && entry.accountId === options.viewerAccountId) ?? null)
+    const entries = try hydrateLeaderboardFollowStateTx(tx, ranked.slice(offset, offset + safePageSize), viewerAccountId)
+    const currentUser = viewerAccountId !== undefined
+      ? (ranked.find((entry) => !entry.isNpc && entry.accountId === viewerAccountId) ?? null)
       : null
     return {
       metric,
@@ -709,11 +712,12 @@ export effect function getFilteredLeaderboardViewerRank(
   options: Omit<LeaderboardQueryOptions, "page"> = {}
 ): LeaderboardViewerRank!StoreFailure!Store {
   const { filter, timeframe, metric, safePageSize } = normalizeLeaderboardQuery(options)
+  const trimmedAccountId = accountId.trim()
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
     const ranked = try computeFilteredRankedLeaderboardTx(tx, filter, timeframe, metric, now)
-    const idx = ranked.findIndex((entry) => !entry.isNpc && entry.accountId === accountId)
+    const idx = ranked.findIndex((entry) => !entry.isNpc && entry.accountId === trimmedAccountId)
     if (idx === -1) return { rank: null, page: null, entry: null }
     const entry = ranked[idx]!
     return {
