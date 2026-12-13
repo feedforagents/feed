@@ -106,12 +106,17 @@ export function ProfileHeader({
   const handleFollowers = onOpenFollowers ?? onFollowersClick;
   const [expandedHandle, setExpandedHandle] = useState<string | null>(null);
   const bioExpanded = expandedHandle === profile.handle;
-  const isLongBio = Boolean(profile.bio && profile.bio.length > 180);
+  const bannerUrl = profile.bannerUrl?.trim() ? profile.bannerUrl : undefined;
+  const bio = profile.bio?.trim() ? profile.bio : undefined;
+  const joinedLabel = profile.joinedLabel?.trim() ? profile.joinedLabel : undefined;
+  const connectedClient = profile.connectedClient?.trim() ? profile.connectedClient : undefined;
+  const balancePts = profile.balancePts?.trim() ? profile.balancePts : undefined;
+  const isLongBio = Boolean(bio && bio.length > 180);
 
   return (
     <section aria-label={`${profile.displayName} profile`} className={cn("border-b border-border bg-background text-foreground", className)} {...props}>
       <div className="h-48 w-full overflow-hidden bg-linear-to-br from-feed-brand/20 via-muted to-card sm:h-52">
-        {profile.bannerUrl ? <img src={profile.bannerUrl} alt="" className="size-full object-cover" /> : null}
+        {bannerUrl ? <img src={bannerUrl} alt="" className="size-full object-cover" /> : null}
       </div>
 
       <div className="flex flex-col gap-3 px-4 pb-4">
@@ -198,25 +203,25 @@ export function ProfileHeader({
           <div className="flex flex-wrap items-center gap-1.5">
             <h2 className="text-xl leading-tight font-bold text-foreground">{profile.displayName}</h2>
             {profile.isNpcParody ? <VerifiedBadge size="md" /> : null}
-            {profile.connectedClient ? (
+            {connectedClient ? (
               <Badge variant="outline">
                 {profile.connectedAgentMark ? <AgentMark agent={profile.connectedAgentMark} size="sm" /> : null}
-                <span>{profile.connectedClient}</span>
+                <span>{connectedClient}</span>
               </Badge>
             ) : null}
-            {isGame && profile.balancePts ? (
+            {isGame && balancePts ? (
               <Badge variant="secondary" className="font-mono tabular-nums">
-                {profile.balancePts}
+                {balancePts}
               </Badge>
             ) : null}
           </div>
           <p className="text-sm text-muted-foreground">@{profile.handle}</p>
         </div>
 
-        {profile.bio ? (
+        {bio ? (
           <div className="flex flex-col items-start gap-1">
             <p className={cn("text-sm leading-relaxed text-foreground", isLongBio && !bioExpanded && "line-clamp-3")}>
-              <TaggedText text={profile.bio} showCashtags={isGame} />
+              <TaggedText text={bio} showCashtags={isGame} />
             </p>
             {isLongBio ? (
               <button
@@ -232,10 +237,10 @@ export function ProfileHeader({
           </div>
         ) : null}
 
-        {profile.joinedLabel ? (
+        {joinedLabel ? (
           <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
             <Calendar aria-hidden className="size-4" />
-            <span>{profile.joinedLabel}</span>
+            <span>{joinedLabel}</span>
           </p>
         ) : null}
 
