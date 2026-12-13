@@ -969,7 +969,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
     const charactersBoard = unwrapToolPayload(try callMcpTool(
       1254,
       "get_leaderboard",
-      { scope: "characters", metric: "net_profit", page: 1, pageSize: 5 },
+      { scope: "characters!", metric: "volume!", page: 1, pageSize: 5 },
       authConfig
     ))
     const previewFractionalLeverage = try callMcpTool(
@@ -1104,6 +1104,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual(page2Current?.accountId, alice.account.accountId)
 
       assert.strictEqual(charactersBoard.scope, "characters")
+      assert.strictEqual(charactersBoard.metric, "volume")
       assert.isAbove(Number(charactersBoard.totalCount), 0)
       const charEntries = (charactersBoard.entries ?? []) as ReadonlyArray<{ readonly isNpc: boolean }>
       assert.isAbove(charEntries.length, 0)
