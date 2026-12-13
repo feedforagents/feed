@@ -921,7 +921,7 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
       const baseConditions = [...conditions]
       const baseParams = [...params]
       const cutoff = scoreNow - TOP_RECENCY_WINDOW_MS
-      const runTopQuery = effect (recent: boolean, pageLimit: number = limit): FeedPage!StoreFailure => {
+      const runTopQuery = effect (recent: boolean, pageLimit: number = limit, ignoreCursor: boolean = false): FeedPage!StoreFailure => {
         const qConditions = [...baseConditions]
         const qParams = [...baseParams, cutoff]
         qConditions.push(`p.created_at ${recent ? ">=" : "<"} $${qParams.length}`)
@@ -930,7 +930,7 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
         const scoreExpr = `((p.like_count * 2 + p.repost_count * 3 + p.reply_count * 2) * GREATEST(1, 24 - FLOOR(GREATEST(0, ${nowParam} - p.created_at) / 3600000)::int))`
         const topSelectCols = `p.*, ${scoreExpr} AS computed_score`
         const topOrderBy = `${scoreExpr} DESC, p.created_at DESC, p.id DESC`
-        if (parsedCursor !== undefined && parsedCursor.score !== undefined) {
+        if (!ignoreCursor && parsedCursor !== undefined && parsedCursor.score !== undefined) {
           qParams.push(parsedCursor.score, parsedCursor.createdAt, parsedCursor.id)
           const s = `$${qParams.length - 2}`
           const c = `$${qParams.length - 1}`
@@ -946,8 +946,8 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
         return try runTopQuery(false)
       }
       const primary = try runTopQuery(true)
-      if (parsedCursor === undefined && primary.items.length > 0 && primary.items.length < limit) {
-        const older = try runTopQuery(false, limit - primary.items.length)
+      if (primary.items.length > 0 && primary.items.length < limit) {
+        const older = try runTopQuery(false, limit - primary.items.length, true)
         return { items: [...primary.items, ...older.items], nextCursor: older.nextCursor }
       }
       if (primary.items.length > 0 || parsedCursor !== undefined) {
