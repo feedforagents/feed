@@ -678,6 +678,7 @@ effect function assertUserPerpExposureAndPositionCap(
   isNewPosition: boolean
 ): void!(MarketFailure | StoreFailure) {
   if (ownerKind !== "user") return
+  try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`feed:perp-cap:${ownerId}`])
   const rows = try tx.query(
     `SELECT COUNT(*) AS open_count, COALESCE(SUM(size_cents), 0) AS total_exposure
      FROM feed_perp_positions
