@@ -87,7 +87,8 @@ export function PerpPriceChart({
     setSettled({ ticker, timeRange });
   }
   const settledForSelection = settled?.ticker === ticker && settled.timeRange === timeRange;
-  const showDelta = visible.length > 0 && (!loading || settledForSelection);
+  const showDelta =
+    visible.length > 0 && Number.isFinite(delta) && Number.isFinite(deltaPct) && (!loading || settledForSelection);
   const headerLeft = showHeader ? (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="font-mono text-2xl font-bold whitespace-nowrap text-foreground tabular-nums">{safeFormatPrice(currentPrice)}</span>
