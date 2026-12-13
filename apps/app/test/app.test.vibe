@@ -705,7 +705,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
 
     const lbPlayersRes = try callApp("/api/leaderboard?scope=players&metric=volume&page=1&pageSize=2", { cookie: alice.cookie })
     const lbPlayers = try readJson(lbPlayersRes)
-    const lbCharsRes = try callApp("/api/leaderboard?scope=characters&metric=net_profit&page=1&pageSize=5")
+    const lbCharsRes = try callApp("/api/leaderboard?scope=characters!&metric=volume!&page=1&pageSize=5")
     const lbChars = try readJson(lbCharsRes)
     const lbFilteredRes = try callApp("/api/leaderboard?filter=traders&timeframe=all&page=1&pageSize=10")
     const lbFiltered = try readJson(lbFilteredRes)
@@ -722,6 +722,8 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
         pageSize: lbPlayers.pageSize,
         hasCurrentUser: lbPlayers.currentUser !== null,
         charsCount: (lbChars.entries as ReadonlyArray<unknown>).length,
+        charsScope: lbChars.scope,
+        charsMetric: lbChars.metric,
         filteredTradersCount: (lbFiltered.entries as ReadonlyArray<unknown>).length,
         hasMyRank: lbMe.position !== null && typeof lbMe.rank === "number",
         hasFilteredRank: typeof lbMeFiltered.rank === "number"
@@ -734,6 +736,8 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
         pageSize: 2,
         hasCurrentUser: true,
         charsCount: 5,
+        charsScope: "characters",
+        charsMetric: "volume",
         filteredTradersCount: 3,
         hasMyRank: true,
         hasFilteredRank: true
