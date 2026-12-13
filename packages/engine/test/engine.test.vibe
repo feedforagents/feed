@@ -429,6 +429,55 @@ it.effect('Budget ledger enforces 80% and 90% D-25 throttles and carries uncerta
   })
 }))
 
+it.effect('A spend confirmation arriving after reconciliation settled the reservation at zero is refused, not silently dropped (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation"; spec/engine/spendBudget.md, "Confirming spend charges actual cost and releases unused reservation")', () => scoped(effect {
+  const day1Ms = Date.UTC(2026, 10, 23, 12, 0, 0)
+  try withSeededEngine(day1Ms, effect {
+    const late = try reserveLlmBudget({
+      attemptId: "budget-late-confirm",
+      estimatedMicros: 5_000_000,
+      provider: "openai",
+      model: "gpt-4o-mini",
+      nowMs: day1Ms,
+    })
+    try markLlmSpendUncertain({ attemptId: late.attemptId, nowMs: day1Ms })
+    try reconcileStaleUncertainSpend(day1Ms + UNCERTAIN_RESERVATION_TTL_MS + 1_000)
+    const lateConfirmError = try Effect.flip(
+      confirmLlmSpend({
+        attemptId: late.attemptId,
+        actualMicros: 4_000_000,
+        nowMs: day1Ms + UNCERTAIN_RESERVATION_TTL_MS + 2_000,
+      }),
+    )
+    try confirmLlmSpend({
+      attemptId: late.attemptId,
+      actualMicros: 0,
+      nowMs: day1Ms + UNCERTAIN_RESERVATION_TTL_MS + 3_000,
+    })
+    const booked = try reserveLlmBudget({
+      attemptId: "budget-booked-confirm",
+      estimatedMicros: 5_000_000,
+      provider: "openai",
+      model: "gpt-4o-mini",
+      nowMs: day1Ms + UNCERTAIN_RESERVATION_TTL_MS + 4_000,
+    })
+    try confirmLlmSpend({
+      attemptId: booked.attemptId,
+      actualMicros: 4_000_000,
+      nowMs: day1Ms + UNCERTAIN_RESERVATION_TTL_MS + 5_000,
+    })
+    try confirmLlmSpend({
+      attemptId: booked.attemptId,
+      actualMicros: 4_000_000,
+      nowMs: day1Ms + UNCERTAIN_RESERVATION_TTL_MS + 6_000,
+    })
+    const status = try getDailySpendStatus(day1Ms + UNCERTAIN_RESERVATION_TTL_MS + 6_000)
+    try check(() => {
+      assert.strictEqual(failureCode(lateConfirmError), "BUDGET_EXCEEDED")
+      assert.strictEqual(status.confirmedCents, 400)
+    })
+  })
+}))
+
 it.effect('NPC ticks drive spot markets and posts while markets emit idempotent clues and replace manual holds (spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"; spec/engine/npcLoop.md, "Each NPC tick starts with a budget-enforced step cap and loops ObserveFeed -> Decide -> Act"; spec/engine/npcLoop.md, "Only NPC actors execute spot trades (moving the index price) and alpha invites"; spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Clues require a matching active phase and a persisted unique clue key"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/engine/narrativeArc.md, "Only admins may approve or resolve markets on manual hold"; spec/engine/narrativeArc.md, "Resolved slots are replaced independently with a fresh market epoch")', () => scoped(effect {
   const liveNow = try TestClock.withLive(Clock.currentTimeMillis)
   try withSeededEngine(liveNow, effect {
