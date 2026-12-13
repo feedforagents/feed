@@ -1,0 +1,38 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/posts.md, "Story: Feed surface, articles, and Social mode rules"
+import { createPost, listFeedPosts } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'listFeedPosts reads a cashtag-spelled ticker filter as the bare ticker (spec/social/posts.md, "Story: Feed surface, articles, and Social mode rules")',
+  () => effect {
+    try TestClock.setTime(1_760_002_400_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["tick-alice", "Ticker Alice"]])
+      const post = try createPost({
+        authorId: "tick-alice",
+        authorKind: "user",
+        content: "ZQXW is moving today",
+        ticker: "ZQXW",
+      })
+
+      const cashtag = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: " $zqxw " })
+      const bare = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "ZQXW" })
+      const other = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$QQQQ" })
+
+      assert.deepStrictEqual(
+        {
+          cashtagIds: cashtag.items.map((item) => item.id),
+          bareIds: bare.items.map((item) => item.id),
+          otherIds: other.items.map((item) => item.id),
+        },
+        {
+          cashtagIds: [post.id],
+          bareIds: [post.id],
+          otherIds: [],
+        },
+      )
+    }
+  },
+)

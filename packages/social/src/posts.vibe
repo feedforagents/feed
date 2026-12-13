@@ -814,7 +814,8 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
         authorFilter = subject.id
       }
     }
-    const tickerFilter = normalizeOptionalText(input.ticker)
+    const rawTickerFilter = normalizeOptionalText(input.ticker)
+    const tickerFilter = rawTickerFilter === null ? null : rawTickerFilter.replace(/^\$+/, "")
     const marketFilter = normalizeOptionalText(input.marketId)
     const includeReposts = effectiveFilter === "posts" && (input.tab === "following" || (authorFilter !== null && input.tab === "latest"))
     if (includeReposts) {
