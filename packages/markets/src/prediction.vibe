@@ -549,14 +549,15 @@ effect function computeValidatedBuyQuote(market: Row, side: PredictionSide, amou
 
 export effect function previewPredictionBuy(input: PreviewPredictionBuyInput): PredictionBuyPreview!(MarketFailure | StoreFailure)!Store {
   try validateBuyInput(input.side, input.amountCents)
+  const marketId = input.marketId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
-    const market = try readOpenPredictionMarketTx(tx, input.marketId, now)
+    const market = try readOpenPredictionMarketTx(tx, marketId, now)
     const { feeCents, netCents, sharesOut, oldYesPriceBps, newYesPriceBps } = try computeValidatedBuyQuote(market, input.side, input.amountCents)
     const avgPriceCents = Math.max(1, Math.min(100, Math.round((netCents * CENT_SHARES_PER_SHARE) / sharesOut)))
     return {
-      marketId: input.marketId,
+      marketId,
       side: input.side,
       amountCents: input.amountCents,
       feeCents,
@@ -572,15 +573,17 @@ export effect function previewPredictionBuy(input: PreviewPredictionBuyInput): P
 
 export effect function previewPredictionSell(input: PreviewPredictionSellInput): PredictionSellPreview!(MarketFailure | StoreFailure)!Store {
   try validateSellInput(input.side, input.shares)
+  const marketId = input.marketId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const holderId = input.holderId?.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
-    const market = try readOpenPredictionMarketTx(tx, input.marketId, now)
+    const market = try readOpenPredictionMarketTx(tx, marketId, now)
     let isFullExit = false
-    if (input.holderId !== undefined) {
+    if (holderId !== undefined) {
       const posRows = try tx.query(
         "SELECT shares, settled_at FROM feed_prediction_positions WHERE market_id = $1 AND holder_id = $2 AND side = $3",
-        [input.marketId, input.holderId, toDbSide(input.side)]
+        [marketId, holderId, toDbSide(input.side)]
       )
       if (posRows.length === 0 || posRows[0]!.settled_at !== null) {
         throw marketFail("INSUFFICIENT_SHARES", "No active prediction position to sell")
@@ -615,7 +618,7 @@ export effect function previewPredictionSell(input: PreviewPredictionSellInput):
     const netCreditCents = sellNetProceeds(grossCents)
     const avgPriceCents = Math.max(0, Math.min(100, Math.floor((grossCents * CENT_SHARES_PER_SHARE) / input.shares)))
     return {
-      marketId: input.marketId,
+      marketId,
       side: input.side,
       shares: input.shares,
       grossCents,
