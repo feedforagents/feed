@@ -1,0 +1,52 @@
+import { clearNotifications, followAccount, listNotifications, markNotificationsRead } from "../src/index.vibe"
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { TestClock } from "effect/testing"
+import { assert, it } from "@effect/vitest"
+
+it.effect(
+  'marking and clearing accept whitespace-padded notification ids (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    try TestClock.setTime(1_760_001_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["nwt-alice", "Notif Alice"],
+        ["nwt-bob", "Notif Bob"],
+        ["nwt-carol", "Notif Carol"],
+      ])
+      try followAccount("nwt-alice", "nwt-bob")
+      try followAccount("nwt-carol", "nwt-bob")
+      const before = try listNotifications("nwt-bob")
+      const first = before[0]
+      const second = before[1]
+      assert.isDefined(first)
+      assert.isDefined(second)
+
+      const blankClear = try clearNotifications("nwt-bob", ["   "])
+      const marked = try markNotificationsRead("nwt-bob", [`  ${first.id}\n`, "  "])
+      const cleared = try clearNotifications("nwt-bob", [`\t${second.id}  `])
+      const remaining = try listNotifications("nwt-bob")
+
+      assert.deepStrictEqual(
+        {
+          beforeCount: before.length,
+          blankCleared: blankClear.clearedCount,
+          markedCount: marked.markedCount,
+          markedUnread: marked.unreadCount,
+          clearedCount: cleared.clearedCount,
+          remainingIds: remaining.map((n) => n.id),
+          remainingRead: remaining.map((n) => n.isRead),
+        },
+        {
+          beforeCount: 2,
+          blankCleared: 0,
+          markedCount: 1,
+          markedUnread: 1,
+          clearedCount: 1,
+          remainingIds: [first.id],
+          remainingRead: [true],
+        },
+      )
+    }
+  },
+)
