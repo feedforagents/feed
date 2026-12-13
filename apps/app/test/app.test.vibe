@@ -546,7 +546,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
 
     const badLevRes = try callApp("/api/markets/perp/XTRPC/open", {
       cookie: alice.cookie,
-      json: { side: "long", collateralCents: 1000, leverage: 2.5 }
+      json: { side: "long!", collateralCents: 1000, leverage: 2.5 }
     })
     const badLevBody = try readJson(badLevRes)
     try check(() => assert.deepStrictEqual([badLevRes.status, badLevBody.code], [400, "INVALID_LEVERAGE"]))
