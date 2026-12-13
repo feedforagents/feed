@@ -53,7 +53,7 @@ interface TokenChange { path: string; value: string; reason: string }
 
 // A free-form value (a font stack, a shadow, a gradient) is written into a CSS declaration as it stands, so it may
 // not end the declaration, close its block, or open a comment that swallows the declarations after it.
-const text: [RegExp, string] = [/^(?!.*\/\*)[^\s;{}][^;{}\n]*$/, "a value, without ;, {, } or a CSS comment"]
+const text: [RegExp, string] = [/^(?![\s\S]*\/\*)[^\s;{}][^;{}\n\r\u2028\u2029]*$/, "a value, without ;, {, } or a CSS comment"]
 const length: [RegExp, string] = [/^\d*\.?\d+(?:rem|px)$/, "a length in rem or px"]
 const leading: [RegExp, string] = [/^\d*\.?\d+(?:rem|px)?$/, "a line height: a number, or a length in rem or px"]
 const tracking: [RegExp, string] = [/^(?:0|-?\d*\.?\d+em)$/, "a letter spacing in em"]

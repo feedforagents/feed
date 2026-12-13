@@ -66,6 +66,8 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
   // closes its block, or opens a comment is refused rather than emitted as rules of its own.
   expect(() => applyChanges(tokens, [{ path: "font.sans", value: "Inter; } * { display: none } :root { --x: y", reason: "probe" }])).toThrow("font.sans: expected a value, without ;, {, } or a CSS comment")
   expect(() => parseTokens({ ...tokens, shadow: { lift: "0 1px 2px rgb(0 0 0 / 0.08) /*" } })).toThrow("shadow.lift: expected a value")
+  expect(() => parseTokens({ ...tokens, shadow: { lift: "0 1px 2px rgb(0 0 0 / 0.08)\r/*" } })).toThrow("shadow.lift: expected a value")
+  expect(() => parseTokens({ ...tokens, shadow: { lift: "0 1px 2px rgb(0 0 0 / 0.08)\u2028/*" } })).toThrow("shadow.lift: expected a value")
   expect(parseTokens({ ...tokens, shadow: { lift: "0 1px 2px rgb(0 0 0 / 0.08), inset 0 0 0 1px var(--border)" } }).shadow.lift).toContain("inset")
 })
 
