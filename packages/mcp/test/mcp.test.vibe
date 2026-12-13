@@ -630,7 +630,7 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
     const postRes = try callMcpTool(4, "get_post", { postId: "seed-post-1" }, authConfig)
     const searchRes = try callMcpTool(5, "search", { query: "Cybercab", kind: "posts", limit: 10 }, authConfig)
     const trendingRes = try callMcpTool(6, "get_trending", { limit: 10 }, authConfig)
-    const marketsRes = try callMcpTool(7, "list_markets", { kind: "all!", status: "open!", limit: 10 }, authConfig)
+    const marketsRes = try callMcpTool(7, "list_markets", { kind: "all-", status: "open_", limit: 10 }, authConfig)
     const unauthPostRes = try callMcpTool(8, "create_post", { content: "Unauthenticated post" }, authConfig)
     const unauthInvalidPostRes = try callMcpTool(9, "create_post", {}, authConfig)
     try check(() => {

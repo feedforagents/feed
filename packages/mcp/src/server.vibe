@@ -875,8 +875,8 @@ effect function executePublicMarketTool(
           perpMarkets: []
         }
       }
-      const kind = (asOptionalString(args.kind) ?? "all").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
-      const rawStatus = (asOptionalString(args.status) ?? "open").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+      const kind = (asOptionalString(args.kind) ?? "all").trim().replace(/[^a-zA-Z0-9]+$/, "")
+      const rawStatus = (asOptionalString(args.status) ?? "open").trim().replace(/[^a-zA-Z0-9]+$/, "")
       const limit = clampCount(asOptionalInt(args.limit), 25, 100)
       const statusParam = rawStatus === "open" ? "open" : rawStatus === "resolved" ? "resolved" : undefined
       const prediction = kind === "all" || kind === "prediction"
