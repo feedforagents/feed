@@ -1,0 +1,67 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import {
+  blockAccount,
+  createUserGroupChat,
+  getUnreadNotificationCount,
+  listChats,
+  listNotifications,
+  listPendingGroupInvites,
+  markChatRead,
+  muteAccount,
+  respondGroupInvite,
+  sendChatMessage,
+  unblockAccount,
+  unmuteAccount
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
+
+effect function acceptInviteFor(accountId: string, chatId: string) {
+  const pending = try listPendingGroupInvites(accountId, "user_group")
+  const invite = pending.filter((item) => item.chatId === chatId)[0]
+  assert.isDefined(invite)
+  try respondGroupInvite({ accountId, inviteId: invite.id, accept: true })
+}
+
+it.effect(
+  'opening a group chat does not mark chat notifications from muted or blocked senders read (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_762_200_000_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["reader-c", "Reader C"],
+        ["muted-c", "Muted C"],
+        ["blocked-c", "Blocked C"],
+        ["visible-c", "Visible C"],
+      ])
+      const group = try createUserGroupChat("reader-c", "Hidden Read Desk", ["muted-c", "blocked-c", "visible-c"])
+      for (const peer of ["muted-c", "blocked-c", "visible-c"]) {
+        try acceptInviteFor(peer, group.id)
+      }
+      try sendChatMessage({ senderId: "muted-c", senderKind: "user", chatId: group.id, content: "muted hello" })
+      try sendChatMessage({ senderId: "blocked-c", senderKind: "user", chatId: group.id, content: "blocked hello" })
+      try sendChatMessage({ senderId: "visible-c", senderKind: "user", chatId: group.id, content: "visible hello" })
+      try muteAccount("reader-c", "muted-c")
+      try blockAccount("reader-c", "blocked-c")
+
+      const beforeRead = try listNotifications("reader-c", 50, "game", true)
+      const readResult = try markChatRead("reader-c", group.id)
+      const afterRead = try listNotifications("reader-c", 50, "game", true)
+      const chatsAfterRead = try listChats("reader-c")
+
+      try unmuteAccount("reader-c", "muted-c")
+      try unblockAccount("reader-c", "blocked-c")
+      const restored = try listNotifications("reader-c", 50, "game", true)
+      const unreadCount = try getUnreadNotificationCount("reader-c", "game")
+
+      const chatNotifs = (items: ReadonlyArray<{ readonly kind: string; readonly actorId: string | null }>) =>
+        items.filter((n) => n.kind === "chat_message").map((n) => n.actorId).sort()
+      assert.deepStrictEqual(chatNotifs(beforeRead), ["visible-c"])
+      assert.deepStrictEqual(chatNotifs(afterRead), [])
+      assert.deepStrictEqual(chatNotifs(restored), ["blocked-c", "muted-c"])
+      assert.strictEqual(readResult.unreadCount, 0)
+      assert.strictEqual(chatsAfterRead.find((chat) => chat.id === group.id)?.unreadCount, 0)
+      assert.strictEqual(unreadCount, 2)
+    }
+  }
+)
