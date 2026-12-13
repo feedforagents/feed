@@ -1458,7 +1458,7 @@ export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
       if (!isRecord(t)) return null;
       const tag = optStr(t.tag ?? t.title);
       if (!tag) return null;
-      const kind = str(t.kind, "hashtag");
+      const kind = str(t.kind, "hashtag").replace(/[^a-z0-9]+$/u, "");
       const count = num(t.postCount, 0);
       const rawSubtitle = optStr(t.subtitle)?.replace(/\b1 posts\b/giu, "1 post");
       return {
@@ -1575,7 +1575,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       if (isRecord(t)) {
         const rawTag = optStr(t.tag);
         if (!rawTag) return null;
-        const kind: "hashtag" | "ticker" = str(t.kind, "") === "ticker" || rawTag.startsWith("$") ? "ticker" : "hashtag";
+        const kind: "hashtag" | "ticker" = str(t.kind, "").replace(/[^a-z0-9]+$/u, "") === "ticker" || rawTag.startsWith("$") ? "ticker" : "hashtag";
         return {
           tag: rawTag.replace(/^[#$]+/u, ""),
           kind,
