@@ -1398,18 +1398,19 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
 }
 
 export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): InviteToUserGroupResult!(SocialFailure | StoreFailure)!Store {
-  if (input.chatId.trim() === "") {
+  const chatId = input.chatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (chatId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Chat ID is required" })
   }
   const store = try Store
   const now = try Clock.currentTimeMillis
   const committed = try store.transaction(effect (tx: Tx) => {
     const inviter = try resolveUserOrNpcTx(tx, input.accountId)
-    const chat = try loadChatHeaderTx(tx, input.chatId)
+    const chat = try loadChatHeaderTx(tx, chatId)
     if (chat.kind !== "user_group") {
       throw new SocialFailure({ code: "Forbidden", message: "Direct invitations only apply to user groups" })
     }
-    const memberRows = try loadChatMembersTx(tx, input.chatId)
+    const memberRows = try loadChatMembersTx(tx, chatId)
     const inviterMember = memberRows.find((m) => toText(m.member_id) === inviter.id)
     if (inviterMember === undefined) {
       throw new SocialFailure({ code: "Forbidden", message: "Only group members can invite others" })
@@ -1429,7 +1430,7 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
       return {
         result: {
           inviteId: "",
-          chatId: input.chatId,
+          chatId: chatId,
           memberId: target.id,
           invitedAccountId: target.id,
           status: "accepted" as const,
@@ -1440,11 +1441,11 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
     }
     try tx.query(
       "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-      [`group-invite:${input.chatId}:${target.id}`]
+      [`group-invite:${chatId}:${target.id}`]
     )
     const existingPending = try tx.query(
       "SELECT id, invited_by_id FROM feed_group_invites WHERE chat_id = $1 AND invited_account_id = $2 AND status = 'pending' ORDER BY created_at DESC, id DESC FOR UPDATE",
-      [input.chatId, target.id]
+      [chatId, target.id]
     )
     let activePendingId: string | undefined = undefined
     for (const pendingRow of existingPending) {
@@ -1459,7 +1460,7 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
       return {
         result: {
           inviteId: activePendingId,
-          chatId: input.chatId,
+          chatId: chatId,
           memberId: target.id,
           invitedAccountId: target.id,
           status: "pending" as const,
@@ -1471,7 +1472,7 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
     if (existingPending.length > 0) {
       try tx.query(
         "UPDATE feed_group_invites SET status = 'declined', responded_at = $3 WHERE chat_id = $1 AND invited_account_id = $2 AND status = 'pending'",
-        [input.chatId, target.id, now]
+        [chatId, target.id, now]
       )
     }
     const targetAccount: SpecAccount = {
@@ -1491,12 +1492,12 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
     if (!canInviteMember(specState, 1, target.id, inviter.id)) {
       throw new SocialFailure({ code: "Forbidden", message: "Group invitation refused by messaging rules" })
     }
-    const inviteId = try insertPendingGroupInviteTx(tx, input.chatId, target.id, inviter.id, now)
+    const inviteId = try insertPendingGroupInviteTx(tx, chatId, target.id, inviter.id, now)
     const events: FeedRealtimeEvent[] = [
       {
         type: "chat.invite",
         inviteId,
-        chatId: input.chatId,
+        chatId: chatId,
         invitedAccountId: target.id,
         invitedById: inviter.id,
         invitedByNpcId: inviter.id,
@@ -1512,7 +1513,7 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
         actorId: inviter.id,
         postId: null,
         marketId: null,
-        chatId: input.chatId,
+        chatId: chatId,
         inviteId,
         title: "Group chat invite",
         body: `@${inviter.handle} invited you to ${chatTitle}`,
@@ -1524,7 +1525,7 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
     return {
       result: {
         inviteId,
-        chatId: input.chatId,
+        chatId: chatId,
         memberId: target.id,
         invitedAccountId: target.id,
         status: "pending" as const,

@@ -1416,7 +1416,7 @@ it.effect(
     const bobNotifsAfterAccept = try listNotifications("bob", 50, "game")
     const inviteNotifAfterAccept = bobNotifsAfterAccept.find((n) => n.kind === "group_invite")
 
-    const carolInvite = try inviteToUserGroupChat({ accountId: "alice", chatId: group.id, targetHandleOrId: "carol" })
+    const carolInvite = try inviteToUserGroupChat({ accountId: "alice", chatId: `${group.id}! !`, targetHandleOrId: "carol" })
     const carolDeclined = try respondGroupInvite({ accountId: "carol", inviteId: carolInvite.inviteId, accept: false })
     const carolStillNotMember = try expectSocialCode(getChatMessages("carol", group.id))
 
