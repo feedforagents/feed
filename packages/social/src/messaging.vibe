@@ -1698,7 +1698,7 @@ export effect function deleteGroupChat(
     try tx.query("DELETE FROM feed_chats WHERE id = $1", [deleteChatId])
     const events: FeedRealtimeEvent[] = [{
       type: "chat.updated",
-      deleteChatId,
+      chatId: deleteChatId,
       action: "deleted",
       actorId: actor.id,
       recipientIds
