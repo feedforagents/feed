@@ -1,0 +1,50 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import {
+  SocialFailure,
+  createPost,
+  listFeedPosts
+} from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { Store, toText } from "@repo/db"
+import { assert, it } from "@effect/vitest"
+
+it.effect(
+  'a post linked to a prediction market that does not exist is refused while a real market link succeeds (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_762_300_000_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["poster-d", "Poster D"]])
+      const db = try Store
+      const marketRows = try db.transaction((tx) =>
+        tx.query("SELECT id FROM feed_prediction_markets ORDER BY id ASC LIMIT 1")
+      )
+      const realMarketId = toText(marketRows[0]?.id) ?? ""
+
+      const fakeOutcome = try exit(createPost({
+        authorId: "poster-d",
+        authorKind: "user",
+        content: "linked to nothing",
+        marketId: "no-such-market-0400"
+      }))
+      const fakeCode = Exit.isSuccess(fakeOutcome)
+        ? "created"
+        : (() => {
+            const err = Cause.squash(fakeOutcome.cause)
+            return err instanceof SocialFailure ? err.code : "other_error"
+          })()
+      const fakeFeed = try listFeedPosts({ tab: "latest", viewerId: "poster-d", mode: "game", marketId: "no-such-market-0400" })
+
+      const realPost = try createPost({
+        authorId: "poster-d",
+        authorKind: "user",
+        content: "linked to a real market",
+        marketId: realMarketId
+      })
+
+      assert.notStrictEqual(realMarketId, "")
+      assert.strictEqual(fakeCode, "NotFound")
+      assert.strictEqual(fakeFeed.items.length, 0)
+      assert.strictEqual(realPost.marketId, realMarketId)
+    }
+  }
+)
