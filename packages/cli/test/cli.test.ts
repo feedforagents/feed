@@ -222,7 +222,7 @@ describe("project CLI", () => {
         Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } }));
       switch (parsed.pathname) {
         case "/api/health":
-          return json({ ok: true, service: "feed", gameStart: "run" });
+          return json({ ok: true, service: "feed", gameStart: "run", commit: process.env.COMMIT_SHA ?? process.env.GITHUB_SHA ?? "abc1234" });
         case "/":
           return Promise.resolve(new Response('<div id="root"></div>', { status: 200 }));
         case "/SKILL.md":
