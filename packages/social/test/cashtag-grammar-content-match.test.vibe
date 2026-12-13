@@ -31,6 +31,9 @@ it.effect(
       const validTag = try listPostsByTag({ tag: "$zqxw", mode: "game", viewerId: "cash-alice" })
       const digitSearch = try searchWorld({ query: "$120k", mode: "game", viewerId: "cash-alice" })
       const validSearch = try searchWorld({ query: "$ZQXW", mode: "game", viewerId: "cash-alice" })
+      const punctTag = try listPostsByTag({ tag: "$ZQXW!", mode: "game", viewerId: "cash-alice" })
+      const punctSearch = try searchWorld({ query: "$ZQXW,", mode: "game", viewerId: "cash-alice" })
+      const punctDigitTag = try listPostsByTag({ tag: "$120k.", mode: "game", viewerId: "cash-alice" })
 
       assert.deepStrictEqual(
         [
@@ -38,9 +41,12 @@ it.effect(
           validTag.map((post) => post.id).join(","),
           digitSearch.posts.map((post) => post.id).join(","),
           validSearch.posts.map((post) => post.id).join(","),
+          punctTag.map((post) => post.id).join(","),
+          punctSearch.posts.map((post) => post.id).join(","),
+          punctDigitTag.map((post) => post.id).join(","),
           priced.cashtags.join(","),
         ],
-        [linked.id, valid.id, linked.id, valid.id, ""],
+        [linked.id, valid.id, linked.id, valid.id, valid.id, valid.id, linked.id, ""],
       )
     }
   },
