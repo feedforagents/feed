@@ -94,6 +94,10 @@ export interface TradeConfirmationDialogProps {
   submitting?: boolean;
 }
 
+function formatSignedPct(value: number): string {
+  return Number.isFinite(value) ? `${value >= 0 ? "+" : ""}${value.toFixed(1)}%` : "—%";
+}
+
 function SummaryRow({ label, value, tone }: { label: string; value: string; tone?: "ok" | "destructive" | "warn" }) {
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
@@ -204,7 +208,7 @@ function DetailsSummary({ details }: { details: TradeConfirmationDetails }) {
           <SummaryRow label="Est. Fee" value={formatPts(details.estimatedFeePts)} />
           <SummaryRow
             label="Est. Realized PnL"
-            value={`${formatPts(details.unrealizedPnlPts, true)} (${details.unrealizedPnlPct >= 0 ? "+" : ""}${details.unrealizedPnlPct.toFixed(1)}%)`}
+            value={`${formatPts(details.unrealizedPnlPts, true)} (${formatSignedPct(details.unrealizedPnlPct)})`}
             tone={details.unrealizedPnlPts >= 0 ? "ok" : "destructive"}
           />
         </dl>
