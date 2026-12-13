@@ -139,14 +139,14 @@ export interface LeaderboardQueryOptions {
 }
 
 export function parseLeaderboardFilter(raw: string | null | undefined): LeaderboardFilter {
-  const norm = raw?.trim().toLowerCase()
+  const norm = raw?.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (norm === "traders" || norm === "humans" || norm === "players") return "traders"
   if (norm === "npcs" || norm === "actors" || norm === "characters") return "npcs"
   return "all"
 }
 
 export function parseLeaderboardTimeframe(raw: string | null | undefined): LeaderboardTimeframe {
-  const norm = raw?.trim().toLowerCase()
+  const norm = raw?.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (norm === "24h" || norm === "1d") return "24h"
   if (norm === "7d" || norm === "1w") return "7d"
   if (norm === "30d" || norm === "1m") return "30d"
