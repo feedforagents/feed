@@ -1405,6 +1405,8 @@ it.effect(
     const reactToggleOff = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
     const reactReAdd = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
     const reactExplicitRemove = try unreactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
+    const reactPunctAdd = try reactToMessage({ accountId: "bob", messageId: `${dmMsg.id}! !`, emoji: "🔥" })
+    const reactPunctRemove = try unreactToMessage({ accountId: "bob", messageId: `${dmMsg.id},`, emoji: "🔥" })
     const dmMsgsAfterUnreact = try getChatMessages("bob", dm.id)
 
     const group = try createUserGroupChat("alice", "Desk Alpha", ["bob"])
@@ -1515,6 +1517,9 @@ it.effect(
         reactToggleOff.added,
         reactReAdd.added,
         reactExplicitRemove.added,
+        reactPunctAdd.added,
+        reactPunctAdd.messageId === dmMsg.id,
+        reactPunctRemove.added,
         dmMsgsAfterUnreact[0]?.reactions.length
       ],
       userGroupInvites: [
@@ -1559,7 +1564,7 @@ it.effect(
     }, {
       npcDmCode: "NpcDmDisallowed",
       unread: [1, 0, 0, 0],
-      reactions: [true, false, true, false, 0],
+      reactions: [true, false, true, false, true, true, false, 0],
       userGroupInvites: [
         [["user_group", false, "alice"]],
         ["alice", true, true, true],
