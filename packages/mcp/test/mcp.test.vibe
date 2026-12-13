@@ -426,7 +426,7 @@ function assertHostsPayload(
       assertHostLaunchState(host, !expectedVerifiedOnly.has(host.id))
       continue
     }
-    assertHostLaunchState(host, host.id === "gemini" || host.id === "perplexity")
+    assertHostLaunchState(host, host.id === "gemini" || host.id === "perplexity" || host.id === "muse")
     if (host.id === "openclaw" || host.id === "hermes") {
       assert.strictEqual(host.resolvedLaunchKind, "CliOrSchemeInstall")
       assert.isString(host.cliCommand)
