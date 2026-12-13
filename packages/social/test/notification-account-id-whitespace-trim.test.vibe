@@ -1,0 +1,57 @@
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
+import { TestClock } from "effect/testing"
+import { assert, it } from "@effect/vitest"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import {
+  clearNotifications,
+  followAccount,
+  getUnreadNotificationCount,
+  listNotifications,
+  markNotificationsRead,
+} from "../src/index.vibe"
+
+it.effect(
+  'notification surfaces accept a whitespace-padded account id (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    try TestClock.setTime(1_760_002_000_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["naw-alice", "Notif Account Alice"],
+        ["naw-bob", "Notif Account Bob"],
+        ["naw-carol", "Notif Account Carol"],
+      ])
+      try followAccount("naw-alice", "naw-bob")
+      try followAccount("naw-carol", "naw-bob")
+
+      const listed = try listNotifications("  naw-bob\n")
+      const unreadBefore = try getUnreadNotificationCount("\tnaw-bob  ")
+      const marked = try markNotificationsRead(" naw-bob ")
+      const unreadAfterMark = try getUnreadNotificationCount("naw-bob")
+      const cleared = try clearNotifications("\n naw-bob\t")
+      const remaining = try listNotifications("naw-bob")
+
+      assert.deepStrictEqual(
+        {
+          listedCount: listed.length,
+          unreadBefore,
+          markedCount: marked.markedCount,
+          markedUnread: marked.unreadCount,
+          unreadAfterMark,
+          clearedCount: cleared.clearedCount,
+          clearedUnread: cleared.unreadCount,
+          remainingCount: remaining.length,
+        },
+        {
+          listedCount: 2,
+          unreadBefore: 2,
+          markedCount: 2,
+          markedUnread: 0,
+          unreadAfterMark: 0,
+          clearedCount: 2,
+          clearedUnread: 0,
+          remainingCount: 0,
+        },
+      )
+    }
+  },
+)
