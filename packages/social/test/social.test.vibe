@@ -1421,7 +1421,7 @@ it.effect(
     const carolStillNotMember = try expectSocialCode(getChatMessages("carol", group.id))
 
     const memberRenameForbidden = try expectSocialCode(renameGroupChat("bob", group.id, "Hijacked"))
-    const renamed = try renameGroupChat("alice", group.id, "Desk Renamed")
+    const renamed = try renameGroupChat("alice", `${group.id},`, "Desk Renamed")
     const carolReinvite = try inviteToUserGroupChat({ accountId: "alice", chatId: group.id, targetHandleOrId: "carol" })
     try respondGroupInvite({ accountId: "carol", inviteId: carolReinvite.inviteId, accept: true })
     try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: group.id, content: "Desk briefing" })
@@ -1459,7 +1459,7 @@ it.effect(
       (n) => n.kind === "chat_message" && n.chatId === group.id
     ).length
     const transferred = try transferGroupOwnership("alice", group.id, "bob")
-    const aliceLeftAfterTransfer = try leaveGroupChat("alice", group.id)
+    const aliceLeftAfterTransfer = try leaveGroupChat("alice", `${group.id}! !`)
     const aliceChatNotifsAfterLeave = (try listNotifications("alice", 50, "game")).filter(
       (n) => n.kind === "chat_message" && n.chatId === group.id
     ).length
