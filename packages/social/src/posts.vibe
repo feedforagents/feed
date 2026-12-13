@@ -1406,10 +1406,11 @@ effect function runPostMutation<A>(
 
 effect function engagePost(
   accountId: string,
-  postId: string,
+  rawPostId: string,
   kind: "like" | "repost",
   active: boolean
 ): { readonly postId: string; readonly likeCount: number; readonly repostCount: number }!(SocialFailure | StoreFailure)!Store {
+  const postId = rawPostId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   return try runPostMutation(accountId, postId, effect (tx: Tx, now: number) => {
     const actorRows = try tx.query(
       "SELECT account_id AS id, 'user' AS kind FROM feed_accounts WHERE account_id = $1 UNION ALL SELECT id, 'npc' AS kind FROM feed_actors WHERE id = $1 LIMIT 1",
