@@ -891,6 +891,13 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       authConfig,
       aliceToken
     ))
+    const buyNo = unwrapToolPayload(try callMcpTool(
+      11911,
+      "buy_prediction",
+      { marketId: "seed-market-1", side: "no!", amountPts: 1, idempotencyKey: "mcp-buy-no-idem-1" },
+      authConfig,
+      aliceToken
+    ))
     const predMarketDetail = unwrapToolPayload(try callMcpTool(
       1192,
       "get_market",
@@ -1022,7 +1029,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual(limitsAfterSocial.post?.used, 1)
       assert.strictEqual(limitsAfterSocial.dm?.used, 2)
       assert.strictEqual(limitsAfterSocial.trade?.used, 0)
-      assert.strictEqual(limitsAfterTrades.trade?.used, 9)
+      assert.strictEqual(limitsAfterTrades.trade?.used, 10)
 
       assert.strictEqual(buyReplay.tradeId, buyFirst.tradeId)
       assert.strictEqual(buyReplay.shares, buyFirst.shares)
@@ -1031,6 +1038,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.isAbove(Number(buyFirst.shares), 5)
       assert.isBelow(Number(buyFirst.shares), 15)
       assert.strictEqual(buyReplay.balanceAfterPts, 95)
+      assert.strictEqual(buyNo.side, "no")
       const portPreds = (portfolioAfterBuy.predictionPositions ?? []) as ReadonlyArray<{
         readonly marketId: string
         readonly shares: number
