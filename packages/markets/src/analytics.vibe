@@ -456,13 +456,14 @@ export effect function listAssetTrades(input: {
   readonly limit?: number
 }): ReadonlyArray<AssetTradeView>!(MarketFailure | StoreFailure)!Store {
   const safeLimit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 50)))
-  const viewerId = input.viewerId ?? null
+  const marketRef = input.marketRef.trim()
+  const viewerId = input.viewerId?.trim() || null
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     if (input.marketKind === "perp") {
-      const exists = try tx.query("SELECT ticker FROM feed_perp_markets WHERE ticker = $1 LIMIT 1", [input.marketRef])
+      const exists = try tx.query("SELECT ticker FROM feed_perp_markets WHERE ticker = $1 LIMIT 1", [marketRef])
       if (exists.length === 0) {
-        throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${input.marketRef}`)
+        throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${marketRef}`)
       }
       const rows = try tx.query(
         `SELECT ${TRADE_TRADER_SELECT}, COALESCE(o.name, t.market_ref) AS market_title
@@ -472,13 +473,13 @@ export effect function listAssetTrades(input: {
          WHERE t.market_kind IN ('perp', 'spot') AND t.market_ref = $1 AND ${TRADE_VIEWER_BLOCK_FILTER}
          ORDER BY t.created_at DESC, t.id DESC
          LIMIT $2`,
-        [input.marketRef, safeLimit, viewerId]
+        [marketRef, safeLimit, viewerId]
       )
       return rows.map(mapTradeRow)
     }
-    const exists = try tx.query("SELECT id FROM feed_prediction_markets WHERE id = $1 LIMIT 1", [input.marketRef])
+    const exists = try tx.query("SELECT id FROM feed_prediction_markets WHERE id = $1 LIMIT 1", [marketRef])
     if (exists.length === 0) {
-      throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${input.marketRef}`)
+      throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${marketRef}`)
     }
     const rows = try tx.query(
       `SELECT ${TRADE_TRADER_SELECT}, pm.question AS market_title
@@ -487,7 +488,7 @@ export effect function listAssetTrades(input: {
        WHERE t.market_kind = 'prediction' AND t.market_ref = $1 AND ${TRADE_VIEWER_BLOCK_FILTER}
        ORDER BY t.created_at DESC, t.id DESC
        LIMIT $2`,
-      [input.marketRef, safeLimit, viewerId]
+      [marketRef, safeLimit, viewerId]
     )
     return rows.map(mapTradeRow)
   })
@@ -552,6 +553,7 @@ export effect function listClosedPositions(input: {
   readonly page?: number
   readonly limit?: number
 }): ClosedPositionsPage!StoreFailure!Store {
+  const accountId = input.accountId.trim()
   const outcomeFilter = input.outcome ?? "all"
   const safeLimit = Math.max(1, Math.min(100, Math.floor(input.limit ?? 10)))
   const requestedPage = Math.max(1, Math.floor(input.page ?? 1))
@@ -563,7 +565,7 @@ export effect function listClosedPositions(input: {
        FROM feed_prediction_positions p
        INNER JOIN feed_prediction_markets m ON m.id = p.market_id
        WHERE p.holder_id = $1 AND p.holder_kind = 'user' AND p.settled_at IS NOT NULL AND p.shares > 0`,
-      [input.accountId]
+      [accountId]
     )
     const perpRows = try tx.query(
       `SELECT
@@ -582,7 +584,7 @@ export effect function listClosedPositions(input: {
        LEFT JOIN feed_spot_pools sp ON sp.ticker = p.ticker
        LEFT JOIN feed_organizations o ON o.id = sp.organization_id
        WHERE p.holder_id = $1 AND p.holder_kind = 'user' AND p.status IN ('closed', 'liquidated')`,
-      [input.accountId]
+      [accountId]
     )
     const perpEntryRows = perpRows.length > 0
       ? try tx.query(
@@ -593,7 +595,7 @@ export effect function listClosedPositions(input: {
              AND t.trader_kind = 'user'
              AND t.market_kind = 'perp'
              AND t.side IN ('open_long', 'open_short', 'add_long', 'add_short')`,
-          [input.accountId]
+          [accountId]
         )
       : []
     const combined: Array<ClosedPositionView> = []
@@ -705,17 +707,18 @@ export effect function getAccountPnlHistory(input: {
   readonly range?: HistoryRange
   readonly limit?: number
 }): AccountPnlHistoryView!(MarketFailure | StoreFailure)!Store {
+  const accountId = input.accountId.trim()
   const { range, safeLimit } = normalizeHistoryParams(input.range, "ALL", input.limit)
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
-    const economy = try getAccountEconomyIn(tx, input.accountId)
+    const economy = try getAccountEconomyIn(tx, accountId)
     const realizedTradeRows = try tx.query(
       `SELECT market_kind, side, realized_pnl_cents, created_at
        FROM feed_trades
        WHERE trader_id = $1 AND trader_kind = 'user' AND realized_pnl_cents IS NOT NULL
        ORDER BY created_at ASC, id ASC`,
-      [input.accountId]
+      [accountId]
     )
     const settledPredRows = try tx.query(
       `SELECT p.payout_cents, p.cost_basis_cents, p.settled_at, m.status
@@ -723,7 +726,7 @@ export effect function getAccountPnlHistory(input: {
        INNER JOIN feed_prediction_markets m ON m.id = p.market_id
        WHERE p.holder_id = $1 AND p.holder_kind = 'user' AND p.settled_at IS NOT NULL AND p.shares > 0
        ORDER BY p.settled_at ASC`,
-      [input.accountId]
+      [accountId]
     )
     const pnlEvents: Array<{ readonly ts: number; readonly deltaCents: number; readonly kind: string }> = []
     for (const row of realizedTradeRows) {
