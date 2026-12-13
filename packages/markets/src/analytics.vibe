@@ -102,7 +102,7 @@ export function parseHistoryRange(raw: string | null | undefined): HistoryRange 
 }
 
 export function parseClosedOutcomeFilter(raw: string | null | undefined): ClosedOutcomeFilter {
-  const norm = raw?.trim().toLowerCase()
+  const norm = raw?.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (norm === "won") return "won"
   if (norm === "lost") return "lost"
   if (norm === "cancelled") return "cancelled"
