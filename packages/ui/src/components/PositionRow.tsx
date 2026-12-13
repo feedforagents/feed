@@ -41,6 +41,8 @@ export type PositionRowProps = Omit<ComponentProps<"div">, "children"> & {
 /** Displays an open prediction or perpetual position with mark-to-market P&L, liquidation level, and close control. */
 export function PositionRow({ position, onClose, loading = false, disabled = false, className, ...props }: PositionRowProps) {
   const bullish = position.side === "YES" || position.side === "Long";
+  const leverage = position.leverage !== undefined && Number.isFinite(position.leverage) && position.leverage > 0 ? position.leverage : undefined;
+  const liquidationLabel = position.liquidationLabel?.trim() ? position.liquidationLabel : undefined;
   const positivePnl = position.pnlPts >= 0;
   const blocked = disabled || loading;
 
@@ -55,14 +57,14 @@ export function PositionRow({ position, onClose, loading = false, disabled = fal
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={bullish ? "ok" : "destructive"}>{position.side}</Badge>
-          {position.leverage ? <Badge variant="outline" className="font-mono">{position.leverage}x</Badge> : null}
+          {leverage ? <Badge variant="outline" className="font-mono">{leverage}x</Badge> : null}
           <span className="truncate text-sm font-semibold text-foreground">{position.marketLabel}</span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs text-muted-foreground tabular-nums">
           <span>Size {position.quantityLabel}</span>
           <span>Entry {position.entryLabel}</span>
           <span>Mark {position.markLabel}</span>
-          {position.liquidationLabel ? <span className="text-warn">Liq {position.liquidationLabel}</span> : null}
+          {liquidationLabel ? <span className="text-warn">Liq {liquidationLabel}</span> : null}
         </div>
       </div>
 
