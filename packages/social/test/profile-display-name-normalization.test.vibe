@@ -1,0 +1,40 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { SocialFailure, getProfile, updateProfile } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'updateProfile trims the display name and refuses blank or overlong names (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_001_200_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["pdn-owner", "Original Name"]])
+
+      const renamed = try updateProfile("pdn-owner", { displayName: "  Padded Name  " })
+      const blankOutcome = (updateProfile("pdn-owner", { displayName: "   " }) catch effect (err) =>
+        err instanceof SocialFailure ? err.code : "unexpected")
+      const overlongOutcome = (updateProfile("pdn-owner", { displayName: "x".repeat(61) }) catch effect (err) =>
+        err instanceof SocialFailure ? err.code : "unexpected")
+      const bioOnly = try updateProfile("pdn-owner", { bio: "still reachable" })
+      const profile = try getProfile("pdn-owner", "pdn-owner", "game")
+
+      assert.deepStrictEqual(
+        {
+          renamedDisplayName: renamed?.displayName ?? null,
+          blankOutcome,
+          overlongOutcome,
+          bioOnlyDisplayName: bioOnly?.displayName ?? null,
+          storedDisplayName: profile.displayName,
+        },
+        {
+          renamedDisplayName: "Padded Name",
+          blankOutcome: "InvalidInput",
+          overlongOutcome: "InvalidInput",
+          bioOnlyDisplayName: "Padded Name",
+          storedDisplayName: "Padded Name",
+        },
+      )
+    }
+  },
+)
