@@ -197,7 +197,10 @@ function OpenPositionsSection({
           positions.map((pos) => {
             const bullish = pos.side === "Long" || pos.side === "YES";
             const positive = pos.pnlPts >= 0;
-            const nearLiq = pos.liquidationDistancePct !== undefined && pos.liquidationDistancePct < 5;
+            const nearLiq =
+              pos.liquidationDistancePct !== undefined &&
+              Number.isFinite(pos.liquidationDistancePct) &&
+              pos.liquidationDistancePct < 5;
             return (
               <div key={pos.id} className="flex flex-col gap-2 bg-background py-3 first:pt-0">
                 <div className="flex items-start justify-between gap-2">
