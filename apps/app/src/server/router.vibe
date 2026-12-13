@@ -1302,7 +1302,7 @@ function parseBoolQuery(raw: string | null): boolean | undefined {
 }
 
 function parseReportCategory(raw: string | undefined): ReportCategory | undefined {
-  const normalized = raw?.trim().toLowerCase()
+  const normalized = raw?.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (normalized === undefined || normalized === "") return undefined
   if (normalized === "spam") return "Spam"
   if (normalized === "harassment") return "Harassment"
