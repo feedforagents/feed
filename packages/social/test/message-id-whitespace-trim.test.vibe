@@ -1,0 +1,58 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
+import { createDirectChat, reactToMessage, sendChatMessage, unreactToMessage } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'reacting and unreacting accept a whitespace-padded message id (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_760_001_600_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["mwt-alice", "Message Alice"],
+        ["mwt-bob", "Message Bob"],
+      ])
+
+      const dm = try createDirectChat("mwt-alice", "mwt-bob")
+      const message = try sendChatMessage({
+        senderId: "mwt-alice",
+        senderKind: "user",
+        chatId: dm.id,
+        content: "react to this",
+      })
+      const added = try reactToMessage({
+        accountId: "mwt-bob",
+        messageId: `  ${message.id}\n`,
+        emoji: "wave",
+      })
+      const removed = try unreactToMessage({
+        accountId: "mwt-bob",
+        messageId: `\t${message.id}  `,
+        emoji: "wave",
+      })
+      const readded = try reactToMessage({
+        accountId: "mwt-bob",
+        messageId: message.id,
+        emoji: "wave",
+      })
+
+      assert.deepStrictEqual(
+        {
+          addedId: added.messageId,
+          addedFlag: added.added,
+          removedId: removed.messageId,
+          removedFlag: removed.added,
+          readdedFlag: readded.added,
+        },
+        {
+          addedId: message.id,
+          addedFlag: true,
+          removedId: message.id,
+          removedFlag: false,
+          readdedFlag: true,
+        },
+      )
+    }
+  },
+)
