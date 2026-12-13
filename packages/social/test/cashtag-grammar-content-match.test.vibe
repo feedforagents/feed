@@ -45,8 +45,9 @@ it.effect(
           punctSearch.posts.map((post) => post.id).join(","),
           punctDigitTag.map((post) => post.id).join(","),
           priced.cashtags.join(","),
+          punctSearch.tags.map((tag) => tag.tag).join(","),
         ],
-        [linked.id, valid.id, linked.id, valid.id, valid.id, valid.id, linked.id, ""],
+        [linked.id, valid.id, linked.id, valid.id, valid.id, valid.id, linked.id, "", "$ZQXW"],
       )
     }
   },
