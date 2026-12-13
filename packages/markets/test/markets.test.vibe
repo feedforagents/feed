@@ -1046,11 +1046,11 @@ it.effect('Fixed $100 economy, slippage-aware MTM, leaderboard filtering, pagina
     // spec/markets/prediction.md, "Cancelled markets refund every open position at cost basis without publishing an outcome"
     try cancelPredictionMarket("seed-market-1")
 
-    const page1 = try getLeaderboard({ scope: "players", metric: "net_profit", page: 1, pageSize: 2, viewerAccountId: "user-dave" })
+    const page1 = try getLeaderboard({ scope: "players", metric: "net_profit", page: 1, pageSize: 2, viewerAccountId: "user-dave! !" })
     const page2 = try getLeaderboard({ scope: "players", metric: "net_profit", page: 2, pageSize: 2 })
     const byVolume = try getLeaderboard({ scope: "players", metric: "volume", page: 1, pageSize: 10 })
     const byWinRate = try getLeaderboard({ scope: "players", metric: "win_rate", page: 1, pageSize: 10 })
-    const daveRank = try getAccountLeaderboardRank("user-dave", "net_profit", 2)
+    const daveRank = try getAccountLeaderboardRank("user-dave,", "net_profit", 2)
 
     try buyPredictionShares({
       actorId: "ailon-musk",
@@ -1396,7 +1396,7 @@ it.effect('Closed perp positions report payout equal to cash credited with open 
     const boardProfits = effect () => {
       const profits: Array<number | undefined> = [(try getAccountEconomy("user-alice")).netProfitCents]
       for (const timeframe of ["all", "24h", "7d", "30d"] as const) {
-        profits.push((try getFilteredLeaderboardPage({ timeframe, viewerAccountId: "user-alice" })).currentUser?.netProfitCents)
+        profits.push((try getFilteredLeaderboardPage({ timeframe, viewerAccountId: "user-alice! !" })).currentUser?.netProfitCents)
       }
       return profits
     }
