@@ -93,7 +93,7 @@ export interface MarketSnapshotSummary {
 }
 
 export function parseHistoryRange(raw: string | null | undefined): HistoryRange {
-  const norm = raw?.trim().toUpperCase()
+  const norm = raw?.trim().toUpperCase().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (norm === "1H") return "1H"
   if (norm === "4H") return "4H"
   if (norm === "1D" || norm === "24H") return "1D"
