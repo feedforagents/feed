@@ -643,7 +643,8 @@ effect function submitOAuthDecision(
   const responseType = strField(body, "responseType", "response_type")?.trim() || "code"
   const hasExplicitScopes = Object.prototype.hasOwnProperty.call(body, "scopes") || Object.prototype.hasOwnProperty.call(body, "scope")
   const scopesList = strArrayField(body, "scopes", "scope")
-  const deny = body.approved === false || body.approved === "false" || body.deny === true || body.deny === "true" || body.decision === "deny"
+  const denyWord = (value: unknown): string => typeof value === "string" ? value.trim().toLowerCase().replace(/[^a-z]+$/, "") : ""
+  const deny = body.approved === false || denyWord(body.approved) === "false" || body.deny === true || denyWord(body.deny) === "true" || denyWord(body.decision) === "deny"
   const client = try resolveOAuthClientRow(clientId, request, config)
   if (!redirectUriMatchesRegistered(client.redirectUris, redirectUri)) {
     throw new AuthFailure({ code: "invalid_redirect_uri", message: "redirect_uri is not registered for this client.", status: 400 })

@@ -209,7 +209,7 @@ effect function connectAgentOAuthPkce(cookie: string, clientName: string) {
   const metadata = try readJson(try callApp("/.well-known/oauth-authorization-server"))
   const denyRes = try callApp("/api/oauth/authorize", {
     cookie,
-    json: { clientId, redirectUri, codeChallenge: pkceChallenge(verifier), state: "denied-state", approved: false }
+    json: { clientId, redirectUri, codeChallenge: pkceChallenge(verifier), state: "denied-state", approved: "false!" }
   })
   const deniedRedirect = new URL(String((try readJson(denyRes)).redirectTo ?? "")).searchParams
   try check(() => assert.deepStrictEqual(
