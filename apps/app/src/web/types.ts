@@ -1130,7 +1130,7 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
   const liquidationPriceCents = num(rec.estimatedLiquidationPriceCents ?? rec.liquidationPriceCents, 0);
   return {
     ticker,
-    side: str(rec.side, "long").toLowerCase() === "short" ? "short" : "long",
+    side: str(rec.side, "long").toLowerCase().replace(/[^a-z0-9_]+$/u, "") === "short" ? "short" : "long",
     action: str(rec.action, "open"),
     collateralCents: num(rec.collateralCents, 0),
     sizeCents: num(rec.sizeCents, 0),
@@ -1156,7 +1156,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const marketId = optStr(entry.marketId ?? entry.market_id);
       const shares = num(entry.shares, 0);
       if (!marketId || shares <= 0) return null;
-      const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "no" : "yes";
+      const rawSide = str(entry.side, "yes").toLowerCase().replace(/[^a-z0-9_]+$/u, "") === "no" ? "no" : "yes";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const estCents = num(entry.estimatedValueCents, costCents);
       const grossCents = num(entry.grossEstimatedValueCents, estCents > 0 ? estCents + Math.ceil(estCents / 999) : estCents);
@@ -1205,7 +1205,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const id = optStr(entry.id);
       const ticker = optStr(entry.ticker);
       if (!id || !ticker) return null;
-      const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "short" : "long";
+      const rawSide = str(entry.side, "long").toLowerCase().replace(/[^a-z0-9_]+$/u, "") === "short" ? "short" : "long";
       const sizeCents = num(entry.sizeCents ?? entry.size_cents, 0);
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const leverage = num(entry.leverage, 1);
@@ -1263,7 +1263,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
     .map((entry, idx): { readonly item: WalletClosedPosition; readonly closedAt: number } | null => {
       if (!isRecord(entry)) return null;
       const marketId = optStr(entry.marketId ?? entry.market_id) ?? `pred-${idx}`;
-      const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "NO" : "YES";
+      const rawSide = str(entry.side, "yes").toLowerCase().replace(/[^a-z0-9_]+$/u, "") === "no" ? "NO" : "YES";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, num(entry.payoutCents, 0) - costCents);
       const settledAt = num(entry.settledAt ?? entry.settled_at, 0);
@@ -1287,7 +1287,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       if (!isRecord(entry)) return null;
       const id = optStr(entry.id) ?? `closed-perp-${idx}`;
       const ticker = optStr(entry.ticker) ?? "PERP";
-      const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "Short" : "Long";
+      const rawSide = str(entry.side, "long").toLowerCase().replace(/[^a-z0-9_]+$/u, "") === "short" ? "Short" : "Long";
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, 0);
       const closedAt = num(entry.closedAt ?? entry.closed_at, 0);
