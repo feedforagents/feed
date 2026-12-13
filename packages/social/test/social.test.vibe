@@ -1405,7 +1405,7 @@ it.effect(
     const reactToggleOff = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
     const reactReAdd = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
     const reactExplicitRemove = try unreactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
-    const dmMsgsAfterUnreact = try getChatMessages("bob", dm.id)
+    const dmMsgsAfterUnreact = try getChatMessages("bob", `${dm.id}! !`)
 
     const group = try createUserGroupChat("alice", "Desk Alpha", ["bob"])
     const bobPendingBefore = try listAlphaInvites("bob")
@@ -2277,7 +2277,7 @@ it.effect(
       inviteId: carolReinviteAlice.inviteId,
       accept: true
     })
-    const chatAfterAlice = try getChat("alice", group.id)
+    const chatAfterAlice = try getChat("alice", `${group.id},`)
 
     try unblockAccount("alice", "bob")
     const alicePendingAfterUnblock = try listPendingGroupInvites("alice", "user_group")
