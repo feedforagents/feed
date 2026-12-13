@@ -235,7 +235,7 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
     const positionsBeforeResolve = try getUserPositions("user-alice")
     const marketAfterTrades = try getPredictionMarket("seed-market-1")
     const history = try getMarketPriceHistory("prediction", "seed-market-1", 50)
-    const trades = try listMarketTrades("prediction", "seed-market-1", 10)
+    const trades = try listMarketTrades("prediction", "seed-market-1! !", 10, "user-alice,")
 
     try store.transaction(effect (tx: Tx) => {
       try tx.query(

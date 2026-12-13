@@ -349,12 +349,13 @@ export effect function getMarketPriceHistory(
 
 export effect function listMarketTrades(
   marketKind: MarketKind,
-  marketRef: string,
+  rawMarketRef: string,
   limit = 50,
   viewerId?: string
 ): ReadonlyArray<MarketTradeView>!StoreFailure!Store {
+  const marketRef = rawMarketRef.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)))
-  const normalizedViewer = viewerId?.trim()
+  const normalizedViewer = viewerId?.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const effectiveViewer = normalizedViewer === undefined || normalizedViewer === "" ? null : normalizedViewer
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
