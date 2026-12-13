@@ -185,8 +185,8 @@ it.effect(
       quotePostId: root.id
     })
 
-    const threadBeforeDelete = try getPostThread(root.id, "alice", "game")
-    const replyThread = try getPostThread(reply.id, "alice", "game")
+    const threadBeforeDelete = try getPostThread(`${root.id}! !`, "alice", "game")
+    const replyThread = try getPostThread(`${reply.id},`, "alice", "game")
 
     const liked = try likePost("bob", root.id)
     const unliked = try unlikePost("bob", root.id)
