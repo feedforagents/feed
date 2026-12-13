@@ -906,7 +906,7 @@ effect function executePublicMarketTool(
           priceHistory: []
         }
       }
-      const kind = asOptionalString(args.kind)
+      const kind = asOptionalString(args.kind)?.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const tradesLimit = clampCount(asOptionalInt(args.tradesLimit), 20, 100)
       const historyLimit = clampCount(asOptionalInt(args.historyLimit), 50, 200)
       if (kind === "perp") {
