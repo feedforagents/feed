@@ -377,6 +377,9 @@ effect function sendEmailMagicLinkInternal(input: {
   readonly purpose: "sign_in" | "link_email"
   readonly accountId: string | null
   readonly recentSignInOrFirstLink: boolean
+  // True only if the caller's session signed in within recentSignInWindowMs;
+  // never a stale first-link claim (see the link_email branch below).
+  readonly recentSignIn?: boolean | undefined
   readonly redirectTo?: string | undefined
   readonly turnstileToken?: string | undefined
   readonly ipAddress?: string | undefined
@@ -433,12 +436,18 @@ effect function sendEmailMagicLinkInternal(input: {
         throw new AuthFailure({ code: "email_unchanged", message: "That email address is already linked to your account.", status: 400 })
       }
       try ensureEmailUnusedByOtherInTx(tx, emailHash, accountId)
-      baseState = emailAuthFromAccount(existingRow, now)
+            baseState = emailAuthFromAccount(existingRow, now)
+      // Re-derive first-link from the freshly locked row: the pre-check in
+      // startEmailLink ran in an earlier transaction, and the Turnstile
+      // round-trip in between leaves a window where the account can gain
+      // its first email. Trusting the pre-check boolean here would let a
+      // stale session change the email without a recent sign-in.
+      const firstLinkNow = currentHash === ""
       if (!canRequestLinkEmail(
         baseState,
         emailHash,
         tokenHash,
-        input.recentSignInOrFirstLink,
+        firstLinkNow || input.recentSignIn === true,
         true,
         true,
         turnstilePassed,
@@ -630,6 +639,7 @@ export effect function startEmailLink(input: {
     tx.query("SELECT email_hash FROM feed_accounts WHERE account_id = $1", [input.accountId])
   )
   const hasExistingEmail = toText(existing[0]?.email_hash) !== undefined && toText(existing[0]?.email_hash) !== ""
+  let recentSignIn = false
   let recentSignInOrFirstLink = !hasExistingEmail
   if (hasExistingEmail) {
     const { signedInAt, now } = try resolveSignedInAt(input)
@@ -639,6 +649,7 @@ export effect function startEmailLink(input: {
       && now - signedInAt >= 0
       && now - signedInAt <= recentSignInWindowMs
     ) {
+      recentSignIn = true
       recentSignInOrFirstLink = true
     }
   }
@@ -654,6 +665,7 @@ export effect function startEmailLink(input: {
     purpose: "link_email",
     accountId: input.accountId,
     recentSignInOrFirstLink,
+    recentSignIn,
     redirectTo: "/settings?tab=account",
     turnstileToken: input.turnstileToken,
     ipAddress: input.ipAddress,
