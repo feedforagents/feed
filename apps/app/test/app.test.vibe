@@ -808,7 +808,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     })
     try check(() => assert.deepStrictEqual([p1.status, p2.status, p3.status, r1.status], [201, 201, 201, 201]))
 
-    const repliesOnlyRes = try callApp("/api/posts?authorHandle=parity_alice&filter=replies")
+    const repliesOnlyRes = try callApp("/api/posts?authorHandle=parity_alice&filter=replies!&onlyReplies=true!")
     const repliesOnlyBody = try readJson(repliesOnlyRes)
     const repliesOnlyItems = repliesOnlyBody.items as ReadonlyArray<Record<string, unknown>>
     try check(() => assert.deepStrictEqual([repliesOnlyRes.status, repliesOnlyItems.length], [200, 1]))
