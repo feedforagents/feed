@@ -185,8 +185,10 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   const trendingMatch = /^\/trending\/([^/]+)$/u.exec(cleanPath);
-  if (trendingMatch?.[1]) {
-    const tag = decodePart(trendingMatch[1]);
+  // A pasted hashtag link (/trending/%23btc) names the bare tag, matching the
+  // leading-# strip the trending rail applies before navigating here.
+  const tag = trendingMatch?.[1] ? decodePart(trendingMatch[1]).replace(/^#+/u, "").trim() : "";
+  if (tag) {
     return {
       ...base,
       route: "Explore",
