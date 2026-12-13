@@ -973,7 +973,7 @@ export interface ListUserLikedPostsInput {
 export effect function listUserLikedPosts(input: ListUserLikedPostsInput): FeedPage!(SocialFailure | StoreFailure)!Store {
   const store = try Store
   const limit = clampLimit(input.limit, 25, 100)
-  const viewerId = normalizeOptionalText(input.viewerId) ?? undefined
+  const viewerId = normalizeOptionalText(input.viewerId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || undefined
   const parsedCursor = input.cursor === undefined ? undefined : parseCursor(input.cursor, false)
   if (input.cursor !== undefined && input.cursor.trim() !== "" && parsedCursor === undefined) {
     throw new SocialFailure({ code: "InvalidInput", message: "Invalid likes cursor" })
