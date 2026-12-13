@@ -628,7 +628,7 @@ it.effect(
     const dmMsg1 = try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "DM hello $NVDAI" })
     try TestClock.adjust(Duration.seconds(1))
     const dmMsg2 = try sendChatMessage({ senderId: "bob", senderKind: "user", chatId: dm.id, content: "DM reply" })
-    const dmReact = try reactToMessage({ accountId: "bob", messageId: dmMsg1.id, emoji: "🔥" })
+    const dmReact = try reactToMessage({ accountId: "bob", messageId: dmMsg1.id, chatId: `${dm.id}! !`, emoji: "🔥" })
     const dmMsgsForBob = try getChatMessages("bob", dm.id)
     const dmMsgsForAlice = try getChatMessages("alice", dm.id)
     const sameMsContents = ["Same-ms 1", "Same-ms 2", "Same-ms 3", "Same-ms 4", "Same-ms 5", "Same-ms 6", "Same-ms 7", "Same-ms 8"]
