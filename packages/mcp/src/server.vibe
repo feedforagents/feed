@@ -788,7 +788,7 @@ effect function executePublicSocialTool(
       const limit = clampCount(asOptionalInt(args.limit), 15, 50)
       const qLower = query.toLowerCase()
       const strippedMarketQuery = qLower.replace(/^\$+/, "").trim()
-      const punctStrippedMarketQuery = strippedMarketQuery.replace(/[^a-z0-9_]+$/, "")
+      const punctStrippedMarketQuery = strippedMarketQuery.replace(/[.,!?;:)\]]+$/, "")
       const marketQuery = punctStrippedMarketQuery === ""
         ? (strippedMarketQuery === "" ? qLower : strippedMarketQuery)
         : punctStrippedMarketQuery
