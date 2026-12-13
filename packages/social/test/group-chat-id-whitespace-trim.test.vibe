@@ -1,0 +1,46 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
+import { createUserGroupChat, deleteGroupChat, inviteToUserGroupChat, renameGroupChat } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'group management trims a whitespace-padded chat id (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_760_001_700_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["gwt-owner", "Group Owner"],
+        ["gwt-guest", "Group Guest"],
+      ])
+
+      const group = try createUserGroupChat("gwt-owner", "Padded Group Room", [])
+      const renamed = try renameGroupChat("gwt-owner", `  ${group.id}\n`, "Renamed Padded Room")
+      const invited = try inviteToUserGroupChat({
+        accountId: "gwt-owner",
+        chatId: `\t${group.id}  `,
+        targetHandleOrId: "gwt-guest",
+      })
+      const deleted = try deleteGroupChat("gwt-owner", ` ${group.id} `)
+
+      assert.deepStrictEqual(
+        {
+          renamedId: renamed.id,
+          renamedTitle: renamed.title,
+          invitedChatId: invited.chatId,
+          invitedAccountId: invited.invitedAccountId,
+          deletedChatId: deleted.chatId,
+          deletedFlag: deleted.deleted,
+        },
+        {
+          renamedId: group.id,
+          renamedTitle: "Renamed Padded Room",
+          invitedChatId: group.id,
+          invitedAccountId: "gwt-guest",
+          deletedChatId: group.id,
+          deletedFlag: true,
+        },
+      )
+    }
+  },
+)
