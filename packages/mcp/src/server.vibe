@@ -1086,7 +1086,7 @@ effect function executeProtectedAccountTool(
       }
     }
     case "get_home_feed": {
-      const rawTab = asOptionalString(args.tab) ?? "latest"
+      const rawTab = (asOptionalString(args.tab) ?? "latest").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const tab = rawTab === "for_you" ? "top" : rawTab === "following" ? "following" : rawTab === "top" ? "top" : "latest"
       const cursor = asOptionalString(args.cursor)
       const limit = clampCount(asOptionalInt(args.limit), 25, 100)
