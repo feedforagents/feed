@@ -474,13 +474,15 @@ export function TradeTicket({
 }: TradeTicketProps) {
   const amountId = useId();
   const leverageId = useId();
-  const cappedMaxLev = Math.min(20, Math.max(1, maxLeverage));
+  const cappedMaxLev = Math.min(20, Math.max(1, Number.isNaN(maxLeverage) ? 20 : maxLeverage));
 
   const [action, setAction] = useState<"Buy" | "Sell">(defaultAction);
   const [predSide, setPredSide] = useState<"YES" | "NO">(defaultSide === "NO" ? "NO" : "YES");
   const [perpSide, setPerpSide] = useState<"Long" | "Short">(defaultSide === "Short" ? "Short" : "Long");
   const [amount, setAmount] = useState(defaultAmount);
-  const [leverage, setLeverage] = useState(Math.min(cappedMaxLev, Math.max(1, defaultLeverage)));
+  const [leverage, setLeverage] = useState(
+    Math.min(cappedMaxLev, Math.max(1, Number.isNaN(defaultLeverage) ? 5 : defaultLeverage)),
+  );
 
   const blocked = disabled || loading;
   const numericAmount = Number(amount);
