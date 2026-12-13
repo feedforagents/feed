@@ -1846,7 +1846,7 @@ function readHistoryQuery(url: URL) {
 effect function parsePerpOrderParams(
   data: Record<string, unknown>
 ): { readonly side: "long" | "short"; readonly collateralCents: number; readonly leverage: number; readonly mode?: PerpOrderMode }!HttpRequestError {
-  const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
+  const rawSide = (try reqStr(data, "side", "side")).trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (rawSide !== "long" && rawSide !== "short") {
     return try badRequest("invalid_side", "Side must be long or short.")
   }
@@ -1857,7 +1857,7 @@ effect function parsePerpOrderParams(
     return try badRequest("conflicting_amount", "collateralPts and collateralCents disagree; provide only one or matching values.")
   }
   const leverage = numField(data, "leverage") ?? 1
-  const rawMode = strField(data, "mode")?.trim().toLowerCase()
+  const rawMode = strField(data, "mode")?.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
   let mode: PerpOrderMode | undefined = undefined
   if (rawMode !== undefined && rawMode !== "") {
     if (rawMode !== "open" && rawMode !== "add" && rawMode !== "reduce" && rawMode !== "flip") {
