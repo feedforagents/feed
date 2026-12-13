@@ -1616,9 +1616,10 @@ export effect function renameGroupChat(
 
 export effect function removeGroupMember(
   accountId: string,
-  chatId: string,
+  rawChatId: string,
   targetHandleOrId: string
 ): RemoveGroupMemberResult!(SocialFailure | StoreFailure)!Store {
+  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   try requireNonEmptyChatId(chatId)
   const store = try Store
   const committed = try store.transaction(effect (tx: Tx) => {
@@ -1650,9 +1651,10 @@ export effect function removeGroupMember(
 
 export effect function transferGroupOwnership(
   accountId: string,
-  chatId: string,
+  rawChatId: string,
   newOwnerHandleOrId: string
 ): ChatSummaryView!(SocialFailure | StoreFailure)!Store {
+  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   try requireNonEmptyChatId(chatId)
   const store = try Store
   const committed = try store.transaction(effect (tx: Tx) => {
@@ -1681,8 +1683,9 @@ export effect function transferGroupOwnership(
 
 export effect function deleteGroupChat(
   accountId: string,
-  chatId: string
+  rawChatId: string
 ): DeleteGroupChatResult!(SocialFailure | StoreFailure)!Store {
+  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   try requireNonEmptyChatId(chatId)
   const store = try Store
   const committed = try store.transaction(effect (tx: Tx) => {
