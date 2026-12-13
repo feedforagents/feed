@@ -40,6 +40,7 @@ import {
   listMutedAccounts,
   listNotifications,
   listPendingGroupInvites,
+  listPostsByTag,
   listTrending,
   markChatRead,
   markNotificationsRead,
@@ -437,7 +438,7 @@ it.effect(
     try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dmBeforeBlock.id, content: "Before block" })
 
     const blocked = try blockAccount("alice", "bob")
-    const trendingAfterBlock = try listTrending(50, "game", "alice")
+    const trendingAfterBlock = try listTrending(50, "game", "alice! !")
     const aliceFollowingAfterBlock = try listFollowing("alice", "alice")
     const bobFollowingAfterBlock = try listFollowing("bob", "bob")
     const aliceFollowersAfterBlock = try listFollowers("alice", "alice")
@@ -445,6 +446,7 @@ it.effect(
     const latestAfterBlock = try listFeedPosts({ tab: "latest", viewerId: "alice", mode: "game", limit: 50 })
     const followingAfterBlock = try listFeedPosts({ tab: "following", viewerId: "alice", mode: "game", limit: 50 })
     const blockedThreadCode = try expectSocialCode(getPostThread(bobPost.id, "alice", "game"))
+    const blockedTagPosts = try listPostsByTag({ tag: "#bobtag", viewerId: "alice! !", mode: "game", limit: 50 })
     const blockedFollowCode = try expectSocialCode(followAccount("bob", "alice"))
     const bobChatsWhileBlocked = try listChats("bob")
     const blockedDmSendCode = try expectSocialCode(sendChatMessage({
@@ -465,6 +467,7 @@ it.effect(
     try check(() => assert.deepStrictEqual({
       follows: [followBob.following, followAlice.following, followNpc.following, unfollowNpc.following],
       followingFeedHasBob: followingWithBob.items.some((p) => p.id === bobPost.id),
+      blockedTagHasBob: blockedTagPosts.some((p) => p.id === bobPost.id),
       bobNotifs: [
         bobNotifsBefore.map((n) => [n.kind, n.actorId, n.isRead]),
         bobUnreadBefore,
@@ -519,6 +522,7 @@ it.effect(
     }, {
       follows: [true, true, true, false],
       followingFeedHasBob: true,
+      blockedTagHasBob: false,
       bobNotifs: [
         [["follow", "alice", false]],
         1,

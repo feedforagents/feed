@@ -1804,7 +1804,7 @@ export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray
   const cleaned = raw.replace(/^[#$]+/, "").trim()
   if (cleaned === "") return []
   const limit = clampLimit(input.limit, 30, 100)
-  const viewerId = normalizeOptionalText(input.viewerId) ?? undefined
+  const viewerId = normalizeOptionalText(input.viewerId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || undefined
   const escaped = escapeRegExp(cleaned)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
@@ -1935,7 +1935,7 @@ export effect function listTrending(
 ): ReadonlyArray<TrendingView>!StoreFailure!Store {
   const effectiveLimit = clampLimit(limit, 10, 50)
   const effectiveWindowHours = clampLimit(windowHours, 24, 168)
-  const viewer = normalizeOptionalText(viewerId) ?? undefined
+  const viewer = normalizeOptionalText(viewerId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || undefined
   const now = try Clock.currentTimeMillis
   const cutoff = now - effectiveWindowHours * HOUR_MS
   const visibilitySuffix = viewer === undefined ? "" : ` AND ${viewerAuthorVisibilitySql("$2", "p.author_id")}`
