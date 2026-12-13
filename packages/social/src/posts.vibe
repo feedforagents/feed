@@ -1539,7 +1539,8 @@ export effect function unrepostPost(accountId: string, postId: string): RepostRe
   return { postId: res.postId, reposted: false, repostCount: res.repostCount }
 }
 
-export effect function deletePost(accountId: string, postId: string): DeletePostResult!(SocialFailure | StoreFailure)!Store {
+export effect function deletePost(accountId: string, rawPostId: string): DeletePostResult!(SocialFailure | StoreFailure)!Store {
+  const postId = rawPostId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   return try runPostMutation(accountId, postId, effect (tx: Tx, now: number) => {
     const rows = try tx.query(
       "SELECT id, author_id, author_kind, content, reply_to_post_id FROM feed_posts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE",
