@@ -1172,7 +1172,7 @@ effect function handleAuthRoute(
 
 function resolveMode(session: SessionIdentity | null, url: URL): SocialPresentationMode {
   if (session !== null) return session.uiMode
-  return url.searchParams.get("mode") === "social" ? "social" : "game"
+  return (url.searchParams.get("mode") ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "") === "social" ? "social" : "game"
 }
 
 // spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
