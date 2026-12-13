@@ -1490,7 +1490,7 @@ it.effect(
       (n) => n.id === "orphan-deleted-invite-notif"
     ).length
 
-    const alpha1 = try createNpcAlphaInvite({ actorId: "ailon-musk", targetAccountId: "alice", tier: "inner_circle" })
+    const alpha1 = try createNpcAlphaInvite({ actorId: "ailon-musk! !", targetAccountId: "alice,", tier: "inner_circle" })
     const declined1 = try respondAlphaInvite({ accountId: "alice", inviteId: alpha1.id, accept: false })
     const immediateReinviteCode = try expectSocialCode(createNpcAlphaInvite({ actorId: "ailon-musk", targetAccountId: "alice", tier: "inner_circle" }))
     try TestClock.adjust(Duration.hours(24))
