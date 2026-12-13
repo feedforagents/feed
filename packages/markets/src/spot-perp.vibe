@@ -670,6 +670,15 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
   })
 }
 
+effect function lockPerpCapOwner(
+  tx: Tx,
+  ownerId: string,
+  ownerKind: MarketActorKind
+): void!StoreFailure {
+  if (ownerKind !== "user") return
+  try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`feed:perp-cap:${ownerId}`])
+}
+
 effect function assertUserPerpExposureAndPositionCap(
   tx: Tx,
   ownerId: string,
@@ -1502,6 +1511,7 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
       "SELECT * FROM feed_perp_positions WHERE holder_id = $1 AND ticker = $2 AND status = 'open' FOR UPDATE",
       [input.ownerId, input.ticker]
     )
+    try lockPerpCapOwner(tx, input.ownerId, input.ownerKind)
     let receipt: OpenPerpReceipt
     if (existingRows.length === 0) {
       try assertPerpOrderMode(input.mode, "open")

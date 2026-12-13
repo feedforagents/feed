@@ -1953,3 +1953,180 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('Perp opens stop at the fifty-position cap across tickers (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try createVerifiedAccount("user-cap", "capuser", 10_000_000)
+    const store = try Store
+    try store.transaction(effect (tx: Tx) => {
+      for (let i = 0; i < 51; i += 1) {
+        const ticker = `CAP${i}`
+        try tx.query(
+          `INSERT INTO feed_organizations (id, name, ticker, org_type, description, post_style, can_be_involved, initial_price_cents, created_at)
+           VALUES ($1, $2, $3, 'company', 'Cap fixture org', 'neutral', true, 10000, $4)
+           ON CONFLICT (id) DO NOTHING`,
+          [`org-cap-${i}`, `Cap Corp ${i}`, ticker, now]
+        )
+        try tx.query(
+          `INSERT INTO feed_spot_pools (ticker, organization_id, base_reserve, quote_reserve_cents, index_price_cents, updated_at)
+           VALUES ($1, $2, 50000, 5000000, 10000, $3)
+           ON CONFLICT (ticker) DO NOTHING`,
+          [ticker, `org-cap-${i}`, now]
+        )
+        try tx.query(
+          `INSERT INTO feed_perp_markets (ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps, last_funding_period, updated_at)
+           VALUES ($1, 10000, 10000, 0, 0, 20, 0, 0, $2)
+           ON CONFLICT (ticker) DO NOTHING`,
+          [ticker, now]
+        )
+      }
+    })
+    for (let i = 0; i < 50; i += 1) {
+      try openPerpPosition({ ownerId: "user-cap", ownerKind: "user", ticker: `CAP${i}`, side: "long", collateralCents: 1_000, leverage: 1 })
+    }
+    const overCapCode = try marketErrorCode(openPerpPosition({
+      ownerId: "user-cap",
+      ownerKind: "user",
+      ticker: "CAP50",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 1
+    }))
+    const positions = try listPerpPositions("user-cap")
+    try check(() => assert.deepStrictEqual(
+      { overCapCode, openPositions: positions.length },
+      { overCapCode: "MAX_POSITIONS_EXCEEDED", openPositions: 50 }
+    ))
+  })
+)
+
+it.effect('Concurrent perp opens at forty-nine positions admit exactly one more across tickers (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try createVerifiedAccount("user-cap-race", "capraceuser", 10_000_000)
+    const store = try Store
+    try store.transaction(effect (tx: Tx) => {
+      for (let i = 0; i < 51; i += 1) {
+        const ticker = `CAP${i}`
+        try tx.query(
+          `INSERT INTO feed_organizations (id, name, ticker, org_type, description, post_style, can_be_involved, initial_price_cents, created_at)
+           VALUES ($1, $2, $3, 'company', 'Cap fixture org', 'neutral', true, 10000, $4)
+           ON CONFLICT (id) DO NOTHING`,
+          [`org-cap-${i}`, `Cap Corp ${i}`, ticker, now]
+        )
+        try tx.query(
+          `INSERT INTO feed_spot_pools (ticker, organization_id, base_reserve, quote_reserve_cents, index_price_cents, updated_at)
+           VALUES ($1, $2, 50000, 5000000, 10000, $3)
+           ON CONFLICT (ticker) DO NOTHING`,
+          [ticker, `org-cap-${i}`, now]
+        )
+        try tx.query(
+          `INSERT INTO feed_perp_markets (ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps, last_funding_period, updated_at)
+           VALUES ($1, 10000, 10000, 0, 0, 20, 0, 0, $2)
+           ON CONFLICT (ticker) DO NOTHING`,
+          [ticker, now]
+        )
+      }
+    })
+    for (let i = 0; i < 49; i += 1) {
+      try openPerpPosition({ ownerId: "user-cap-race", ownerKind: "user", ticker: `CAP${i}`, side: "long", collateralCents: 1_000, leverage: 1 })
+    }
+    const raceCodes = try Effect.all([
+      marketErrorCode(openPerpPosition({
+        ownerId: "user-cap-race",
+        ownerKind: "user",
+        ticker: "CAP49",
+        side: "long",
+        collateralCents: 1_000,
+        leverage: 1
+      })),
+      marketErrorCode(openPerpPosition({
+        ownerId: "user-cap-race",
+        ownerKind: "user",
+        ticker: "CAP50",
+        side: "long",
+        collateralCents: 1_000,
+        leverage: 1
+      }))
+    ], { concurrency: "unbounded" })
+    const positions = try listPerpPositions("user-cap-race")
+    try check(() => assert.deepStrictEqual(
+      {
+        raceCodes: [...raceCodes].sort(),
+        openPositions: positions.length,
+        raceTickersHeld: positions.filter((p) => p.ticker === "CAP49" || p.ticker === "CAP50").length
+      },
+      {
+        raceCodes: ["MAX_POSITIONS_EXCEEDED", "NONE"],
+        openPositions: 50,
+        raceTickersHeld: 1
+      }
+    ))
+  })
+)
+
+it.effect('Concurrent perp flip and open at the fifty-position cap keep the cap (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try createVerifiedAccount("user-cap-flip", "capflipuser", 10_000_000)
+    const store = try Store
+    try store.transaction(effect (tx: Tx) => {
+      for (let i = 0; i < 51; i += 1) {
+        const ticker = `CAP${i}`
+        try tx.query(
+          `INSERT INTO feed_organizations (id, name, ticker, org_type, description, post_style, can_be_involved, initial_price_cents, created_at)
+           VALUES ($1, $2, $3, 'company', 'Cap fixture org', 'neutral', true, 10000, $4)
+           ON CONFLICT (id) DO NOTHING`,
+          [`org-cap-${i}`, `Cap Corp ${i}`, ticker, now]
+        )
+        try tx.query(
+          `INSERT INTO feed_spot_pools (ticker, organization_id, base_reserve, quote_reserve_cents, index_price_cents, updated_at)
+           VALUES ($1, $2, 50000, 5000000, 10000, $3)
+           ON CONFLICT (ticker) DO NOTHING`,
+          [ticker, `org-cap-${i}`, now]
+        )
+        try tx.query(
+          `INSERT INTO feed_perp_markets (ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps, last_funding_period, updated_at)
+           VALUES ($1, 10000, 10000, 0, 0, 20, 0, 0, $2)
+           ON CONFLICT (ticker) DO NOTHING`,
+          [ticker, now]
+        )
+      }
+    })
+    for (let i = 0; i < 50; i += 1) {
+      try openPerpPosition({ ownerId: "user-cap-flip", ownerKind: "user", ticker: `CAP${i}`, side: "long", collateralCents: 1_000, leverage: 1 })
+    }
+    const raceCodes = try Effect.all([
+      marketErrorCode(openPerpPosition({
+        ownerId: "user-cap-flip",
+        ownerKind: "user",
+        ticker: "CAP0",
+        side: "short",
+        collateralCents: 1_000,
+        leverage: 1,
+        mode: "flip"
+      })),
+      marketErrorCode(openPerpPosition({
+        ownerId: "user-cap-flip",
+        ownerKind: "user",
+        ticker: "CAP50",
+        side: "long",
+        collateralCents: 1_000,
+        leverage: 1
+      }))
+    ], { concurrency: "unbounded" })
+    const positions = try listPerpPositions("user-cap-flip")
+    try check(() => assert.deepStrictEqual(
+      {
+        raceCodes: [...raceCodes].sort(),
+        openPositions: positions.length,
+        cap0Side: positions.find((p) => p.ticker === "CAP0")?.side,
+        cap50Held: positions.some((p) => p.ticker === "CAP50")
+      },
+      {
+        raceCodes: ["MAX_POSITIONS_EXCEEDED", "NONE"],
+        openPositions: 50,
+        cap0Side: "short",
+        cap50Held: false
+      }
+    ))
+  })
+)
