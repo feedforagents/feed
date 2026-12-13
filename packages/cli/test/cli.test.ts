@@ -221,6 +221,16 @@ describe("project CLI", () => {
     });
   });
 
+  test("deploy rejects --adopt combined with --verify --url instead of ignoring it", async () => {
+    const { exitCode, output } = await runJsonCommand(["deploy", "--verify", "--url", "https://example.com", "--adopt", "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "deploy",
+      error: "Cannot combine --adopt with --verify --url: --adopt only applies to a deploy, and verify-only does not deploy.",
+    });
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);

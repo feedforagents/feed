@@ -91,6 +91,14 @@ export const deployCommand = defineCommand({
       };
     }
 
+    if (flags.adopt && flags.verify && flags.url) {
+      return {
+        ok: false,
+        message: "Cannot combine --adopt with --verify --url: --adopt only applies to a deploy, and verify-only does not deploy.",
+        exitCode: 2,
+      };
+    }
+
     const { resolveStage } = await import("vibestack/alchemy");
     const configPath = path.join(ctx.rootDir, "alchemy.run.ts");
     const target = resolveStage({ stage: flags.stage, cwd: ctx.rootDir });
