@@ -19,6 +19,7 @@ import {
   type MarketFailure,
   assertSafePositiveInt,
   ceilDivProduct,
+  clampMarketLimit,
   creditActorBalance,
   debitActorBalance,
   findIdempotentTradeReceipt,
@@ -1203,7 +1204,7 @@ export effect function listUserClosedPositions(
   accountId: string,
   limit = 50
 ): UserClosedPositionsView!StoreFailure!Store {
-  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)))
+  const safeLimit = clampMarketLimit(limit, 50, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const predRows = try tx.query(
