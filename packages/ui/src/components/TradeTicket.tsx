@@ -376,8 +376,7 @@ function computeTradeTicketQuotes({
   readonly sellPreview?: TradeTicketSellPreview;
   readonly perpPreview?: TradeTicketPerpPreview;
 }) {
-  const safeYesOddsPct = Number.isFinite(yesOddsPct) ? yesOddsPct : 50;
-  const activePricePct = predSide === "YES" ? safeYesOddsPct : 100 - safeYesOddsPct;
+  const activePricePct = predSide === "YES" ? yesOddsPct : 100 - yesOddsPct;
   const amountCents = validAmount ? Math.round(numericAmount * CENT_SHARES_PER_SHARE) : 0;
   const notionalPts = marketKind === "perp" && validAmount ? (amountCents * leverage) / 100 : numericAmount;
   const perpBelowMinimum = marketKind === "perp" && validAmount && amountCents * leverage < 1000;
@@ -483,6 +482,7 @@ export function TradeTicket({
   const [amount, setAmount] = useState(defaultAmount);
   const [leverage, setLeverage] = useState(Math.min(cappedMaxLev, Math.max(1, defaultLeverage)));
 
+  const safeYesOddsPct = Number.isFinite(yesOddsPct) ? yesOddsPct : 50;
   const blocked = disabled || loading;
   const numericAmount = Number(amount);
   const validAmount = Number.isFinite(numericAmount) && numericAmount > 0;
@@ -501,7 +501,7 @@ export function TradeTicket({
     numericAmount,
     validAmount,
     leverage,
-    yesOddsPct,
+    yesOddsPct: safeYesOddsPct,
     yesShares,
     noShares,
     feeBps,
@@ -574,7 +574,7 @@ export function TradeTicket({
             action={action}
             predSide={predSide}
             perpSide={perpSide}
-            yesOddsPct={yesOddsPct}
+            yesOddsPct={safeYesOddsPct}
             blocked={blocked}
             onActionChange={(resolved) => {
               setAction(resolved);
