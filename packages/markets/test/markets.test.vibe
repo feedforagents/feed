@@ -640,7 +640,7 @@ it.effect('Perp add, partial close, reduce, flip, 8h funding, and cascading liqu
       mode: "flip",
       maxSlippageBps: 600
     }))
-    const heldAfterBlockedModeFlip = try listPerpPositions("user-alice")
+    const heldAfterBlockedModeFlip = try listPerpPositions("user-alice! !")
     const flipped = try openPerpPosition({
       ownerId: "user-alice",
       ownerKind: "user",
@@ -663,7 +663,7 @@ it.effect('Perp add, partial close, reduce, flip, 8h funding, and cascading liqu
     const marketAfterDuplicateFunding = try getPerpMarket("XTRPC")
     try accruePerpFunding(samePeriodTime)
     const marketAfterStaleFunding = try getPerpMarket("XTRPC")
-    const aliceHeldAfterFunding = try listPerpPositions("user-alice")
+    const aliceHeldAfterFunding = try listPerpPositions("user-alice,")
 
     const bobLong = try openPerpPosition({
       ownerId: "user-bob",

@@ -505,7 +505,8 @@ export effect function listPerpPositionsIn(tx: Tx, ownerId: string): ReadonlyArr
   return rows.map(toPerpPositionView)
 }
 
-export effect function listPerpPositions(ownerId: string): ReadonlyArray<PerpPositionView>!StoreFailure!Store {
+export effect function listPerpPositions(rawOwnerId: string): ReadonlyArray<PerpPositionView>!StoreFailure!Store {
+  const ownerId = rawOwnerId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const store = try Store
   return try store.transaction((tx) => listPerpPositionsIn(tx, ownerId))
 }
