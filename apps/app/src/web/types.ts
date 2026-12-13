@@ -729,7 +729,7 @@ function decodeBadgeSparkline(raw: unknown): Array<{ time: number; yesProbabilit
 }
 
 function decodeBadgeStatus(raw: unknown, resolvedFlag: boolean): "active" | "expired" | "resolved" | "cancelled" {
-  const lower = str(raw, "").toLowerCase();
+  const lower = str(raw, "").toLowerCase().replace(/[^a-z0-9_]+$/u, "");
   if (lower === "cancelled") return "cancelled";
   if (lower === "resolved" || resolvedFlag) return "resolved";
   if (lower === "expired" || lower === "awaiting_proof" || lower === "manual_hold") return "expired";
@@ -738,7 +738,7 @@ function decodeBadgeStatus(raw: unknown, resolvedFlag: boolean): "active" | "exp
 
 function decodeBadgeResolvedOutcome(raw: unknown): "yes" | "no" | null {
   if (typeof raw === "boolean") return raw ? "yes" : "no";
-  const lower = str(raw, "").toLowerCase();
+  const lower = str(raw, "").toLowerCase().replace(/[^a-z0-9_]+$/u, "");
   if (lower === "yes") return "yes";
   if (lower === "no") return "no";
   return null;
@@ -752,7 +752,7 @@ function decodeMarketBadge(
 ): PostCardData["marketBadge"] {
   if (!showTradeEmbed) return undefined;
   if (badgeRaw) {
-    const kind = optStr(badgeRaw.kind);
+    const kind = optStr(badgeRaw.kind)?.replace(/[^a-z0-9_]+$/u, "");
     if (kind === "prediction") {
       const marketId = optStr(badgeRaw.marketId ?? badgeRaw.market_id) ?? postMarketId ?? undefined;
       const question = str(badgeRaw.question ?? badgeRaw.label, "Prediction market");
@@ -937,7 +937,7 @@ export function decodePostThread(raw: unknown, viewerAccountId?: string | null):
 }
 
 function toPredictionPhase(status: string): PredictionMarketPhase {
-  switch (status) {
+  switch (status.replace(/[^A-Za-z0-9_]+$/u, "")) {
     case "open":
     case "Trading":
       return "Trading";
@@ -963,7 +963,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   if (!isRecord(raw)) return null;
   const id = optStr(raw.id);
   if (!id) return null;
-  const rawStatus = str(raw.status, "open");
+  const rawStatus = str(raw.status, "open").replace(/[^A-Za-z0-9_]+$/u, "");
   const status = bool(raw.resolved, false) && rawStatus !== "cancelled" && rawStatus !== "Cancelled" ? "resolved" : rawStatus;
   const yesPriceBps = num(raw.yesPriceBps ?? raw.yesProbabilityBps, Math.round(num(raw.yesPrice, 0.5) * 10000));
   const noPriceBps = num(raw.noPriceBps ?? raw.noProbabilityBps, 10000 - yesPriceBps);
@@ -973,7 +973,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const volumeCents = num(raw.volumeCents ?? raw.volume_cents, 0);
   const outcomeRaw = typeof raw.resolvedOutcome === "boolean"
     ? (raw.resolvedOutcome ? "YES" : "NO")
-    : str(raw.resolvedOutcome ?? raw.resolved_outcome).toUpperCase();
+    : str(raw.resolvedOutcome ?? raw.resolved_outcome).toUpperCase().replace(/[^A-Z0-9_]+$/u, "");
   const resolvedOutcome = outcomeRaw === "YES" || outcomeRaw === "NO" || outcomeRaw === "CANCELLED" ? outcomeRaw : undefined;
   const expiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
   return {
