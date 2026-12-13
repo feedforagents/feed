@@ -1938,7 +1938,7 @@ effect function handlePredictionMarketRoute(
     const action = predTradeMatch[2]
     const { data } = try readParsedBody(request)
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
-    const rawSide = (try reqStr(data, "side", "side")).toLowerCase()
+    const rawSide = (try reqStr(data, "side", "side")).trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
     if (rawSide !== "yes" && rawSide !== "no") return try badRequest("invalid_side", "Side must be yes or no.")
     const explicitAmountCents = numField(data, "amountCents", "amount_cents")
     const amountPts = numField(data, "amountPts")

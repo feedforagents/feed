@@ -637,7 +637,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const balanceBeforePerp = Number((econBefore.economy as Record<string, unknown>).balanceCents)
     const sellPredRes = try callApp("/api/markets/predictions/seed-market-1/sell", {
       cookie: alice.cookie,
-      json: { side: "yes", shareUnits: 100 }
+      json: { side: "yes!", shareUnits: 100 }
     })
     try check(() => assert.strictEqual(sellPredRes.status, 200))
     const econAfterPredSell = try readJson(try callApp("/api/economy/me", { cookie: alice.cookie }))
