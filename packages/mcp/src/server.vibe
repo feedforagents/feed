@@ -892,7 +892,7 @@ effect function executePublicMarketTool(
       }
     }
     case "get_market": {
-      const marketId = asOptionalString(args.marketId) ?? ""
+      const marketId = (asOptionalString(args.marketId) ?? "").trim().replace(/[^a-zA-Z0-9_$-]+$/, "")
       if (viewer.playMode === "social") {
         return {
           playMode: "social",

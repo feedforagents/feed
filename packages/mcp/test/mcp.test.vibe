@@ -631,6 +631,7 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
     const searchRes = try callMcpTool(5, "search", { query: "Cybercab", kind: "posts", limit: 10 }, authConfig)
     const trendingRes = try callMcpTool(6, "get_trending", { limit: 10 }, authConfig)
     const marketsRes = try callMcpTool(7, "list_markets", { kind: "all", status: "open", limit: 10 }, authConfig)
+    const punctMarketRes = try callMcpTool(71, "get_market", { marketId: "seed-market-1! !" }, authConfig)
     const unauthPostRes = try callMcpTool(8, "create_post", { content: "Unauthenticated post" }, authConfig)
     const unauthInvalidPostRes = try callMcpTool(9, "create_post", {}, authConfig)
     try check(() => {
@@ -657,6 +658,9 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
       const marketsPayload = unwrapToolPayload(marketsRes)
       assert.strictEqual((marketsPayload.predictionMarkets as ReadonlyArray<unknown>).length, 10)
       assert.isAbove((marketsPayload.perpMarkets as ReadonlyArray<unknown>).length, 0)
+      const punctMarketPayload = unwrapToolPayload(punctMarketRes)
+      assert.strictEqual(punctMarketPayload.kind, "prediction")
+      assert.strictEqual((punctMarketPayload.market as { readonly id?: string } | undefined)?.id, "seed-market-1")
       assert.strictEqual(marketsPayload.currency, "Virtual points (pts) — no cash value")
       assertDual401(unauthPostRes, "missing_token")
       assertDual401(unauthInvalidPostRes, "missing_token")
