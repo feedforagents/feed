@@ -20,17 +20,20 @@ it.effect(
       const cashtag = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: " $zqxw " })
       const bare = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "ZQXW" })
       const other = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$QQQQ" })
+      const prefixOnly = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$$$" })
 
       assert.deepStrictEqual(
         {
           cashtagIds: cashtag.items.map((item) => item.id),
           bareIds: bare.items.map((item) => item.id),
           otherIds: other.items.map((item) => item.id),
+          prefixOnlyIds: prefixOnly.items.map((item) => item.id),
         },
         {
           cashtagIds: [post.id],
           bareIds: [post.id],
           otherIds: [],
+          prefixOnlyIds: [],
         },
       )
     }

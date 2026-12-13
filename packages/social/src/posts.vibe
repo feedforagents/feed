@@ -815,7 +815,11 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
       }
     }
     const rawTickerFilter = normalizeOptionalText(input.ticker)
-    const tickerFilter = rawTickerFilter === null ? null : rawTickerFilter.replace(/^\$+/, "")
+    const strippedTickerFilter = rawTickerFilter === null ? null : rawTickerFilter.replace(/^\$+/, "").trim()
+    if (strippedTickerFilter === "") {
+      return { items: [], nextCursor: null }
+    }
+    const tickerFilter = strippedTickerFilter
     const marketFilter = normalizeOptionalText(input.marketId)
     const includeReposts = effectiveFilter === "posts" && (input.tab === "following" || (authorFilter !== null && input.tab === "latest"))
     if (includeReposts) {
