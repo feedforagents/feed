@@ -1,0 +1,29 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { createPost, reportTarget } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'reportTarget accepts a whitespace-padded post id (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_002_000_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["rpt-alice", "Report Alice"], ["rpt-bob", "Report Bob"]])
+      const post = try createPost({ authorId: "rpt-bob", authorKind: "user", content: "A post worth reporting" })
+
+      const report = try reportTarget({
+        reporterId: "rpt-alice",
+        targetKind: "post",
+        targetId: `  ${post.id}\n`,
+        reason: "Spam",
+        category: "Spam",
+      })
+
+      assert.deepStrictEqual(
+        { targetKind: report.targetKind, targetId: report.targetId, status: report.status },
+        { targetKind: "post", targetId: post.id, status: "open" },
+      )
+    }
+  },
+)
