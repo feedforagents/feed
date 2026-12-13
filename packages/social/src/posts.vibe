@@ -293,10 +293,12 @@ const POSTS_PER_HOUR_LIMIT = 30
 const MAX_REPLY_ANCESTOR_DEPTH = 50
 const HOUR_MS = 3_600_000
 const TOP_RECENCY_WINDOW_MS = 24 * HOUR_MS
+const SEARCH_TAG_COUNT_ROW_LIMIT = 1000
 
 function toAuthorKind(raw: unknown): PostAuthorKind {
   const value = toText(raw)
   return value === "npc" ? "npc" : value === "org" ? "org" : "user"
+
 }
 
 export function socialModeMarketExclusionSql(alias: string): string {
@@ -1735,9 +1737,10 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
         `SELECT p.* FROM feed_posts p WHERE ${tagConditions.join(" AND ")} ORDER BY p.created_at DESC LIMIT $${tagParams.length}`,
         tagParams
       )
-      tagCountRows = try tx.query(
-        `SELECT p.content, p.ticker FROM feed_posts p WHERE ${tagConditions.join(" AND ")}`,
-        tagParams.slice(0, -1)
+      const tagCountParams = [...tagParams.slice(0, -1), SEARCH_TAG_COUNT_ROW_LIMIT]      
+tagCountRows = try tx.query(
+        `SELECT p.content, p.ticker FROM feed_posts p WHERE ${tagConditions.join(" AND ")} LIMIT $${tagCountParams.length}`,
+        tagCountParams
       )
     } else {
       const postParams: unknown[] = [rawLikePattern, entityLikePattern]
@@ -1758,9 +1761,10 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
         `SELECT p.* FROM feed_posts p WHERE ${plainWhere} ORDER BY p.created_at DESC LIMIT $${postParams.length}`,
         postParams
       )
-      tagCountRows = try tx.query(
-        `SELECT p.content, p.ticker FROM feed_posts p WHERE ${plainWhere}`,
-        postParams.slice(0, -1)
+      const tagCountParams = [...postParams.slice(0, -1), SEARCH_TAG_COUNT_ROW_LIMIT]
+tagCountRows = try tx.query(
+        `SELECT p.content, p.ticker FROM feed_posts p WHERE ${plainWhere} LIMIT $${tagCountParams.length}`,
+        tagCountParams
       )
     }
     const posts = try hydratePostRowsTx(tx, postRows, viewerId, mode)
