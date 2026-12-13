@@ -1600,7 +1600,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
     return { posts: [], accounts: [], actors: [], organizations: [], tags: [] }
   }
   const limit = clampLimit(input.limit, 15, 50)
-  const viewerId = normalizeOptionalText(input.viewerId) ?? undefined
+  const viewerId = normalizeOptionalText(input.viewerId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || undefined
   const isHashtagQuery = queryText.startsWith("#")
   const isCashtagQuery = queryText.startsWith("$")
   const strippedQuery = queryText.replace(/^[@#$]+/, "").trim()

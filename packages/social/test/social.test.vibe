@@ -2174,7 +2174,7 @@ it.effect(
       content: "Cooking dinner tonight"
     })
     const tickerOnlyThread = try getPostThread(tickerOnly.id, "alice", "game")
-    const gameResult = try searchWorld({ query: "ZQXK", mode: "game", viewerId: "alice" })
+    const gameResult = try searchWorld({ query: "ZQXK", mode: "game", viewerId: "alice! !" })
     const socialResult = try searchWorld({ query: "ZQXK", mode: "social", viewerId: "alice" })
     try check(() => assert.deepStrictEqual({
       tickerOnlyHasNoTradeEmbed: tickerOnlyThread.post.showTradeEmbed,
