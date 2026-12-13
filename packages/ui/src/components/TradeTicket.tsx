@@ -376,7 +376,8 @@ function computeTradeTicketQuotes({
   readonly sellPreview?: TradeTicketSellPreview;
   readonly perpPreview?: TradeTicketPerpPreview;
 }) {
-  const activePricePct = predSide === "YES" ? yesOddsPct : 100 - yesOddsPct;
+  const safeYesOddsPct = Number.isFinite(yesOddsPct) ? yesOddsPct : 50;
+  const activePricePct = predSide === "YES" ? safeYesOddsPct : 100 - safeYesOddsPct;
   const amountCents = validAmount ? Math.round(numericAmount * CENT_SHARES_PER_SHARE) : 0;
   const notionalPts = marketKind === "perp" && validAmount ? (amountCents * leverage) / 100 : numericAmount;
   const perpBelowMinimum = marketKind === "perp" && validAmount && amountCents * leverage < 1000;
