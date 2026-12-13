@@ -823,7 +823,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
     const createdGroup = unwrapToolPayload(try callMcpTool(101, "create_group", { title: "Parity Squad", memberHandles: [] }, authConfig, aliceToken))
     const groupChat = createdGroup.chat as { readonly id: string }
     const invitedBob = unwrapToolPayload(try callMcpTool(102, "invite_to_group", { chatId: groupChat.id, targetHandleOrId: "bob_parity" }, authConfig, aliceToken))
-    const bobInvites = unwrapToolPayload(try callMcpTool(1021, "list_group_invites", { kind: "user_group" }, authConfig, bobToken))
+    const bobInvites = unwrapToolPayload(try callMcpTool(1021, "list_group_invites", { kind: "user_group!" }, authConfig, bobToken))
     const bobAcceptedInvite = unwrapToolPayload(try callMcpTool(1022, "respond_to_group_invite", { inviteId: String(invitedBob.inviteId ?? ""), accept: true }, authConfig, bobToken))
     const ownerLeaveErr = unwrapToolError(try callMcpTool(103, "leave_group", { chatId: groupChat.id }, authConfig, aliceToken))
     const memberLeft = unwrapToolPayload(try callMcpTool(104, "leave_group", { chatId: groupChat.id }, authConfig, bobToken))
