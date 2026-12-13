@@ -909,7 +909,7 @@ effect function mutateMessageReaction(
   if (emoji === "" || emoji.length > 32) {
     throw new SocialFailure({ code: "InvalidInput", message: "Emoji must be between 1 and 32 characters" })
   }
-  const messageId = messageId.trim()
+  const messageId = input.messageId.trim()
   if (messageId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Message ID is required" })
   }
