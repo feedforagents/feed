@@ -309,9 +309,6 @@ export interface OrgTickerRef {
   readonly ticker: string
 }
 
-// Hashtags are indexed (extractHashtags) and linkified (TaggedText) only at
-// 2-40 word characters, so a tag lookup outside that grammar can never name
-// an indexed hashtag.
 function isIndexableHashtag(tag: string): boolean {
   return /^[\p{L}\p{N}_]{2,40}$/u.test(tag)
 }
