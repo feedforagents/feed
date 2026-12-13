@@ -1,0 +1,38 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { getMarketPriceHistory, listMarketTrades, listUserClosedPositions, snapshotMarketPrices } from "../src/index.vibe"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'market history, trades, and closed-position limits fall back on NaN (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")',
+  () => effect {
+    try TestClock.setTime(1_761_300_000_000)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      try orDie(snapshotMarketPrices())
+
+      const history = try orDie(getMarketPriceHistory("prediction", "seed-market-1", Number.NaN))
+      const trades = try orDie(listMarketTrades("prediction", "seed-market-1", Number.NaN))
+      const closed = try orDie(listUserClosedPositions("seed-user", Number.NaN))
+
+      try orDie(Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            historyHasPoints: history.length >= 1,
+            tradesIsArray: Array.isArray(trades),
+            closedAccountId: closed.accountId
+          },
+          {
+            historyHasPoints: true,
+            tradesIsArray: true,
+            closedAccountId: "seed-user"
+          }
+        )
+      }))
+    }
+  },
+  60_000
+)
