@@ -1363,7 +1363,7 @@ it.effect(
       try TestClock.adjust(Duration.hours(25))
 
       const oldFirst = try listFeedPosts({ tab: "top", limit: 25 })
-      const oldSecond = try listFeedPosts({ tab: "top", cursor: oldFirst.nextCursor ?? undefined, limit: 25 })
+      const oldSecond = try listFeedPosts({ tab: "top", cursor: `${oldFirst.nextCursor ?? ""}! !`, limit: 25 })
       try TestClock.adjust(Duration.seconds(1))
       for (let i = 0; i < 27; i += 1) {
         try createPost({ authorId: "gardener", authorKind: "user", content: `Fresh garden notice ${i + 1}` })
