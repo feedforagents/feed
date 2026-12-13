@@ -117,6 +117,17 @@ describe("project CLI", () => {
       { name: "@repo/app", path: "apps/app" },
     ]);
 
+    for (const spelling of ["apps/app/", "./apps/app", " @repo/app "]) {
+      const spelled = createRecorder();
+      expect(await runCli({ argv: ["status", "--package", spelling, "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: spelled.io })).toBe(0);
+      const spelledParsed = parseJson(spelled.out()) as {
+        readonly data: { readonly packages: readonly { readonly name: string; readonly path: string }[] };
+      };
+      expect(spelledParsed.data.packages.map((pkg) => ({ name: pkg.name, path: pkg.path }))).toEqual([
+        { name: "@repo/app", path: "apps/app" },
+      ]);
+    }
+
     const missing = createRecorder();
     expect(await runCli({ argv: ["status", "--package", "@repo/missing", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: missing.io })).toBe(1);
     const missingParsed = parseJson(missing.out()) as { readonly ok: boolean; readonly command: string; readonly error: string };
