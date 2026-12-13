@@ -41,6 +41,7 @@ import {
   listNotifications,
   listPendingGroupInvites,
   listTrending,
+  listUserLikedPosts,
   markChatRead,
   markNotificationsRead,
   muteAccount,
@@ -194,6 +195,7 @@ it.effect(
     const reposted = try repostPost("bob", root.id)
     const unreposted = try unrepostPost("bob", root.id)
     const rereposted = try repostPost("bob", root.id)
+    const bobLikedPosts = try listUserLikedPosts({ handleOrId: "bob", viewerId: "bob! !", mode: "game", limit: 50 })
     try followAccount("bob", "alice")
     try unfollowAccount("bob", "alice")
     try followAccount("bob", "alice")
@@ -261,6 +263,7 @@ it.effect(
       rootLength: root.content.length,
       threadCounts: [threadBeforeDelete.post.replyCount, threadBeforeDelete.replies.map((r) => r.id), replyThread.parentPost?.id, threadAfterDelete.post.replyCount, threadAfterDelete.replies.length],
       engagement: [liked.likeCount, unliked.likeCount, reliked.liked, reposted.repostCount, unreposted.repostCount, rereposted.reposted],
+      bobLikedRoot: bobLikedPosts.items.find((p) => p.id === root.id)?.likedByViewer,
       deletedReply,
       deleterThreadAfterDelete: [threadAfterDeleteBob.post.replyCount, threadAfterDeleteBob.replies.length],
       sseDeletedCounts: [
@@ -326,6 +329,7 @@ it.effect(
       rootLength: 280,
       threadCounts: [2, [reply.id, carolReply.id], root.id, 1, 1],
       engagement: [1, 0, true, 1, 0, true],
+      bobLikedRoot: true,
       deletedReply: { postId: reply.id, deleted: true, replyToPostId: root.id, parentReplyCount: 0 },
       deleterThreadAfterDelete: [0, 0],
       sseDeletedCounts: [1, 0],
