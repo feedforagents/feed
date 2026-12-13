@@ -793,10 +793,11 @@ effect function settlePerpCloseSliceTx(
   const rawFee = canonicalTradingFee(params.closeSizeCents)
   const collectedFeeCents = minInt(rawFee, grossCents)
   const netCreditCents = clampMin0(grossCents - rawFee)
-  const totalOpenFeeEstimate = canonicalTradingFee(specPos.sizeCents)
+  const trackedOpenFeeCents = toInt(params.posRow.open_fee_cents)
+  const remainingOpenFeeCents = trackedOpenFeeCents > 0 ? trackedOpenFeeCents : canonicalTradingFee(specPos.sizeCents)
   const openFeeCents = isFullClose
-    ? totalOpenFeeEstimate
-    : Math.floor((totalOpenFeeEstimate * params.closeSizeCents) / specPos.sizeCents)
+    ? remainingOpenFeeCents
+    : Math.floor((remainingOpenFeeCents * params.closeSizeCents) / specPos.sizeCents)
   const realizedPnlCents = netCreditCents - closedMarginCents - openFeeCents
   const updatedRows = isFullClose
     ? try tx.query(
@@ -811,10 +812,11 @@ effect function settlePerpCloseSliceTx(
          SET margin_cents = margin_cents - $2,
              size_cents = size_cents - $3,
              accrued_funding_cents = accrued_funding_cents - $4,
-             realized_pnl_cents = realized_pnl_cents + $5
+             realized_pnl_cents = realized_pnl_cents + $5,
+             open_fee_cents = $6
          WHERE id = $1 AND status = 'open'
          RETURNING *`,
-        [positionId, closedMarginCents, params.closeSizeCents, closedFundingCents, realizedPnlCents]
+        [positionId, closedMarginCents, params.closeSizeCents, closedFundingCents, realizedPnlCents, remainingOpenFeeCents - openFeeCents]
       )
   if (updatedRows.length === 0) {
     throw marketFail("POSITION_CLOSED", "Position is already closed")
@@ -964,10 +966,10 @@ effect function insertFreshPerpPositionTx(
   const dbSide = params.side === "long" ? "LONG" : "SHORT"
   const inserted = try tx.query(
     `INSERT INTO feed_perp_positions
-     (id, ticker, holder_id, holder_kind, side, margin_cents, size_cents, entry_price_cents, leverage, accrued_funding_cents, last_funding_period, status, realized_pnl_cents, closed_at, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, $10, 'open', 0, NULL, $11)
+     (id, ticker, holder_id, holder_kind, side, margin_cents, size_cents, entry_price_cents, leverage, accrued_funding_cents, last_funding_period, status, realized_pnl_cents, closed_at, created_at, open_fee_cents)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, $10, 'open', 0, NULL, $11, $12)
      RETURNING *`,
-    [positionId, params.market.ticker, params.ownerId, params.ownerKind, dbSide, params.collateralCents, params.sizeCents, postOpenMark, params.leverage, params.currentPeriod, params.now]
+    [positionId, params.market.ticker, params.ownerId, params.ownerKind, dbSide, params.collateralCents, params.sizeCents, postOpenMark, params.leverage, params.currentPeriod, params.now, feeCents]
   )
   try updatePerpMarketOiAndMark(tx, params.market.ticker, params.market.indexPriceCents, nextLongOi, nextShortOi, params.now)
   const tradeId = newMarketId()
@@ -1049,10 +1051,10 @@ effect function addToPerpPositionTx(
   const nextEntry = blendWeightedEntryPrice(existing.sizeCents, existing.entryPriceCents, params.addSizeCents, postAddMark, params.side)
   const updatedRows = try tx.query(
     `UPDATE feed_perp_positions
-     SET margin_cents = $2, size_cents = $3, entry_price_cents = $4, leverage = $5
+     SET margin_cents = $2, size_cents = $3, entry_price_cents = $4, leverage = $5, open_fee_cents = open_fee_cents + $6
      WHERE id = $1 AND status = 'open'
      RETURNING *`,
-    [positionId, nextMargin, nextSize, nextEntry, nextLeverage]
+    [positionId, nextMargin, nextSize, nextEntry, nextLeverage, feeCents]
   )
   try updatePerpMarketOiAndMark(tx, params.market.ticker, params.market.indexPriceCents, nextLongOi, nextShortOi, params.now)
   const tradeId = newMarketId()
@@ -1733,7 +1735,8 @@ export effect function liquidateEligiblePositions(): LiquidationSweepSummary!(Ma
       const nextShortOi = side === "short" ? Math.max(0, liveMarket.shortOiCents - specPos.sizeCents) : liveMarket.shortOiCents
       const postLiqMark = computeMarkPriceCents(liveMarket.indexPriceCents, nextLongOi, nextShortOi)
       const payoutCents = clampMin0(positionEquityAtMark(specPos, postLiqMark))
-      const openFeeCents = canonicalTradingFee(specPos.sizeCents)
+      const trackedOpenFeeCents = toInt(row.open_fee_cents)
+      const openFeeCents = trackedOpenFeeCents > 0 ? trackedOpenFeeCents : canonicalTradingFee(specPos.sizeCents)
       const realizedPnlCents = payoutCents - specPos.marginCents - openFeeCents
       const updated = try tx.query(
         `UPDATE feed_perp_positions
