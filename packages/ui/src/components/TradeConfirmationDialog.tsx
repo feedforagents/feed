@@ -94,6 +94,18 @@ export interface TradeConfirmationDialogProps {
   submitting?: boolean;
 }
 
+function formatFixed(value: number, digits: number): string {
+  return Number.isFinite(value) ? value.toFixed(digits) : "—";
+}
+
+function formatPct(value: number, digits: number): string {
+  return Number.isFinite(value) ? `${value.toFixed(digits)}%` : "—%";
+}
+
+function formatPlusPct(value: number, digits: number): string {
+  return Number.isFinite(value) ? `+${value.toFixed(digits)}%` : "—%";
+}
+
 function SummaryRow({ label, value, tone }: { label: string; value: string; tone?: "ok" | "destructive" | "warn" }) {
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
@@ -173,7 +185,7 @@ function collectWarnings(details: TradeConfirmationDetails): string[] {
       warnings.push(`Resulting liquidation distance is tight (${details.liquidationDistancePct.toFixed(1)}%).`);
     }
   } else if (details.kind === "buy-prediction" && details.priceImpactPct >= 5) {
-    warnings.push(`High CPMM price impact (${details.priceImpactPct.toFixed(2)}%) on this order size.`);
+    warnings.push(`High CPMM price impact (${formatPct(details.priceImpactPct, 2)}) on this order size.`);
   }
   return warnings;
 }
@@ -233,17 +245,17 @@ function DetailsSummary({ details }: { details: TradeConfirmationDetails }) {
         <dl className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3.5">
           <SummaryRow label="Side" value={details.side} tone={details.side === "YES" ? "ok" : "destructive"} />
           <SummaryRow label="Spend" value={formatPts(details.amountPts)} />
-          <SummaryRow label="Est. Shares" value={details.estimatedShares.toFixed(2)} />
-          <SummaryRow label="Avg Price" value={`${details.avgPricePct.toFixed(1)}%`} />
+          <SummaryRow label="Est. Shares" value={formatFixed(details.estimatedShares, 2)} />
+          <SummaryRow label="Avg Price" value={formatPct(details.avgPricePct, 1)} />
           <SummaryRow
             label="Price Impact"
-            value={`${details.priceImpactPct.toFixed(2)}%`}
+            value={formatPct(details.priceImpactPct, 2)}
             tone={details.priceImpactPct >= 5 ? "warn" : undefined}
           />
           <SummaryRow label="Fee" value={formatPts(details.estimatedFeePts)} />
           <SummaryRow
             label="Est. Payout (ROI)"
-            value={`${formatPts(details.estimatedPayoutPts)} (+${details.estimatedRoiPct.toFixed(1)}%)`}
+            value={`${formatPts(details.estimatedPayoutPts)} (${formatPlusPct(details.estimatedRoiPct, 1)})`}
             tone="ok"
           />
         </dl>
