@@ -382,7 +382,7 @@ it.effect(
     const bobNotifsBefore = try listNotifications("bob")
     const bobUnreadBefore = try getUnreadNotificationCount("bob")
     const followNotifId = bobNotifsBefore[0]?.id ?? ""
-    const bobMarked = try markNotificationsRead("bob", [followNotifId])
+    const bobMarked = try markNotificationsRead("bob", [`${followNotifId}! !`])
     const bobNotifsAfter = try listNotifications("bob")
 
     const notifNow = try Clock.currentTimeMillis
@@ -1634,7 +1634,7 @@ it.effect(
     try muteAccount("alice", "carol")
     const mutedList = try listMutedAccounts("alice", 50)
     try unmuteAccount("alice", "bob")
-    const clearedOne = try clearNotifications("alice", chatNotif ? [chatNotif.id] : [])
+    const clearedOne = try clearNotifications("alice", chatNotif ? [`${chatNotif.id},`] : [])
     const notifsAfterClear = try listNotifications("alice", 50, "game")
 
     try blockAccount("alice", "bob")
