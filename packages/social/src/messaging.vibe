@@ -925,7 +925,7 @@ effect function mutateMessageReaction(
       throw new SocialFailure({ code: "NotFound", message: "Message not found" })
     }
     const chatId = toText(msgRow.chat_id) ?? ""
-    if (input.chatId !== undefined && input.chatId.trim() !== "" && chatId !== input.chatId.trim()) {
+    if (input.chatId !== undefined && input.chatId.trim() !== "" && chatId !== input.chatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")) {
       throw new SocialFailure({ code: "NotFound", message: "Message not found in this chat" })
     }
     const kind = dbKindToChatKind(msgRow.kind)
