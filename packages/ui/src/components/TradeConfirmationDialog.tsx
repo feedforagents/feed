@@ -172,7 +172,7 @@ function collectWarnings(details: TradeConfirmationDetails): string[] {
     if (details.liquidationDistancePct !== undefined && details.liquidationDistancePct < 10) {
       warnings.push(`Resulting liquidation distance is tight (${details.liquidationDistancePct.toFixed(1)}%).`);
     }
-  } else if (details.kind === "buy-prediction" && details.priceImpactPct >= 5) {
+  } else if (details.kind === "buy-prediction" && Number.isFinite(details.priceImpactPct) && details.priceImpactPct >= 5) {
     warnings.push(`High CPMM price impact (${details.priceImpactPct.toFixed(2)}%) on this order size.`);
   }
   return warnings;
@@ -238,7 +238,7 @@ function DetailsSummary({ details }: { details: TradeConfirmationDetails }) {
           <SummaryRow
             label="Price Impact"
             value={`${details.priceImpactPct.toFixed(2)}%`}
-            tone={details.priceImpactPct >= 5 ? "warn" : undefined}
+            tone={Number.isFinite(details.priceImpactPct) && details.priceImpactPct >= 5 ? "warn" : undefined}
           />
           <SummaryRow label="Fee" value={formatPts(details.estimatedFeePts)} />
           <SummaryRow
