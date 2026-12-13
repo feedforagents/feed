@@ -2237,6 +2237,57 @@ it.effect(
 )
 
 it.effect(
+  'db-backed RealtimeBus does not replay retained events when the baseline query fails once (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => withSocialWorld(effect {
+    const store = try Store
+    try seedAccount("alice", "alice", "Alice Player", 12_500, "game")
+    try seedAccount("bob", "bob", "Bob Trader", 20_000, "game")
+    const busA = createDbBackedRealtimeBusLayer(store, { isolateId: "isolate-a", pollIntervalMs: 100 })
+    let failFirstTransaction = true
+    const flakyStore: Store.Shape = {
+      location: store.location,
+      transaction: (body) => {
+        if (!failFirstTransaction) return store.transaction(body)
+        failFirstTransaction = false
+        return Effect.fail(new StoreFailure({ operation: "query", cause: new Error("connection reset") }))
+      }
+    }
+    const busB = createDbBackedRealtimeBusLayer(flakyStore, { isolateId: "isolate-b", pollIntervalMs: 100 })
+    const oldPost = try effect {
+      provide busA {
+        return try createPost({
+          authorId: "alice",
+          authorKind: "user",
+          content: "Retained cross-isolate post"
+        })
+      }
+    }
+    const remoteFiber = fork effect {
+      provide busB {
+        const events = try subscribeViewerFeedEvents("bob", store)
+        return try Stream.runHead(events)
+      }
+    }
+    try TestClock.adjust("10 millis")
+    const freshPost = try effect {
+      provide busA {
+        return try createPost({
+          authorId: "alice",
+          authorKind: "user",
+          content: "Fresh cross-isolate post"
+        })
+      }
+    }
+    try TestClock.adjust("200 millis")
+    const remoteOpt = try join remoteFiber
+    try check(() => assert.deepStrictEqual(
+      remoteOpt._tag === "Some" && remoteOpt.value.type === "post.created" ? remoteOpt.value.postId : null,
+      freshPost.id
+    ))
+    try check(() => assert.notStrictEqual(oldPost.id, freshPost.id))
+  })
+)
+it.effect(
   'unblocked group member reinvite replaces a pending invite hidden by a block in either direction (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
   () => withSocialWorld(effect {
     try seedChatParticipants()
