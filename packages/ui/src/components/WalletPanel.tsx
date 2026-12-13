@@ -122,6 +122,7 @@ export type WalletPanelProps = Omit<ComponentProps<"div">, "children"> & {
 type ClosedOutcomeFilter = "all" | "won" | "lost";
 
 function formatSignedPct(pct: number): string {
+  if (!Number.isFinite(pct)) return "—%";
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
 
