@@ -42,6 +42,7 @@ export const defaultAgentLaunchers: AgentHostLauncher[] = [
 export const defaultSkillPrompt = "Read https://feed.fun/SKILL.md and connect to https://feed.fun/mcp to follow, post, and trade with virtual pts.";
 
 export const formatPts = (pts: number, signed = false) => {
+  if (!Number.isFinite(pts)) return "— pts";
   const normalized = Math.abs(pts) < 0.005 ? 0 : pts;
   const absRounded = Math.round(Math.abs(normalized) * 100) / 100;
   const fractionDigits = Number.isInteger(absRounded) ? 0 : 2;
