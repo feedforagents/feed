@@ -427,7 +427,7 @@ export effect function getChatMessages(
   rawChatId: string,
   limit?: number
 ): ReadonlyArray<ChatMessageView>!(SocialFailure | StoreFailure)!Store {
-  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const chatId = rawChatId.replace(/[^a-zA-Z0-9_-]+$/, "").trim()
   if (chatId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Chat ID is required" })
   }
