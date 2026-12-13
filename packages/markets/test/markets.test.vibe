@@ -194,9 +194,9 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
 
     // spec/markets/prediction.md, "Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact"
     const aliceBuy = try buyPredictionShares({
-      actorId: "user-alice",
+      actorId: "user-alice! !",
       actorKind: "user",
-      marketId: "seed-market-1",
+      marketId: "seed-market-1! !",
       side: "yes",
       amountCents: 2_000
     })
@@ -225,9 +225,9 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
     })
     try TestClock.adjust(Duration.millis(1))
     const aliceSell = try sellPredictionShares({
-      actorId: "user-alice",
+      actorId: "user-alice! !",
       actorKind: "user",
-      marketId: "seed-market-1",
+      marketId: "seed-market-1! !",
       side: "yes",
       shares: sharesToSell
     })
