@@ -12,9 +12,9 @@ it.effect(
       try seedSocialTestStore([["pdn-owner", "Original Name"]])
 
       const renamed = try updateProfile("pdn-owner", { displayName: "  Padded Name  " })
-      const blankOutcome = try (updateProfile("pdn-owner", { displayName: "   " }) catch effect (err) =>
+      const blankOutcome = (updateProfile("pdn-owner", { displayName: "   " }) catch effect (err) =>
         err instanceof SocialFailure ? err.code : "unexpected")
-      const overlongOutcome = try (updateProfile("pdn-owner", { displayName: "x".repeat(61) }) catch effect (err) =>
+      const overlongOutcome = (updateProfile("pdn-owner", { displayName: "x".repeat(61) }) catch effect (err) =>
         err instanceof SocialFailure ? err.code : "unexpected")
       const bioOnly = try updateProfile("pdn-owner", { bio: "still reachable" })
       const profile = try getProfile("pdn-owner", "pdn-owner", "game")
