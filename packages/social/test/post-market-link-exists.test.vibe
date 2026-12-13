@@ -2,28 +2,19 @@
 import {
   SocialFailure,
   createPost,
-  listFeedPosts,
-  realtimeBusLayer
+  listFeedPosts
 } from "../src/index.vibe"
-import { migrateFeedSchema, seedFeedWorld, Store, toText } from "@repo/db"
-import { localStoreLayer } from "@repo/db/node"
-import { it, assert } from "@effect/vitest"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { Store, toText } from "@repo/db"
+import { assert, it } from "@effect/vitest"
 
 it.effect(
   'a post linked to a prediction market that does not exist is refused while a real market link succeeds (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
   () => effect {
     try TestClock.setTime(1_762_300_000_000)
-    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
-      try migrateFeedSchema()
-      try seedFeedWorld()
+    provide socialTestLayer() {
+      try seedSocialTestStore([["poster-d", "Poster D"]])
       const db = try Store
-      const ts = try Clock.currentTimeMillis
-      try db.transaction((tx) =>
-        tx.query(
-          "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
-          ["poster-d", "poster_d", "Poster D", "profile", ts]
-        )
-      )
       const marketRows = try db.transaction((tx) =>
         tx.query("SELECT id FROM feed_prediction_markets ORDER BY id ASC LIMIT 1")
       )
