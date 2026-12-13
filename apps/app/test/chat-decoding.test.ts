@@ -1,3 +1,4 @@
+// spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
 import { expect, it } from "vitest";
 import { decodeChatMessages, decodeChats } from "../src/web/types.ts";
 
