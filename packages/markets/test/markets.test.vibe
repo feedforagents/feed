@@ -1306,6 +1306,39 @@ it.effect('The perp price chart counts each NPC spot trade once, matching its tr
   })
 )
 
+it.effect('Character timeframe profit counts NPC spot trading, not only prediction and perp exits (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"; spec/markets/spotPerp.md, "Story: NPC spot trades drive the index price")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try seedHundredCorpMarket(now)
+    const npcDayEntry = effect () => {
+      const page = try getFilteredLeaderboardPage({ filter: "npcs", timeframe: "24h", metric: "net_profit", pageSize: 200 })
+      const entry = page.entries.find((candidate) => candidate.accountId === "ailon-musk")
+      return {
+        netProfitCents: entry?.netProfitCents ?? null,
+        wins: entry?.wins ?? null,
+        settledCount: entry?.settledCount ?? null
+      }
+    }
+    const before = try npcDayEntry()
+    const buy = try executeNpcSpotTrade({ actorId: "ailon-musk", ticker: "HUND", side: "buy", quoteCents: 100_000 })
+    const sell = try executeNpcSpotTrade({ actorId: "ailon-musk", ticker: "HUND", side: "sell", quoteCents: 50_000 })
+    const after = try npcDayEntry()
+    const remainingUnits = buy.baseDelta - sell.baseDelta
+    const remainingCostCents = Math.floor((buy.quoteCents * remainingUnits) / buy.baseDelta)
+    const realizedCents = sell.quoteCents - (buy.quoteCents - remainingCostCents)
+    const remainingValueCents = Math.floor((remainingUnits * sell.indexPriceCents) / 100)
+    const expectedDelta = realizedCents + remainingValueCents - remainingCostCents
+    try check(() => assert.deepStrictEqual(
+      {
+        profitDelta: (after.netProfitCents ?? 0) - (before.netProfitCents ?? 0),
+        winsDelta: (after.wins ?? 0) - (before.wins ?? 0),
+        settledDelta: (after.settledCount ?? 0) - (before.settledCount ?? 0),
+        expectedDelta
+      },
+      { profitDelta: 388, winsDelta: 1, settledDelta: 1, expectedDelta: 388 }
+    ))
+  })
+)
+
 it.effect('Adding to a perp keeps the unrealized P&L of both legs, so a short gains nothing by adding (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/markets/spotPerp.md, "Opening a perp enforces the 20x leverage cap and updates only the mark premium")', () =>
   runWithSeededMarketDay(effect (now) => {
     try createVerifiedAccount("user-bob", "bob", INITIAL_GRANT_CENTS)
