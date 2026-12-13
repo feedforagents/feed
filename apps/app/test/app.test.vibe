@@ -934,11 +934,11 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const patchReportRes = try callApp(`/api/admin/reports/${encodeURIComponent(reportId)}`, {
       method: "PATCH",
       cookie: alice.cookie,
-      json: { status: "open" }
+      json: { status: "open!" }
     })
     const resolveReportRes = try callApp(`/api/admin/reports/${encodeURIComponent(reportId)}/resolve`, {
       cookie: alice.cookie,
-      json: { status: "reviewed" }
+      json: { status: "reviewed!" }
     })
     const adminUsersRes = try callApp("/api/admin/users?q=parity", { cookie: alice.cookie })
     const adminUsers = (try readJson(adminUsersRes)).users as ReadonlyArray<Record<string, unknown>>
