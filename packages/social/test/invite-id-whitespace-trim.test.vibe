@@ -1,0 +1,56 @@
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
+import { createUserGroupChat, listPendingGroupInvites, respondGroupInvite } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'respondGroupInvite accepts a whitespace-padded invite id (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_760_001_500_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["iwt-owner", "Invite Owner"],
+        ["iwt-member", "Invite Member"],
+        ["iwt-decliner", "Invite Decliner"],
+      ])
+
+      const group = try createUserGroupChat("iwt-owner", "Padded Invite Room", ["iwt-member", "iwt-decliner"])
+      const memberInvites = try listPendingGroupInvites("iwt-member", "user_group")
+      const memberInvite = memberInvites.find((item) => item.chatId === group.id)
+      assert.isDefined(memberInvite)
+      const accepted = try respondGroupInvite({
+        accountId: "iwt-member",
+        inviteId: `  ${memberInvite.id}\n`,
+        accept: true,
+      })
+
+      const declinerInvites = try listPendingGroupInvites("iwt-decliner", "user_group")
+      const declinerInvite = declinerInvites.find((item) => item.chatId === group.id)
+      assert.isDefined(declinerInvite)
+      const declined = try respondGroupInvite({
+        accountId: "iwt-decliner",
+        inviteId: `\t${declinerInvite.id}  `,
+        accept: false,
+      })
+      const remaining = try listPendingGroupInvites("iwt-member", "user_group")
+
+      assert.deepStrictEqual(
+        {
+          acceptedId: accepted.id,
+          acceptedStatus: accepted.status,
+          declinedId: declined.id,
+          declinedStatus: declined.status,
+          memberPendingLeft: remaining.length,
+        },
+        {
+          acceptedId: memberInvite.id,
+          acceptedStatus: "accepted",
+          declinedId: declinerInvite.id,
+          declinedStatus: "declined",
+          memberPendingLeft: 0,
+        },
+      )
+    }
+  },
+)
