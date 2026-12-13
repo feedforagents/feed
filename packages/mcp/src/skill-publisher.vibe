@@ -181,7 +181,7 @@ function parseVerifiedParam(url: URL): ReadonlySet<AgentHostId> | undefined {
   if (raw === null) return undefined
   const allowed = new Set<AgentHostId>()
   for (const part of raw.split(",")) {
-    const trimmed = part.trim() as AgentHostId
+    const trimmed = part.trim().replace(/[^a-z0-9_-]+$/i, "") as AgentHostId
     if (Object.hasOwn(SPEC_HOST_BY_ID, trimmed)) allowed.add(trimmed)
   }
   return allowed
