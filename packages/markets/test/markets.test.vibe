@@ -1552,7 +1552,7 @@ it.effect('Cancelled prediction positions read cancelled in listClosedPositions 
     const payoutEqualsCostBasis = all.items[0]?.payoutCents === all.items[0]?.costBasisCents
     try check(() => assert.deepStrictEqual(
       {
-        parseCancelled: parseClosedOutcomeFilter("cancelled"),
+        parseCancelled: parseClosedOutcomeFilter("cancelled! !"),
         parseBogus: parseClosedOutcomeFilter("bogus"),
         allTotalCount: all.totalCount,
         ...closedPositionSummary(all),
