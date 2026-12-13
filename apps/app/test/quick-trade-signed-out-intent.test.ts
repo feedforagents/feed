@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { storeActions } from "../src/web/store.ts";
+import { parseLocation } from "../src/web/routes.ts";
 
 beforeEach(() => {
   setStoreState({
@@ -10,6 +11,13 @@ beforeEach(() => {
     pendingAction: null,
     joinSheetOpen: false,
     joinError: null,
+  });
+});
+
+describe("route params with trailing punctuation", () => {
+  it("reads side=no! as NO and tab=profile! as the profile tab", () => {
+    expect(parseLocation("/markets/predictions/mkt-1", "?side=no!").marketSide).toBe("NO");
+    expect(parseLocation("/settings", "?tab=profile!").settingsTab).toBe("profile");
   });
 });
 
