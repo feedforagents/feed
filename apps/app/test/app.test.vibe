@@ -915,7 +915,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
 
     const reportRes = try callApp("/api/reports", {
       cookie: alice.cookie,
-      json: { targetKind: "account", targetId: "parity_bob", reason: "Spam bot behavior", category: "spam" }
+      json: { targetKind: "account", targetId: "parity_bob", reason: "Spam bot behavior", category: "spam!" }
     })
     const reportBody = try readJson(reportRes)
     const reportId = String(reportBody.id ?? "")
