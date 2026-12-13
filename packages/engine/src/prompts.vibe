@@ -608,6 +608,7 @@ function parseSocialDecision(
   chatIds: Set<string>,
   followTargetIds: Set<string>,
 ): NpcDecisionAction | null {
+  kind = kind.replace(/[^A-Z_]+$/, "")
   if (kind === "INVITE_ALPHA") return { kind: "INVITE_ALPHA" }
   if (kind === "LIKE_POST") {
     const postId = asNonEmptyString(item.postId)
@@ -680,8 +681,9 @@ export function validateNpcTradingDecision(
     if (!item) continue
     const kind = asNonEmptyString(item.kind)
     if (!kind) continue
-    if (kind === "CREATE_POST" && postCount >= 1) continue
-    if (kind === "CREATE_REPLY" && replyCount >= 1) continue
+    const capKind = kind.replace(/[^A-Z_]+$/, "")
+    if (capKind === "CREATE_POST" && postCount >= 1) continue
+    if (capKind === "CREATE_REPLY" && replyCount >= 1) continue
     const parsed =
       parseTradeDecision(item, kind, tickerSet, marketSet, openPerpSet, heldPredSet) ??
       parseSocialDecision(item, kind, tickerSet, marketSet, replySet, chatSet, followSet)
