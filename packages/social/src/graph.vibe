@@ -453,6 +453,7 @@ export effect function updateProfile(
     readonly bannerUrl?: string | null
   }
 ): (UpdatedAccountProfile | undefined)!(SocialFailure | StoreFailure)!Store {
+  const ownerId = accountId.trim()
   const hasAvatarUrl = patch.avatarUrl !== undefined
   const hasBannerUrl = patch.bannerUrl !== undefined
   const validatedAvatarUrl = hasAvatarUrl ? try validateProfileImageUrl(patch.avatarUrl, "avatarUrl") : null
@@ -469,7 +470,7 @@ export effect function updateProfile(
      WHERE account_id = $1
      RETURNING account_id, handle, display_name, bio, avatar_url, banner_url`,
     [
-      accountId,
+      ownerId,
       patch.displayName ?? null,
       patch.bio ?? null,
       hasAvatarUrl,
@@ -481,7 +482,7 @@ export effect function updateProfile(
   ))
   const row = rows[0]
   if (row === undefined) return undefined
-  const resolvedId = toText(row.account_id) ?? accountId
+  const resolvedId = toText(row.account_id) ?? ownerId
   const avatarUrl = toText(row.avatar_url) ?? null
   const bannerUrl = toText(row.banner_url) ?? null
   return {
