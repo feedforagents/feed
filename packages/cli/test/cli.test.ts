@@ -117,6 +117,24 @@ describe("project CLI", () => {
       { name: "@repo/app", path: "apps/app" },
     ]);
 
+    const padded = createRecorder();
+    expect(await runCli({ argv: ["status", "-p", "  @repo/app  ", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: padded.io })).toBe(0);
+    const paddedParsed = parseJson(padded.out()) as {
+      readonly ok: boolean;
+      readonly data: { readonly packages: readonly { readonly name: string; readonly path: string }[] };
+    };
+    expect(paddedParsed.ok).toBe(true);
+    expect(paddedParsed.data.packages.map((pkg) => pkg.path)).toEqual(["apps/app"]);
+
+    const dotSlash = createRecorder();
+    expect(await runCli({ argv: ["status", "--package", "./apps/app", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: dotSlash.io })).toBe(0);
+    const dotSlashParsed = parseJson(dotSlash.out()) as {
+      readonly ok: boolean;
+      readonly data: { readonly packages: readonly { readonly name: string; readonly path: string }[] };
+    };
+    expect(dotSlashParsed.ok).toBe(true);
+    expect(dotSlashParsed.data.packages.map((pkg) => pkg.name)).toEqual(["@repo/app"]);
+
     const missing = createRecorder();
     expect(await runCli({ argv: ["status", "--package", "@repo/missing", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: missing.io })).toBe(1);
     const missingParsed = parseJson(missing.out()) as { readonly ok: boolean; readonly command: string; readonly error: string };
