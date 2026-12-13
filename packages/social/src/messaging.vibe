@@ -1398,7 +1398,7 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
 }
 
 export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): InviteToUserGroupResult!(SocialFailure | StoreFailure)!Store {
-  const chatId = chatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const chatId = input.chatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (chatId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Chat ID is required" })
   }
