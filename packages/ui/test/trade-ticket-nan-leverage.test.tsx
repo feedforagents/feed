@@ -17,11 +17,11 @@ function renderTicket(maxLeverage: number, defaultLeverage: number) {
       onSubmit={() => {}}
     />,
   );
-  const slider = harness.container?.querySelector('input[type="range"]');
+  const slider = harness.container?.querySelector<HTMLInputElement>('input[type="range"]');
   return {
     text: harness.container?.textContent ?? "",
     max: slider?.getAttribute("max"),
-    value: slider?.getAttribute("value"),
+    value: slider?.value,
   };
 }
 
