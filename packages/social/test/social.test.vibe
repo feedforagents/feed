@@ -4,6 +4,7 @@ import { Store, StoreFailure, migrateFeedSchema, seedFeedWorld } from "@repo/db"
 import { localStoreLayer } from "@repo/db/node"
 import { TestClock } from "effect/testing"
 import {
+  type AlphaInviteView,
   type FeedRealtimeEvent,
   type RealtimeBus,
   SocialFailure,
@@ -2366,6 +2367,63 @@ it.effect(
     try check(() => assert.deepStrictEqual(
       { overCapCode, activeAlphaGroups: alphaCountRows[0]?.count },
       { overCapCode: "AlphaLimitReached", activeAlphaGroups: 10 }
+    ))
+  })
+)
+
+it.effect(
+  'two concurrent alpha accepts racing for the last slot admit exactly one (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
+  () => withSocialWorld(effect {
+    try seedChatParticipants()
+
+    const actorIds = [
+      "ailon-musk", "peter-thail", "sam-ailtman", "cathai-wood", "davaid-sacks",
+      "marc-aindreessen", "vitailik-buterin", "larry-faink", "jim-craimer",
+      "saitya-nadella", "lisai-su"
+    ]
+    const invites: Array<AlphaInviteView> = []
+    for (const actorId of actorIds) {
+      invites.push(try createNpcAlphaInvite({ actorId, targetAccountId: "alice" }))
+    }
+    for (let i = 0; i < 9; i += 1) {
+      try respondAlphaInvite({ accountId: "alice", inviteId: invites[i].id, accept: true })
+    }
+    const raceOutcomes = try Effect.all(
+      [
+        expectSocialCode(respondAlphaInvite({ accountId: "alice", inviteId: invites[9].id, accept: true })),
+        expectSocialCode(respondAlphaInvite({ accountId: "alice", inviteId: invites[10].id, accept: true }))
+      ],
+      { concurrency: "unbounded" }
+    )
+    const winnerIndex = raceOutcomes[0] === "accepted" ? 9 : 10
+    const loserIndex = winnerIndex === 9 ? 10 : 9
+    const alphaCountRows = try queryStore(
+      "SELECT count(*)::int AS count FROM feed_chat_members m INNER JOIN feed_chats c ON c.id = m.chat_id WHERE m.member_id = 'alice' AND c.kind = 'npc_alpha'"
+    )
+    const raceInviteRows = try queryStore(
+      "SELECT id, status FROM feed_group_invites WHERE id IN ($1, $2)",
+      [invites[9].id, invites[10].id]
+    )
+    const raceMemberRows = try queryStore(
+      "SELECT chat_id FROM feed_chat_members WHERE member_id = 'alice' AND chat_id IN ($1, $2)",
+      [invites[9].chatId, invites[10].chatId]
+    )
+    const statusByInviteId = new Map(raceInviteRows.map((row) => [row.id, row.status]))
+    try check(() => assert.deepStrictEqual(
+      {
+        raceOutcomes: [...raceOutcomes].sort(),
+        activeAlphaGroups: alphaCountRows[0]?.count,
+        winnerStatus: statusByInviteId.get(invites[winnerIndex].id),
+        loserStatus: statusByInviteId.get(invites[loserIndex].id),
+        joinedChatIds: raceMemberRows.map((row) => row.chat_id)
+      },
+      {
+        raceOutcomes: ["AlphaLimitReached", "accepted"],
+        activeAlphaGroups: 10,
+        winnerStatus: "accepted",
+        loserStatus: "pending",
+        joinedChatIds: [invites[winnerIndex].chatId]
+      }
     ))
   })
 )
