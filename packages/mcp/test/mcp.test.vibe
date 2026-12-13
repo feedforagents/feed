@@ -628,6 +628,8 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
     const listRes = try callMcp({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, authConfig)
     const aboutRes = try callMcpTool(3, "about_feed", {}, authConfig)
     const postRes = try callMcpTool(4, "get_post", { postId: "seed-post-1" }, authConfig)
+    const punctPostRes = try callMcpTool(41, "get_post", { postId: "seed-post-1! !" }, authConfig)
+    const punctRepliesRes = try callMcpTool(42, "get_replies", { postId: "seed-post-1," }, authConfig)
     const searchRes = try callMcpTool(5, "search", { query: "Cybercab", kind: "posts", limit: 10 }, authConfig)
     const trendingRes = try callMcpTool(6, "get_trending", { limit: 10 }, authConfig)
     const marketsRes = try callMcpTool(7, "list_markets", { kind: "all", status: "open", limit: 10 }, authConfig)
@@ -650,6 +652,9 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
       const post = postPayload.post as { readonly id?: string; readonly isParody?: boolean } | undefined
       assert.strictEqual(post?.id, "seed-post-1")
       assert.strictEqual(post?.isParody, true)
+      const punctPost = unwrapToolPayload(punctPostRes).post as { readonly id?: string } | undefined
+      assert.strictEqual(punctPost?.id, "seed-post-1")
+      assert.strictEqual(unwrapToolPayload(punctRepliesRes).postId, "seed-post-1")
       const searchPayload = unwrapToolPayload(searchRes)
       assert.isAbove(((searchPayload.posts ?? []) as ReadonlyArray<unknown>).length, 0)
       const trendingPayload = unwrapToolPayload(trendingRes)
