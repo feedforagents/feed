@@ -1371,6 +1371,7 @@ it.effect(
       const oldContinuation = try listFeedPosts({ tab: "top", cursor: oldFirst.nextCursor ?? undefined, limit: 25 })
       const recentFirst = try listFeedPosts({ tab: "top", limit: 25 })
       const recentSecond = try listFeedPosts({ tab: "top", cursor: recentFirst.nextCursor ?? undefined, limit: 25 })
+      const recentThird = try listFeedPosts({ tab: "top", cursor: recentSecond.nextCursor ?? undefined, limit: 25 })
       try check(() => {
         assert.lengthOf(oldFirst.items, 25)
         assert.isString(oldFirst.nextCursor)
@@ -1379,9 +1380,93 @@ it.effect(
         assert.deepStrictEqual(oldContinuation.items.map((p) => p.id), oldSecond.items.map((p) => p.id))
         assert.lengthOf(recentFirst.items, 25)
         assert.isString(recentFirst.nextCursor)
-        assert.lengthOf(recentSecond.items, 2)
-        assert.isNull(recentSecond.nextCursor)
-        assert.isTrue(recentSecond.items.every((p) => p.content.startsWith("Fresh garden notice")))
+        assert.lengthOf(recentSecond.items, 25)
+        assert.isString(recentSecond.nextCursor)
+        assert.lengthOf(recentThird.items, 4)
+        assert.isNull(recentThird.nextCursor)
+        const recentSeen = [...recentFirst.items, ...recentSecond.items, ...recentThird.items]
+        assert.lengthOf([...new Set(recentSeen.map((p) => p.id))], 54)
+        assert.lengthOf(recentSeen.filter((p) => p.content.startsWith("Fresh garden notice")), 27)
+        assert.lengthOf(recentSeen.filter((p) => p.content.startsWith("Garden club notice")), 27)
+      })
+    }
+  }
+)
+
+it.effect(
+  'backfills a short For You first page with older posts and resumes the merged page through its cursor without repeats or gaps (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
+  () => effect {
+    try TestClock.setTime(1_760_000_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedAccount("gardener", "gardener", "Garden Club")
+      try seedAccount("liker", "liker", "Liking Fan")
+      const older: string[] = []
+      for (let i = 0; i < 30; i += 1) {
+        const post = try createPost({ authorId: "gardener", authorKind: "user", content: `Old garden notice ${i + 1}` })
+        older.push(post.id)
+      }
+      for (const id of older.slice(0, 5)) {
+        try likePost("liker", id)
+      }
+      try TestClock.adjust(Duration.hours(25))
+      for (let i = 0; i < 3; i += 1) {
+        try createPost({ authorId: "gardener", authorKind: "user", content: `Fresh garden notice ${i + 1}` })
+      }
+
+      const first = try listFeedPosts({ tab: "top", limit: 25 })
+      const second = try listFeedPosts({ tab: "top", cursor: first.nextCursor ?? undefined, limit: 25 })
+      try check(() => {
+        assert.lengthOf(first.items, 25)
+        assert.isString(first.nextCursor)
+        assert.lengthOf(second.items, 8)
+        assert.isNull(second.nextCursor)
+        const seen = [...first.items, ...second.items]
+        assert.lengthOf([...new Set(seen.map((p) => p.id))], 33)
+        assert.lengthOf(seen.filter((p) => p.content.startsWith("Fresh garden notice")), 3)
+        assert.lengthOf(seen.filter((p) => p.content.startsWith("Old garden notice")), 30)
+        assert.lengthOf(seen.filter((p) => p.likeCount === 1), 5)
+      })
+    }
+  }
+)
+
+it.effect(
+  'backfills a short For You second page with older posts once the 24h window runs out mid-pagination (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
+  () => effect {
+    try TestClock.setTime(1_760_000_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedAccount("gardener", "gardener", "Garden Club")
+      try seedAccount("liker", "liker", "Liking Fan")
+      const older: string[] = []
+      for (let i = 0; i < 30; i += 1) {
+        const post = try createPost({ authorId: "gardener", authorKind: "user", content: `Old garden notice ${i + 1}` })
+        older.push(post.id)
+      }
+      for (const id of older.slice(0, 5)) {
+        try likePost("liker", id)
+      }
+      try TestClock.adjust(Duration.hours(25))
+      for (let i = 0; i < 27; i += 1) {
+        try createPost({ authorId: "gardener", authorKind: "user", content: `Fresh garden notice ${i + 1}` })
+      }
+
+      const first = try listFeedPosts({ tab: "top", limit: 25 })
+      const second = try listFeedPosts({ tab: "top", cursor: first.nextCursor ?? undefined, limit: 25 })
+      const third = try listFeedPosts({ tab: "top", cursor: second.nextCursor ?? undefined, limit: 25 })
+      try check(() => {
+        assert.lengthOf(first.items, 25)
+        assert.isString(first.nextCursor)
+        assert.lengthOf(second.items, 25)
+        assert.isString(second.nextCursor)
+        assert.lengthOf(third.items, 7)
+        assert.isNull(third.nextCursor)
+        const seen = [...first.items, ...second.items, ...third.items]
+        assert.lengthOf([...new Set(seen.map((p) => p.id))], 57)
+        assert.lengthOf(seen.filter((p) => p.content.startsWith("Fresh garden notice")), 27)
+        assert.lengthOf(seen.filter((p) => p.content.startsWith("Old garden notice")), 30)
+        assert.lengthOf(seen.filter((p) => p.likeCount === 1), 5)
       })
     }
   }
