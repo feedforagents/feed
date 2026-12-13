@@ -486,6 +486,19 @@ describe("run links", () => {
     expect(again.lines).toEqual([{ t: "gone", why: "unknown" }]);
   }, 300_000);
 
+  it("records a signal during setup as a cancellation, not a setup failure, and never starts the command", async () => {
+    const { home, request, worktree } = boxFor("touch ran", ["echo setting-up; sleep 60"]);
+    const first = await startRun(home, "setup-signal-1", request);
+    await until(() => (text(first.frames(), "err").includes("setting-up") ? true : undefined), "setup to start");
+    first.send({ t: "signal", name: "SIGINT" }, 2);
+    const exit = await until(() => first.find("exit"), "the exit frame");
+    expect(exit.frame.t === "exit" && exit.frame.record).toMatchObject({ runId: "setup-signal-1", outcome: "cancelled", exitCode: 130 });
+    expect(text(first.frames(), "err")).not.toContain("setup failed");
+    expect(fs.existsSync(path.join(worktree, "ran"))).toBe(false);
+    first.send({ t: "bye" }, 3);
+    await first.closed;
+  }, 300_000);
+
   it("replaces an abandoned check only by the same command in the same directory on other files and says so, and runs a replaced or cancelled check anew when it is asked for again", async () => {
     const { dir, home, bare, request } = boxFor("true");
     const pushed = (branch: string) => {
