@@ -1387,7 +1387,6 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
       "Spend virtual points (pts — no cash value) to buy YES or NO shares in an open prediction market. Winning shares pay 1.00 pt per 1.00 share (100 integer shareUnits = 1.00 share). Pays a 0.1% (10 bps) fee and records client attribution. Shares the 120 trades/hr account budget.",
     scope: "trade",
     readOnly: false,
-    destructive: true,
     hasBalanceOrPnlField: true,
     isGameFinanceTool: true,
     fields: {
@@ -1433,7 +1432,6 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
       "Commit virtual points (pts — no cash value) as collateral to open, add to, reduce, or flip a 1x-20x long or short perpetual position at post-impact mark price. Pays a 0.1% (10 bps) fee on notional size and records client attribution.",
     scope: "trade",
     readOnly: false,
-    destructive: true,
     hasBalanceOrPnlField: true,
     isGameFinanceTool: true,
     fields: {
