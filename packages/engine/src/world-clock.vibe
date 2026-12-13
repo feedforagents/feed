@@ -994,19 +994,32 @@ export effect function runWorldFactsTick(nowMs?: number): { readonly skipped: bo
 }
 
 function decodeXmlEntities(raw: string): string {
+  const decodeSegment = (segment: string): string =>
+    segment
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&(#(?:x[0-9a-fA-F]+|[0-9]+)|amp|lt|gt|quot|apos);/g, (_match, entity: string) => {
+        if (entity.startsWith("#")) {
+          const code = entity[1] === "x" ? Number.parseInt(entity.slice(2), 16) : Number.parseInt(entity.slice(1), 10)
+          if (!Number.isInteger(code) || code < 1 || code > 0x10_ffff || (code >= 0xd800 && code <= 0xdfff)) return ""
+          return String.fromCodePoint(code)
+        }
+        switch (entity) {
+          case "amp":
+            return "&"
+          case "lt":
+            return "<"
+          case "gt":
+            return ">"
+          case "quot":
+            return "\""
+          default:
+            return "'"
+        }
+      })
   return raw
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, "\"")
-    .replace(/&#39;/g, "'")
-    .replace(/&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (_match, hex: string | undefined, dec: string | undefined) => {
-      const code = hex === undefined ? Number.parseInt(dec ?? "", 10) : Number.parseInt(hex, 16)
-      if (!Number.isInteger(code) || code < 1 || code > 0x10_ffff || (code >= 0xd800 && code <= 0xdfff)) return ""
-      return String.fromCodePoint(code)
-    })
-    .replace(/<[^>]+>/g, " ")
+    .split(/(<!\[CDATA\[[\s\S]*?\]\]>)/g)
+    .map((part) => (part.startsWith("<![CDATA[") ? part.slice(9, -3) : decodeSegment(part)))
+    .join("")
 }
 
 export function extractRssHeadlinesFromXml(xml: string, sourceUrl: string): ReadonlyArray<RssFeedHeadlineItem> {
