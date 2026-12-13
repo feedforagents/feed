@@ -187,7 +187,7 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
 
     const historyBefore = try getMarketPriceHistory("prediction", "seed-market-1", 50)
     const buyPreview = try previewPredictionBuy({
-      marketId: "seed-market-1",
+      marketId: "seed-market-1! !",
       side: "yes",
       amountCents: 2_000
     })
@@ -218,10 +218,10 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
     }))
     const sharesToSell = 1_000 + (aliceBuy.shares % 100)
     const sellPreview = try previewPredictionSell({
-      marketId: "seed-market-1",
+      marketId: "seed-market-1,",
       side: "yes",
       shares: sharesToSell,
-      holderId: "user-alice"
+      holderId: "user-alice! !"
     })
     try TestClock.adjust(Duration.millis(1))
     const aliceSell = try sellPredictionShares({
