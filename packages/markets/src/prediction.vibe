@@ -869,22 +869,23 @@ effect function settlePredictionPositionsTx(
 }
 
 export effect function buyPredictionShares(input: BuyPredictionInput): TradeReceipt!(MarketFailure | StoreFailure)!Store {
-  try validateBuyInput(input.side, input.amountCents)
-  const fingerprint = `buy:${input.marketId}:${input.side}:${input.amountCents}`
+  const buyInput = { ...input, actorId: input.actorId.trim().replace(/[^a-zA-Z0-9_-]+$/, ""), marketId: input.marketId.trim().replace(/[^a-zA-Z0-9_-]+$/, "") }
+  try validateBuyInput(buyInput.side, buyInput.amountCents)
+  const fingerprint = `buy:${buyInput.marketId}:${buyInput.side}:${buyInput.amountCents}`
   return try withLockedPredictionMarket(
-    input,
+    buyInput,
     fingerprint,
     effect ({ tx, market, now, viaClientName, idempotencyKey, requestFingerprint }) => {
-      const { feeCents, netCents, nextYes, nextNo, sharesOut } = try computeValidatedBuyQuote(market, input.side, input.amountCents)
-      const balanceAfterCents = try debitActorBalance(tx, input.actorId, input.actorKind, input.amountCents, feeCents, now)
+      const { feeCents, netCents, nextYes, nextNo, sharesOut } = try computeValidatedBuyQuote(market, buyInput.side, buyInput.amountCents)
+      const balanceAfterCents = try debitActorBalance(tx, buyInput.actorId, buyInput.actorKind, buyInput.amountCents, feeCents, now)
       const updatedMarkets = try tx.query(
         `UPDATE feed_prediction_markets
          SET yes_shares = $2, no_shares = $3, liquidity_cents = liquidity_cents + $4
          WHERE id = $1
          RETURNING ${publicMarketColumns}`,
-        [input.marketId, nextYes, nextNo, netCents]
+        [buyInput.marketId, nextYes, nextNo, netCents]
       )
-      const dbSide = toDbSide(input.side)
+      const dbSide = toDbSide(buyInput.side)
       try tx.query(
         `INSERT INTO feed_prediction_positions (market_id, holder_id, holder_kind, side, shares, cost_basis_cents, settled_at, payout_cents)
          VALUES ($1, $2, $3, $4, $5, $6, NULL, 0)
@@ -892,23 +893,23 @@ export effect function buyPredictionShares(input: BuyPredictionInput): TradeRece
          SET shares = feed_prediction_positions.shares + EXCLUDED.shares,
              cost_basis_cents = feed_prediction_positions.cost_basis_cents + EXCLUDED.cost_basis_cents,
              settled_at = NULL`,
-        [input.marketId, input.actorId, input.actorKind, dbSide, sharesOut, input.amountCents]
+        [buyInput.marketId, buyInput.actorId, buyInput.actorKind, dbSide, sharesOut, buyInput.amountCents]
       )
       const priceCents = Math.max(1, Math.min(100, Math.round((netCents * CENT_SHARES_PER_SHARE) / sharesOut)))
       return try recordPredictionTradeTx({
         tx,
-        marketId: input.marketId,
-        actorId: input.actorId,
-        actorKind: input.actorKind,
+        marketId: buyInput.marketId,
+        actorId: buyInput.actorId,
+        actorKind: buyInput.actorKind,
         action: "buy",
-        side: input.side,
+        side: buyInput.side,
         shares: sharesOut,
-        notionalCents: input.amountCents,
+        notionalCents: buyInput.amountCents,
         feeCents,
         netCents,
         priceCents,
         realizedPnlCents: null,
-        ledgerDeltaCents: 0 - input.amountCents,
+        ledgerDeltaCents: 0 - buyInput.amountCents,
         balanceAfterCents,
         viaClientName,
         idempotencyKey,
@@ -921,52 +922,53 @@ export effect function buyPredictionShares(input: BuyPredictionInput): TradeRece
 }
 
 export effect function sellPredictionShares(input: SellPredictionInput): TradeReceipt!(MarketFailure | StoreFailure)!Store {
-  try validateSellInput(input.side, input.shares)
-  const fingerprint = `sell:${input.marketId}:${input.side}:${input.shares}`
+  const sellInput = { ...input, actorId: input.actorId.trim().replace(/[^a-zA-Z0-9_-]+$/, ""), marketId: input.marketId.trim().replace(/[^a-zA-Z0-9_-]+$/, "") }
+  try validateSellInput(sellInput.side, sellInput.shares)
+  const fingerprint = `sell:${sellInput.marketId}:${sellInput.side}:${sellInput.shares}`
   return try withLockedPredictionMarket(
-    input,
+    sellInput,
     fingerprint,
     effect ({ tx, market, now, viaClientName, idempotencyKey, requestFingerprint }) => {
-      const dbSide = toDbSide(input.side)
+      const dbSide = toDbSide(sellInput.side)
       const posRows = try tx.query(
         `SELECT shares, cost_basis_cents, settled_at
          FROM feed_prediction_positions
          WHERE market_id = $1 AND holder_id = $2 AND side = $3
          FOR UPDATE`,
-        [input.marketId, input.actorId, dbSide]
+        [sellInput.marketId, sellInput.actorId, dbSide]
       )
       if (posRows.length === 0 || posRows[0]!.settled_at !== null) {
         throw marketFail("INSUFFICIENT_SHARES", "No active prediction position to sell")
       }
       const heldShares = toInt(posRows[0]!.shares)
       const prevCost = toInt(posRows[0]!.cost_basis_cents)
-      if (heldShares < input.shares) {
+      if (heldShares < sellInput.shares) {
         throw marketFail("INSUFFICIENT_SHARES", "Insufficient shares to sell")
       }
       const yesShares = toInt(market.yes_shares)
       const noShares = toInt(market.no_shares)
       const liquidityCents = toInt(market.liquidity_cents)
-      const settledCents = safeSellGrossCents(yesShares, noShares, input.side, input.shares)
+      const settledCents = safeSellGrossCents(yesShares, noShares, sellInput.side, sellInput.shares)
       if (settledCents <= 0) {
         throw marketFail("INVALID_AMOUNT", "Sale proceeds round to zero cents")
       }
       if (settledCents > liquidityCents) {
         throw marketFail("INSUFFICIENT_LIQUIDITY", "Sale exceeds available market liquidity")
       }
-      const nextYes = input.side === "yes" ? yesShares + input.shares - settledCents : yesShares - settledCents
-      const nextNo = input.side === "yes" ? noShares - settledCents : noShares + input.shares - settledCents
+      const nextYes = sellInput.side === "yes" ? yesShares + sellInput.shares - settledCents : yesShares - settledCents
+      const nextNo = sellInput.side === "yes" ? noShares - settledCents : noShares + sellInput.shares - settledCents
       if (nextYes <= 0 || nextNo <= 0 || !constantProductPreserved(yesShares, noShares, nextYes, nextNo)) {
         throw marketFail("INSUFFICIENT_LIQUIDITY", "Sale would violate pool reserve invariant")
       }
       const oldOdds = yesOddsBps(yesShares, noShares)
       const newOdds = yesOddsBps(nextYes, nextNo)
-      const isFullExit = input.shares === heldShares
+      const isFullExit = sellInput.shares === heldShares
       if (!oddsWithinBoundsOrUnwinding(oldOdds, newOdds) || (!isFullExit && absInt(newOdds - oldOdds) > MAX_ODDS_MOVE_BPS)) {
         throw marketFail("PRICE_IMPACT_EXCEEDED", "Trade exceeds maximum allowed odds impact or liquidity bounds")
       }
       const feeCents = canonicalTradingFee(settledCents)
       const netCreditCents = sellNetProceeds(settledCents)
-      const remainingShares = heldShares - input.shares
+      const remainingShares = heldShares - sellInput.shares
       const remainingCost = remainingShares <= 0 ? 0 : Math.floor((prevCost * remainingShares) / heldShares)
       const allocatedCostCents = prevCost - remainingCost
       const realizedPnlCents = netCreditCents - allocatedCostCents
@@ -975,24 +977,24 @@ export effect function sellPredictionShares(input: SellPredictionInput): TradeRe
          SET yes_shares = $2, no_shares = $3, liquidity_cents = liquidity_cents - $4
          WHERE id = $1
          RETURNING ${publicMarketColumns}`,
-        [input.marketId, nextYes, nextNo, settledCents]
+        [sellInput.marketId, nextYes, nextNo, settledCents]
       )
       try tx.query(
         `UPDATE feed_prediction_positions
          SET shares = $4, cost_basis_cents = $5
          WHERE market_id = $1 AND holder_id = $2 AND side = $3`,
-        [input.marketId, input.actorId, dbSide, remainingShares, remainingCost]
+        [sellInput.marketId, sellInput.actorId, dbSide, remainingShares, remainingCost]
       )
-      const balanceAfterCents = try creditActorBalance(tx, input.actorId, input.actorKind, netCreditCents, feeCents, now)
-      const priceCents = Math.max(0, Math.min(100, Math.floor((settledCents * CENT_SHARES_PER_SHARE) / input.shares)))
+      const balanceAfterCents = try creditActorBalance(tx, sellInput.actorId, sellInput.actorKind, netCreditCents, feeCents, now)
+      const priceCents = Math.max(0, Math.min(100, Math.floor((settledCents * CENT_SHARES_PER_SHARE) / sellInput.shares)))
       return try recordPredictionTradeTx({
         tx,
-        marketId: input.marketId,
-        actorId: input.actorId,
-        actorKind: input.actorKind,
+        marketId: sellInput.marketId,
+        actorId: sellInput.actorId,
+        actorKind: sellInput.actorKind,
         action: "sell",
-        side: input.side,
-        shares: input.shares,
+        side: sellInput.side,
+        shares: sellInput.shares,
         notionalCents: settledCents,
         feeCents,
         netCents: netCreditCents,
