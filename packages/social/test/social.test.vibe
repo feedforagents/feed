@@ -1428,7 +1428,7 @@ it.effect(
     const carolChatNotifsBeforeRemove = (try listNotifications("carol", 50, "game")).filter(
       (n) => n.kind === "chat_message" && n.chatId === group.id
     ).length
-    const removedCarol = try removeGroupMember("alice", group.id, "carol")
+    const removedCarol = try removeGroupMember("alice", `${group.id}! !`, "carol")
     const carolRemovedCode = try expectSocialCode(getChatMessages("carol", group.id))
     const carolChatNotifsAfterRemove = (try listNotifications("carol", 50, "game")).filter(
       (n) => n.kind === "chat_message" && n.chatId === group.id
@@ -1458,7 +1458,7 @@ it.effect(
     const aliceChatNotifsBeforeLeave = (try listNotifications("alice", 50, "game")).filter(
       (n) => n.kind === "chat_message" && n.chatId === group.id
     ).length
-    const transferred = try transferGroupOwnership("alice", group.id, "bob")
+    const transferred = try transferGroupOwnership("alice", `${group.id},`, "bob")
     const aliceLeftAfterTransfer = try leaveGroupChat("alice", group.id)
     const aliceChatNotifsAfterLeave = (try listNotifications("alice", 50, "game")).filter(
       (n) => n.kind === "chat_message" && n.chatId === group.id
@@ -1471,7 +1471,7 @@ it.effect(
     ).length
     try sendChatMessage({ senderId: "bob", senderKind: "user", chatId: group.id, content: "Final call" })
     try inviteToUserGroupChat({ accountId: "bob", chatId: group.id, targetHandleOrId: "carol" })
-    const deletedGroup = try deleteGroupChat("bob", group.id)
+    const deletedGroup = try deleteGroupChat("bob", `${group.id}! !`)
     const deletedGroupReadCode = try expectSocialCode(getChatMessages("bob", group.id))
     const remainingGroupNotifRows = try store.transaction((tx) =>
       tx.query("SELECT id FROM feed_notifications WHERE chat_id = $1", [group.id])
