@@ -411,7 +411,7 @@ it.effect(
     const postReport = try reportTarget({
       reporterId: "alice",
       targetKind: "post",
-      targetId: bobPost.id,
+      targetId: `${bobPost.id}! !`,
       reason: "Misleading trade claim"
     })
     const duplicateReportCode = try expectSocialCode(reportTarget({
@@ -429,7 +429,7 @@ it.effect(
     const accountReport = try reportTarget({
       reporterId: "alice",
       targetKind: "account",
-      targetId: "bob",
+      targetId: "bob,",
       reason: "Harassment"
     })
 
