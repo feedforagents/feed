@@ -613,7 +613,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
       ? raw.trim().split(/\s+/)
       : null;
   if (tokens) {
-    const set = new Set(tokens.map((value) => value.replace(/[^a-z0-9:]+$/u, "")));
+    const set = new Set(tokens.map((value) => value.trim().replace(/[^a-z0-9]+$/u, "")));
     return {
       read: set.has("read"),
       socialWrite: set.has("social:write"),
