@@ -320,9 +320,10 @@ export effect function insertPriceHistory(tx: Tx, input: PriceHistoryInsertInput
 
 export effect function getMarketPriceHistory(
   marketKind: MarketKind,
-  marketRef: string,
+  rawMarketRef: string,
   limit = 100
 ): ReadonlyArray<MarketPriceHistoryPoint>!StoreFailure!Store {
+  const marketRef = rawMarketRef.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)))
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
