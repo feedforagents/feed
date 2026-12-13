@@ -270,7 +270,7 @@ effect function findOrgByHandleOrIdTx(tx: Tx, cleaned: string): (ResolvedSubject
 }
 
 effect function normalizeHandleOrId(handleOrId: string): string!SocialFailure {
-  const cleaned = handleOrId.trim().replace(/^@/, "")
+  const cleaned = handleOrId.trim().replace(/^(?:@\s*)+/, "")
   if (cleaned === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Account handle or ID is required" })
   }
