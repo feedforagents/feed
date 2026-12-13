@@ -29,7 +29,7 @@ it("still wires a real label as the accessible name", () => {
   expect(labelledBy).toBeTruthy();
   expect(spans).toBe(1);
   expect(text).toContain("Proof");
-  expect(harness.container?.querySelector(`#${CSS.escape(labelledBy ?? "")}`)?.textContent).toBe("Proof");
+  expect(harness.container?.ownerDocument.getElementById(labelledBy ?? "")?.textContent).toBe("Proof");
 });
 
 it("renders no heading when the label is omitted", () => {
