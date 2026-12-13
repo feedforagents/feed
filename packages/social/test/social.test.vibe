@@ -248,6 +248,7 @@ it.effect(
     )
     const releasedList = try listArticles(50, "game")
     const releasedGame = try getArticle("proof-article-1", "game")
+    const releasedPunct = try getArticle("proof-article-1! !", "game")
     const releasedSocial = try getArticle("proof-article-1", "social")
 
     try TestClock.adjust(Duration.minutes(5))
@@ -318,7 +319,8 @@ it.effect(
         releasedGame.isResolutionProof,
         releasedGame.relatedMarketId,
         releasedSocial.isResolutionProof,
-        releasedSocial.relatedMarketId
+        releasedSocial.relatedMarketId,
+        releasedPunct.id
       ]
     }, {
       rejections: ["InvalidInput", "InvalidInput", "Forbidden", "Forbidden", "NotFound", "NotFound"],
@@ -353,7 +355,7 @@ it.effect(
       },
       quoteModes: ["seed-market-1", "NVDAI", true, null, null, [], false],
       npcModes: [true, null, "TSLAI", true, null, null, null, []],
-      proofVisibility: [false, true, true, "seed-market-1", true, null]
+      proofVisibility: [false, true, true, "seed-market-1", true, null, "proof-article-1"]
     }))
   })
 )
