@@ -481,11 +481,12 @@ export effect function listPredictionMarkets(status?: "open" | "resolved" | "can
 }
 
 export effect function getPredictionMarket(marketId: string): PredictionMarketView!(MarketFailure | StoreFailure)!Store {
+  const trimmedMarketId = marketId.trim()
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
-    const rows = try tx.query(`${publicMarketWithVolumeSql} WHERE m.id = $1`, [marketId])
+    const rows = try tx.query(`${publicMarketWithVolumeSql} WHERE m.id = $1`, [trimmedMarketId])
     if (rows.length === 0) {
-      throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${marketId}`)
+      throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${trimmedMarketId}`)
     }
     return toPredictionMarketView(rows[0]!)
   })
