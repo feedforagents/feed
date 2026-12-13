@@ -1254,8 +1254,8 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         flipSize
       )
       return buildFreshPerpOrderPreview({
-        ownerId: ownerId,
-        ticker: ticker,
+        ownerId,
+        ticker,
         side: input.side,
         action: "flip",
         collateralCents: flipMargin,
@@ -1276,8 +1276,8 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
     const feeCents = canonicalTradingFee(sizeCents)
     if (ownerId !== undefined) try assertPerpOrderMode(input.mode, "open")
     return buildFreshPerpOrderPreview({
-      ownerId: ownerId,
-      ticker: ticker,
+      ownerId,
+      ticker,
       side: input.side,
       action: "open",
       collateralCents: input.collateralCents,
@@ -1373,7 +1373,7 @@ function buildFreshPerpOrderPreview(input: {
 }): PerpOrderPreview {
   const estimatedLiquidationPriceCents = computeLiquidationPriceCents({
     posId: 1,
-    owner: ownerId ?? "",
+    owner: input.ownerId ?? "",
     perpSide: input.side === "short" ? "Short" : "Long",
     sizeCents: input.sizeCents,
     leverage: input.leverage,
@@ -1384,7 +1384,7 @@ function buildFreshPerpOrderPreview(input: {
     fundingPaidCents: 0
   })
   return {
-    ticker: ticker,
+    ticker: input.ticker,
     side: input.side,
     action: input.action,
     collateralCents: input.collateralCents,
