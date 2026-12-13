@@ -408,8 +408,8 @@ it.effect('Spot BASE_SCALE=100, NPC inventory enforcement, and anti-exploit perp
       quoteCents: 2_500
     }))
     const smallSpotBuy = try executeNpcSpotTrade({
-      actorId: "ailon-musk",
-      ticker: "HUND",
+      actorId: "ailon-musk! !",
+      ticker: "HUND! !",
       side: "buy",
       quoteCents: 2_500
     })
@@ -417,8 +417,8 @@ it.effect('Spot BASE_SCALE=100, NPC inventory enforcement, and anti-exploit perp
       tx.query("SELECT base_units FROM feed_npc_spot_holdings WHERE actor_id = 'ailon-musk' AND ticker = 'HUND'")
     )
     const smallSpotSell = try executeNpcSpotTrade({
-      actorId: "ailon-musk",
-      ticker: "HUND",
+      actorId: "ailon-musk! !",
+      ticker: "HUND! !",
       side: "sell",
       quoteCents: 1_000
     })

@@ -516,31 +516,32 @@ effect function resolveTradeNowMs(nowMs?: number): number!! {
 
 // spec/markets/spotPerp.md, "Only NPCs may trade the spot CPMM pool, updating the persisted index price"
 export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeReceipt!(MarketFailure | StoreFailure)!Store {
-  try assertSafePositiveInt(input.quoteCents, "INVALID_AMOUNT", "Spot trade quoteCents must be a positive integer")
-  if (input.side !== "buy" && input.side !== "sell") {
+  const spotInput = { ...input, actorId: input.actorId.trim().replace(/[^a-zA-Z0-9_-]+$/, ""), ticker: input.ticker.trim().replace(/[^a-zA-Z0-9_-]+$/, "") }
+  try assertSafePositiveInt(spotInput.quoteCents, "INVALID_AMOUNT", "Spot trade quoteCents must be a positive integer")
+  if (spotInput.side !== "buy" && spotInput.side !== "sell") {
     throw marketFail("INVALID_SIDE", "Spot side must be 'buy' or 'sell'")
   }
   const store = try Store
-  const now = try resolveTradeNowMs(input.nowMs)
+  const now = try resolveTradeNowMs(spotInput.nowMs)
   return try store.transaction(effect (tx: Tx) => {
-    const userRows = try tx.query("SELECT account_id FROM feed_accounts WHERE account_id = $1", [input.actorId])
+    const userRows = try tx.query("SELECT account_id FROM feed_accounts WHERE account_id = $1", [spotInput.actorId])
     if (userRows.length > 0) {
       throw marketFail("FORBIDDEN_NON_NPC", "Only NPC actors may trade spot pools")
     }
-    const actorRows = try tx.query("SELECT id, balance_cents FROM feed_actors WHERE id = $1 FOR UPDATE", [input.actorId])
+    const actorRows = try tx.query("SELECT id, balance_cents FROM feed_actors WHERE id = $1 FOR UPDATE", [spotInput.actorId])
     if (actorRows.length === 0) {
-      throw marketFail("FORBIDDEN_NON_NPC", `Only registered NPC actors may trade spot pools: ${input.actorId}`)
+      throw marketFail("FORBIDDEN_NON_NPC", `Only registered NPC actors may trade spot pools: ${spotInput.actorId}`)
     }
     const poolRows = try tx.query(
       "SELECT ticker, base_reserve, quote_reserve_cents, index_price_cents FROM feed_spot_pools WHERE ticker = $1 FOR UPDATE",
-      [input.ticker]
+      [spotInput.ticker]
     )
     const marketRows = try tx.query(
       "SELECT ticker, long_oi_cents, short_oi_cents FROM feed_perp_markets WHERE ticker = $1 FOR UPDATE",
-      [input.ticker]
+      [spotInput.ticker]
     )
     if (poolRows.length === 0 || marketRows.length === 0) {
-      throw marketFail("MARKET_NOT_FOUND", `Spot pool not found for ticker: ${input.ticker}`)
+      throw marketFail("MARKET_NOT_FOUND", `Spot pool not found for ticker: ${spotInput.ticker}`)
     }
     const baseReserve = toInt(poolRows[0]!.base_reserve)
     const quoteReserve = toInt(poolRows[0]!.quote_reserve_cents)
@@ -549,11 +550,11 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
     let nextBase: number
     let baseDelta: number
     let cashDelta: number
-    if (input.side === "buy") {
-      if (npcBalance < input.quoteCents) {
+    if (spotInput.side === "buy") {
+      if (npcBalance < spotInput.quoteCents) {
         throw marketFail("INSUFFICIENT_POINTS", "NPC actor has insufficient points balance")
       }
-      nextQuote = quoteReserve + input.quoteCents
+      nextQuote = quoteReserve + spotInput.quoteCents
       nextBase = ceilDivProduct(baseReserve, quoteReserve, nextQuote)
       if (nextBase <= 0) {
         throw marketFail("INSUFFICIENT_LIQUIDITY", "Spot pool base reserve exhausted")
@@ -562,20 +563,20 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
       if (baseDelta <= 0) {
         throw marketFail("INVALID_AMOUNT", "Spot buy amount too small to acquire base units")
       }
-      cashDelta = 0 - input.quoteCents
+      cashDelta = 0 - spotInput.quoteCents
       try tx.query(
         `INSERT INTO feed_npc_spot_holdings (actor_id, ticker, base_units, updated_at)
          VALUES ($1, $2, $3, $4)
          ON CONFLICT (actor_id, ticker) DO UPDATE
          SET base_units = feed_npc_spot_holdings.base_units + EXCLUDED.base_units,
              updated_at = EXCLUDED.updated_at`,
-        [input.actorId, input.ticker, baseDelta, now]
+        [spotInput.actorId, spotInput.ticker, baseDelta, now]
       )
     } else {
-      if (input.quoteCents >= quoteReserve) {
+      if (spotInput.quoteCents >= quoteReserve) {
         throw marketFail("INSUFFICIENT_LIQUIDITY", "Spot sale exceeds available quote liquidity")
       }
-      nextQuote = quoteReserve - input.quoteCents
+      nextQuote = quoteReserve - spotInput.quoteCents
       nextBase = ceilDivProduct(baseReserve, quoteReserve, nextQuote)
       baseDelta = nextBase - baseReserve
       if (baseDelta <= 0) {
@@ -583,7 +584,7 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
       }
       const holdingRows = try tx.query(
         "SELECT base_units FROM feed_npc_spot_holdings WHERE actor_id = $1 AND ticker = $2 FOR UPDATE",
-        [input.actorId, input.ticker]
+        [spotInput.actorId, spotInput.ticker]
       )
       const heldBase = holdingRows.length > 0 ? toInt(holdingRows[0]!.base_units) : 0
       if (heldBase < baseDelta) {
@@ -591,9 +592,9 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
       }
       try tx.query(
         "UPDATE feed_npc_spot_holdings SET base_units = base_units - $3, updated_at = $4 WHERE actor_id = $1 AND ticker = $2",
-        [input.actorId, input.ticker, baseDelta, now]
+        [spotInput.actorId, spotInput.ticker, baseDelta, now]
       )
-      cashDelta = input.quoteCents
+      cashDelta = spotInput.quoteCents
     }
     const nextIndexPriceCents = safeIndexPriceCents(nextQuote, nextBase)
     const longOi = toInt(marketRows[0]!.long_oi_cents)
@@ -601,26 +602,26 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
     const nextMarkPriceCents = computeMarkPriceCents(nextIndexPriceCents, longOi, shortOi)
     try tx.query(
       "UPDATE feed_spot_pools SET base_reserve = $2, quote_reserve_cents = $3, index_price_cents = $4, updated_at = $5 WHERE ticker = $1",
-      [input.ticker, nextBase, nextQuote, nextIndexPriceCents, now]
+      [spotInput.ticker, nextBase, nextQuote, nextIndexPriceCents, now]
     )
     try tx.query(
       "UPDATE feed_perp_markets SET index_price_cents = $2, mark_price_cents = $3, updated_at = $4 WHERE ticker = $1",
-      [input.ticker, nextIndexPriceCents, nextMarkPriceCents, now]
+      [spotInput.ticker, nextIndexPriceCents, nextMarkPriceCents, now]
     )
     const updatedActor = try tx.query(
       "UPDATE feed_actors SET balance_cents = balance_cents + $2 WHERE id = $1 RETURNING balance_cents",
-      [input.actorId, cashDelta]
+      [spotInput.actorId, cashDelta]
     )
     const balanceAfterCents = toInt(updatedActor[0]!.balance_cents)
     const tradeId = newMarketId()
     try insertTradeRecord(tx, {
       tradeId,
-      traderId: input.actorId,
+      traderId: spotInput.actorId,
       traderKind: "npc",
       marketKind: "spot",
-      marketRef: input.ticker,
-      side: input.side,
-      notionalCents: input.quoteCents,
+      marketRef: spotInput.ticker,
+      side: spotInput.side,
+      notionalCents: spotInput.quoteCents,
       feeCents: 0,
       sharesOrSize: baseDelta,
       priceCents: nextIndexPriceCents,
@@ -630,8 +631,8 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
     })
     try insertLedgerEntry(tx, {
       ledgerId: newMarketId(),
-      accountId: input.actorId,
-      kind: input.side === "buy" ? "spot_buy" : "spot_sell",
+      accountId: spotInput.actorId,
+      kind: spotInput.side === "buy" ? "spot_buy" : "spot_sell",
       deltaCents: cashDelta,
       balanceAfterCents,
       refId: tradeId,
@@ -639,26 +640,26 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
     })
     try insertPriceHistory(tx, {
       marketKind: "spot",
-      marketRef: input.ticker,
+      marketRef: spotInput.ticker,
       priceCents: nextIndexPriceCents,
       markPriceCents: nextMarkPriceCents,
-      volumeCents: input.quoteCents,
+      volumeCents: spotInput.quoteCents,
       recordedAt: now
     })
     try insertPriceHistory(tx, {
       marketKind: "perp",
-      marketRef: input.ticker,
+      marketRef: spotInput.ticker,
       priceCents: nextIndexPriceCents,
       markPriceCents: nextMarkPriceCents,
-      volumeCents: input.quoteCents,
+      volumeCents: spotInput.quoteCents,
       recordedAt: now
     })
     return {
       tradeId,
-      actorId: input.actorId,
-      ticker: input.ticker,
-      side: input.side,
-      quoteCents: input.quoteCents,
+      actorId: spotInput.actorId,
+      ticker: spotInput.ticker,
+      side: spotInput.side,
+      quoteCents: spotInput.quoteCents,
       baseDelta,
       indexPriceCents: nextIndexPriceCents,
       markPriceCents: nextMarkPriceCents,
