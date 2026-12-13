@@ -734,9 +734,10 @@ effect function hydratePostRowsTx(
 }
 
 function parseCursor(cursor: string | undefined, requireScore: boolean): ParsedCursor | undefined {
-  if (cursor === undefined || cursor.trim() === "") return undefined
+  const trimmedCursor = cursor.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (trimmedCursor === undefined || trimmedCursor === "") return undefined
   if (requireScore) {
-    const parts = cursor.split(":")
+    const parts = trimmedCursor.split(":")
     if (parts.length < 3) return undefined
     const score = Number(parts[0])
     const createdAt = Number(parts[1])
@@ -750,10 +751,10 @@ function parseCursor(cursor: string | undefined, requireScore: boolean): ParsedC
     if (!Number.isFinite(score) || !Number.isFinite(createdAt) || id === "") return undefined
     return { score, createdAt, snapshotNow: undefined, id }
   }
-  const sep = cursor.indexOf(":")
+  const sep = trimmedCursor.indexOf(":")
   if (sep <= 0) return undefined
-  const createdAt = Number(cursor.slice(0, sep))
-  const id = cursor.slice(sep + 1)
+  const createdAt = Number(trimmedCursor.slice(0, sep))
+  const id = trimmedCursor.slice(sep + 1)
   if (!Number.isFinite(createdAt) || id === "") return undefined
   return { score: undefined, createdAt, snapshotNow: undefined, id }
 }
