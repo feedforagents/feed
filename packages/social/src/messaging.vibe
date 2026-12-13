@@ -1101,7 +1101,8 @@ export effect function listAlphaInvites(accountId: string): ReadonlyArray<AlphaI
 }
 
 export effect function respondGroupInvite(input: RespondGroupInviteInput): GroupInviteView!(SocialFailure | StoreFailure)!Store {
-  if (input.inviteId.trim() === "") {
+  const inviteId = input.inviteId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (inviteId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Invite ID is required" })
   }
   const store = try Store
@@ -1110,7 +1111,7 @@ export effect function respondGroupInvite(input: RespondGroupInviteInput): Group
     const account = try resolveUserOrNpcTx(tx, input.accountId)
     const inviteRows = try tx.query(
       `${INVITE_SELECT_SQL} WHERE i.id = $1 FOR UPDATE OF i`,
-      [input.inviteId]
+      [inviteId]
     )
     const inviteRow = inviteRows[0]
     if (inviteRow === undefined) {
@@ -1189,7 +1190,7 @@ export effect function respondGroupInvite(input: RespondGroupInviteInput): Group
     const nextStatus = input.accept ? "accepted" : "declined"
     try tx.query(
       "UPDATE feed_group_invites SET status = $2, responded_at = $3 WHERE id = $1",
-      [input.inviteId, nextStatus, now]
+      [inviteId, nextStatus, now]
     )
     if (input.accept) {
       try tx.query(

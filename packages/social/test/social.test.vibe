@@ -1412,12 +1412,12 @@ it.effect(
     const bobNotifsInvite = try listNotifications("bob", 50, "game")
     const inviteNotif = bobNotifsInvite.find((n) => n.kind === "group_invite")
     const bobNotMemberYetCode = try expectSocialCode(getChatMessages("bob", group.id))
-    const bobAccepted = try respondGroupInvite({ accountId: "bob", inviteId: bobPendingBefore[0]?.id ?? "", accept: true })
+    const bobAccepted = try respondGroupInvite({ accountId: "bob", inviteId: `${bobPendingBefore[0]?.id ?? ""}! !`, accept: true })
     const bobNotifsAfterAccept = try listNotifications("bob", 50, "game")
     const inviteNotifAfterAccept = bobNotifsAfterAccept.find((n) => n.kind === "group_invite")
 
     const carolInvite = try inviteToUserGroupChat({ accountId: "alice", chatId: group.id, targetHandleOrId: "carol" })
-    const carolDeclined = try respondGroupInvite({ accountId: "carol", inviteId: carolInvite.inviteId, accept: false })
+    const carolDeclined = try respondGroupInvite({ accountId: "carol", inviteId: `${carolInvite.inviteId},`, accept: false })
     const carolStillNotMember = try expectSocialCode(getChatMessages("carol", group.id))
 
     const memberRenameForbidden = try expectSocialCode(renameGroupChat("bob", group.id, "Hijacked"))
