@@ -238,7 +238,7 @@ export function FeedMarketCard({
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between font-mono text-xs tabular-nums">
               <span className="font-semibold text-ok">YES {yesRounded}%</span>
-              {volumePts !== undefined ? <span className="text-[11px] text-muted-foreground">Vol {formatVolume(volumePts)}</span> : null}
+              {volumePts !== undefined && Number.isFinite(volumePts) ? <span className="text-[11px] text-muted-foreground">Vol {formatVolume(volumePts)}</span> : null}
               <span className="font-semibold text-destructive">NO {noRounded}%</span>
             </div>
             <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
