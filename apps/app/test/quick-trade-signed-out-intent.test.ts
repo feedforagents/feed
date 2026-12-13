@@ -18,6 +18,8 @@ describe("route params with trailing punctuation", () => {
   it("reads side=no! as NO and tab=profile! as the profile tab", () => {
     expect(parseLocation("/markets/predictions/mkt-1", "?side=no!").marketSide).toBe("NO");
     expect(parseLocation("/settings", "?tab=profile!").settingsTab).toBe("profile");
+    expect(parseLocation("/markets/predictions/mkt-1", "?side=no1").marketSide).toBeNull();
+    expect(parseLocation("/settings", "?tab=profile2").settingsTab).toBeNull();
   });
 });
 
