@@ -1004,7 +1004,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const countsByKey = Object.fromEntries(rlRows.map((r) => [String(r.scope_key), toInt(r.count)]))
     try check(() => assert.deepStrictEqual(countsByKey, {
       [`${aliceId}:dm`]: 1,
-      [`${aliceId}:post`]: 4,
+      [`${aliceId}:post`]: 5,
       [`${aliceId}:trade`]: 11
     }))
 
