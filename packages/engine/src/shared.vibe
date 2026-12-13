@@ -104,12 +104,18 @@ export function stripLeadingSelfPrefix(text: string, actorName: string, actorHan
   return out.trim()
 }
 
+function dropSplitSurrogate(text: string): string {
+  if (text.length === 0) return text
+  const last = text.charCodeAt(text.length - 1)
+  return last >= 0xd800 && last <= 0xdbff ? text.slice(0, -1) : text
+}
+
 export function trimToWordBoundary(input: string, maxLen: number): string {
   const collapsed = input.replace(/\s+/g, " ").trim()
   if (collapsed.length <= maxLen) {
     return collapsed.replace(/\s+#[a-zA-Z0-9_]{0,2}\.\.\.$/, "").trimEnd()
   }
-  if (maxLen <= 3) return collapsed.slice(0, maxLen)
+  if (maxLen <= 3) return dropSplitSurrogate(collapsed.slice(0, maxLen))
   const window = collapsed.slice(0, maxLen)
   const minSentenceCut = Math.floor(maxLen * 0.55)
   let sentenceCut = -1
@@ -136,6 +142,7 @@ export function trimToWordBoundary(input: string, maxLen: number): string {
   if (prefix.length === 0) {
     prefix = collapsed.slice(0, budget).trimEnd()
   }
+  prefix = dropSplitSurrogate(prefix)
   if (/[.!?]$/.test(prefix)) return prefix
   return `${prefix}...`
 }
