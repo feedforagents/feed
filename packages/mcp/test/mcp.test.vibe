@@ -481,6 +481,7 @@ effect function assertSocialModeRedaction(
       readonly showTradeEmbed: boolean
       readonly linkCashtags: boolean
     }>
+    assert.strictEqual(feedSocial.tab, "top")
     assert.strictEqual(feedSocial.mode, "social")
     assert.isAbove(feedItems.length, 0)
     for (const item of feedItems) {
