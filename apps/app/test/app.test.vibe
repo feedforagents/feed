@@ -613,7 +613,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
 
     const fractionalPreviewRes = try callApp("/api/markets/predictions/seed-market-1/preview", {
       cookie: alice.cookie,
-      json: { action: "sell", side: "yes", shares: 250.5 }
+      json: { action: "sell!", side: "yes!", shares: 250.5 }
     })
     const fractionalPreviewBody = try readJson(fractionalPreviewRes)
     try check(() => assert.deepStrictEqual(
