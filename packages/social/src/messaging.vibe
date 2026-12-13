@@ -1548,9 +1548,29 @@ effect function clearMemberChatMessageNotificationsTx(
   )
 }
 
+effect function declinePendingInvitesIssuedByTx(
+  tx: Tx,
+  chatId: string,
+  inviterId: string,
+  now: number
+): void!StoreFailure {
+  const declined = try tx.query(
+    "UPDATE feed_group_invites SET status = 'declined', responded_at = $3 WHERE chat_id = $1 AND invited_by_id = $2 AND status = 'pending' RETURNING id",
+    [chatId, inviterId, now]
+  )
+  const declinedIds = declined.map((row) => toText(row.id) ?? "").filter(Boolean)
+  if (declinedIds.length > 0) {
+    try tx.query(
+      "DELETE FROM feed_notifications WHERE kind = 'group_invite' AND invite_id = ANY($1)",
+      [declinedIds]
+    )
+  }
+}
+
 export effect function leaveGroupChat(accountId: string, chatId: string): LeaveGroupResult!(SocialFailure | StoreFailure)!Store {
   try requireNonEmptyChatId(chatId)
   const store = try Store
+  const now = try Clock.currentTimeMillis
   const committed = try store.transaction(effect (tx: Tx) => {
     const account = try resolveUserOrNpcTx(tx, accountId)
     const chat = try loadChatHeaderTx(tx, chatId)
@@ -1569,6 +1589,7 @@ export effect function leaveGroupChat(accountId: string, chatId: string): LeaveG
     }
     try tx.query("DELETE FROM feed_chat_members WHERE chat_id = $1 AND member_id = $2", [chatId, account.id])
     try clearMemberChatMessageNotificationsTx(tx, account.id, chatId)
+    try declinePendingInvitesIssuedByTx(tx, chatId, account.id, now)
     const events = chatUpdatedEvents(chatId, "member_left", account.id, memberRows)
     return { result: { chatId, accountId: account.id, left: true }, events }
   })
@@ -1621,6 +1642,7 @@ export effect function removeGroupMember(
 ): RemoveGroupMemberResult!(SocialFailure | StoreFailure)!Store {
   try requireNonEmptyChatId(chatId)
   const store = try Store
+  const now = try Clock.currentTimeMillis
   const committed = try store.transaction(effect (tx: Tx) => {
     const { actor, memberRows, actorMember } = try loadUserGroupActionContextTx(tx, accountId, chatId, "Member removal only applies to user group chats")
     const target = try resolveUserOrNpcTx(tx, targetHandleOrId)
@@ -1641,6 +1663,7 @@ export effect function removeGroupMember(
     }
     try tx.query("DELETE FROM feed_chat_members WHERE chat_id = $1 AND member_id = $2", [chatId, target.id])
     try clearMemberChatMessageNotificationsTx(tx, target.id, chatId)
+    try declinePendingInvitesIssuedByTx(tx, chatId, target.id, now)
     const events = chatUpdatedEvents(chatId, "member_removed", actor.id, memberRows)
     return { result: { chatId, memberId: target.id, removed: true }, events }
   })
