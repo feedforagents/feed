@@ -1829,7 +1829,7 @@ it.effect(
     const searchTest = try searchWorld({ query: "test_", mode: "game", limit: 10 })
     const articles = try listArticles(10, "game")
 
-    const updatedAlice = try updateProfile("alice", {
+    const updatedAlice = try updateProfile("alice! !", {
       avatarUrl: "/assets/user-pfps/pfp-007.jpg",
       bannerUrl: "/assets/user-banners/banner-7.jpg"
     })

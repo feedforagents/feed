@@ -445,7 +445,7 @@ export effect function getProfile(
 }
 
 export effect function updateProfile(
-  accountId: string,
+  rawAccountId: string,
   patch: {
     readonly displayName?: string
     readonly bio?: string
@@ -453,6 +453,7 @@ export effect function updateProfile(
     readonly bannerUrl?: string | null
   }
 ): (UpdatedAccountProfile | undefined)!(SocialFailure | StoreFailure)!Store {
+  const accountId = rawAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const hasAvatarUrl = patch.avatarUrl !== undefined
   const hasBannerUrl = patch.bannerUrl !== undefined
   const validatedAvatarUrl = hasAvatarUrl ? try validateProfileImageUrl(patch.avatarUrl, "avatarUrl") : null
