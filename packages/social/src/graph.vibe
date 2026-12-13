@@ -311,7 +311,7 @@ export effect function getProfile(
   mode?: SocialPresentationMode
 ): ProfileView!(SocialFailure | StoreFailure)!Store {
   const store = try Store
-  const viewer = normalizeOptionalText(viewerId) ?? undefined
+  const viewer = normalizeOptionalText(viewerId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || undefined
   return try store.transaction(effect (tx: Tx) => {
     const target = try resolveSubjectTx(tx, handleOrId)
     const isSelf = viewer !== undefined && target.kind === "user" && viewer === target.id

@@ -395,7 +395,7 @@ it.effect(
     const aliceUnreadGame = try getUnreadNotificationCount("alice", "game")
     const aliceUnreadSocial = try getUnreadNotificationCount("alice", "social")
 
-    const selfGameProfile = try getProfile("alice", "alice", "game")
+    const selfGameProfile = try getProfile("alice", "alice! !", "game")
     const selfSocialProfile = try getProfile("alice", "alice", "social")
     const otherViewerProfile = try getProfile("alice", "bob", "game")
 
