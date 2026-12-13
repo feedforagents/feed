@@ -589,7 +589,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     ))
 
     const predHistoryRes = try callApp("/api/markets/predictions/seed-market-1/history?limit=20")
-    const predTradesRes = try callApp("/api/markets/predictions/seed-market-1/trades?limit=20")
+    const predTradesRes = try callApp("/api/markets/predictions/seed-market-1!/trades?limit=20")
     const predHistory = (try readJson(predHistoryRes)).history as ReadonlyArray<Record<string, unknown>>
     const predTrades = (try readJson(predTradesRes)).trades as ReadonlyArray<Record<string, unknown>>
     try check(() => assert.deepStrictEqual(
@@ -674,7 +674,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     try check(() => assert.ok(Number(finalClose.balanceAfterCents) < balanceBeforePerpAfterSell))
 
     const perpHistoryRes = try callApp("/api/markets/perp/XTRPC/history?range=1D&limit=20")
-    const perpTradesRes = try callApp("/api/markets/perp/XTRPC/trades?limit=20")
+    const perpTradesRes = try callApp("/api/markets/perp/XTRPC,/trades?limit=20")
     const closedPosRes = try callApp("/api/markets/positions/closed?limit=20", { cookie: alice.cookie })
     const pnlHistRes = try callApp("/api/economy/me/pnl-history?range=ALL", { cookie: alice.cookie })
     const aliceTradesRes = try callApp("/api/users/parity_alice/trades?limit=20")
