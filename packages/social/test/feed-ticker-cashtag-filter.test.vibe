@@ -1,0 +1,56 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { createPost, listFeedPosts } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'listFeedPosts reads a cashtag-spelled ticker filter as the bare ticker (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    try TestClock.setTime(1_760_002_400_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["tick-alice", "Ticker Alice"]])
+      const post = try createPost({
+        authorId: "tick-alice",
+        authorKind: "user",
+        content: "ZQXW is moving today",
+        ticker: "ZQXW",
+      })
+
+      const cashtagCreated = try createPost({
+        authorId: "tick-alice",
+        authorKind: "user",
+        content: "QWER is moving today",
+        ticker: "$QWER",
+      })
+
+      const cashtag = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: " $zqxw " })
+      const cashtagCreatedBare = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "QWER" })
+      const cashtagCreatedCashtag = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$qwer" })
+      const bare = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "ZQXW" })
+      const other = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$QQQQ" })
+      const prefixOnly = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$$$" })
+
+      assert.deepStrictEqual(
+        {
+          cashtagIds: cashtag.items.map((item) => item.id),
+          cashtagCreatedTicker: cashtagCreated.ticker,
+          cashtagCreatedBareIds: cashtagCreatedBare.items.map((item) => item.id),
+          cashtagCreatedCashtagIds: cashtagCreatedCashtag.items.map((item) => item.id),
+          bareIds: bare.items.map((item) => item.id),
+          otherIds: other.items.map((item) => item.id),
+          prefixOnlyIds: prefixOnly.items.map((item) => item.id),
+        },
+        {
+          cashtagIds: [post.id],
+          cashtagCreatedTicker: "QWER",
+          cashtagCreatedBareIds: [cashtagCreated.id],
+          cashtagCreatedCashtagIds: [cashtagCreated.id],
+          bareIds: [post.id],
+          otherIds: [],
+          prefixOnlyIds: [],
+        },
+      )
+    }
+  },
+)
