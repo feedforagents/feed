@@ -909,8 +909,9 @@ effect function executePublicMarketTool(
       const kind = asOptionalString(args.kind)
       const tradesLimit = clampCount(asOptionalInt(args.tradesLimit), 20, 100)
       const historyLimit = clampCount(asOptionalInt(args.historyLimit), 50, 200)
+      const perpTicker = marketId.trim().replace(/^\$+/, "").trim().replace(/[\s.,!?;:)\]]+$/, "").toUpperCase()
       if (kind === "perp") {
-        const perp = try getPerpMarket(marketId.toUpperCase())
+        const perp = try getPerpMarket(perpTicker)
         const relatedPosts = try listFeedPosts({ tab: "latest", ticker: perp.ticker, viewerId: viewer.viewerId, mode: viewer.playMode, limit: 20 })
         const recentTrades = try listMarketTrades("perp", perp.ticker, tradesLimit, viewer.viewerId)
         const priceHistory = try getMarketPriceHistory("perp", perp.ticker, historyLimit)
@@ -949,7 +950,7 @@ effect function executePublicMarketTool(
           resolutionArticle
         }
       }
-      const perpFallback = try getPerpMarket(marketId.toUpperCase())
+      const perpFallback = try getPerpMarket(perpTicker)
       const relatedPosts = try listFeedPosts({ tab: "latest", ticker: perpFallback.ticker, viewerId: viewer.viewerId, mode: viewer.playMode, limit: 20 })
       const recentTrades = try listMarketTrades("perp", perpFallback.ticker, tradesLimit, viewer.viewerId)
       const priceHistory = try getMarketPriceHistory("perp", perpFallback.ticker, historyLimit)

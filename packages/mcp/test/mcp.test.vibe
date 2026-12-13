@@ -1325,10 +1325,12 @@ it.effect(
     })
     const explicit = try getRelatedMarketArticles(201, { marketId: "OPENAGI", kind: "perp" }, authConfig)
     const inferred = try getRelatedMarketArticles(202, { marketId: "OPENAGI" }, authConfig)
+    const cashtag = try getRelatedMarketArticles(203, { marketId: "$openagi! !", kind: "perp" }, authConfig)
+    const cashtagInferred = try getRelatedMarketArticles(204, { marketId: "$$OPENAGI." }, authConfig)
     try check(() => {
       assert.deepStrictEqual(
-        [explicit, inferred].map((articles) => articles.some((a) => a.id === "perp-related-article")),
-        [true, true]
+        [explicit, inferred, cashtag, cashtagInferred].map((articles) => articles.some((a) => a.id === "perp-related-article")),
+        [true, true, true, true]
       )
     })
   })
