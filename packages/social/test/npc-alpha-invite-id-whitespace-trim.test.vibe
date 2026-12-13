@@ -1,0 +1,36 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"
+import { createNpcAlphaInvite, listAlphaInvites } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'createNpcAlphaInvite accepts whitespace-padded actor and target ids (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_760_001_900_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["awt-alice", "Alpha Alice"]])
+
+      const invite = try createNpcAlphaInvite({
+        actorId: "  ailon-musk\n",
+        targetAccountId: "\tawt-alice  ",
+      })
+      const pending = try listAlphaInvites("awt-alice")
+
+      assert.deepStrictEqual(
+        {
+          actorId: invite.actorId,
+          invitedAccountId: invite.invitedAccountId,
+          status: invite.status,
+          pendingIds: pending.map((item) => item.id),
+        },
+        {
+          actorId: "ailon-musk",
+          invitedAccountId: "awt-alice",
+          status: "pending",
+          pendingIds: [invite.id],
+        },
+      )
+    }
+  },
+)
