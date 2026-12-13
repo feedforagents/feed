@@ -475,7 +475,7 @@ it.effect('A spend confirmation arriving after reconciliation settled the reserv
       assert.strictEqual(failureCode(lateConfirmError), "BUDGET_EXCEEDED")
       assert.strictEqual(status.confirmedCents, 400)
     })
-  }))
+  })
 }))
 
 it.effect('NPC ticks drive spot markets and posts while markets emit idempotent clues and replace manual holds (spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"; spec/engine/npcLoop.md, "Each NPC tick starts with a budget-enforced step cap and loops ObserveFeed -> Decide -> Act"; spec/engine/npcLoop.md, "Only NPC actors execute spot trades (moving the index price) and alpha invites"; spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Clues require a matching active phase and a persisted unique clue key"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/engine/narrativeArc.md, "Only admins may approve or resolve markets on manual hold"; spec/engine/narrativeArc.md, "Resolved slots are replaced independently with a fresh market epoch")', () => scoped(effect {
