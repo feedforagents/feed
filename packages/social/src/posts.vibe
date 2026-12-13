@@ -1043,7 +1043,8 @@ export effect function getPostThread(
   mode?: SocialPresentationMode,
   sort?: PostThreadSort
 ): PostThreadView!(SocialFailure | StoreFailure)!Store {
-  if (postId.trim() === "") {
+  const normalizedPostId = postId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  if (normalizedPostId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Post ID is required" })
   }
   const store = try Store
@@ -1053,7 +1054,7 @@ export effect function getPostThread(
     const socialExclusion = effectiveMode === "social" ? ` AND ${socialModeMarketExclusionSql("p")}` : ""
     const rootRows = try tx.query(
       `SELECT p.* FROM feed_posts p WHERE p.id = $1 AND p.deleted_at IS NULL${socialExclusion} LIMIT 1`,
-      [postId]
+      [normalizedPostId]
     )
     const rootRow = rootRows[0]
     if (rootRow === undefined) {
@@ -1069,7 +1070,7 @@ export effect function getPostThread(
       : sort === "newest"
         ? "p.created_at DESC, p.id DESC"
         : "p.created_at ASC, p.id ASC"
-    const replyParams: unknown[] = viewer === undefined ? [postId] : [postId, viewer]
+    const replyParams: unknown[] = viewer === undefined ? [normalizedPostId] : [normalizedPostId, viewer]
     const replyRows = try tx.query(
       `SELECT p.* FROM feed_posts p WHERE p.reply_to_post_id = $1 AND p.deleted_at IS NULL${socialExclusion}${visibilitySuffix} ORDER BY ${replyOrderBy}`,
       replyParams
@@ -1097,8 +1098,8 @@ export effect function getPostThread(
            WHERE p.deleted_at IS NULL${socialExclusion}${ancestorVisibility}
            ORDER BY c.depth DESC`,
           viewer === undefined
-            ? [postId, parentId, MAX_REPLY_ANCESTOR_DEPTH]
-            : [postId, parentId, MAX_REPLY_ANCESTOR_DEPTH, viewer]
+            ? [normalizedPostId, parentId, MAX_REPLY_ANCESTOR_DEPTH]
+            : [normalizedPostId, parentId, MAX_REPLY_ANCESTOR_DEPTH, viewer]
         )
     const allHydrated = try hydratePostRowsTx(tx, [rootRow, ...ancestorRows, ...replyRows], viewer, effectiveMode)
     const post = allHydrated[0]!
