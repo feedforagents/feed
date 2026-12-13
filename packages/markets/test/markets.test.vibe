@@ -284,7 +284,7 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
 
     // spec/markets/prediction.md, "Resolution declassifies the hidden outcome, publishes the proof, and pays 1 pt (100 cents) per winning share idempotently"
     const resolved = try resolvePredictionMarket({
-      marketId: "seed-market-1",
+      marketId: "seed-market-1! !",
       clearResolutionWork: true,
       proofArticle: {
         id: "art-proof-seed-1",
@@ -1044,7 +1044,7 @@ it.effect('Fixed $100 economy, slippage-aware MTM, leaderboard filtering, pagina
     })
 
     // spec/markets/prediction.md, "Cancelled markets refund every open position at cost basis without publishing an outcome"
-    try cancelPredictionMarket("seed-market-1")
+    try cancelPredictionMarket("seed-market-1! !")
 
     const page1 = try getLeaderboard({ scope: "players", metric: "net_profit", page: 1, pageSize: 2, viewerAccountId: "user-dave" })
     const page2 = try getLeaderboard({ scope: "players", metric: "net_profit", page: 2, pageSize: 2 })
