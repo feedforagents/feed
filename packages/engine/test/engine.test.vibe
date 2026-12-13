@@ -1026,6 +1026,16 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       ["NVDAI"],
       ["seed-market-1"],
     )
+    const punctuatedSides = validateNpcTradingDecision(
+      { actions: [
+        { kind: "SPOT_TRADE", ticker: "NVDAI", side: "sell!", quoteCents: 2500 },
+        { kind: "PERP_TRADE", ticker: "NVDAI", side: "short!", collateralCents: 2500, leverage: 3 },
+        { kind: "PREDICTION_TRADE", marketId: "seed-market-1", side: "no!", amountCents: 2000 }
+      ] },
+      4,
+      ["NVDAI"],
+      ["seed-market-1"],
+    )
     const glennPack = packActors.find((a) => a.id === "glenn-greenaiwald")
     const glennVoiceCtx = formatActorVoiceContext(glennPack, "fallback", 42)
     const glennGuardrails = formatActorToneAndFinanceGuardrails(glennPack)
@@ -1072,6 +1082,7 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.isFalse(realityGroundingContent.includes("AInthropic"))
       assert.isFalse(realityGroundingContent.includes("NVAIDAI"))
       assert.strictEqual(minNotionalPerpDecision.length, 1)
+      assert.deepStrictEqual(punctuatedSides.map((d) => (d as { readonly side?: string }).side), ["sell", "short", "no"])
       assert.isTrue(
         minNotionalPerpDecision[0]?.kind === "PERP_TRADE" &&
           minNotionalPerpDecision[0].collateralCents * minNotionalPerpDecision[0].leverage >= 1000,
