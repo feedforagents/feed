@@ -870,24 +870,31 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       aliceToken
     ))
     const portfolioAfterBuy = unwrapToolPayload(try callMcpTool(1171, "get_portfolio", {}, authConfig, aliceToken))
+    unwrapToolPayload(try callMcpTool(
+      1172,
+      "buy_prediction",
+      { marketId: "seed-market-1", side: "no", amountPts: 5, idempotencyKey: "mcp-buy-no-setup-1" },
+      authConfig,
+      aliceToken
+    ))
     const sellFirst = unwrapToolPayload(try callMcpTool(
       118,
       "sell_prediction",
-      { marketId: "seed-market-1", side: "yes!", shares: 1.5, idempotencyKey: "mcp-sell-idem-1" },
+      { marketId: "seed-market-1", side: "no!", shares: 1.5, idempotencyKey: "mcp-sell-idem-1" },
       authConfig,
       aliceToken
     ))
     const sellReplay = unwrapToolPayload(try callMcpTool(
       119,
       "sell_prediction",
-      { marketId: "seed-market-1", side: "yes", shares: 1.5, idempotencyKey: "mcp-sell-idem-1" },
+      { marketId: "seed-market-1", side: "no", shares: 1.5, idempotencyKey: "mcp-sell-idem-1" },
       authConfig,
       aliceToken
     ))
     const sellByUnits = unwrapToolPayload(try callMcpTool(
       1191,
       "sell_prediction",
-      { marketId: "seed-market-1", side: "yes", shareUnits: 100 },
+      { marketId: "seed-market-1", side: "no", shareUnits: 100 },
       authConfig,
       aliceToken
     ))
@@ -1022,7 +1029,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual(limitsAfterSocial.post?.used, 1)
       assert.strictEqual(limitsAfterSocial.dm?.used, 2)
       assert.strictEqual(limitsAfterSocial.trade?.used, 0)
-      assert.strictEqual(limitsAfterTrades.trade?.used, 9)
+      assert.strictEqual(limitsAfterTrades.trade?.used, 10)
 
       assert.strictEqual(buyReplay.tradeId, buyFirst.tradeId)
       assert.strictEqual(buyReplay.shares, buyFirst.shares)
@@ -1040,6 +1047,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
       assert.strictEqual(portPreds[0]?.shareUnits, buyFirst.shareUnits)
       assert.strictEqual(buyConflictErr.error, "idempotency_conflict")
       assert.strictEqual(buyConflictErr.code, "IDEMPOTENCY_CONFLICT")
+      assert.strictEqual(sellFirst.side, "no")
       assert.strictEqual(sellFirst.shares, 1.5)
       assert.strictEqual(sellFirst.shareUnits, 150)
       assert.strictEqual(sellReplay.tradeId, sellFirst.tradeId)
