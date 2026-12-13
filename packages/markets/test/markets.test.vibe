@@ -232,7 +232,7 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
       shares: sharesToSell
     })
     const remainingShares = aliceBuy.shares - sharesToSell
-    const positionsBeforeResolve = try getUserPositions("user-alice")
+    const positionsBeforeResolve = try getUserPositions("user-alice! !")
     const marketAfterTrades = try getPredictionMarket("seed-market-1")
     const history = try getMarketPriceHistory("prediction", "seed-market-1", 50)
     const trades = try listMarketTrades("prediction", "seed-market-1", 10)
@@ -303,7 +303,7 @@ it.effect('Prediction market lifecycle: previews, cent-share CPMM, MIN_SELL_SHAR
     const aliceAfterResolve = try getAccountEconomy("user-alice")
     const bobAfterResolve = try getAccountEconomy("user-bob")
     const resolvedView = try getPredictionMarket("seed-market-1")
-    const aliceClosed = try listUserClosedPositions("user-alice")
+    const aliceClosed = try listUserClosedPositions("user-alice,")
     const bobClosed = try listUserClosedPositions("user-bob")
     const aliceLedger = try getPointLedger("user-alice")
     const resolutionLedger = aliceLedger.find((entry) => entry.kind === "prediction_resolution")
