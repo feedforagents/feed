@@ -1604,7 +1604,9 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
   const isHashtagQuery = queryText.startsWith("#")
   const isCashtagQuery = queryText.startsWith("$")
   const strippedQuery = queryText.replace(/^[@#$]+/, "").trim()
-  const entityQuery = (strippedQuery === "" ? queryText : strippedQuery).toLowerCase()
+  const isPlainQuery = !queryText.startsWith("@") && !isHashtagQuery && !isCashtagQuery
+  const plainQuery = isPlainQuery ? strippedQuery.replace(/[\s.,!?;:)\\]]+$/, "") : strippedQuery
+  const entityQuery = (plainQuery === "" ? queryText : plainQuery).toLowerCase()
   const compactEntity = entityQuery.replace(/[\s_-]+/g, "")
   const rawLikePattern = `%${escapeLikePattern(queryText)}%`
   const entityLikePattern = `%${escapeLikePattern(entityQuery)}%`
