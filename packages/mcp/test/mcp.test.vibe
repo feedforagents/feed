@@ -948,7 +948,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
     const perpMarketDetail = unwrapToolPayload(try callMcpTool(
       1251,
       "get_market",
-      { marketId: ticker, kind: "perp", tradesLimit: 10, historyLimit: 20 },
+      { marketId: ticker, kind: "perp!", tradesLimit: 10, historyLimit: 20 },
       authConfig,
       aliceToken
     ))
