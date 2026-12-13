@@ -1619,11 +1619,11 @@ export effect function removeGroupMember(
   rawChatId: string,
   targetHandleOrId: string
 ): RemoveGroupMemberResult!(SocialFailure | StoreFailure)!Store {
-  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
-  try requireNonEmptyChatId(chatId)
+  const removeChatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  try requireNonEmptyChatId(removeChatId)
   const store = try Store
   const committed = try store.transaction(effect (tx: Tx) => {
-    const { actor, memberRows, actorMember } = try loadUserGroupActionContextTx(tx, accountId, chatId, "Member removal only applies to user group chats")
+    const { actor, memberRows, actorMember } = try loadUserGroupActionContextTx(tx, accountId, removeChatId, "Member removal only applies to user group chats")
     const target = try resolveUserOrNpcTx(tx, targetHandleOrId)
     if (actor.id === target.id) {
       throw new SocialFailure({ code: "InvalidInput", message: "Use leaveGroupChat to leave a group" })
@@ -1640,10 +1640,10 @@ export effect function removeGroupMember(
     if (targetRole === "owner" || (actorRole === "admin" && targetRole === "admin")) {
       throw new SocialFailure({ code: "Forbidden", message: "Insufficient permissions to remove this member" })
     }
-    try tx.query("DELETE FROM feed_chat_members WHERE chat_id = $1 AND member_id = $2", [chatId, target.id])
-    try clearMemberChatMessageNotificationsTx(tx, target.id, chatId)
-    const events = chatUpdatedEvents(chatId, "member_removed", actor.id, memberRows)
-    return { result: { chatId, memberId: target.id, removed: true }, events }
+    try tx.query("DELETE FROM feed_chat_members WHERE chat_id = $1 AND member_id = $2", [removeChatId, target.id])
+    try clearMemberChatMessageNotificationsTx(tx, target.id, removeChatId)
+    const events = chatUpdatedEvents(removeChatId, "member_removed", actor.id, memberRows)
+    return { result: { chatId: removeChatId, memberId: target.id, removed: true }, events }
   })
   try emitAfterCommit(committed.events)
   return committed.result
@@ -1654,11 +1654,11 @@ export effect function transferGroupOwnership(
   rawChatId: string,
   newOwnerHandleOrId: string
 ): ChatSummaryView!(SocialFailure | StoreFailure)!Store {
-  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
-  try requireNonEmptyChatId(chatId)
+  const transferChatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  try requireNonEmptyChatId(transferChatId)
   const store = try Store
   const committed = try store.transaction(effect (tx: Tx) => {
-    const { actor, chat, memberRows, actorMember } = try loadUserGroupActionContextTx(tx, accountId, chatId, "Ownership transfer only applies to user group chats")
+    const { actor, chat, memberRows, actorMember } = try loadUserGroupActionContextTx(tx, accountId, transferChatId, "Ownership transfer only applies to user group chats")
     const nextOwner = try resolveUserOrNpcTx(tx, newOwnerHandleOrId)
     if (actor.id === nextOwner.id) {
       throw new SocialFailure({ code: "InvalidInput", message: "You already own this group" })
@@ -1670,11 +1670,11 @@ export effect function transferGroupOwnership(
     if (targetMember === undefined) {
       throw new SocialFailure({ code: "NotFound", message: "New owner must be an active member of the group" })
     }
-    try tx.query("UPDATE feed_chat_members SET role = 'member' WHERE chat_id = $1 AND member_id = $2", [chatId, actor.id])
-    try tx.query("UPDATE feed_chat_members SET role = 'owner' WHERE chat_id = $1 AND member_id = $2", [chatId, nextOwner.id])
-    try tx.query("UPDATE feed_chats SET created_by = $2 WHERE id = $1", [chatId, nextOwner.id])
-    const updated = try reloadHydratedChatTx(tx, chatId, actor.id)
-    const events = chatUpdatedEvents(chatId, "ownership_transferred", actor.id, memberRows)
+    try tx.query("UPDATE feed_chat_members SET role = 'member' WHERE chat_id = $1 AND member_id = $2", [transferChatId, actor.id])
+    try tx.query("UPDATE feed_chat_members SET role = 'owner' WHERE chat_id = $1 AND member_id = $2", [transferChatId, nextOwner.id])
+    try tx.query("UPDATE feed_chats SET created_by = $2 WHERE id = $1", [transferChatId, nextOwner.id])
+    const updated = try reloadHydratedChatTx(tx, transferChatId, actor.id)
+    const events = chatUpdatedEvents(transferChatId, "ownership_transferred", actor.id, memberRows)
     return { chat: updated, events }
   })
   try emitAfterCommit(committed.events)
@@ -1685,25 +1685,25 @@ export effect function deleteGroupChat(
   accountId: string,
   rawChatId: string
 ): DeleteGroupChatResult!(SocialFailure | StoreFailure)!Store {
-  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
-  try requireNonEmptyChatId(chatId)
+  const deleteChatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  try requireNonEmptyChatId(deleteChatId)
   const store = try Store
   const committed = try store.transaction(effect (tx: Tx) => {
-    const { actor, chat, memberRows, actorMember } = try loadUserGroupActionContextTx(tx, accountId, chatId, "Only user group chats can be deleted")
+    const { actor, chat, memberRows, actorMember } = try loadUserGroupActionContextTx(tx, accountId, deleteChatId, "Only user group chats can be deleted")
     if (actorMember === undefined || (toMemberRole(actorMember.role) !== "owner" && chat.createdBy !== actor.id)) {
       throw new SocialFailure({ code: "Forbidden", message: "Only the group owner can delete the group" })
     }
     const recipientIds = memberRows.map((m) => toText(m.member_id) ?? "").filter(Boolean)
-    try tx.query("DELETE FROM feed_notifications WHERE chat_id = $1", [chatId])
-    try tx.query("DELETE FROM feed_chats WHERE id = $1", [chatId])
+    try tx.query("DELETE FROM feed_notifications WHERE chat_id = $1", [deleteChatId])
+    try tx.query("DELETE FROM feed_chats WHERE id = $1", [deleteChatId])
     const events: FeedRealtimeEvent[] = [{
       type: "chat.updated",
-      chatId,
+      deleteChatId,
       action: "deleted",
       actorId: actor.id,
       recipientIds
     }]
-    return { result: { chatId, deleted: true }, events }
+    return { result: { chatId: deleteChatId, deleted: true }, events }
   })
   try emitAfterCommit(committed.events)
   return committed.result
