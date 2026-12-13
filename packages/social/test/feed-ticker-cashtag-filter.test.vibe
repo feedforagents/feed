@@ -17,7 +17,16 @@ it.effect(
         ticker: "ZQXW",
       })
 
+      const cashtagCreated = try createPost({
+        authorId: "tick-alice",
+        authorKind: "user",
+        content: "QWER is moving today",
+        ticker: "$QWER",
+      })
+
       const cashtag = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: " $zqxw " })
+      const cashtagCreatedBare = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "QWER" })
+      const cashtagCreatedCashtag = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$qwer" })
       const bare = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "ZQXW" })
       const other = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$QQQQ" })
       const prefixOnly = try listFeedPosts({ tab: "latest", viewerId: "tick-alice", mode: "game", ticker: "$$$" })
@@ -25,12 +34,18 @@ it.effect(
       assert.deepStrictEqual(
         {
           cashtagIds: cashtag.items.map((item) => item.id),
+          cashtagCreatedTicker: cashtagCreated.ticker,
+          cashtagCreatedBareIds: cashtagCreatedBare.items.map((item) => item.id),
+          cashtagCreatedCashtagIds: cashtagCreatedCashtag.items.map((item) => item.id),
           bareIds: bare.items.map((item) => item.id),
           otherIds: other.items.map((item) => item.id),
           prefixOnlyIds: prefixOnly.items.map((item) => item.id),
         },
         {
           cashtagIds: [post.id],
+          cashtagCreatedTicker: "QWER",
+          cashtagCreatedBareIds: [cashtagCreated.id],
+          cashtagCreatedCashtagIds: [cashtagCreated.id],
           bareIds: [post.id],
           otherIds: [],
           prefixOnlyIds: [],
