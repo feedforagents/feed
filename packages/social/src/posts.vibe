@@ -1801,7 +1801,7 @@ export interface ListPostsByTagInput {
 export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray<PostView>!(SocialFailure | StoreFailure)!Store {
   const raw = input.tag.trim()
   const isTicker = raw.startsWith("$")
-  const cleaned = raw.replace(/^[#$]+/, "").trim()
+  const cleaned = raw.replace(/^[#$]+/, "").trim().replace(/[^a-zA-Z0-9_]+$/, "")
   if (cleaned === "") return []
   const limit = clampLimit(input.limit, 30, 100)
   const viewerId = normalizeOptionalText(input.viewerId) ?? undefined

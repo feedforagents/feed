@@ -40,6 +40,7 @@ import {
   listMutedAccounts,
   listNotifications,
   listPendingGroupInvites,
+  listPostsByTag,
   listTrending,
   markChatRead,
   markNotificationsRead,
@@ -2052,6 +2053,13 @@ it.effect(
         [`search-tag-post-${i}`, "alice", `dispatch ${i} on #zztagfoo${extra}`, baseNow - (20 - i)]
       )
     }
+    const punctHashtagPosts = try listPostsByTag({ tag: "#zztagfoo! !", mode: "game" })
+    try queryStore(
+      "INSERT INTO feed_posts (id, author_id, author_kind, content, reply_to_post_id, quote_post_id, via_client_name, market_id, ticker, like_count, repost_count, reply_count, deleted_at, created_at) VALUES ($1, $2, 'user', $3, NULL, NULL, NULL, NULL, NULL, 0, 0, 0, NULL, $4)",
+      ["tag-cashtag-post", "alice", "watching $zztagfoo today", baseNow]
+    )
+    const punctCashtagPosts = try listPostsByTag({ tag: "$zztagfoo,", mode: "game" })
+    const punctOnlyPosts = try listPostsByTag({ tag: "#!", mode: "game" })
     const result = try searchWorld({ query: "zztagfoo", mode: "game", limit: 15 })
     const fooTag = result.tags.find((t) => t.tag === "#zztagfoo")
     const footballTag = result.tags.find((t) => t.tag === "#zztagfootball")
@@ -2059,9 +2067,12 @@ it.effect(
       {
         pageSize: result.posts.length,
         fooCount: fooTag?.postCount,
-        footballCount: footballTag?.postCount
+        footballCount: footballTag?.postCount,
+        punctHashtagCount: punctHashtagPosts.length,
+        punctCashtagIds: punctCashtagPosts.map((p) => p.id),
+        punctOnlyCount: punctOnlyPosts.length
       },
-      { pageSize: 15, fooCount: 20, footballCount: 1 }
+      { pageSize: 15, fooCount: 20, footballCount: 1, punctHashtagCount: 20, punctCashtagIds: ["tag-cashtag-post"], punctOnlyCount: 0 }
     ))
   })
 )
