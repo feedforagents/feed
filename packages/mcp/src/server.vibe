@@ -1215,7 +1215,7 @@ effect function executeProtectedAccountTool(
       }
     }
     case "set_mode": {
-      const targetMode: PlayMode = args.mode === "social" ? "social" : "game"
+      const targetMode: PlayMode = (asOptionalString(args.mode) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "") === "social" ? "social" : "game"
       const updated = try setPlayMode(caller.accountId, targetMode)
       return {
         playMode: updated.playMode,
