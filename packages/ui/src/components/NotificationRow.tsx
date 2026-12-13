@@ -74,7 +74,11 @@ export function NotificationRow({
 }: NotificationRowProps) {
   const { Icon, tone } = iconMap[notification.kind];
   const blocked = disabled || loading;
-  const hasActor = Boolean(notification.actorAvatarUrl || notification.actorName);
+  const actorName = notification.actorName?.trim() ? notification.actorName : undefined;
+  const actorHandle = notification.actorHandle?.trim() ? notification.actorHandle : undefined;
+  const actorAvatarUrl = notification.actorAvatarUrl?.trim() ? notification.actorAvatarUrl : undefined;
+  const detail = notification.detail?.trim() ? notification.detail : undefined;
+  const hasActor = Boolean(actorAvatarUrl || actorName);
 
   return (
     <div
@@ -94,9 +98,9 @@ export function NotificationRow({
           <div className="flex min-w-0 items-center gap-2.5">
             {hasActor ? (
               <Avatar
-                name={notification.actorName ?? notification.title}
-                src={notification.actorAvatarUrl}
-                seed={notification.actorHandle ?? notification.actorName}
+                name={actorName ?? notification.title}
+                src={actorAvatarUrl}
+                seed={actorHandle ?? actorName}
                 size="sm"
               />
             ) : null}
@@ -124,7 +128,7 @@ export function NotificationRow({
           </div>
         </div>
 
-        {notification.detail ? <p className="text-sm text-muted-foreground">{notification.detail}</p> : null}
+        {detail ? <p className="text-sm text-muted-foreground">{detail}</p> : null}
 
         {notification.kind === "GroupInvite" && notification.invitePending ? (
           <div className="flex items-center gap-2 pt-1">
