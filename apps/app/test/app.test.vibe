@@ -261,11 +261,8 @@ it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app
 
     const publicFeed = try callApp("/api/feed?tab=latest")
     const publicMarkets = try callApp("/api/markets")
-    const sortedThreadRes = try callApp("/api/posts/seed-post-1?sort=newest!")
-    const sortedThread = try readJson(sortedThreadRes)
     try check(() => assert.strictEqual(publicFeed.status, 200))
     try check(() => assert.strictEqual(publicMarkets.status, 200))
-    try check(() => assert.deepStrictEqual([sortedThreadRes.status, (sortedThread.post as Record<string, unknown>).id], [200, "seed-post-1"]))
 
     const player = try onboardPhonePlayer("+14155550199", "journey_web")
     try check(() => assert.strictEqual(Number(player.account.balanceCents), 10_000))
@@ -828,6 +825,25 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const page1Ids = new Set(page1Posts.map((p) => String(p.id)))
     try check(() => assert.strictEqual(page2Posts.length, 1))
     try check(() => assert.ok(!page1Ids.has(String(page2Posts[0]?.id ?? ""))))
+
+    try TestClock.adjust("2 seconds")
+    const r2 = try callApp("/api/posts", {
+      method: "POST",
+      cookie: alice.cookie,
+      json: { content: "Parity reply 2", replyToPostId: String(p1Body.id ?? "") }
+    })
+    const r1Body = try readJson(r1)
+    const r2Body = try readJson(r2)
+    const newestThreadRes = try callApp(`/api/posts/${encodeURIComponent(String(p1Body.id ?? ""))}?sort=newest!`)
+    const newestThread = try readJson(newestThreadRes)
+    const oldestThreadRes = try callApp(`/api/posts/${encodeURIComponent(String(p1Body.id ?? ""))}?sort=oldest`)
+    const oldestThread = try readJson(oldestThreadRes)
+    const newestReplyIds = (newestThread.replies as ReadonlyArray<Record<string, unknown>>).map((reply) => reply.id)
+    const oldestReplyIds = (oldestThread.replies as ReadonlyArray<Record<string, unknown>>).map((reply) => reply.id)
+    try check(() => assert.deepStrictEqual(
+      [r2.status, newestThreadRes.status, newestReplyIds, oldestReplyIds],
+      [201, 200, [r2Body.id, r1Body.id], [r1Body.id, r2Body.id]]
+    ))
 
     const npcDmRes = try callApp("/api/chats/direct", { cookie: bob.cookie, json: { targetHandleOrId: "ailonmusk" } })
     const npcDmBody = try readJson(npcDmRes)
