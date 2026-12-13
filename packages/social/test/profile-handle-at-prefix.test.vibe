@@ -1,0 +1,24 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { getProfile } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'profile lookup strips repeated @ prefixes from a handle (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_002_700_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["at-alice", "At Alice"]])
+
+      const bare = try getProfile("at-alice")
+      const doubled = try getProfile("@@at-alice")
+      const spaced = try getProfile("@ at-alice")
+
+      assert.deepStrictEqual(
+        [bare.id, doubled.id, spaced.id, doubled.handle, spaced.handle],
+        ["at-alice", "at-alice", "at-alice", "at-alice", "at-alice"],
+      )
+    }
+  },
+)
