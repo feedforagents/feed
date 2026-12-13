@@ -1,0 +1,24 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { getProfile } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'a handle lookup with trailing punctuation reads as the bare handle (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => effect {
+    try TestClock.setTime(1_760_004_100_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["hndalice", "Handle Alice"]])
+
+      const bare = try getProfile("@hndalice")
+      const exclaimed = try getProfile("@hndalice!")
+      const comma = try getProfile("hndalice,")
+
+      assert.deepStrictEqual(
+        [exclaimed.id, exclaimed.handle, comma.id],
+        [bare.id, "hndalice", bare.id],
+      )
+    }
+  },
+)
