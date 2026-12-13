@@ -641,12 +641,15 @@ CREATE TABLE IF NOT EXISTS feed_perp_positions (
   last_funding_period bigint NOT NULL DEFAULT 0,
   status text NOT NULL CHECK (status IN ('open', 'closed', 'liquidated')),
   realized_pnl_cents bigint NOT NULL DEFAULT 0,
+  open_fee_cents bigint NOT NULL DEFAULT 0,
   closed_at bigint,
   created_at bigint NOT NULL
 );
 CREATE INDEX IF NOT EXISTS feed_perp_positions_holder_idx ON feed_perp_positions (holder_id, status);
 CREATE INDEX IF NOT EXISTS feed_perp_positions_ticker_open_idx ON feed_perp_positions (ticker) WHERE status = 'open';
 CREATE UNIQUE INDEX IF NOT EXISTS idx_feed_perp_positions_open_holder_ticker ON feed_perp_positions (holder_id, ticker) WHERE status = 'open';
+ALTER TABLE feed_perp_positions ADD COLUMN IF NOT EXISTS open_fee_cents bigint NOT NULL DEFAULT 0;
+UPDATE feed_perp_positions SET open_fee_cents = (size_cents * 10 + 9999) / 10000 WHERE status = 'open' AND open_fee_cents = 0;
 
 CREATE TABLE IF NOT EXISTS feed_perp_funding_periods (
   position_id text NOT NULL REFERENCES feed_perp_positions (id) ON DELETE CASCADE,
