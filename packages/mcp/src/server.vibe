@@ -787,7 +787,7 @@ effect function executePublicSocialTool(
       const kind = asOptionalString(args.kind) ?? "all"
       const limit = clampCount(asOptionalInt(args.limit), 15, 50)
       const qLower = query.toLowerCase()
-      const strippedMarketQuery = qLower.replace(/^\$+/, "").trim()
+      const strippedMarketQuery = qLower.replace(/^\$+/, "").trim().replace(/[\s.,!?;:)\]]+$/, "")
       const marketQuery = strippedMarketQuery === "" ? qLower : strippedMarketQuery
       const world = try searchWorld({
         query,
