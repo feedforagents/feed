@@ -1881,12 +1881,13 @@ export effect function listArticles(
 ): ReadonlyArray<ArticleView>!StoreFailure!Store {
   const effectiveLimit = clampLimit(limit, 20, 100)
   const store = try Store
-  const trimmedQuery = query?.trim() ?? ""
-  const matchSql = trimmedQuery === ""
+  const rawQuery = query?.trim() ?? ""
+  const trimmedQuery = rawQuery.replace(/^[@#$]+/, "").trim().replace(/[\s.,!?;:)\]]+$/, "")
+  const matchSql = rawQuery === ""
     ? ""
     : " AND (a.title ILIKE $2 ESCAPE '\\' OR a.summary ILIKE $2 ESCAPE '\\' OR COALESCE(o.name, a.author_org_id) ILIKE $2 ESCAPE '\\')"
   const params = trimmedQuery === ""
-    ? [effectiveLimit]
+    ? (rawQuery === "" ? [effectiveLimit] : [effectiveLimit, `%${escapeLikePattern(rawQuery)}%`])
     : [effectiveLimit, `%${escapeLikePattern(trimmedQuery)}%`]
   const rows = try store.transaction((tx) => tx.query(
     `${ARTICLE_BASE_SQL} WHERE ${ARTICLE_VISIBLE_SQL}${matchSql} ORDER BY a.published_at DESC, a.id DESC LIMIT $1`,
