@@ -1122,7 +1122,7 @@ effect function handleAuthRoute(
   if (method === "POST" && path === "/api/auth/mode") {
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
-    const rawMode = try reqStr(data, "mode", "mode", "uiMode")
+    const rawMode = (try reqStr(data, "mode", "mode", "uiMode")).trim().replace(/[^a-zA-Z0-9_-]+$/, "")
     if (rawMode !== "game" && rawMode !== "social") {
       return try badRequest("invalid_mode", "Mode must be game or social.")
     }
