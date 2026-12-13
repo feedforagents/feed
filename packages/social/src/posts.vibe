@@ -309,6 +309,13 @@ export interface OrgTickerRef {
   readonly ticker: string
 }
 
+// Hashtags are indexed (extractHashtags) and linkified (TaggedText) only at
+// 2-40 word characters, so a tag lookup outside that grammar can never name
+// an indexed hashtag.
+function isIndexableHashtag(tag: string): boolean {
+  return /^[\p{L}\p{N}_]{2,40}$/u.test(tag)
+}
+
 function escapeRegExp(raw: string): string {
   return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
@@ -1710,7 +1717,10 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
     })
     let postRows: ReadonlyArray<Row>
     let tagCountRows: ReadonlyArray<Row>
-    if ((isHashtagQuery || isCashtagQuery) && entityQuery !== "") {
+    if (isHashtagQuery && !isIndexableHashtag(entityQuery)) {
+      postRows = []
+      tagCountRows = []
+    } else if ((isHashtagQuery || isCashtagQuery) && entityQuery !== "") {
       const escapedTag = escapeRegExp(entityQuery)
       const tagRegex = isHashtagQuery
         ? `(^|[^a-zA-Z0-9_])#${escapedTag}([^a-zA-Z0-9_]|$)`
@@ -1803,6 +1813,7 @@ export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray
   const isTicker = raw.startsWith("$")
   const cleaned = raw.replace(/^[#$]+/, "").trim()
   if (cleaned === "") return []
+  if (!isTicker && !isIndexableHashtag(cleaned)) return []
   const limit = clampLimit(input.limit, 30, 100)
   const viewerId = normalizeOptionalText(input.viewerId) ?? undefined
   const escaped = escapeRegExp(cleaned)

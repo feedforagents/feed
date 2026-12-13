@@ -1,0 +1,64 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { createPost, listPostsByTag, searchWorld } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'a hashtag lookup outside the indexed 2-40 character grammar lists no posts (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_001_400_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["htg-author", "Hashtag Author"]])
+
+      const single = try createPost({
+        authorId: "htg-author",
+        authorKind: "user",
+        content: "solo letter #a here",
+        nowMs: 1_760_001_400_000,
+      })
+      const pair = try createPost({
+        authorId: "htg-author",
+        authorKind: "user",
+        content: "pair letters #ab here",
+        nowMs: 1_760_001_400_100,
+      })
+      const overlongTag = "z".repeat(41)
+      const overlong = try createPost({
+        authorId: "htg-author",
+        authorKind: "user",
+        content: `overlong #${overlongTag} here`,
+        nowMs: 1_760_001_400_200,
+      })
+
+      const bySingle = try listPostsByTag({ tag: "#a" })
+      const byPair = try listPostsByTag({ tag: "#ab" })
+      const byOverlong = try listPostsByTag({ tag: `#${overlongTag}` })
+      const searchSingle = try searchWorld({ query: "#a" })
+      const searchPair = try searchWorld({ query: "#ab" })
+
+      assert.deepStrictEqual(
+        {
+          singleIndexed: single.hashtags,
+          overlongIndexed: overlong.hashtags,
+          bySingleIds: bySingle.map((post) => post.id),
+          byPairIds: byPair.map((post) => post.id),
+          byOverlongIds: byOverlong.map((post) => post.id),
+          searchSinglePostIds: searchSingle.posts.map((post) => post.id),
+          searchSingleTags: searchSingle.tags.map((tag) => tag.tag),
+          searchPairHasPair: searchPair.posts.some((post) => post.id === pair.id),
+        },
+        {
+          singleIndexed: [],
+          overlongIndexed: [],
+          bySingleIds: [],
+          byPairIds: [pair.id],
+          byOverlongIds: [],
+          searchSinglePostIds: [],
+          searchSingleTags: [],
+          searchPairHasPair: true,
+        },
+      )
+    }
+  },
+)
