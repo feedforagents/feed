@@ -1241,7 +1241,7 @@ effect function listFollowEdges(
   limit?: number
 ): ReadonlyArray<FollowListEntry>!(SocialFailure | StoreFailure)!Store {
   const effectiveLimit = clampLimit(limit, 50, 200)
-  const viewer = normalizeOptionalText(viewerId) ?? undefined
+  const viewer = normalizeOptionalText(viewerId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || undefined
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const subject = try resolveSubjectTx(tx, handleOrId)

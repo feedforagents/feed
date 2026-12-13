@@ -438,9 +438,9 @@ it.effect(
 
     const blocked = try blockAccount("alice", "bob")
     const trendingAfterBlock = try listTrending(50, "game", "alice")
-    const aliceFollowingAfterBlock = try listFollowing("alice", "alice")
+    const aliceFollowingAfterBlock = try listFollowing("alice", "alice! !")
     const bobFollowingAfterBlock = try listFollowing("bob", "bob")
-    const aliceFollowersAfterBlock = try listFollowers("alice", "alice")
+    const aliceFollowersAfterBlock = try listFollowers("alice", "alice! !")
     const bobFollowersAfterBlock = try listFollowers("bob", "bob")
     const latestAfterBlock = try listFeedPosts({ tab: "latest", viewerId: "alice", mode: "game", limit: 50 })
     const followingAfterBlock = try listFeedPosts({ tab: "following", viewerId: "alice", mode: "game", limit: 50 })
