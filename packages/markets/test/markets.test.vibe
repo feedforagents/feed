@@ -1344,6 +1344,20 @@ it.effect('Adding to a perp keeps the unrealized P&L of both legs, so a short ga
   })
 )
 
+it.effect('A perp market 24h volume counts only perp trades, not NPC spot trades (spec/markets/spotPerp.md, "Story: NPC spot trades drive the index price"; spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try createVerifiedAccount("user-bob", "bob", INITIAL_GRANT_CENTS)
+    try seedHundredCorpMarket(now)
+    const spot = try executeNpcSpotTrade({ actorId: "ailon-musk", ticker: "HUND", side: "buy", quoteCents: 2_500 })
+    const opened = try openPerpPosition({ ownerId: "user-bob", ownerKind: "user", ticker: "HUND", side: "long", collateralCents: 1_000, leverage: 5 })
+    const market = try getPerpMarket("HUND")
+    try check(() => assert.deepStrictEqual(
+      { spotNotionalCents: spot.quoteCents, perpSizeCents: opened.sizeCents, volume24hCents: market.volume24hCents, volumeCents: market.volumeCents },
+      { spotNotionalCents: 2_500, perpSizeCents: 5_000, volume24hCents: 5_000, volumeCents: 5_000 }
+    ))
+  })
+)
+
 it.effect('Closed perp positions report payout equal to cash credited with open fees in cost basis (spec/shared/money.md, "Every trade pays a 0.1% fee rounded up to whole cents on the settled amount"; spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () =>
   runWithSeededMarketDay(effect (now) => {
     try seedAliceHundredDay(now)
