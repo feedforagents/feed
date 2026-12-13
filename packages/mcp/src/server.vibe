@@ -1411,9 +1411,9 @@ effect function parsePerpOrderArgs(args: Record<string, unknown>): {
 readonly mode: "flip" | undefined
 }!InvalidRpcParamsFailure {
   const ticker = (asOptionalString(args.ticker) ?? "").toUpperCase()
-  const side = args.side === "short" ? "short" : "long"
+  const side = (asOptionalString(args.side) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "") === "short" ? "short" : "long"
   const leverage = asOptionalInt(args.leverage) ?? 1
-const mode = args.mode === "flip" ? "flip" : undefined
+const mode = (asOptionalString(args.mode) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "") === "flip" ? "flip" : undefined
   const collateralCents = ptsToWholeCents(Number(args.collateralPts))
   if (collateralCents === undefined) {
     throw new InvalidRpcParamsFailure({ message: "collateralPts must equal at least 0.01 pt (1 cent)." })

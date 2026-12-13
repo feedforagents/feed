@@ -1610,7 +1610,7 @@ it.effect('MCP open_perp with mode flip closes the long and opens a short, and a
   const flipped = unwrapToolPayload(try callMcpTool(
     306,
     "open_perp",
-    { ticker, side: "short", collateralPts: 5, leverage: 3, mode: "flip" },
+    { ticker, side: "short!", collateralPts: 5, leverage: 3, mode: "flip!" },
     authConfig,
     aliceToken
   ))
