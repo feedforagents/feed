@@ -673,7 +673,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     ))
     try check(() => assert.ok(Number(finalClose.balanceAfterCents) < balanceBeforePerpAfterSell))
 
-    const perpHistoryRes = try callApp("/api/markets/perp/XTRPC/history?range=1D&limit=20")
+    const perpHistoryRes = try callApp("/api/markets/perp/XTRPC/history?range=1D!&limit=20")
     const perpTradesRes = try callApp("/api/markets/perp/XTRPC/trades?limit=20")
     const closedPosRes = try callApp("/api/markets/positions/closed?limit=20", { cookie: alice.cookie })
     const pnlHistRes = try callApp("/api/economy/me/pnl-history?range=ALL", { cookie: alice.cookie })
