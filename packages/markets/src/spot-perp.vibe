@@ -1106,15 +1106,17 @@ effect function addToPerpPositionTx(
 }
 
 export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrderPreview!(MarketFailure | StoreFailure)!Store {
+  const ticker = input.ticker.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const ownerId = input.ownerId?.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const sizeCents = try validatePerpOrderInput(input)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const marketRows = try tx.query(
       "SELECT ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps FROM feed_perp_markets WHERE ticker = $1",
-      [input.ticker]
+      [ticker]
     )
     if (marketRows.length === 0) {
-      throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${input.ticker}`)
+      throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${ticker}`)
     }
     const row = marketRows[0]!
     const indexPriceCents = toInt(row.index_price_cents)
@@ -1129,10 +1131,10 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
     if (sizeCents > orderCap) {
       throw marketFail("ORDER_LIMIT_EXCEEDED", `Order size exceeds market limit (${orderCap} cents)`)
     }
-    const existingRows = input.ownerId !== undefined
+    const existingRows = ownerId !== undefined
       ? try tx.query(
           "SELECT * FROM feed_perp_positions WHERE holder_id = $1 AND ticker = $2 AND status = 'open' LIMIT 1",
-          [input.ownerId, input.ticker]
+          [ownerId, ticker]
         )
       : []
     const existing = existingRows.length > 0 ? toSpecPerpPosition(existingRows[0]!) : null
@@ -1154,7 +1156,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
           entryPriceCents: nextEntry
         })
         return {
-          ticker: input.ticker,
+          ticker: ticker,
           side: input.side,
           action: "add",
           collateralCents: input.collateralCents,
@@ -1183,8 +1185,8 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         const closeFeeCents = canonicalTradingFee(existing.sizeCents)
         const openFeeCents = canonicalTradingFee(sizeCents)
         return buildFreshPerpOrderPreview({
-          ownerId: input.ownerId,
-          ticker: input.ticker,
+          ownerId: ownerId,
+          ticker: ticker,
           side: input.side,
           action: "flip",
           collateralCents: input.collateralCents,
@@ -1220,7 +1222,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         const remFunding = isFull ? 0 : existing.fundingPaidCents - closedFunding
         const estLiq = isFull ? 0 : computeLiquidationPriceCents({ ...existing, sizeCents: remSize, marginCents: remMargin, fundingPaidCents: remFunding })
         return {
-          ticker: input.ticker,
+          ticker: ticker,
           side: input.side,
           action: isFull ? "close" : "reduce",
           collateralCents: 0,
@@ -1252,8 +1254,8 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         flipSize
       )
       return buildFreshPerpOrderPreview({
-        ownerId: input.ownerId,
-        ticker: input.ticker,
+        ownerId: ownerId,
+        ticker: ticker,
         side: input.side,
         action: "flip",
         collateralCents: flipMargin,
@@ -1272,10 +1274,10 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
     const nextShort = input.side === "short" ? shortOi + sizeCents : shortOi
     const executionPriceCents = computeMarkPriceCents(indexPriceCents, nextLong, nextShort)
     const feeCents = canonicalTradingFee(sizeCents)
-    if (input.ownerId !== undefined) try assertPerpOrderMode(input.mode, "open")
+    if (ownerId !== undefined) try assertPerpOrderMode(input.mode, "open")
     return buildFreshPerpOrderPreview({
-      ownerId: input.ownerId,
-      ticker: input.ticker,
+      ownerId: ownerId,
+      ticker: ticker,
       side: input.side,
       action: "open",
       collateralCents: input.collateralCents,
@@ -1371,7 +1373,7 @@ function buildFreshPerpOrderPreview(input: {
 }): PerpOrderPreview {
   const estimatedLiquidationPriceCents = computeLiquidationPriceCents({
     posId: 1,
-    owner: input.ownerId ?? "",
+    owner: ownerId ?? "",
     perpSide: input.side === "short" ? "Short" : "Long",
     sizeCents: input.sizeCents,
     leverage: input.leverage,
@@ -1382,7 +1384,7 @@ function buildFreshPerpOrderPreview(input: {
     fundingPaidCents: 0
   })
   return {
-    ticker: input.ticker,
+    ticker: ticker,
     side: input.side,
     action: input.action,
     collateralCents: input.collateralCents,

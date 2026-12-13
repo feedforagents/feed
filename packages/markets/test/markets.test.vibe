@@ -425,8 +425,8 @@ it.effect('Spot BASE_SCALE=100, NPC inventory enforcement, and anti-exploit perp
 
     // spec/markets/spotPerp.md, "Zero-time open and close round-trips on an unchanged index price strictly decrease trader cash"
     const longPreview = try previewPerpOrder({
-      ownerId: "user-alice",
-      ticker: "HUND",
+      ownerId: "user-alice! !",
+      ticker: "HUND,",
       side: "long",
       collateralCents: 500,
       leverage: 20
