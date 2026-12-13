@@ -92,6 +92,7 @@ export {
   getEngineAdminStatus,
   interleaveRssFeedItems,
   isRouteDue,
+  planCorrelatedSpotTrades,
   resolveClockMode,
   runArticleTick,
   runGameTick,
@@ -108,6 +109,8 @@ export {
   type EngineAdminStatus,
   type FastForwardResult,
   type MinuteTickResult,
+  type PlannedSpotTrade,
   type RssFeedHeadlineItem,
+  type SpotPoolRef,
   type RssRefreshResult,
 } from "./world-clock.vibe"

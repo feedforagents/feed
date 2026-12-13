@@ -29,6 +29,7 @@ import {
   orgPromptIdForType,
   overrideManualHold,
   parseLlmJsonRecord,
+  planCorrelatedSpotTrades,
   realityGroundingContent,
   reconcileStaleUncertainSpend,
   replaceActorSlugsWithNames,
@@ -49,7 +50,7 @@ import {
   utcMinuteCycle,
   validateNpcTradingDecision,
 } from "../src/index.vibe"
-import { actors as packActors } from "@repo/pack-default"
+import { actors as packActors, correlations as packCorrelations } from "@repo/pack-default"
 
 module nodeEnv {
   import process from "node:process"
@@ -820,6 +821,42 @@ it.effect('RSS headlines decode decimal and hexadecimal character references bef
   const xml = `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><item><title>OpenAGI &amp; MetAI &#8217; the &#x2014; deal</title></item></channel></rss>`
   const headlines = extractRssHeadlinesFromXml(xml, "https://example.test/feed.xml")
   assert.deepStrictEqual(headlines, [{ title: "OpenAGI & MetAI ’ the — deal", sourceUrl: "https://example.test/feed.xml" }])
+})
+
+it.effect('Correlated spot planning trades each related ticker at most once per minute (spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"; spec/engine/npcLoop.md, "Only NPC actors execute spot trades (moving the index price) and alpha invites")', () => effect {
+  const poolByOrg = new Map<string, { readonly ticker: string; readonly orgId: string; readonly indexPriceCents: number }>()
+  for (const link of packCorrelations) {
+    poolByOrg.set(link.orgId, { ticker: link.orgId, orgId: link.orgId, indexPriceCents: 500 })
+    poolByOrg.set(link.relatedOrgId, { ticker: link.relatedOrgId, orgId: link.relatedOrgId, indexPriceCents: 500 })
+  }
+  const planFor = (orgId: string) =>
+    planCorrelatedSpotTrades({
+      primaryPool: poolByOrg.get(orgId)!,
+      primarySide: "buy",
+      primaryQuoteCents: 8_000,
+      poolByOrg,
+    }).map((p) => [p.ticker, p.side, p.quoteCents])
+  // maicrosoft links to openagi twice in the pack (partner 0.3 and mirrored
+  // investor 0.25); the mirrored link must not spend the second correlated
+  // slot on openagi again while aimazon is skipped.
+  assert.deepStrictEqual(planFor("maicrosoft"), [
+    ["maicrosoft", "buy", 8_000],
+    ["openagi", "buy", 6_000],
+    ["aimazon", "sell", 2_000],
+  ])
+  assert.deepStrictEqual(planFor("aix"), [
+    ["aix", "buy", 8_000],
+    ["teslai", "buy", 4_000],
+  ])
+  assert.deepStrictEqual(planFor("palaintir"), [
+    ["palaintir", "buy", 8_000],
+    ["ainduril", "sell", 2_400],
+  ])
+  for (const orgId of poolByOrg.keys()) {
+    const tickers = planFor(orgId).map(([ticker]) => ticker)
+    assert.strictEqual(new Set(tickers).size, tickers.length)
+    assert.isTrue(tickers.length <= 3)
+  }
 })
 
 it.effect('An exhausted LLM budget defers clues without failing the markets tick, so price snapshots still record (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
