@@ -309,6 +309,14 @@ export interface OrgTickerRef {
   readonly ticker: string
 }
 
+function isIndexedCashtag(raw: string): boolean {
+  return /^[a-zA-Z][a-zA-Z0-9_]{0,11}$/.test(raw)
+}
+
+function stripTrailingTagPunctuation(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_]+$/, "")
+}
+
 function escapeRegExp(raw: string): string {
   return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
@@ -1710,17 +1718,26 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
     })
     let postRows: ReadonlyArray<Row>
     let tagCountRows: ReadonlyArray<Row>
-    if ((isHashtagQuery || isCashtagQuery) && entityQuery !== "") {
-      const escapedTag = escapeRegExp(entityQuery)
+    const tagQuery = isCashtagQuery ? stripTrailingTagPunctuation(entityQuery) : entityQuery
+    if ((isHashtagQuery || isCashtagQuery) && tagQuery !== "") {
+      const escapedTag = escapeRegExp(tagQuery)
       const tagRegex = isHashtagQuery
         ? `(^|[^a-zA-Z0-9_])#${escapedTag}([^a-zA-Z0-9_]|$)`
         : `(^|[^a-zA-Z0-9_$])\\$${escapedTag}([^a-zA-Z0-9_]|$)`
       const tagConditions: string[] = ["p.deleted_at IS NULL"]
-      const tagParams: unknown[] = [tagRegex]
-      if (isCashtagQuery && mode === "game") {
-        tagParams.push(entityQuery.toUpperCase())
+      const tagParams: unknown[] = []
+      if (isCashtagQuery && !isIndexedCashtag(tagQuery)) {
+        if (mode === "game") {
+          tagParams.push(tagQuery.toUpperCase())
+          tagConditions.push("upper(COALESCE(p.ticker, '')) = $1")
+        } else {
+          tagConditions.push("false")
+        }
+      } else if (isCashtagQuery && mode === "game") {
+        tagParams.push(tagRegex, tagQuery.toUpperCase())
         tagConditions.push(`(p.content ~* $1 OR upper(COALESCE(p.ticker, '')) = $2)`)
       } else {
+        tagParams.push(tagRegex)
         tagConditions.push("p.content ~* $1")
       }
       if (mode === "social") {
@@ -1764,7 +1781,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
       )
     }
     const posts = try hydratePostRowsTx(tx, postRows, viewerId, mode)
-    const cleanedTag = entityQuery
+    const cleanedTag = tagQuery
     const tagCounts = new Map<string, SearchTagResult>()
     for (const tagRow of tagCountRows) {
       const tagContent = toText(tagRow.content) ?? ""
@@ -1801,7 +1818,8 @@ export interface ListPostsByTagInput {
 export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray<PostView>!(SocialFailure | StoreFailure)!Store {
   const raw = input.tag.trim()
   const isTicker = raw.startsWith("$")
-  const cleaned = raw.replace(/^[#$]+/, "").trim()
+  const stripped = raw.replace(/^[#$]+/, "").trim()
+  const cleaned = isTicker ? stripTrailingTagPunctuation(stripped) : stripped
   if (cleaned === "") return []
   const limit = clampLimit(input.limit, 30, 100)
   const viewerId = normalizeOptionalText(input.viewerId) ?? undefined
@@ -1813,7 +1831,10 @@ export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray
     const conditions: string[] = ["p.deleted_at IS NULL"]
     if (mode === "social") conditions.push(socialModeMarketExclusionSql("p"))
     const params: unknown[] = []
-    if (isTicker) {
+    if (isTicker && !isIndexedCashtag(cleaned)) {
+      params.push(cleaned.toUpperCase())
+      conditions.push("upper(COALESCE(p.ticker, '')) = $1")
+    } else if (isTicker) {
       params.push(`(^|[^a-zA-Z0-9_$])\\$${escaped}([^a-zA-Z0-9_]|$)`, cleaned.toUpperCase())
       conditions.push("(p.content ~* $1 OR upper(COALESCE(p.ticker, '')) = $2)")
     } else {

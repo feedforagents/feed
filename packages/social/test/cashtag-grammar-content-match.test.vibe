@@ -1,0 +1,54 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { createPost, listPostsByTag, searchWorld } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'cashtag lookups only content-match indexed cashtags (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    try TestClock.setTime(1_760_003_600_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["cash-alice", "Cash Alice"]])
+      const priced = try createPost({
+        authorId: "cash-alice",
+        authorKind: "user",
+        content: "entry was $120k not a ticker call",
+      })
+      const linked = try createPost({
+        authorId: "cash-alice",
+        authorKind: "user",
+        content: "quiet accumulation update",
+        ticker: "120K",
+      })
+      const valid = try createPost({
+        authorId: "cash-alice",
+        authorKind: "user",
+        content: "$ZQXW breaking out",
+      })
+
+      const digitTag = try listPostsByTag({ tag: "$120k", mode: "game", viewerId: "cash-alice" })
+      const validTag = try listPostsByTag({ tag: "$zqxw", mode: "game", viewerId: "cash-alice" })
+      const digitSearch = try searchWorld({ query: "$120k", mode: "game", viewerId: "cash-alice" })
+      const validSearch = try searchWorld({ query: "$ZQXW", mode: "game", viewerId: "cash-alice" })
+      const punctTag = try listPostsByTag({ tag: "$ZQXW!", mode: "game", viewerId: "cash-alice" })
+      const punctSearch = try searchWorld({ query: "$ZQXW,", mode: "game", viewerId: "cash-alice" })
+      const punctDigitTag = try listPostsByTag({ tag: "$120k.", mode: "game", viewerId: "cash-alice" })
+
+      assert.deepStrictEqual(
+        [
+          digitTag.map((post) => post.id).join(","),
+          validTag.map((post) => post.id).join(","),
+          digitSearch.posts.map((post) => post.id).join(","),
+          validSearch.posts.map((post) => post.id).join(","),
+          punctTag.map((post) => post.id).join(","),
+          punctSearch.posts.map((post) => post.id).join(","),
+          punctDigitTag.map((post) => post.id).join(","),
+          priced.cashtags.join(","),
+          punctSearch.tags.map((tag) => tag.tag).join(","),
+        ],
+        [linked.id, valid.id, linked.id, valid.id, valid.id, valid.id, linked.id, "", "$ZQXW"],
+      )
+    }
+  },
+)
