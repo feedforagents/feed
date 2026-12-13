@@ -2399,7 +2399,7 @@ effect function handleEngineAdminRoute(
   }
   if (method === "GET" && path === "/api/admin/reports") {
     try requireAdminSession(request, config)
-    const rawStatus = url.searchParams.get("status")?.trim().toLowerCase()
+    const rawStatus = url.searchParams.get("status")?.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
     const status: ReportStatusFilter = rawStatus === "open" || rawStatus === "reviewed" || rawStatus === "dismissed"
       ? rawStatus
       : "all"
