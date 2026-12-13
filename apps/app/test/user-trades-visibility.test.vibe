@@ -193,7 +193,7 @@ it.effect(
       const bobReadsNpcWhileBlocking = try sendJson(`/api/users/${seedRefs.npcHandle}/trades`, { cookie: bob.cookie })
       const bobPredTapeWhileBlockingNpc = try sendJson(PRED_TAPE, { cookie: bob.cookie })
 
-      const switchBobSocial = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "social" } })
+      const switchBobSocial = try sendJson("/api/auth/mode", { cookie: bob.cookie, payload: { mode: "social!" } })
       const bobSocialEconomy = try sendJson("/api/economy/me", { cookie: bob.cookie })
       const bobSocialPnlHistory = try sendJson("/api/economy/me/pnl-history?range=1D", { cookie: bob.cookie })
       const bobSocialReadsAliceWithGameQuery = try sendJson(`/api/users/${alice.handle}/trades?mode=game`, { cookie: bob.cookie })
