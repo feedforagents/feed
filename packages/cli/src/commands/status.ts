@@ -92,8 +92,11 @@ export const statusCommand = defineCommand({
     const rootManifest = readJsonRecord(path.join(ctx.rootDir, "package.json"));
     const project = typeof rootManifest?.name === "string" ? rootManifest.name : path.basename(ctx.rootDir);
     const allPackages = listWorkspacePackages(ctx.rootDir);
+    // Accept a filter spelled the way shells and copy-paste produce it:
+    // surrounding whitespace, or a leading "./" on the relative path.
+    const packageFilter = flags.package?.trim().replace(/^(\.\/)+/, "");
     const packages = flags.package
-      ? allPackages.filter((pkg) => pkg.name === flags.package || pkg.path === flags.package)
+      ? allPackages.filter((pkg) => pkg.name === packageFilter || pkg.path === packageFilter)
       : allPackages;
 
     if (flags.package && packages.length === 0) {
