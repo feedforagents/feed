@@ -456,13 +456,14 @@ export effect function listAssetTrades(input: {
   readonly limit?: number
 }): ReadonlyArray<AssetTradeView>!(MarketFailure | StoreFailure)!Store {
   const safeLimit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 50)))
+  const marketRef = input.marketRef.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   const viewerId = input.viewerId ?? null
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     if (input.marketKind === "perp") {
-      const exists = try tx.query("SELECT ticker FROM feed_perp_markets WHERE ticker = $1 LIMIT 1", [input.marketRef])
+      const exists = try tx.query("SELECT ticker FROM feed_perp_markets WHERE ticker = $1 LIMIT 1", [marketRef])
       if (exists.length === 0) {
-        throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${input.marketRef}`)
+        throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${marketRef}`)
       }
       const rows = try tx.query(
         `SELECT ${TRADE_TRADER_SELECT}, COALESCE(o.name, t.market_ref) AS market_title
@@ -472,13 +473,13 @@ export effect function listAssetTrades(input: {
          WHERE t.market_kind IN ('perp', 'spot') AND t.market_ref = $1 AND ${TRADE_VIEWER_BLOCK_FILTER}
          ORDER BY t.created_at DESC, t.id DESC
          LIMIT $2`,
-        [input.marketRef, safeLimit, viewerId]
+        [marketRef, safeLimit, viewerId]
       )
       return rows.map(mapTradeRow)
     }
-    const exists = try tx.query("SELECT id FROM feed_prediction_markets WHERE id = $1 LIMIT 1", [input.marketRef])
+    const exists = try tx.query("SELECT id FROM feed_prediction_markets WHERE id = $1 LIMIT 1", [marketRef])
     if (exists.length === 0) {
-      throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${input.marketRef}`)
+      throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${marketRef}`)
     }
     const rows = try tx.query(
       `SELECT ${TRADE_TRADER_SELECT}, pm.question AS market_title
@@ -487,7 +488,7 @@ export effect function listAssetTrades(input: {
        WHERE t.market_kind = 'prediction' AND t.market_ref = $1 AND ${TRADE_VIEWER_BLOCK_FILTER}
        ORDER BY t.created_at DESC, t.id DESC
        LIMIT $2`,
-      [input.marketRef, safeLimit, viewerId]
+      [marketRef, safeLimit, viewerId]
     )
     return rows.map(mapTradeRow)
   })
