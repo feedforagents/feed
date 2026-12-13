@@ -131,3 +131,38 @@ it("an empty perp history claims no delta at all", () => {
   expect(text).not.toContain("+0.00%");
   expect(text).not.toContain("(1H)");
 });
+
+it("a non-finite perp price claims no delta badge", () => {
+  const now = Date.now();
+  const data = [
+    { time: now - 50 * 60_000, price: 90 },
+    { time: now, price: 100 },
+  ];
+  for (const currentPrice of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    const text = renderText(
+      <PerpPriceChart ticker="XTRPC" data={data} currentPrice={currentPrice} timeRange="1D" onTimeRangeChange={() => {}} />,
+    );
+    expect(text).not.toContain("NaN%");
+    expect(text).not.toContain("Infinity%");
+    expect(text).not.toContain("(1D)");
+  }
+  const nanFirst = renderText(
+    <PerpPriceChart
+      ticker="XTRPC"
+      data={[
+        { time: now - 50 * 60_000, price: Number.NaN },
+        { time: now, price: 100 },
+      ]}
+      currentPrice={100}
+      timeRange="1D"
+      onTimeRangeChange={() => {}}
+    />,
+  );
+  expect(nanFirst).not.toContain("0.00%");
+  expect(nanFirst).not.toContain("(1D)");
+  const finite = renderText(
+    <PerpPriceChart ticker="XTRPC" data={data} currentPrice={100} timeRange="1D" onTimeRangeChange={() => {}} />,
+  );
+  expect(finite).toContain("+11.11%");
+  expect(finite).toContain("(1D)");
+});
