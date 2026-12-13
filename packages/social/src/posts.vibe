@@ -734,7 +734,7 @@ effect function hydratePostRowsTx(
 }
 
 function parseCursor(cursor: string | undefined, requireScore: boolean): ParsedCursor | undefined {
-  const trimmedCursor = cursor.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const trimmedCursor = cursor?.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   if (trimmedCursor === undefined || trimmedCursor === "") return undefined
   if (requireScore) {
     const parts = trimmedCursor.split(":")
