@@ -328,8 +328,11 @@ function boolField(obj: Readonly<Record<string, unknown>>, fallback: boolean, ..
   for (const key of keys) {
     const value = obj[key]
     if (typeof value === "boolean") return value
-    if (value === "true") return true
-    if (value === "false") return false
+    if (typeof value === "string") {
+      const normalized = value.trim().toLowerCase().replace(/[^a-z]+$/, "")
+      if (normalized === "true") return true
+      if (normalized === "false") return false
+    }
   }
   return fallback
 }

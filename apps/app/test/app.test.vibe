@@ -183,7 +183,7 @@ effect function onboardPhonePlayer(phoneE164: string, username: string) {
   const verifyBody = try readJson(verifyRes)
   const pendingToken = String(verifyBody.pendingToken ?? "")
   const onboardRes = try callApp("/api/auth/phone/onboard", {
-    json: { pendingToken, username, accepted18Plus: true, acceptedTerms: true }
+    json: { pendingToken, username, accepted18Plus: "true!", acceptedTerms: "true!" }
   })
   try check(() => assert.strictEqual(onboardRes.status, 201))
   const onboardBody = try readJson(onboardRes)
