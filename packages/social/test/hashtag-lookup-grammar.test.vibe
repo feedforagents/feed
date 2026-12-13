@@ -31,11 +31,35 @@ it.effect(
         nowMs: 1_760_001_400_200,
       })
 
+      const cafe = try createPost({
+        authorId: "htg-author",
+        authorKind: "user",
+        content: "cafe tag #café here",
+        nowMs: 1_760_001_400_300,
+      })
+      const japanese = try createPost({
+        authorId: "htg-author",
+        authorKind: "user",
+        content: "japanese tag #日本語 here",
+        nowMs: 1_760_001_400_400,
+      })
+      const unicodeSuffix = try createPost({
+        authorId: "htg-author",
+        authorKind: "user",
+        content: "unicode suffix #abé here",
+        nowMs: 1_760_001_400_500,
+      })
+
       const bySingle = try listPostsByTag({ tag: "#a" })
       const byPair = try listPostsByTag({ tag: "#ab" })
       const byOverlong = try listPostsByTag({ tag: `#${overlongTag}` })
       const searchSingle = try searchWorld({ query: "#a" })
       const searchPair = try searchWorld({ query: "#ab" })
+      const byCafe = try listPostsByTag({ tag: "#café" })
+      const byCaf = try listPostsByTag({ tag: "#caf" })
+      const byJapanese = try listPostsByTag({ tag: "#日本語" })
+      const searchCafe = try searchWorld({ query: "#café" })
+      const searchJapanese = try searchWorld({ query: "#日本語" })
 
       assert.deepStrictEqual(
         {
@@ -47,16 +71,40 @@ it.effect(
           searchSinglePostIds: searchSingle.posts.map((post) => post.id),
           searchSingleTags: searchSingle.tags.map((tag) => tag.tag),
           searchPairHasPair: searchPair.posts.some((post) => post.id === pair.id),
+          cafeIndexed: cafe.hashtags,
+          japaneseIndexed: japanese.hashtags,
+          unicodeSuffixIndexed: unicodeSuffix.hashtags,
+          byCafeIds: byCafe.map((post) => post.id),
+          byCafIds: byCaf.map((post) => post.id),
+          byJapaneseIds: byJapanese.map((post) => post.id),
+          searchCafePostIds: searchCafe.posts.map((post) => post.id),
+          searchCafeTags: searchCafe.tags.map((tag) => tag.tag),
+          searchJapanesePostIds: searchJapanese.posts.map((post) => post.id),
+          searchJapaneseTags: searchJapanese.tags.map((tag) => tag.tag),
+          searchPairHasUnicodeSuffix: searchPair.posts.some(
+            (post) => post.id === unicodeSuffix.id,
+          ),
         },
         {
           singleIndexed: [],
           overlongIndexed: [],
           bySingleIds: [],
-          byPairIds: [pair.id],
+          byPairIds: [unicodeSuffix.id, pair.id],
           byOverlongIds: [],
           searchSinglePostIds: [],
           searchSingleTags: [],
           searchPairHasPair: true,
+          cafeIndexed: ["caf"],
+          japaneseIndexed: [],
+          unicodeSuffixIndexed: ["ab"],
+          byCafeIds: [],
+          byCafIds: [cafe.id],
+          byJapaneseIds: [],
+          searchCafePostIds: [],
+          searchCafeTags: [],
+          searchJapanesePostIds: [],
+          searchJapaneseTags: [],
+          searchPairHasUnicodeSuffix: true,
         },
       )
     }
