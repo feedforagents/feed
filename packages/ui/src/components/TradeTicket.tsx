@@ -482,6 +482,7 @@ export function TradeTicket({
   const [amount, setAmount] = useState(defaultAmount);
   const [leverage, setLeverage] = useState(Math.min(cappedMaxLev, Math.max(1, defaultLeverage)));
 
+  const safeFeeBps = Number.isFinite(feeBps) ? feeBps : 10;
   const blocked = disabled || loading;
   const numericAmount = Number(amount);
   const validAmount = Number.isFinite(numericAmount) && numericAmount > 0;
@@ -503,7 +504,7 @@ export function TradeTicket({
     yesOddsPct,
     yesShares,
     noShares,
-    feeBps,
+    feeBps: safeFeeBps,
     sellPreview,
     perpPreview,
   });
@@ -655,7 +656,7 @@ export function TradeTicket({
             markPricePts={markPricePts}
             indexPricePts={indexPricePts}
             perpPreview={perpPreview}
-            feeBps={feeBps}
+            feeBps={safeFeeBps}
             estimatedFeePts={estimatedFeePts}
           />
 
