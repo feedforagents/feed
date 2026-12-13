@@ -260,9 +260,19 @@ export function createDbBackedRealtimeBusLayer(
             const rows = try tx.query("SELECT COALESCE(MAX(seq), 0) AS max_seq FROM feed_realtime_events")
             return toInt(rows[0]?.max_seq)
           }))
-          const cursorRef = try Ref.make(Exit.isSuccess(initialSeqRes) ? initialSeqRes.value : 0)
+          const cursorRef = try Ref.make<number | null>(Exit.isSuccess(initialSeqRes) ? initialSeqRes.value : null)
           const batches = Stream.mapEffect(Stream.tick(`${pollIntervalMs} millis`), () => effect {
             const lastSeq = try Ref.get(cursorRef)
+            if (lastSeq === null) {
+              const baselineRes = try exit(store.transaction(effect (tx: Tx) => {
+                const rows = try tx.query("SELECT COALESCE(MAX(seq), 0) AS max_seq FROM feed_realtime_events")
+                return toInt(rows[0]?.max_seq)
+              }))
+              if (Exit.isSuccess(baselineRes)) {
+                try Ref.set(cursorRef, baselineRes.value)
+              }
+              return [] as ReadonlyArray<FeedRealtimeEvent>
+            }
             const batchRes = try exit(store.transaction(effect (tx: Tx) =>
               try tx.query(
                 `SELECT seq, payload_json
