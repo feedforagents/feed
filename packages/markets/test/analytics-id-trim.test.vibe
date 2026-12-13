@@ -1,0 +1,66 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { buyPredictionShares, getAccountPnlHistory, listAssetTrades, listClosedPositions } from "../src/index.vibe"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'analytics lookups trim whitespace-padded account ids and market refs (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")',
+  () => effect {
+    try TestClock.setTime(1_761_300_000_000)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const db = try Store
+      try orDie(db.transaction(effect (tx) => {
+        try tx.query(
+          `INSERT INTO organizations (id, name, credit_balance, created_at)
+           VALUES ('trim-org', 'Trim Org', 0, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO accounts (key, state, revision, organization_id, status, created_at, updated_at)
+           VALUES ('trim-user', '{}'::jsonb, 1, 'trim-org', 'active', $1, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
+           VALUES ('trim-user', 'trim_user', 'Trim User', '', 'game', 20000, $1, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO feed_prediction_positions
+             (market_id, holder_id, holder_kind, side, shares, cost_basis_cents, settled_at, payout_cents)
+           VALUES ('seed-market-1', 'trim-user', 'user', 'YES', 1000, 400, $1, 600)`,
+          [1_761_299_999_000]
+        )
+      }))
+
+      try orDie(buyPredictionShares({ marketId: "seed-market-1", actorId: "trim-user", actorKind: "user", side: "yes", amountCents: 400 }))
+
+      const trades = try orDie(listAssetTrades({ marketKind: "prediction", marketRef: "  seed-market-1  ", viewerId: "  trim-user  " }))
+      const closed = try orDie(listClosedPositions({ accountId: "  trim-user  " }))
+      const pnl = try orDie(getAccountPnlHistory({ accountId: "  trim-user  " }))
+
+      try orDie(Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            tradesAtLeastOne: trades.length >= 1,
+            closedTotal: closed.totalCount,
+            closedRealized: closed.items[0]?.realizedPnlCents,
+            pnlHasSettleDelta: pnl.points.some((point) => point.kind === "prediction_settle" && point.deltaCents === 200)
+          },
+          {
+            tradesAtLeastOne: true,
+            closedTotal: 1,
+            closedRealized: 200,
+            pnlHasSettleDelta: true
+          }
+        )
+      }))
+    }
+  },
+  60_000
+)
