@@ -1823,6 +1823,7 @@ it.effect(
 
     const searchOpenagi = try searchWorld({ query: "openagi", mode: "game", limit: 10 })
     const searchAilon = try searchWorld({ query: "ailon", mode: "game", limit: 10 })
+    const searchPunctAilon = try searchWorld({ query: "ailon! !", mode: "game", limit: 10 })
     const searchAtAilon = try searchWorld({ query: "@ailon", mode: "game", limit: 10 })
     const searchMusk = try searchWorld({ query: "musk", mode: "game", limit: 10 })
     const searchTslai = try searchWorld({ query: "tslai", mode: "game", limit: 10 })
@@ -1888,6 +1889,7 @@ it.effect(
         searchTest.actors.length,
         articles[0]?.authorOrgAvatarUrl !== null,
         searchAilon.actors[0]?.id,
+        searchPunctAilon.actors[0]?.id,
         searchAilon.actors[0]?.username,
         searchAtAilon.actors[0]?.id,
         searchMusk.actors[0]?.id,
@@ -1958,6 +1960,7 @@ it.effect(
         "/images/organizations/openagi.jpg",
         0,
         true,
+        "ailon-musk",
         "ailon-musk",
         "ailonmusk",
         "ailon-musk",
