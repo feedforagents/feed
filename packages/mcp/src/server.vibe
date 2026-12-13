@@ -1286,10 +1286,10 @@ effect function executeProtectedSocialTool(
       return { items }
     }
     case "report": {
-      const targetKind = args.targetKind === "account" ? "account" : "post"
+      const targetKind = (asOptionalString(args.targetKind) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "") === "account" ? "account" : "post"
       const targetId = asOptionalString(args.targetId) ?? ""
       const reason = String(args.reason ?? "")
-      const rawCat = asOptionalString(args.category)
+      const rawCat = asOptionalString(args.category).trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const category: ReportCategory | undefined = rawCat === "Spam" || rawCat === "Harassment" || rawCat === "Impersonation" || rawCat === "OtherViolation"
         ? rawCat
         : undefined
