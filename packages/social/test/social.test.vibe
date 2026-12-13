@@ -222,7 +222,7 @@ it.effect(
     const bobHead = fork Stream.runHead(bobEvents)
     const anonHead = fork Stream.runHead(anonEvents)
     try Effect.yieldNow
-    const deletedReply = try deletePost("bob", reply.id)
+    const deletedReply = try deletePost("bob", `${reply.id}! !`)
     const aliceEvent = try join aliceHead
     const bobEvent = try join bobHead
     const anonEvent = try join anonHead
