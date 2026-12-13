@@ -1548,7 +1548,8 @@ effect function clearMemberChatMessageNotificationsTx(
   )
 }
 
-export effect function leaveGroupChat(accountId: string, chatId: string): LeaveGroupResult!(SocialFailure | StoreFailure)!Store {
+export effect function leaveGroupChat(accountId: string, rawChatId: string): LeaveGroupResult!(SocialFailure | StoreFailure)!Store {
+  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   try requireNonEmptyChatId(chatId)
   const store = try Store
   const committed = try store.transaction(effect (tx: Tx) => {
@@ -1593,9 +1594,10 @@ function chatUpdatedEvents(
 
 export effect function renameGroupChat(
   accountId: string,
-  chatId: string,
+  rawChatId: string,
   title: string
 ): ChatSummaryView!(SocialFailure | StoreFailure)!Store {
+  const chatId = rawChatId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   try requireNonEmptyChatId(chatId)
   const cleanTitle = try normalizeGroupTitle(title)
   const store = try Store
