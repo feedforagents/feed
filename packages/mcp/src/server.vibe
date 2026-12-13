@@ -784,7 +784,7 @@ effect function executePublicSocialTool(
     }
     case "search": {
       const query = asOptionalString(args.query) ?? ""
-      const kind = asOptionalString(args.kind) ?? "all"
+      const kind = (asOptionalString(args.kind) ?? "all").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const limit = clampCount(asOptionalInt(args.limit), 15, 50)
       const qLower = query.toLowerCase()
       const strippedMarketQuery = qLower.replace(/^\$+/, "").trim()
