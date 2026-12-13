@@ -1899,11 +1899,12 @@ export effect function listArticlesForMarkets(
   marketIds: ReadonlyArray<string>,
   mode: SocialPresentationMode = "game"
 ): ReadonlyArray<ArticleView>!StoreFailure!Store {
-  if (marketIds.length === 0) return []
+  const bareMarketIds = [...new Set(marketIds.map((id) => id.trim().replace(/[^a-zA-Z0-9_-]+$/, "")).filter((id) => id !== ""))]
+  if (bareMarketIds.length === 0) return []
   const store = try Store
   const rows = try store.transaction((tx) => tx.query(
     `${ARTICLE_BASE_SQL} WHERE a.related_market_id = ANY($1::text[]) AND ${ARTICLE_VISIBLE_SQL} ORDER BY a.published_at DESC, a.id DESC LIMIT 50`,
-    [marketIds]
+    [bareMarketIds]
   ))
   return rows.map((row) => rowToArticle(row, mode))
 }

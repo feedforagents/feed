@@ -2083,13 +2083,15 @@ it.effect(
     }
     const unfiltered = try listArticles(50, "game")
     const forMarket = try listArticlesForMarkets(["seed-market-1"], "game")
+    const punctForMarket = try listArticlesForMarkets(["seed-market-1! !"], "game")
     try check(() => assert.deepStrictEqual(
       {
         buriedInUnfiltered: unfiltered.some((a) => a.id === "buried-market-article"),
         buriedForMarket: forMarket.some((a) => a.id === "buried-market-article"),
-        allForMarket: forMarket.every((a) => a.relatedMarketId === "seed-market-1")
+        allForMarket: forMarket.every((a) => a.relatedMarketId === "seed-market-1"),
+        buriedPunctForMarket: punctForMarket.some((a) => a.id === "buried-market-article")
       },
-      { buriedInUnfiltered: false, buriedForMarket: true, allForMarket: true }
+      { buriedInUnfiltered: false, buriedForMarket: true, allForMarket: true, buriedPunctForMarket: true }
     ))
   })
 )
