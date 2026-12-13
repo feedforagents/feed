@@ -1425,7 +1425,7 @@ effect function handleSocialPostsAndUsers(
   }
   if (method === "GET" && (path === "/api/feed" || path === "/api/posts")) {
     const session = try optionalSession(request, config)
-    const rawTab = url.searchParams.get("tab") ?? "latest"
+    const rawTab = (url.searchParams.get("tab") ?? "latest").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
     const tab: FeedTab = rawTab === "following"
       ? "following"
       : rawTab === "top" || rawTab === "for_you"

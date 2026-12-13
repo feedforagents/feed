@@ -259,9 +259,11 @@ it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app
     const firstSkill = (indexBody.skills as ReadonlyArray<Record<string, unknown>>)[0]
     try check(() => assert.strictEqual(firstSkill?.digest, `sha256:${sha256Hex(skillText)}`))
 
-    const publicFeed = try callApp("/api/feed?tab=latest")
+    const publicFeed = try callApp("/api/feed?tab=following!")
+    const publicFeedBody = try readJson(publicFeed)
     const publicMarkets = try callApp("/api/markets")
     try check(() => assert.strictEqual(publicFeed.status, 200))
+    try check(() => assert.deepStrictEqual(publicFeedBody.items, []))
     try check(() => assert.strictEqual(publicMarkets.status, 200))
 
     const player = try onboardPhonePlayer("+14155550199", "journey_web")
