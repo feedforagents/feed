@@ -1,3 +1,4 @@
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
 import { expect, it } from "vitest";
 import { decodeNotifications } from "../src/web/types.ts";
 
