@@ -3,52 +3,40 @@ import {
   blockAccount,
   createUserGroupChat,
   getUnreadNotificationCount,
+  listChats,
   listNotifications,
   listPendingGroupInvites,
   markChatRead,
   muteAccount,
-  realtimeBusLayer,
   respondGroupInvite,
   sendChatMessage,
   unblockAccount,
   unmuteAccount
 } from "../src/index.vibe"
-import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
-import { localStoreLayer } from "@repo/db/node"
-import { it, assert } from "@effect/vitest"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
 
-effect function registerSocialUser(userId: string, label: string) {
-  const db = try Store
-  const ts = try Clock.currentTimeMillis
-  try db.transaction((tx) =>
-    tx.query(
-      "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
-      [userId, userId, label, `${label} profile`, ts]
-    )
-  )
-}
-
-effect function joinGroup(accountId: string, chatId: string) {
-  const invites = try listPendingGroupInvites(accountId, "user_group")
-  const match = invites.find((item) => item.chatId === chatId)
-  if (match !== undefined) {
-    try respondGroupInvite({ accountId, inviteId: match.id, accept: true })
-  }
+effect function acceptInviteFor(accountId: string, chatId: string) {
+  const pending = try listPendingGroupInvites(accountId, "user_group")
+  const invite = pending.filter((item) => item.chatId === chatId)[0]
+  assert.isDefined(invite)
+  try respondGroupInvite({ accountId, inviteId: invite.id, accept: true })
 }
 
 it.effect(
   'opening a group chat does not mark chat notifications from muted or blocked senders read (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
   () => effect {
     try TestClock.setTime(1_762_200_000_000)
-    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
-      try migrateFeedSchema()
-      try seedFeedWorld()
-      for (const userId of ["reader-c", "muted-c", "blocked-c", "visible-c"]) {
-        try registerSocialUser(userId, userId)
-      }
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["reader-c", "Reader C"],
+        ["muted-c", "Muted C"],
+        ["blocked-c", "Blocked C"],
+        ["visible-c", "Visible C"],
+      ])
       const group = try createUserGroupChat("reader-c", "Hidden Read Desk", ["muted-c", "blocked-c", "visible-c"])
       for (const peer of ["muted-c", "blocked-c", "visible-c"]) {
-        try joinGroup(peer, group.id)
+        try acceptInviteFor(peer, group.id)
       }
       try sendChatMessage({ senderId: "muted-c", senderKind: "user", chatId: group.id, content: "muted hello" })
       try sendChatMessage({ senderId: "blocked-c", senderKind: "user", chatId: group.id, content: "blocked hello" })
@@ -57,8 +45,9 @@ it.effect(
       try blockAccount("reader-c", "blocked-c")
 
       const beforeRead = try listNotifications("reader-c", 50, "game", true)
-      try markChatRead("reader-c", group.id)
+      const readResult = try markChatRead("reader-c", group.id)
       const afterRead = try listNotifications("reader-c", 50, "game", true)
+      const chatsAfterRead = try listChats("reader-c")
 
       try unmuteAccount("reader-c", "muted-c")
       try unblockAccount("reader-c", "blocked-c")
@@ -70,6 +59,8 @@ it.effect(
       assert.deepStrictEqual(chatNotifs(beforeRead), ["visible-c"])
       assert.deepStrictEqual(chatNotifs(afterRead), [])
       assert.deepStrictEqual(chatNotifs(restored), ["blocked-c", "muted-c"])
+      assert.strictEqual(readResult.unreadCount, 0)
+      assert.strictEqual(chatsAfterRead.find((chat) => chat.id === group.id)?.unreadCount, 0)
       assert.strictEqual(unreadCount, 2)
     }
   }
