@@ -1395,10 +1395,10 @@ it.effect(
     const npcDmCode = try expectSocialCode(createDirectChat("alice", "ailon-musk"))
 
     const dm = try createDirectChat("alice", "bob")
-    const dmMsg = try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "Ping unread" })
+    const dmMsg = try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: `${dm.id}! !`, content: "Ping unread" })
     const bobChatsUnread = try listChats("bob")
     const aliceChatsUnread = try listChats("alice")
-    const markedRead = try markChatRead("bob", dm.id)
+    const markedRead = try markChatRead("bob", `${dm.id},`)
     const bobChatsAfterRead = try listChats("bob")
 
     const reactAdd = try reactToMessage({ accountId: "bob", messageId: dmMsg.id, emoji: "🔥" })
