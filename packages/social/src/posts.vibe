@@ -793,7 +793,7 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
   const store = try Store
   const now = try Clock.currentTimeMillis
   const limit = clampLimit(input.limit, 25, 100)
-  const viewerId = normalizeOptionalText(input.viewerId) ?? undefined
+  const viewerId = normalizeOptionalText(input.viewerId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || undefined
   if (input.tab === "following" && viewerId === undefined) {
     return { items: [], nextCursor: null }
   }
@@ -806,7 +806,7 @@ export effect function listFeedPosts(input: ListFeedPostsInput): FeedPage!(Socia
     : (input.filter ?? (input.includeReplies === true ? "all" : "posts"))
   return try store.transaction(effect (tx: Tx) => {
     const mode = input.mode ?? (try readViewerUiModeTx(tx, viewerId))
-    let authorFilter = normalizeOptionalText(input.authorId)
+    let authorFilter = normalizeOptionalText(input.authorId)?.replace(/[^a-zA-Z0-9_-]+$/, "") || null
     if (authorFilter === null) {
       const handleFilter = normalizeOptionalText(input.authorHandle)
       if (handleFilter !== null) {
