@@ -244,6 +244,10 @@ class Session {
   signal(name: NodeJS.Signals) {
     if (this.children.size === 0) { this.pendingSignals.push(name); this.cancel(); return; }
     for (const pgid of this.children) killGroup(pgid, name);
+    // Before the command runs, the children are setup, provision or start steps: the signal
+    // cancels the job, so prepare does not retry a step the user stopped and the run is
+    // recorded cancelled, not as a setup failure.
+    if (this.phase === "preparing") this.cancel();
   }
 
   /** The command runs: what `vibestack-remote runs` and an attaching client are told. */
