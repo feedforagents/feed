@@ -50,8 +50,8 @@ it.effect(
       try orDie(buyPredictionShares({ marketId: "seed-market-1", actorId: "utv-erased", actorKind: "user", side: "yes", amountCents: 300 }))
       try orDie(buyPredictionShares({ marketId: "seed-market-1", actorId: npcId, actorKind: "npc", side: "yes", amountCents: 500 }))
 
-      const activeByHandle = try orDie(listUserTrades({ handleOrId: "utv_active" }))
-      const activeById = try orDie(listUserTrades({ handleOrId: "utv-active" }))
+      const activeByHandle = try orDie(listUserTrades({ handleOrId: "utv_active! !" }))
+      const activeById = try orDie(listUserTrades({ handleOrId: "utv-active," }))
       const npcTrades = try orDie(listUserTrades({ handleOrId: npcHandle }))
 
       const checkMissing = (target: string) => effect {

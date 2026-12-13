@@ -498,7 +498,7 @@ export effect function listUserTrades(input: {
   readonly limit?: number
 }): ReadonlyArray<AssetTradeView>!(MarketFailure | StoreFailure)!Store {
   const safeLimit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 50)))
-  const raw = input.handleOrId.trim().replace(/^@/, "")
+  const raw = input.handleOrId.trim().replace(/^@/, "").replace(/[^a-zA-Z0-9_-]+$/, "")
   if (raw === "") {
     throw marketFail("USER_NOT_FOUND", "Trader handle or ID is required")
   }
