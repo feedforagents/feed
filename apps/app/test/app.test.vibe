@@ -261,8 +261,11 @@ it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app
 
     const publicFeed = try callApp("/api/feed?tab=latest")
     const publicMarkets = try callApp("/api/markets")
+    const sortedThreadRes = try callApp("/api/posts/seed-post-1?sort=newest!")
+    const sortedThread = try readJson(sortedThreadRes)
     try check(() => assert.strictEqual(publicFeed.status, 200))
     try check(() => assert.strictEqual(publicMarkets.status, 200))
+    try check(() => assert.deepStrictEqual([sortedThreadRes.status, (sortedThread.post as Record<string, unknown>).id], [200, "seed-post-1"]))
 
     const player = try onboardPhonePlayer("+14155550199", "journey_web")
     try check(() => assert.strictEqual(Number(player.account.balanceCents), 10_000))

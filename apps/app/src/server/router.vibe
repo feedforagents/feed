@@ -1469,7 +1469,7 @@ effect function handleSocialPostsAndUsers(
     const postId = decodeSegment(postMatch[1] ?? "")
     if (method === "GET") {
       const session = try optionalSession(request, config)
-      const rawSort = url.searchParams.get("sort")
+      const rawSort = url.searchParams.get("sort").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       const sort: PostThreadSort | undefined = rawSort === "popular" || rawSort === "newest" || rawSort === "oldest" ? rawSort : undefined
       return jsonResponse(try getPostThread(postId, session?.accountId, resolveMode(session, url), sort))
     }
