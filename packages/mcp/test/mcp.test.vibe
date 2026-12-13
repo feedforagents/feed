@@ -627,6 +627,7 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
     )
     const listRes = try callMcp({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, authConfig)
     const aboutRes = try callMcpTool(3, "about_feed", {}, authConfig)
+    const guideRes = try callMcpTool(31, "how_to_play", { topic: "perps!" }, authConfig)
     const postRes = try callMcpTool(4, "get_post", { postId: "seed-post-1" }, authConfig)
     const searchRes = try callMcpTool(5, "search", { query: "Cybercab", kind: "posts", limit: 10 }, authConfig)
     const trendingRes = try callMcpTool(6, "get_trending", { limit: 10 }, authConfig)
@@ -646,6 +647,7 @@ it.effect('Streamable HTTP MCP initialize, tools/list, public reads, D-30 and no
       assertToolCatalogClean(listResult?.tools ?? [])
       const aboutPayload = unwrapToolPayload(aboutRes)
       assert.deepStrictEqual(aboutPayload.toolsSummary, { publicTools: 15, protectedTools: 38, totalTools: 53 })
+      assert.strictEqual(unwrapToolPayload(guideRes).topic, "perps")
       const postPayload = unwrapToolPayload(postRes)
       const post = postPayload.post as { readonly id?: string; readonly isParody?: boolean } | undefined
       assert.strictEqual(post?.id, "seed-post-1")

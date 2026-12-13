@@ -631,7 +631,7 @@ effect function executePublicWorldTool(
       }
     }
     case "how_to_play": {
-      const topic = asOptionalString(args.topic) ?? "overview"
+      const topic = (asOptionalString(args.topic) ?? "overview").trim().replace(/[^a-zA-Z0-9_-]+$/, "")
       return guideSectionForTopic(topic, baseOrigin)
     }
     case "start_sign_in": {
