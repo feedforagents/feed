@@ -1,0 +1,29 @@
+import { assert, it } from "@effect/vitest"
+// spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { Store } from "@repo/db"
+import { listArticlesForMarkets } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'listArticlesForMarkets trims market ids and ignores blank entries (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    try TestClock.setTime(1_760_002_100_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["art-alice", "Article Alice"]])
+      const store = try Store
+      try store.transaction((tx) => tx.query(
+        "INSERT INTO feed_articles (id, title, summary, body, author_org_id, related_market_id, is_resolution_proof, published_at) VALUES ($1, $2, $3, $4, $5, $6, false, $7)",
+        ["trim-market-article", "Trim market scoop", "Summary", "Body", "the-new-york-taimes", "trim-market-1", 1_760_002_100_000],
+      ))
+
+      const padded = try listArticlesForMarkets(["  trim-market-1\n", "", "   ", "trim-market-1"], "game")
+      const blankOnly = try listArticlesForMarkets(["", "  "], "game")
+
+      assert.deepStrictEqual(
+        { paddedIds: padded.map((a) => a.id), blankOnlyIds: blankOnly.map((a) => a.id) },
+        { paddedIds: ["trim-market-article"], blankOnlyIds: [] },
+      )
+    }
+  },
+)
