@@ -41,6 +41,10 @@ export type ArticleCardProps = Omit<ComponentProps<"article">, "children"> & {
 export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = false, className, ...props }: ArticleCardProps) {
   const isGame = mode === "GameMode";
   const clickable = Boolean(onSelect && !disabled);
+  const category = article.category?.trim() ? article.category : undefined;
+  const ticker = article.ticker?.trim() ? article.ticker : undefined;
+  const coverImageUrl = article.coverImageUrl?.trim() ? article.coverImageUrl : undefined;
+  const orgAvatarUrl = article.orgAvatarUrl?.trim() ? article.orgAvatarUrl : undefined;
 
   return (
     <article
@@ -54,7 +58,7 @@ export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = f
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <span className="inline-flex min-w-0 items-center gap-2 font-semibold text-foreground">
-          <Avatar name={article.source} src={article.orgAvatarUrl} seed={article.source} size="xs" />
+          <Avatar name={article.source} src={orgAvatarUrl} seed={article.source} size="xs" />
           <span className="truncate">{article.source}</span>
           <span aria-hidden className="font-normal text-muted-foreground">
             ·
@@ -62,18 +66,18 @@ export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = f
           <span className="font-normal text-muted-foreground">{article.timestamp}</span>
         </span>
         <div className="flex items-center gap-1.5">
-          {article.category ? <Badge variant="secondary">{article.category}</Badge> : null}
-          {isGame && article.ticker ? (
+          {category ? <Badge variant="secondary">{category}</Badge> : null}
+          {isGame && ticker ? (
             <Badge variant="info" className="font-mono">
-              ${article.ticker}
+              ${ticker}
             </Badge>
           ) : null}
         </div>
       </div>
 
-      {article.coverImageUrl ? (
+      {coverImageUrl ? (
         <div className="overflow-hidden rounded-xl border border-border bg-muted">
-          <img src={article.coverImageUrl} alt="" className="aspect-video w-full object-cover" />
+          <img src={coverImageUrl} alt="" className="aspect-video w-full object-cover" />
         </div>
       ) : null}
 
