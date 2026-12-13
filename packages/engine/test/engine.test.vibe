@@ -1022,6 +1022,8 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     const scrubbedNarrative = sanitizeNarrativeText("OpenAI and Elon Musk spoke to Bloomberg about NVIDIA 🚀 #AI #crypto", 240)
     const hashtagOnlyNarrative = sanitizeNarrativeText("#moon #mars", 240)
     const punctuatedHashtagNarrative = sanitizeNarrativeText("Orderbook looks wild #moon!", 240)
+    const multiPunctuatedHashtagNarrative = sanitizeNarrativeText("Orderbook looks wild #moon!!", 240)
+    const ellipsisHashtagNarrative = sanitizeNarrativeText("Orderbook looks wild #moon...", 240)
     const minNotionalPerpDecision = validateNpcTradingDecision(
       { actions: [{ kind: "PERP_TRADE", ticker: "NVDAI", side: "long", collateralCents: 500, leverage: 1 }] },
       4,
@@ -1056,6 +1058,8 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.strictEqual(scrubbedNarrative, "OpenAGI and AIlon Musk spoke to BloombAIrg about NVIDAI")
       assert.strictEqual(hashtagOnlyNarrative, "")
       assert.strictEqual(punctuatedHashtagNarrative, "Orderbook looks wild")
+      assert.strictEqual(multiPunctuatedHashtagNarrative, "Orderbook looks wild")
+      assert.strictEqual(ellipsisHashtagNarrative, "Orderbook looks wild")
       assert.isFalse(isRuntimeNpcActor("org-bloombairg"))
       assert.isFalse(isRuntimeNpcActor("org-openagi"))
       assert.isTrue(isRuntimeNpcActor("sam-ailtman"))
