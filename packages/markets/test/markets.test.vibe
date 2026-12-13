@@ -1417,6 +1417,45 @@ it.effect('Closed perp positions report payout equal to cash credited with open 
         profitsAfterClose: [profitAfterClose, profitAfterClose, profitAfterClose, profitAfterClose, profitAfterClose]
       }
     ))
+    // spec/shared/money.md, "Every trade pays a 0.1% fee rounded up to whole cents on the settled amount"
+    const scaledOpen = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_100,
+      leverage: 1
+    })
+    const scaledAdd = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_100,
+      leverage: 1
+    })
+    const scaledPartial = try closePerpPosition({ ownerId: "user-alice", positionId: scaledAdd.positionId, closePct: 50 })
+    const scaledClose = try closePerpPosition({ ownerId: "user-alice", positionId: scaledAdd.positionId })
+    const scaledRealizedTotal = scaledPartial.realizedPnlCents + scaledClose.realizedPnlCents
+    const profitsAfterScaledClose = try boardProfits()
+    const expectedProfitAfterScaledClose = profitAfterClose + scaledRealizedTotal
+
+    try check(() => assert.deepStrictEqual(
+      {
+        scaledFees: [scaledOpen.feeCents, scaledAdd.feeCents],
+        partialAllocatesHalfOfActualOpenFees: scaledPartial.realizedPnlCents === scaledPartial.netCreditCents - 1_100 - 2,
+        closeAllocatesRemainingOpenFees: scaledClose.realizedPnlCents === scaledClose.netCreditCents - 1_100 - 2,
+        realizedTotalEqualsCashDelta: scaledRealizedTotal === scaledClose.balanceAfterCents - shortClose.balanceAfterCents,
+        profitsAfterScaledClose
+      },
+      {
+        scaledFees: [2, 2],
+        partialAllocatesHalfOfActualOpenFees: true,
+        closeAllocatesRemainingOpenFees: true,
+        realizedTotalEqualsCashDelta: true,
+        profitsAfterScaledClose: [expectedProfitAfterScaledClose, expectedProfitAfterScaledClose, expectedProfitAfterScaledClose, expectedProfitAfterScaledClose, expectedProfitAfterScaledClose]
+      }
+    ))
   })
 )
 
