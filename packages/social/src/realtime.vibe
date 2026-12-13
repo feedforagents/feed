@@ -300,7 +300,7 @@ export function createDbBackedRealtimeBusLayer(
 
 function normalizeViewerId(viewerAccountId: string | null | undefined): string | undefined {
   if (viewerAccountId === undefined || viewerAccountId === null) return undefined
-  const trimmed = viewerAccountId.trim()
+  const trimmed = viewerAccountId.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
   return trimmed === "" ? undefined : trimmed
 }
 

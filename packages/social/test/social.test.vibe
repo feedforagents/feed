@@ -993,7 +993,7 @@ it.effect(
     const sseChatNonMemberDenied = try canDeliverRealtimeEventToViewer(store, chatEvent, "dave")
     const sseGameNotifSocialModeDenied = try canDeliverRealtimeEventToViewer(store, notifGameEvent, "dave")
     const sseInviteWrongViewerDenied = try canDeliverRealtimeEventToViewer(store, inviteEvent, "bob")
-    const sseInviteRightViewerAllowed = try canDeliverRealtimeEventToViewer(store, inviteEvent, "alice")
+    const sseInviteRightViewerAllowed = try canDeliverRealtimeEventToViewer(store, inviteEvent, "alice! !")
     const sseFailClosedBrokenStorePost = try canDeliverRealtimeEventToViewer(brokenStore, postEvent, "alice")
     const sseFailClosedBrokenStoreChat = try canDeliverRealtimeEventToViewer(brokenStore, chatEvent, "alice")
     const sseFailClosedMissingStoreChat = try canDeliverRealtimeEventToViewer(undefined, chatEvent, "alice")
