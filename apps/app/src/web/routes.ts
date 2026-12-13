@@ -128,7 +128,8 @@ function parseSettingsTab(raw: string | null): SettingsTabId | null {
 }
 
 export function parseLocation(pathname: string, search: string): ParsedLocation {
-  const cleanPath = pathname.replace(/\/+$/u, "") || "/";
+  // A pasted link with repeated slashes (//markets, /post//abc) names the same route as the single-slash spelling; encoded %2F inside a segment is untouched.
+  const cleanPath = pathname.replace(/\/{2,}/gu, "/").replace(/\/+$/u, "") || "/";
   const params = new URLSearchParams(search);
   const exploreQuery = params.get("q");
   const settingsTab = parseSettingsTab(params.get("tab"));
