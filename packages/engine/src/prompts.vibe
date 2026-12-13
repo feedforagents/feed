@@ -557,7 +557,7 @@ function parseTradeDecision(
   openPerpPositionIds: Set<string>,
   heldPredictionKeys: Set<string>,
 ): NpcDecisionAction | null {
-  kind = kind.replace(/[^A-Z_]+$/, "")
+  kind = kind.replace(/[^A-Z0-9_]+$/, "")
   if (kind === "SPOT_TRADE") {
     const ticker = asNonEmptyString(item.ticker)?.toUpperCase() ?? ""
     const side = item.side === "sell" ? "sell" : "buy"
