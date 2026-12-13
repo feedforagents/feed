@@ -224,7 +224,7 @@ function toInviteStatus(raw: unknown): "pending" | "accepted" | "declined" {
 }
 
 export effect function assertAllowedChatKind(kind: string): ChatKind!SocialFailure {
-  const normalized = kind.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]+$/, "")
+  const normalized = kind.trim().toLowerCase().replace(/[^a-zA-Z0-9]+$/, "")
   if (normalized === "team" || normalized === "teamchat") {
     const _refused = canCreateGroup(initialMessagingState, "TeamChat", "alice")
     throw new SocialFailure({
