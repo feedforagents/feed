@@ -79,13 +79,21 @@ export const deployCommand = defineCommand({
     },
   },
   run: async ({ flags }, ctx) => {
-    const { resolveStage } = await import("vibestack/alchemy");
-    const configPath = path.join(ctx.rootDir, "alchemy.run.ts");
-    const target = resolveStage({ stage: flags.stage, cwd: ctx.rootDir });
-
     if (flags["dry-run"] && flags.destroy) {
       return { ok: false, message: "Cannot combine --dry-run and --destroy.", exitCode: 2 };
     }
+
+    if (flags.adopt && (flags["dry-run"] || flags.destroy)) {
+      return {
+        ok: false,
+        message: "Cannot combine --adopt with --dry-run or --destroy: --adopt only applies to a deploy.",
+        exitCode: 2,
+      };
+    }
+
+    const { resolveStage } = await import("vibestack/alchemy");
+    const configPath = path.join(ctx.rootDir, "alchemy.run.ts");
+    const target = resolveStage({ stage: flags.stage, cwd: ctx.rootDir });
 
     if (flags.verify && flags.url && !flags.destroy && !flags["dry-run"]) {
       const verification = await verifyFeedDeployment({

@@ -211,6 +211,16 @@ describe("project CLI", () => {
     });
   });
 
+  test.each([["--dry-run"], ["--destroy"]])("deploy rejects --adopt combined with %s instead of ignoring it", async (flag) => {
+    const { exitCode, output } = await runJsonCommand(["deploy", flag, "--adopt", "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "deploy",
+      error: "Cannot combine --adopt with --dry-run or --destroy: --adopt only applies to a deploy.",
+    });
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
