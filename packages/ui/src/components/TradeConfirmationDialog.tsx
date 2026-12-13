@@ -169,7 +169,7 @@ function collectWarnings(details: TradeConfirmationDetails): string[] {
     if (details.leverage >= 10) {
       warnings.push(`High leverage (${details.leverage}x) magnifies volatility on the rebalanced position.`);
     }
-    if (details.liquidationDistancePct !== undefined && details.liquidationDistancePct < 10) {
+    if (details.liquidationDistancePct !== undefined && Number.isFinite(details.liquidationDistancePct) && details.liquidationDistancePct < 10) {
       warnings.push(`Resulting liquidation distance is tight (${details.liquidationDistancePct.toFixed(1)}%).`);
     }
   } else if (details.kind === "buy-prediction" && details.priceImpactPct >= 5) {
@@ -221,7 +221,7 @@ function DetailsSummary({ details }: { details: TradeConfirmationDetails }) {
             <SummaryRow
               label="Est. Liquidation"
               value={formatPts(details.liquidationPrice)}
-              tone={details.liquidationDistancePct !== undefined && details.liquidationDistancePct < 10 ? "warn" : undefined}
+              tone={details.liquidationDistancePct !== undefined && Number.isFinite(details.liquidationDistancePct) && details.liquidationDistancePct < 10 ? "warn" : undefined}
             />
           ) : null}
           <SummaryRow label="Est. Fee" value={formatPts(details.estimatedFeePts)} />
