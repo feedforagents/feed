@@ -94,6 +94,14 @@ export interface TradeConfirmationDialogProps {
   submitting?: boolean;
 }
 
+function formatFixed(value: number, digits: number): string {
+  return Number.isFinite(value) ? value.toFixed(digits) : "—";
+}
+
+function formatPct(value: number, digits: number): string {
+  return Number.isFinite(value) ? `${value.toFixed(digits)}%` : "—%";
+}
+
 function SummaryRow({ label, value, tone }: { label: string; value: string; tone?: "ok" | "destructive" | "warn" }) {
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
@@ -252,8 +260,8 @@ function DetailsSummary({ details }: { details: TradeConfirmationDetails }) {
       return (
         <dl className="flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3.5">
           <SummaryRow label="Side" value={details.side} tone={details.side === "YES" ? "ok" : "destructive"} />
-          <SummaryRow label="Shares" value={details.shares.toFixed(2)} />
-          <SummaryRow label="Avg Price" value={`${details.avgPricePct.toFixed(1)}%`} />
+          <SummaryRow label="Shares" value={formatFixed(details.shares, 2)} />
+          <SummaryRow label="Avg Price" value={formatPct(details.avgPricePct, 1)} />
           <SummaryRow label="Gross Proceeds" value={formatPts(details.grossProceedsPts)} />
           <SummaryRow label="Fee" value={formatPts(details.estimatedFeePts)} />
           <SummaryRow label="Net Proceeds" value={formatPts(details.netProceedsPts)} tone="ok" />
