@@ -1,0 +1,66 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld, Store } from "@repo/db"
+import { buyPredictionShares, listAssetTrades, listClosedPositions, listUserTrades } from "../src/index.vibe"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'analytics limits fall back on NaN and the trader lookup strips repeated @ prefixes (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")',
+  () => effect {
+    try TestClock.setTime(1_761_300_000_000)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const db = try Store
+      try orDie(db.transaction(effect (tx) => {
+        try tx.query(
+          `INSERT INTO organizations (id, name, credit_balance, created_at)
+           VALUES ('nan-org', 'NaN Org', 0, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO accounts (key, state, revision, organization_id, status, created_at, updated_at)
+           VALUES ('nan-trader', '{}'::jsonb, 1, 'nan-org', 'active', $1, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
+           VALUES ('nan-trader', 'nan_trader', 'NaN Trader', '', 'game', 20000, $1, $1)`,
+          [1_761_300_000_000]
+        )
+      }))
+
+      try orDie(buyPredictionShares({ marketId: "seed-market-1", actorId: "nan-trader", actorKind: "user", side: "yes", amountCents: 400 }))
+
+      const byDoubleAt = try orDie(listUserTrades({ handleOrId: "@@nan_trader" }))
+      const bySpacedAt = try orDie(listUserTrades({ handleOrId: "@ nan_trader" }))
+      const nanUserLimit = try orDie(listUserTrades({ handleOrId: "nan_trader", limit: Number.NaN }))
+      const nanAssetLimit = try orDie(listAssetTrades({ marketKind: "prediction", marketRef: "seed-market-1", limit: Number.NaN }))
+      const closed = try orDie(listClosedPositions({ accountId: "nan-trader", page: Number.NaN, limit: Number.NaN }))
+
+      try orDie(Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            doubleAt: byDoubleAt.length,
+            spacedAt: bySpacedAt.length,
+            nanUserLimit: nanUserLimit.length,
+            nanAssetLimitAtLeastOne: nanAssetLimit.length >= 1,
+            closedPage: closed.page,
+            closedLimit: closed.limit
+          },
+          {
+            doubleAt: 1,
+            spacedAt: 1,
+            nanUserLimit: 1,
+            nanAssetLimitAtLeastOne: true,
+            closedPage: 1,
+            closedLimit: 10
+          }
+        )
+      }))
+    }
+  },
+  60_000
+)
