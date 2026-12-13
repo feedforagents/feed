@@ -302,22 +302,24 @@ export effect function resolveSubjectTx(tx: Tx, handleOrId: string): ResolvedSub
 }
 
 export effect function ensureAuthorExistsTx(tx: Tx, authorId: string, authorKind: SubjectKind): void!(SocialFailure | StoreFailure) {
-  if (authorId.trim() === "") {
+  const trimmedAuthorId = authorId.trim()
+  if (trimmedAuthorId === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Author ID is required" })
   }
   const rows = authorKind === "user"
-    ? try tx.query("SELECT account_id AS id FROM feed_accounts WHERE account_id = $1 LIMIT 1", [authorId])
+    ? try tx.query("SELECT account_id AS id FROM feed_accounts WHERE account_id = $1 LIMIT 1", [trimmedAuthorId])
     : authorKind === "npc"
-      ? try tx.query("SELECT id FROM feed_actors WHERE id = $1 LIMIT 1", [authorId])
-      : try tx.query("SELECT id FROM feed_organizations WHERE id = $1 LIMIT 1", [authorId])
+      ? try tx.query("SELECT id FROM feed_actors WHERE id = $1 LIMIT 1", [trimmedAuthorId])
+      : try tx.query("SELECT id FROM feed_organizations WHERE id = $1 LIMIT 1", [trimmedAuthorId])
   if (rows.length === 0) {
-    throw new SocialFailure({ code: "NotFound", message: `Author not found: ${authorId}` })
+    throw new SocialFailure({ code: "NotFound", message: `Author not found: ${trimmedAuthorId}` })
   }
 }
 
 export effect function readViewerUiModeTx(tx: Tx, viewerId: string | undefined): SocialPresentationMode!StoreFailure {
-  if (viewerId === undefined || viewerId.trim() === "") return "game"
-  const rows = try tx.query("SELECT ui_mode FROM feed_accounts WHERE account_id = $1 LIMIT 1", [viewerId])
+  const trimmedViewerId = viewerId?.trim()
+  if (trimmedViewerId === undefined || trimmedViewerId === "") return "game"
+  const rows = try tx.query("SELECT ui_mode FROM feed_accounts WHERE account_id = $1 LIMIT 1", [trimmedViewerId])
   return toText(rows[0]?.ui_mode) === "social" ? "social" : "game"
 }
 
