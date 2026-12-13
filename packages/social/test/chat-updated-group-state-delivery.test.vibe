@@ -1,7 +1,4 @@
 // spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
-import { assert, it } from "@effect/vitest"
-import { Store } from "@repo/db"
-import { TestClock } from "effect/testing"
 import {
   canDeliverRealtimeEventToViewer,
   createUserGroupChat,
@@ -11,6 +8,9 @@ import {
   type FeedRealtimeEvent,
 } from "../src/index.vibe"
 import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+import { assert, it } from "@effect/vitest"
+import { Store } from "@repo/db"
+import { TestClock } from "effect/testing"
 
 it.effect(
   'group rename, join, and ownership events reach members who muted the actor, while their messages stay hidden (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
