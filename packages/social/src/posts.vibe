@@ -309,6 +309,14 @@ export interface OrgTickerRef {
   readonly ticker: string
 }
 
+function isIndexableHashtag(tag: string): boolean {
+  return /^[a-zA-Z0-9_]{2,40}$/.test(tag)
+}
+
+function stripTrailingHashtagPunctuation(tag: string): string {
+  return tag.replace(/[^\p{L}\p{N}_]+$/u, "")
+}
+
 function escapeRegExp(raw: string): string {
   return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
@@ -1710,8 +1718,12 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
     })
     let postRows: ReadonlyArray<Row>
     let tagCountRows: ReadonlyArray<Row>
-    if ((isHashtagQuery || isCashtagQuery) && entityQuery !== "") {
-      const escapedTag = escapeRegExp(entityQuery)
+    const tagQuery = isHashtagQuery ? stripTrailingHashtagPunctuation(entityQuery) : entityQuery
+    if (isHashtagQuery && !isIndexableHashtag(tagQuery)) {
+      postRows = []
+      tagCountRows = []
+    } else if ((isHashtagQuery || isCashtagQuery) && tagQuery !== "") {
+      const escapedTag = escapeRegExp(tagQuery)
       const tagRegex = isHashtagQuery
         ? `(^|[^a-zA-Z0-9_])#${escapedTag}([^a-zA-Z0-9_]|$)`
         : `(^|[^a-zA-Z0-9_$])\\$${escapedTag}([^a-zA-Z0-9_]|$)`
@@ -1764,7 +1776,7 @@ export effect function searchWorld(input: SearchWorldInput): SearchResult!(Socia
       )
     }
     const posts = try hydratePostRowsTx(tx, postRows, viewerId, mode)
-    const cleanedTag = entityQuery
+    const cleanedTag = tagQuery
     const tagCounts = new Map<string, SearchTagResult>()
     for (const tagRow of tagCountRows) {
       const tagContent = toText(tagRow.content) ?? ""
@@ -1801,8 +1813,10 @@ export interface ListPostsByTagInput {
 export effect function listPostsByTag(input: ListPostsByTagInput): ReadonlyArray<PostView>!(SocialFailure | StoreFailure)!Store {
   const raw = input.tag.trim()
   const isTicker = raw.startsWith("$")
-  const cleaned = raw.replace(/^[#$]+/, "").trim()
+  const stripped = raw.replace(/^[#$]+/, "").trim()
+  const cleaned = isTicker ? stripped : stripTrailingHashtagPunctuation(stripped)
   if (cleaned === "") return []
+  if (!isTicker && !isIndexableHashtag(cleaned)) return []
   const limit = clampLimit(input.limit, 30, 100)
   const viewerId = normalizeOptionalText(input.viewerId) ?? undefined
   const escaped = escapeRegExp(cleaned)
