@@ -2455,7 +2455,9 @@ effect function handleEngineAdminRoute(
   }
   if (method === "GET" && path === "/api/admin/users") {
     try requireAdminSession(request, config)
-    const q = (url.searchParams.get("q") ?? "").trim()
+    const rawQ = (url.searchParams.get("q") ?? "").trim()
+    const q = rawQ.replace(/^@+/, "").replace(/[\s.,!?;:)\]]+$/, "")
+    if (rawQ !== "" && q === "") return jsonResponse({ users: [] })
     const limit = clampIntQuery(url, "limit", 50, 1, 200)
     const store = try Store
     const users = try store.transaction(effect (tx: Tx) => {

@@ -942,6 +942,9 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     })
     const adminUsersRes = try callApp("/api/admin/users?q=parity", { cookie: alice.cookie })
     const adminUsers = (try readJson(adminUsersRes)).users as ReadonlyArray<Record<string, unknown>>
+    const punctAdminUsers = (try readJson(try callApp("/api/admin/users?q=%40%40parity%21%20%21", { cookie: alice.cookie }))).users as ReadonlyArray<Record<string, unknown>>
+    const symbolAdminUsers = (try readJson(try callApp("/api/admin/users?q=C%2B%2B", { cookie: alice.cookie }))).users as ReadonlyArray<Record<string, unknown>>
+    const punctOnlyAdminUsers = (try readJson(try callApp("/api/admin/users?q=%21%21%21", { cookie: alice.cookie }))).users as ReadonlyArray<Record<string, unknown>>
     const adminFactCreateRes = try callApp("/api/admin/world-facts", {
       cookie: alice.cookie,
       json: { factText: "Wave 3 integrated world fact", category: "markets" }
@@ -966,6 +969,9 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
         resolveReportRes.status,
         adminUsersRes.status,
         adminUsers.length >= 2,
+        punctAdminUsers.length >= 2,
+        symbolAdminUsers.length,
+        punctOnlyAdminUsers.length,
         adminFactCreateRes.status,
         adminFactsListRes.status,
         adminFacts.some((f) => String(f.id) === factId),
@@ -973,7 +979,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
         cancelMarketRes.status,
         cancelMarketBody.status
       ],
-      [200, true, 200, 200, 200, true, 201, 200, true, 200, 200, "cancelled"]
+      [200, true, 200, 200, 200, true, true, 0, 0, 201, 200, true, 200, 200, "cancelled"]
     ))
 
     const rlRows = try store.transaction((tx: Tx) =>
