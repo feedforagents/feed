@@ -16,17 +16,18 @@ export type VerifiedBadgeProps = Omit<SVGProps<SVGSVGElement>, "children"> & {
 
 /** Blue scalloped verification checkmark for verified characters and accounts. */
 export function VerifiedBadge({ className, size = "md", label = "Verified character", ...props }: VerifiedBadgeProps) {
+  const accessibleLabel = label.trim() ? label : "Verified character";
   return (
     <svg
       viewBox="0 0 18 18"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label={label}
+      aria-label={accessibleLabel}
       className={cn(sizeMap[size], "inline-block shrink-0", className)}
       {...props}
     >
-      <title>{label}</title>
+      <title>{accessibleLabel}</title>
       <path
         strokeWidth="1.5"
         strokeLinecap="round"
