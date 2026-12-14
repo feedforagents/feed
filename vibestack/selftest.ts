@@ -510,7 +510,7 @@ pure def itemAt(xs: List[int], i: int): int = xs.nthOr(i, 7)
 pure def remove(xs: List[int], i: int): List[int] = xs.removeAt(i)
 pure def lookup(m: int -> int, key: int): int = m.getOr(key, 9)
 pure def lazyLookup(m: int -> int, n: int): int = if (m.keys().contains(1)) m.get(1) else n + 9007199254740991
-pure def add(a: int, b: int): int = a + b`);
+pure def add(a: int, b: int): int = a + b\npure def mul(a: int, b: int): int = a * b`);
     const model = await gen(root, parseSpec(root, "spec/collections.md"));
     const domain = await import(path.join(root, "gen/collections.ts"));
     assert.equal(domain.same({ n: 1 }, { n: 1 }), true);
@@ -525,6 +525,8 @@ pure def add(a: int, b: int): int = a + b`);
     assert.equal(domain.lazyLookup({}, 0), Number.MAX_SAFE_INTEGER);
     assert.throws(() => domain.lazyLookup({}, 1), RangeError);
     assert.throws(() => domain.add(Number.MAX_SAFE_INTEGER, 1), RangeError);
+    assert.equal(domain.mul(0, -1), 0);
+    assert.equal(domain.mul(-1, 0), 0);
     assert.doesNotMatch(model.render(""), /Number\.isSafeInteger|function exact_/);
   });
 
