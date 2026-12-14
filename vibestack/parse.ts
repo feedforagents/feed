@@ -389,7 +389,7 @@ function expandBuiltins(text: string, module: string): { text: string; names: st
   if (!HAS_BUILTIN.test(text)) return { text, names: [] };
   const { code } = scan(text);
   const used = new Set<string>();
-  const renamed = text.replace(/\.(\w+)\s*\(/g, (call, name: string, at: number) => (code[at] && Object.hasOwn(BUILTINS, name) ? (used.add(name), `.std_${name}_${module}(`) : call));
+  const renamed = text.replace(/\.(\w+)(\s*)\(/g, (call, name: string, space: string, at: number) => (code[at] && Object.hasOwn(BUILTINS, name) ? (used.add(name), `.std_${name}_${module}${space}(`) : call));
   return { text: renamed + [...used].map((n) => `\npure def std_${n}_${module}${BUILTINS[n]}`).join(""), names: [...used].map((n) => `std_${n}_${module}`) };
 }
 
