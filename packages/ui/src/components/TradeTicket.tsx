@@ -104,6 +104,22 @@ export type TradeTicketProps = Omit<ComponentProps<"form">, "onSubmit" | "childr
 const leveragePresets = [1, 5, 10, 20];
 const CENT_SHARES_PER_SHARE = 100;
 
+const isValidCents = (value: number) => Number.isFinite(value) && value >= 0;
+
+/** A server preview with non-finite or negative cent fields is ignored, so local estimates are shown instead of NaN/Infinity pts. */
+function normalizedSellPreview(preview?: TradeTicketSellPreview): TradeTicketSellPreview | undefined {
+  return preview && isValidCents(preview.grossProceedsCents) && isValidCents(preview.feeCents) && isValidCents(preview.netProceedsCents)
+    ? preview
+    : undefined;
+}
+
+function normalizedPerpPreview(preview?: TradeTicketPerpPreview): TradeTicketPerpPreview | undefined {
+  if (!preview || !isValidCents(preview.entryPriceCents) || !isValidCents(preview.liquidationPriceCents) || !isValidCents(preview.feeCents)) {
+    return undefined;
+  }
+  return { ...preview, priceImpactBps: Number.isFinite(preview.priceImpactBps) ? preview.priceImpactBps : 0 };
+}
+
 function PerpLeverageControl({
   leverageId,
   leverage,
@@ -485,6 +501,8 @@ export function TradeTicket({
   const blocked = disabled || loading;
   const numericAmount = Number(amount);
   const validAmount = Number.isFinite(numericAmount) && numericAmount > 0;
+  const validSellPreview = normalizedSellPreview(sellPreview);
+  const validPerpPreview = normalizedPerpPreview(perpPreview);
   const {
     activePricePct,
     amountCents,
@@ -504,8 +522,8 @@ export function TradeTicket({
     yesShares,
     noShares,
     feeBps,
-    sellPreview,
-    perpPreview,
+    sellPreview: validSellPreview,
+    perpPreview: validPerpPreview,
   });
 
   const activeHeldCentShares = predSide === "YES" ? heldYesShares : heldNoShares;
@@ -654,7 +672,7 @@ export function TradeTicket({
             notionalPts={notionalPts}
             markPricePts={markPricePts}
             indexPricePts={indexPricePts}
-            perpPreview={perpPreview}
+            perpPreview={validPerpPreview}
             feeBps={feeBps}
             estimatedFeePts={estimatedFeePts}
           />
