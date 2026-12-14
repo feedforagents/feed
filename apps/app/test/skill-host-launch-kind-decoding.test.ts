@@ -10,3 +10,12 @@ it("reads skill host launch kind with trailing punctuation as the bare value", (
   const fallback = decodeSkillHosts({ hosts: [{ id: "chatgpt", launchKind: "deep_link2" }] });
   expect(fallback.hosts[0]?.launcher.launchKind).toBe("CopyPromptFallback");
 });
+
+it("reads skill host launch kind with trailing punctuation as the bare value (leading space)", () => {
+  const deep = decodeSkillHosts({ hosts: [{ id: "chatgpt", launchKind: " deep_link!" }] });
+  expect(deep.hosts[0]?.launcher.launchKind).toBe("PromptDeepLink");
+  const cli = decodeSkillHosts({ hosts: [{ id: "claude", launchKind: " CliOrSchemeInstall!" }] });
+  expect(cli.hosts[0]?.launcher.launchKind).toBe("CliOrSchemeInstall");
+  const fallback = decodeSkillHosts({ hosts: [{ id: "chatgpt", launchKind: "deep_link2" }] });
+  expect(fallback.hosts[0]?.launcher.launchKind).toBe("CopyPromptFallback");
+});
