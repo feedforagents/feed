@@ -1946,7 +1946,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
   for (const entry of arr(rec.hosts)) {
     if (!isRecord(entry)) continue;
     const uiId = toUiHostId(str(entry.specHost ?? entry.id, ""));
-    if (!uiId) continue;
+    if (!uiId || parsedHosts.some((h) => h.launcher.id === uiId)) continue;
     const base = fallbackById.get(uiId);
     const launchRaw = str(entry.resolvedLaunchKind ?? entry.launchKind, "CopyPromptFallback");
     const launchKind: AgentHostLauncher["launchKind"] = launchRaw === "PromptDeepLink" || launchRaw === "deep_link"
