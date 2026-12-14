@@ -883,8 +883,10 @@ export function exec(exe: string, args: string[] | ((slots: number) => string[])
     });
     child.once("exit", (_, by) => { if (by) signal(child, "SIGKILL"); });
     child.once("close", (code, by) => resolve(run.outcome(code ?? -1, by)));
-    // A tool may exit before reading its input; its exit status still reports the failure.
-    if (input !== undefined) { child.stdin.on("error", () => {}); child.stdin.end(input); }
+    // A tool may exit before reading its input; its exit status still reports the failure. With no input the
+    // pipe is ended at once: nobody holds the child to write to it later, and a tool reading stdin to EOF
+    // would otherwise hang until the watchdog stops it.
+    child.stdin.on("error", () => {}); child.stdin.end(input);
   }), options);
 }
 

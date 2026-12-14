@@ -5454,6 +5454,17 @@ for (const mode of ["alive", "exited"]) {
     assert.equal(aborted.status, 0, aborted.stderr);
   });
 
+  test("a tool run with no input sees EOF on stdin at once, and one run with input reads it to EOF", async () => {
+    const root = scratch({});  
+    const reader = "let s='';process.stdin.on('data',d=>s+=d);process.stdin.on('end',()=>process.stdout.write('eof:'+s))";  
+    const noInput = await exec(process.execPath, ["-e", reader], root);  
+    assert.equal(noInput.status, 0, noInput.stderr);  
+    assert.equal(noInput.stdout, "eof:");  
+    const withInput = await exec(process.execPath, ["-e", reader], root, undefined, "hello");  
+    assert.equal(withInput.status, 0, withInput.stderr);  
+    assert.equal(withInput.stdout, "eof:hello");  
+  });  
+  
   test("a check that is interrupted, or that exits, ends each tool it started and what the tool started, in its process group or out of it, as it ends a tool that writes too much", { skip: process.platform === "win32" }, async () => {
     const root = scratch({
       "short-watchdog.ts": read("vibestack/run.ts")
