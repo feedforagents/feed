@@ -644,6 +644,8 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     const found = conformanceFound(model, spec, [...filler, deepTrace], [{ w: "sometimesSubmitted", trace: filler[0] }]);
     assert.deepEqual(found.transitions, ["submit", "hold", "release"]);
     assert.ok(found.traces.some((t) => t.some((e) => e.type === "release")), "per-transition witness trace must survive the 100-trace cap");
+    const guardOnly = conformanceFound(model, spec, [[{ evaluated: { name: "canRelease", picks: { code: 3 }, result: true } }]], []);
+    assert.deepEqual(guardOnly.events, [{ type: "release", code: 3 }]);
 
     const plan = planModel(domain, found.events, found.shape, { strategy: "transitions", transitions: found.transitions, seedTraces: found.traces });
     assert.deepEqual(plan.coverage.transitions, { total: 3, accepted: ["hold", "release", "submit"], refused: ["hold", "release", "submit"], uncovered: [] });
