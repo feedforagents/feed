@@ -75,6 +75,7 @@ export {
   overrideManualHold,
   publishPhaseClues,
   recoverExpiredMarkets,
+  settleMarketWithProofArticle,
   type ManualResolutionResult,
   type PhaseAdvanceResult,
   type RecoveryRunResult,

@@ -8,6 +8,7 @@ import {
   approveManualHold,
   overrideManualHold,
   recoverExpiredMarkets,
+  settleMarketWithProofArticle,
 } from "../src/index.vibe"
 
 module holdTestEnv {
@@ -244,6 +245,82 @@ it.effect(
               secretOutcome: "YES",
               resolvedOutcome: "YES",
             },
+          },
+        )
+      })
+    }
+  }),
+  60_000,
+)
+
+it.effect(
+  'A second settlement attempt on an already-resolved market publishes no duplicate proof post or world event (spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely")',
+  () => scoped(effect {
+    const startMs = Date.UTC(2026, 10, 26, 21, 0, 0)
+    try TestClock.setTime(startMs)
+    try acquireRelease(
+      sync(() => enterOfflineSimClock()),
+      (saved) => sync(() => restoreSimEnv(saved)),
+    )
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const marketId = "seed-market-7"
+      try execSql(
+        `UPDATE feed_prediction_markets
+         SET status = 'expired', phase = 'expired', secret_outcome = 'YES', expires_at = $2
+         WHERE id = $1`,
+        [marketId, startMs - 10_000],
+      )
+      try execSql(
+        `INSERT INTO feed_prediction_positions (market_id, holder_id, holder_kind, side, shares, cost_basis_cents, settled_at, payout_cents)
+         VALUES ($1, 'sam-ailtman', 'npc', 'YES', 500, 250, NULL, 0)`,
+        [marketId],
+      )
+      const balanceBefore = toInt((try execSql("SELECT balance_cents FROM feed_actors WHERE id = 'sam-ailtman'"))[0]?.balance_cents)
+
+      const settleInput = {
+        marketId,
+        outcome: "yes" as const,
+        title: "Seed market resolves YES",
+        summary: "Official result confirmed the YES outcome.",
+        body: "The market resolved YES on the published result.",
+        approveHold: false,
+        nowMs: startMs,
+      }
+      const first = try settleMarketWithProofArticle(settleInput)
+      const second = try settleMarketWithProofArticle({ ...settleInput, title: "Duplicate settlement attempt" })
+
+      const resolutionPosts = try execSql(
+        "SELECT id FROM feed_posts WHERE market_id = $1 AND author_kind = 'org' AND deleted_at IS NULL",
+        [marketId],
+      )
+      const resolutionEvents = try execSql(
+        "SELECT id FROM feed_world_events WHERE market_id = $1 AND event_type = 'market_resolution'",
+        [marketId],
+      )
+      const proofArticles = try execSql(
+        "SELECT id FROM feed_articles WHERE related_market_id = $1 AND is_resolution_proof = true",
+        [marketId],
+      )
+      const balanceAfter = toInt((try execSql("SELECT balance_cents FROM feed_actors WHERE id = 'sam-ailtman'"))[0]?.balance_cents)
+
+      try Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            sameArticle: second.articleId === first.articleId,
+            resolutionPostCount: resolutionPosts.length,
+            resolutionEventCount: resolutionEvents.length,
+            proofArticleCount: proofArticles.length,
+            payoutCreditedOnce: balanceAfter - balanceBefore,
+          },
+          {
+            sameArticle: true,
+            resolutionPostCount: 1,
+            resolutionEventCount: 1,
+            proofArticleCount: 1,
+            payoutCreditedOnce: 500,
           },
         )
       })

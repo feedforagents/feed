@@ -513,7 +513,7 @@ effect function resolveMediaOrgIdTx(tx: Tx, seedKey: string): string!StoreFailur
   return organizations.find((o) => o.type === "media")?.id ?? organizations[0]?.id ?? "feed-wire"
 }
 
-effect function settleMarketWithProofArticle(input: {
+export effect function settleMarketWithProofArticle(input: {
   readonly marketId: string
   readonly outcome: "yes" | "no"
   readonly title: string
@@ -528,7 +528,7 @@ effect function settleMarketWithProofArticle(input: {
   const cleanTitle = sanitizeNarrativeText(input.title, 180)
   const cleanSummary = sanitizeNarrativeText(input.summary, 360)
   const cleanBody = scrubRealWorldNames(replaceActorSlugsWithNames(input.body))
-  try resolvePredictionMarket({
+  const settlement = try resolvePredictionMarket({
     marketId: input.marketId,
     outcome: input.outcome,
     proofArticleId: articleId,
@@ -544,6 +544,21 @@ effect function settleMarketWithProofArticle(input: {
     },
     clearResolutionWork: true,
   })
+  if (settlement.alreadyResolved) {
+    // A concurrent settler won the race (the recovery claim lease can lapse while a proof is being
+    // generated). The winning settler already published the proof article, world event, and
+    // announcement post; repeating them here would duplicate the resolution post and broadcast a
+    // market.resolved event naming a proof article that was never inserted. Report the article the
+    // market actually resolved with instead.
+    const existingArticleId = try store.transaction(effect (tx: Tx) => {
+      const rows = try tx.query(
+        "SELECT resolution_article_id FROM feed_prediction_markets WHERE id = $1",
+        [input.marketId],
+      )
+      return toText(rows[0]?.resolution_article_id) ?? articleId
+    })
+    return { articleId: existingArticleId }
+  }
   store.transaction(effect (tx: Tx) => {
     try insertWorldEventTx(tx, {
       eventType: "market_resolution",
