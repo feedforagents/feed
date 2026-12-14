@@ -15,7 +15,8 @@ export type VerifiedBadgeProps = Omit<SVGProps<SVGSVGElement>, "children"> & {
 };
 
 /** Blue scalloped verification checkmark for verified characters and accounts. */
-export function VerifiedBadge({ className, size = "md", label = "Verified character", ...props }: VerifiedBadgeProps) {
+export function VerifiedBadge({ className, size = "md", label: labelProp, ...props }: VerifiedBadgeProps) {
+  const label = typeof labelProp === "string" && labelProp.trim() ? labelProp.trim() : "Verified character";
   return (
     <svg
       viewBox="0 0 18 18"
