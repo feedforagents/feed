@@ -707,6 +707,9 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     const model = await gen(root, parseSpec(root, "spec/mixed.md"));
     assert.equal(canonical({ tag: "A", values: [1, 2] }, model.shape!), canonical({ tag: "A", values: [2, 1] }, model.shape!));
     assert.notEqual(canonical({ tag: "B", values: [1, 2] }, model.shape!), canonical({ tag: "B", values: [2, 1] }, model.shape!));
+    assert.notEqual(canonical({ reading: NaN }, "scalar"), canonical({ reading: null }, "scalar"));
+    assert.notEqual(canonical({ reading: Infinity }, "scalar"), canonical({ reading: null }, "scalar"));
+    assert.notEqual(canonical({ reading: -Infinity }, "scalar"), canonical({ reading: Infinity }, "scalar"));
   });
 
   test("a fresh spec with enum and bool parameters and mixed guarded and unguarded transitions passes everything but review", async () => {
