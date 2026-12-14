@@ -226,7 +226,7 @@ function stampPaths(paths: string[]): string {
 }
 
 function catalogPaths(root: string): string[] {
-  const dirs = [".", ...["apps", "packages"].flatMap((d) => (fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(root, d)).map((n) => `${d}/${n}`) : []))];
+  const dirs = [".", ...["apps", "packages"].flatMap((d) => (fs.statSync(path.join(root, d), { throwIfNoEntry: false })?.isDirectory() ? fs.readdirSync(path.join(root, d)).map((n) => `${d}/${n}`) : []))];
   return dirs.map((dir) => path.join(root, dir, "generated/stories/catalog.json"));
 }
 
@@ -426,7 +426,7 @@ export async function buildPage(): Promise<void> {
  * each source path from the project root; undefined when there are none. A trusted call.
  */
 export const componentsOf = trusted(function componentsOf(root: string): ComponentIndex | undefined {
-  const dirs = [".", ...["apps", "packages"].flatMap((d) => (fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(root, d)).map((n) => `${d}/${n}`) : []))];
+  const dirs = [".", ...["apps", "packages"].flatMap((d) => (fs.statSync(path.join(root, d), { throwIfNoEntry: false })?.isDirectory() ? fs.readdirSync(path.join(root, d)).map((n) => `${d}/${n}`) : []))];
   const found = dirs.flatMap((dir) => {
     const index = readJson<ComponentIndex>(path.join(root, dir, "generated/stories/catalog.json"));
     return index ? [{ dir, index }] : [];
