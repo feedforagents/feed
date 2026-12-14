@@ -949,6 +949,21 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
     )
     const closedPerpRow = (try queryRows("SELECT status FROM feed_perp_positions WHERE id = $1", [openedPerp.positionId]))[0] ?? {}
 
+    const shortPerp = try openPerpPosition({
+      ownerId: actorId,
+      ownerKind: "npc",
+      ticker: "NVDAI",
+      side: "short",
+      collateralCents: 2_000,
+      leverage: 3,
+    })
+    const reduceRes = try executeNpcDecision(
+      actorId,
+      { kind: "PERP_TRADE", ticker: "NVDAI", side: "long", collateralCents: 500, leverage: 2 },
+      liveNow,
+    )
+    const reducedPerpRow = (try queryRows("SELECT side, size_cents, status FROM feed_perp_positions WHERE id = $1", [shortPerp.positionId]))[0] ?? {}
+
     const likeRes = try executeNpcDecision(actorId, { kind: "LIKE_POST", postId: humanPostId }, liveNow)
     const repostRes = try executeNpcDecision(actorId, { kind: "REPOST_POST", postId: humanPostId }, liveNow)
     const followRes = try executeNpcDecision(actorId, { kind: "FOLLOW_USER", targetId: humanId }, liveNow)
@@ -1089,6 +1104,14 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.strictEqual(soldPredRes.success, true)
       assert.strictEqual(closedPerpRes.success, true)
       assert.strictEqual(toText(closedPerpRow.status), "closed")
+      assert.strictEqual(reduceRes.success, true)
+      assert.strictEqual(reduceRes.data?.action, "reduce")
+      assert.strictEqual(reduceRes.data?.side, "short")
+      assert.strictEqual(reduceRes.data?.leverage, 3)
+      assert.strictEqual(reduceRes.data?.collateralCents, 0)
+      assert.strictEqual(toText(reducedPerpRow.side), "SHORT")
+      assert.strictEqual(toInt(reducedPerpRow.size_cents), 5_000)
+      assert.strictEqual(toText(reducedPerpRow.status), "open")
       assert.strictEqual(likeRes.success, true)
       assert.strictEqual(repostRes.success, true)
       assert.strictEqual(followRes.success, true)
