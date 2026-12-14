@@ -175,13 +175,14 @@ describe("packs", () => {
   it("places an entry only under a spec cache directory's slug, which seeding can turn back into a directory inside the worktree", () => {
     const { name } = entry();
     const slugs = (list: readonly string[]) => list.filter((slug) => poolPath(`${slug}/${name}`) !== null);
-    const fine = [".spec-cache", ".spec-cache~formal", "packages~app~.spec-cache", "apps~web-2~@scope~my_pkg+x~.spec-cache~formal~a~b"];
+    const fine = [".spec-cache", ".spec-cache~formal", "packages~app~.spec-cache", "apps~web-2~@scope~my_pkg+x~.spec-cache~formal~a~b", "a%7Eb~.spec-cache", "100%25~.spec-cache"];
     expect(slugs(fine)).toEqual(fine);
     expect(poolPath(`.spec-cache/${name}`)).toEqual({ slug: ".spec-cache", name });
     expect(slugs([
       "..~..~..~home~user~.config~vibestack", "..~.spec-cache", ".spec-cache~..", ".~.spec-cache", "~.spec-cache", ".spec-cache~", "a~~.spec-cache",
       "src", "ledger.json", ".incoming-x", "node_modules~x~.spec-cache", ".git~.spec-cache", ".spec-cache~node_modules",
       "a b~.spec-cache", "a\\b~.spec-cache", "a\0~.spec-cache", "ü~.spec-cache", "a~b~c~d~e~f~g~h~.spec-cache", `${"a".repeat(65)}~.spec-cache`, "",
+      "%2e%2e~.spec-cache", "a%2fb~.spec-cache", "a%~.spec-cache",
     ])).toEqual([]);
     expect([`.spec-cache/sub/${name}`, `.spec-cache/${name}.tmp`, ".spec-cache", name].filter((item) => poolPath(item) !== null)).toEqual([]);
   });
