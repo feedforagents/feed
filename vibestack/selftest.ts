@@ -7137,6 +7137,8 @@ assert.equal((await other).status, 0);
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
     assert.equal(alchemyOffline?.status, "warn");
+    const oddDepsRoot = scratch({ "package.json": '{"name":"cf-app","dependencies":"oops","devDependencies":{"alchemy":"2.0.0"}}\n' });
+    assert.equal(checkAlchemy(oddDepsRoot, {})?.name, "alchemy");
   });
 }
 
