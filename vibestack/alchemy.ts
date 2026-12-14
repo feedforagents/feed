@@ -804,6 +804,7 @@ function createS3R2Client(config: Extract<R2BucketConfig, { readonly kind: "s3" 
     async list(prefix, delimiter) {
       const keys: string[] = [];
       const children: string[] = [];
+      const seenTokens = new Set<string>();
       let continuationToken: string | undefined;
       for (;;) {
         const query: [string, string][] = [["list-type", "2"], ["prefix", prefix]];
@@ -819,6 +820,10 @@ function createS3R2Client(config: Extract<R2BucketConfig, { readonly kind: "s3" 
         const truncated = extractXmlTagValues(xml, "IsTruncated")[0] === "true";
         continuationToken = extractXmlTagValues(xml, "NextContinuationToken")[0];
         if (!truncated || !continuationToken) break;
+        if (seenTokens.has(continuationToken)) {
+          throw new R2RequestError("R2 S3 list returned a repeated continuation token", response.status);
+        }
+        seenTokens.add(continuationToken);
       }
       return { keys, children };
     },
@@ -864,6 +869,7 @@ function createApiR2Client(config: Extract<R2BucketConfig, { readonly kind: "api
     async list(prefix, delimiter) {
       const keys: string[] = [];
       const children: string[] = [];
+      const seenCursors = new Set<string>();
       let cursor: string | undefined;
       for (;;) {
         const url = new URL(objectsBase);
@@ -891,6 +897,10 @@ function createApiR2Client(config: Extract<R2BucketConfig, { readonly kind: "api
         for (const item of payload.result_info?.delimited ?? []) if (typeof item === "string") children.push(item);
         const nextCursor = payload.result_info?.cursor;
         if (!payload.result_info?.is_truncated || !nextCursor) break;
+        if (seenCursors.has(nextCursor)) {
+          throw new R2RequestError("Cloudflare R2 API list returned a repeated cursor", response.status);
+        }
+        seenCursors.add(nextCursor);
         cursor = nextCursor;
       }
       return { keys, children };
