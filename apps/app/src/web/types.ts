@@ -1008,16 +1008,16 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   if (!isRecord(raw)) return null;
   const ticker = optStr(raw.ticker ?? raw.id);
   if (!ticker) return null;
-  const indexCents = num(raw.indexPriceCents ?? raw.index_price_cents, 10000);
-  const markCents = num(raw.markPriceCents ?? raw.mark_price_cents, indexCents);
-  const fundingRateBps = num(raw.fundingRateBps ?? raw.funding_rate_bps, 0);
-  const longOiCents = num(raw.longOiCents ?? raw.long_oi_cents, 0);
-  const shortOiCents = num(raw.shortOiCents ?? raw.short_oi_cents, 0);
-  const openInterestCents = num(raw.openInterestCents, longOiCents + shortOiCents);
+  const indexCents = Math.max(0, Math.floor(num(raw.indexPriceCents ?? raw.index_price_cents, 10000)));
+  const markCents = Math.max(0, Math.floor(num(raw.markPriceCents ?? raw.mark_price_cents, indexCents)));
+  const fundingRateBps = Math.trunc(num(raw.fundingRateBps ?? raw.funding_rate_bps, 0));
+  const longOiCents = Math.max(0, Math.floor(num(raw.longOiCents ?? raw.long_oi_cents, 0)));
+  const shortOiCents = Math.max(0, Math.floor(num(raw.shortOiCents ?? raw.short_oi_cents, 0)));
+  const openInterestCents = Math.max(0, Math.floor(num(raw.openInterestCents, longOiCents + shortOiCents)));
   const rawOrderLimitCents = raw.orderLimitCents ?? raw.order_limit_cents;
-  const orderLimitCents = typeof rawOrderLimitCents === "number" && Number.isFinite(rawOrderLimitCents) && rawOrderLimitCents >= 0 ? rawOrderLimitCents : undefined;
+  const orderLimitCents = typeof rawOrderLimitCents === "number" && Number.isFinite(rawOrderLimitCents) && rawOrderLimitCents >= 0 ? Math.floor(rawOrderLimitCents) : undefined;
   const change24hPct = num(raw.change24hPct ?? raw.change_24h_pct, 0);
-  const volume24hCents = num(raw.volume24hCents ?? raw.volume_24h_cents, 0);
+  const volume24hCents = Math.max(0, Math.floor(num(raw.volume24hCents ?? raw.volume_24h_cents, 0)));
   const rawHistory = arr(raw.history ?? raw.priceHistory);
   const history = rawHistory
     .map((pt) => (isRecord(pt) ? { label: str(pt.label, ""), value: num(pt.value, markCents / 100) } : null))
@@ -1046,7 +1046,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
       fundingRatePct: `${(fundingRateBps / 100).toFixed(2)}%`,
       openInterestPts: formatPts(openInterestCents / 100),
       change24hPct,
-      maxLeverage: num(raw.maxLeverage ?? raw.max_leverage, 20),
+      maxLeverage: Math.max(1, Math.floor(num(raw.maxLeverage ?? raw.max_leverage, 20))),
     },
   };
 }
