@@ -10,9 +10,11 @@ export type SwitchProps = Omit<ComponentProps<typeof SwitchPrimitive.Root>, "chi
 };
 
 /** Immediate on/off toggle built on Radix Switch. */
-export function Switch({ loading = false, disabled = false, className, ...props }: SwitchProps) {
+export function Switch({ loading = false, disabled = false, name: nameProp, className, ...props }: SwitchProps) {
+  const name = typeof nameProp === "string" && nameProp.trim() ? nameProp.trim() : undefined;
   return (
     <SwitchPrimitive.Root
+      name={name}
       className={cn(
         focusRing,
         inactive,
