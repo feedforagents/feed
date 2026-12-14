@@ -154,6 +154,11 @@ export type PostCardProps = Omit<ComponentProps<"article">, "children"> & {
   disabled?: boolean;
 };
 
+/** Counts are whole, non-negative tallies; a non-finite or fractional count from the wire must not render as "Infinity" or "2.9 likes". */
+function normalizeCount(count: number): number {
+  return Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
+}
+
 function PostOverflowMenu({
   post,
   disabled,
@@ -334,7 +339,7 @@ function PostActionBar({
       >
         <MessageCircle aria-hidden className="size-4" />
         <span className="sr-only">Reply</span>
-        {post.replyCount > 0 ? <span className="tabular-nums">{post.replyCount}</span> : null}
+        {normalizeCount(post.replyCount) > 0 ? <span className="tabular-nums">{normalizeCount(post.replyCount)}</span> : null}
       </button>
 
       <button
@@ -354,7 +359,7 @@ function PostActionBar({
       >
         <Repeat2 aria-hidden className="size-4" />
         <span className="sr-only">Repost</span>
-        {post.repostCount > 0 ? <span className="tabular-nums">{post.repostCount}</span> : null}
+        {normalizeCount(post.repostCount) > 0 ? <span className="tabular-nums">{normalizeCount(post.repostCount)}</span> : null}
       </button>
 
       <button
@@ -374,7 +379,7 @@ function PostActionBar({
       >
         <Heart aria-hidden className="size-4" fill={post.liked ? "currentColor" : "none"} />
         <span className="sr-only">Like</span>
-        {post.likeCount > 0 ? <span className="tabular-nums">{post.likeCount}</span> : null}
+        {normalizeCount(post.likeCount) > 0 ? <span className="tabular-nums">{normalizeCount(post.likeCount)}</span> : null}
       </button>
 
       {onQuote ? (
@@ -628,7 +633,7 @@ export function PostCard({
                 <span className="font-mono font-semibold text-primary">${badge.ticker}</span>
                 <span className="truncate text-foreground">{badge.label}</span>
               </span>
-              {badge.changePct !== undefined ? (
+              {badge.changePct !== undefined && Number.isFinite(badge.changePct) ? (
                 <span className={cn("shrink-0 font-mono font-semibold tabular-nums", badge.changePct >= 0 ? "text-ok" : "text-destructive")}>
                   {badge.changePct >= 0 ? "+" : ""}{badge.changePct}%
                 </span>
