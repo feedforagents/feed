@@ -236,12 +236,22 @@ function pnpmScript(args: readonly string[]): { name: string | null; index: numb
   return { name: script.name, index: command.index + 1 + script.index };
 }
 
+/** The command a package-runner line runs: its first positional, past the options that take a value (`-p <package>` names what to install, not what runs). */
+const runnerCommand = (args: readonly string[]): string | null => {
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === "-p" || arg === "--package" || arg === "--shell") i++;
+    else if (!arg.startsWith("-")) return arg;
+  }
+  return null;
+};
+
 /** The name `commands` overrides are looked up by. */
 export function scriptOf(tool: Tool, args: readonly string[]): string | null {
   if (tool === "vsr") return args[0]?.split("/").at(-1) ?? null;
-  if (tool !== "pnpm") return args.find((arg) => !arg.startsWith("-")) ?? null;
+  if (tool !== "pnpm") return runnerCommand(args);
   const { name, index } = pnpmSubcommand(args);
-  if (name === "exec" || name === "dlx") return args.slice(index + 1).find((arg) => !arg.startsWith("-")) ?? null;
+  if (name === "exec" || name === "dlx") return runnerCommand(args.slice(index + 1));
   return pnpmScript(args).name;
 }
 
