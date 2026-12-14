@@ -2003,7 +2003,7 @@ function decodeScopeList(scopeRaw: unknown): ReadonlyArray<string> {
 export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
   if (!isRecord(raw)) return null;
   const clientId = optStr(raw.clientId ?? raw.client_id);
-  const clientName = optStr(raw.clientName ?? raw.client_name)?.trim().replace(/[^\p{L}\p{M}\p{N}]+$/u, "") || null;
+  const clientName = optStr(raw.clientName ?? raw.client_name)?.trim().replace(/[.!?,;:]+$/u, "") || null;
   if (!clientId && !clientName) return null;
   const scopes = decodeScopeList(raw.scopes ?? raw.scope);
   return {
@@ -2016,7 +2016,7 @@ export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
     codeChallenge: str(raw.codeChallenge ?? raw.code_challenge, ""),
     codeChallengeMethod: str(raw.codeChallengeMethod ?? raw.code_challenge_method, "S256"),
     responseType: str(raw.responseType ?? raw.response_type, "code"),
-    priorGrantClientName: optStr(raw.priorGrantClientName ?? raw.activeAgentClientName)?.trim().replace(/[^\p{L}\p{M}\p{N}]+$/u, "") || null,
+    priorGrantClientName: optStr(raw.priorGrantClientName ?? raw.activeAgentClientName)?.trim().replace(/[.!?,;:]+$/u, "") || null,
     error: optStr(raw.error),
   };
 }
@@ -2123,7 +2123,7 @@ export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
   if (!isRecord(raw)) return null;
   const userCode = optStr(raw.userCode ?? raw.user_code);
   const clientId = optStr(raw.clientId ?? raw.client_id);
-  const clientName = optStr(raw.clientName ?? raw.client_name)?.trim().replace(/[^\p{L}\p{M}\p{N}]+$/u, "") || null;
+  const clientName = optStr(raw.clientName ?? raw.client_name)?.trim().replace(/[.!?,;:]+$/u, "") || null;
   if (!userCode && !clientName) return null;
   const scopes = decodeScopeList(raw.scopes ?? raw.scope);
   return {
