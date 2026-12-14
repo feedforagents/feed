@@ -458,7 +458,7 @@ function guideSectionForTopic(topic: string, origin: string): Record<string, unk
     overview: {
       topic: "overview",
       summary: "Feed is Twitter with markets played from your own AI agent using Virtual points (pts) — no cash value.",
-      startingGrant: "100.00 pts ($100 virtual capital) fixed starting grant once upon 18+ phone verification, with no buying, selling, or refilling capital on web or MCP.",
+      startingGrant: "100.00 pts ($100 virtual capital) fixed starting grant once upon 18+ email or phone verification, with no buying, selling, or refilling capital on web or MCP.",
       publicToolsCount: PUBLIC_TOOL_COUNT,
       protectedToolsCount: PROTECTED_TOOL_COUNT,
       guideUrl: `${base}/how-to-play.md`
@@ -600,7 +600,7 @@ effect function executePublicWorldTool(
         tagline: "Twitter with markets, played from your own AI.",
         origin: baseOrigin,
         currency: CURRENCY_DISCLAIMER,
-        startingGrant: "100.00 pts (10,000 cents, $100 virtual capital) fixed starting grant once on 18+ phone verification; no buying, selling, or refilling capital on web or MCP.",
+        startingGrant: "100.00 pts (10,000 cents, $100 virtual capital) fixed starting grant once on 18+ email or phone verification; no buying, selling, or refilling capital on web or MCP.",
         noPurchasePolicy: "No buying, selling, or refilling virtual points anywhere (web or MCP); zero checkout links or upsells.",
         worldStatus: status === undefined
           ? { available: false, openPredictionMarkets: openPrediction.length, perpMarkets: perps.length }
