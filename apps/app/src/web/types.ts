@@ -1815,7 +1815,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   if (!isRecord(raw) || !isRecord(raw.profile)) return null;
   const p = raw.profile;
   const id = optStr(p.id ?? p.accountId);
-  const handle = optStr(p.handle);
+  const handle = optStr(p.handle)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
   if (!id || !handle) return null;
   const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
   const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
@@ -1854,7 +1854,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     postsNextCursor: optStr(raw.nextCursor),
     positions: decodePositions(raw.positions),
     summary: {
-      displayName: str(p.displayName, handle),
+      displayName: str(p.displayName, handle).trim().replace(/[.!?,;:]+$/u, "") || handle,
       handle,
       ...(avatarUrl ? { avatarUrl } : {}),
       ...(bannerUrl ? { bannerUrl } : {}),
