@@ -1654,7 +1654,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       const id = optStr(m.id);
       if (!id) return null;
       const senderId = str(m.senderId ?? m.sender_id, "");
-      const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
+      const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId).trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "") || senderId;
       const createdAtMs = num(m.createdAt ?? m.created_at, 0);
       const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
       const reactions = arr(m.reactions)
@@ -1667,7 +1667,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
         .filter((r): r is { emoji: string; count: number; reacted: boolean } => r !== null);
       return {
         id,
-        senderName: str(m.senderDisplayName ?? m.senderName, senderHandle),
+        senderName: str(m.senderDisplayName ?? m.senderName, senderHandle).trim().replace(/[.!?,;:]+$/u, "") || senderHandle,
         senderHandle,
         ...(senderAvatarUrl ? { senderAvatarUrl } : {}),
         isNpc: str(m.senderKind ?? m.sender_kind) === "npc" || bool(m.isNpc, false),
