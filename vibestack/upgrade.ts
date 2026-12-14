@@ -516,6 +516,12 @@ function alignToolchainPins(root: string, assets: PackageAssets, dryRun: boolean
         }
       }
     }
+    const shared = json.pnpm?.overrides?.["@effect/platform-node-shared"];
+    if (shared && pins["@effect/platform-node"] && shared !== pins["@effect/platform-node"]) {
+      json.pnpm.overrides["@effect/platform-node-shared"] = pins["@effect/platform-node"];
+      modified = true;
+      pinned.push(`pnpm.overrides.@effect/platform-node-shared -> ${pins["@effect/platform-node"]}`);
+    }
     if (modified && !dryRun) writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n");
   }
   return pinned;
