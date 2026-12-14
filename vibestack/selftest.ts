@@ -28,7 +28,7 @@ import { generateTests } from "./testing/generate.ts";
 import { installChromium } from "./chromium.ts";
 import { hostedCachedFixture, isolatedInstalls } from "./selftests/install.ts";
 import { PACKED, toolShards } from "./selftests/tools.ts";
-import { bigNumberInteger } from "./gen/types.ts";
+import { bigNumberInteger, typeWalks } from "./gen/types.ts";
 import { canonical, check as conformanceCheck, ConformanceError, departure, planModel, replay as replayTrace } from "./conformance.ts";
 import { BUILTINS, LIST_HELPERS, OPERATORS } from "./gen/print.ts";
 import { mirrorGen } from "./units.ts";
@@ -5925,6 +5925,10 @@ assert.equal((await other).status, 0);
     assert.equal(bigNumberInteger({ s: n(1), e: n(29), c: [n(10), n(0), n(1)] }), 10n ** 29n + 1n);
     assert.equal(bigNumberInteger({ s: n(1), e: n(0), c: [n(15)] }), undefined, "1.5 is not an integer");
     assert.equal(bigNumberInteger({ s: n(1), e: n(15), c: [n(10)], d: n(0) }), undefined, "a record with other fields is not a BigNumber");
+    const decodeInt = (value: unknown) => typeWalks([], "trace").decode({ kind: "int" }, value);
+    assert.equal(decodeInt({ "#bigint": "-12" }), -12);
+    for (const spelled of ["0x10", "", " 12 ", "+12", "1.5"])
+      assert.throws(() => decodeInt({ "#bigint": spelled }), /a trace holds/, `${JSON.stringify(spelled)} is not a decimal integer`);
   });
 
   test("the lint refuses, in a project's own code, a comment that is neither a citation nor a tool directive, an effect hook, a timer, a console call, inline config that would hide one, and one more than a listed file keeps", async () => {

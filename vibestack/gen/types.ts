@@ -177,7 +177,8 @@ function buildValueCodec({ fields, resolve, carriedBy, tagged, keyOf, needsCanon
     const t = resolve(t0);
     if (t.kind === "int") {
       // A trace writes every integer as {"#bigint": "<digits>"}. One beyond 2^53 would be silently rounded by Number.
-      const n = typeof v?.["#bigint"] === "string" ? BigInt(v["#bigint"]) : typeof v === "number" ? v : bigNumberInteger(v) ?? fail(`a trace holds ${JSON.stringify(v)} where an integer belongs`);
+      const digits = v?.["#bigint"];
+      const n = typeof digits === "string" && /^-?\d+$/.test(digits) ? BigInt(digits) : typeof v === "number" ? v : bigNumberInteger(v) ?? fail(`a trace holds ${JSON.stringify(v)} where an integer belongs`);
       const num = Number(n);
       return Number.isSafeInteger(num) ? num + 0
         : fail(`a simulated trace reached the integer ${n}, which is beyond 2^53 and so cannot be represented exactly in TypeScript; bound it with a guard`);
