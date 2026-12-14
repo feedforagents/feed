@@ -6,7 +6,7 @@ const vars = (prefix: string, values: Record<string, string>) => Object.entries(
 // Every color the light theme names, in its order; a color the dark theme leaves out keeps its light value.
 const names = (tokens: Tokens) => Object.keys(tokens.color.light)
 const scheme = (tokens: Tokens, theme: "light" | "dark") =>
-  [`color-scheme: ${theme};`, ...names(tokens).filter((name) => name in tokens.color[theme]).map((name) => `--${name}: ${tokens.color[theme][name]};`)]
+  [`color-scheme: ${theme};`, ...names(tokens).filter((name) => Object.hasOwn(tokens.color[theme], name)).map((name) => `--${name}: ${tokens.color[theme][name]};`)]
 /** A font size, and the line height and letter spacing Tailwind sets with it where the size gives them. */
 const sizes = (tokens: Tokens) => Object.entries(tokens.text).flatMap(([name, value]) => typeof value === "string" ? [`--text-${name}: ${value};`] : [
   `--text-${name}: ${value.size};`,
@@ -69,7 +69,7 @@ export function syncDoc(doc: string, tokens: Tokens): string {
   const { color, motion, ...rest } = tokens
   const flat = leaves({ ...rest, ...motion }).map(([path, value]) => [`\`${path}\``, String(value)])
   const tables = [
-    table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${name}\``, color.light[name]!, color.dark[name] ?? "—"])),
+    table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${name}\``, color.light[name]!, Object.hasOwn(color.dark, name) ? color.dark[name]! : "—"])),
     table(["Token", "Value"], flat),
   ]
   return `${doc.slice(0, from)}${start}\n${tables.join("\n\n")}\n${doc.slice(to)}`
