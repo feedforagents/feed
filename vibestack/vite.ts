@@ -146,40 +146,48 @@ function resolveRelativeImport(fromFile: string, specifier: string): string | un
 type AnyModuleNode = ModuleNode | EnvironmentModuleNode;
 
 interface DepCacheEntry {
-  mtimeMs: number;
-  deps: string[];
+  stamp: string;
+  specifiers: string[];
 }
 
 function createVibeDepTracker() {
   const cache = new Map<string, DepCacheEntry>();
 
   function directDeps(filePath: string): string[] {
-    let mtimeMs: number;
+    let stat: fs.BigIntStats | undefined;
     try {
-      mtimeMs = fs.statSync(filePath).mtimeMs;
+      stat = fs.statSync(filePath, { bigint: true, throwIfNoEntry: false });
     } catch {
+      stat = undefined;
+    }
+    if (!stat) {
       cache.delete(filePath);
       return [];
     }
+    // What the file imports is remembered while its stamp holds, as elsewhere (config.ts):
+    // a rewrite that keeps the mtime, as a copy or an archive can, is still a new file.
+    // Where a specifier resolves is not remembered: the file it names can be renamed,
+    // created or removed while the importer stands unchanged.
+    const stamp = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
     const hit = cache.get(filePath);
-    if (hit && hit.mtimeMs === mtimeMs) return hit.deps;
-    let text: string;
-    try {
-      text = fs.readFileSync(filePath, "utf8");
-    } catch {
-      return [];
+    let specifiers = hit?.stamp === stamp ? hit.specifiers : undefined;
+    if (!specifiers) {
+      let text: string;
+      try {
+        text = fs.readFileSync(filePath, "utf8");
+      } catch {
+        return [];
+      }
+      specifiers = [];
+      STATIC_IMPORT.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = STATIC_IMPORT.exec(text)) !== null) {
+        const spec = match[1] ?? match[2];
+        if (spec?.startsWith(".")) specifiers.push(spec);
+      }
+      cache.set(filePath, { stamp, specifiers });
     }
-    const deps: string[] = [];
-    STATIC_IMPORT.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = STATIC_IMPORT.exec(text)) !== null) {
-      const spec = match[1] ?? match[2];
-      if (!spec || !spec.startsWith(".")) continue;
-      const resolved = resolveRelativeImport(filePath, spec);
-      if (resolved) deps.push(resolved);
-    }
-    cache.set(filePath, { mtimeMs, deps });
-    return deps;
+    return specifiers.flatMap((spec) => resolveRelativeImport(filePath, spec) ?? []);
   }
 
   function isTransitiveDep(vibeFiles: Iterable<string>, targetPaths: ReadonlySet<string>): boolean {
