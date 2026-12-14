@@ -410,12 +410,16 @@ it("records optional part, children, citations, and gen uses metadata and omits 
     "gen/order.effect.vibe": "export const send = () => {};\n",
     "src/helper.ts": "export const helper = () => 1;\n",
     "src/Badge.tsx": 'import type { Status } from "../gen/status.ts";\nexport function Badge({ status }: { status?: Status }) { return <span>{status}</span>; }\n',
+    "src/Gauge.tsx": "export function Gauge({ value }: { value: number }) { return <span>{value}</span>; }\n",
+    "src/Gauge.meta.ts": "export const meta = { bounds: { value: [0, 1_000] } };\n",
   });
   const result = generator({ root: workspace })();
   const badge = component("Badge", result);
   const card = component("Card", result);
   const title = component("CardTitle", result);
   const footer = component("CardFooter", result);
+
+  expect(component("Gauge", result).stories.map((s) => s.args)).toContainEqual({ value: 1_000 });
 
   expect("part" in badge).toBe(false);
   expect("children" in badge).toBe(false);
