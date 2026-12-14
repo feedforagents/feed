@@ -1270,7 +1270,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       return {
         closedAt: settledAt,
         item: {
-          id: `closed-pred:${marketId}:${rawSide}:${settledAt}:${idx}`,
+          id: `closed-pred:${marketId}:${rawSide}:${settledAt}`,
           kind: "prediction",
           marketLabel: str(entry.question, marketId),
           side: rawSide,
@@ -1306,8 +1306,13 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
     })
     .filter((v): v is { readonly item: WalletClosedPosition; readonly closedAt: number } => v !== null);
 
+  const seen = new Set<string>();
   return [...closedPreds, ...closedPerps]
     .sort((a, b) => b.closedAt - a.closedAt)
+    .filter((v) => {
+      const key = `${v.item.kind}:${v.item.id}:${v.item.realizedPnlPts}:${v.item.realizedPnlPct}`;
+      return !seen.has(key) && (seen.add(key), true);
+    })
     .map((v) => v.item);
 }
 
