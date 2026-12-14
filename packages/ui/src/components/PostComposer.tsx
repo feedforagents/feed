@@ -110,9 +110,18 @@ export function PostComposer({
   const [internal, setInternal] = useState(defaultValue);
   const text = value ?? internal;
   const blocked = disabled || loading;
+  // A non-finite maxLength never trips overLimit (281 > NaN is false) and
+  // poisons the progress ring with NaN/Infinity; a fractional one shows a
+  // fractional remaining count. Fall back to the documented default.
+  const normalizedMaxLength = Number.isFinite(maxLength) && maxLength >= 1 ? Math.floor(maxLength) : 280;
+  const normalizedPlaceholder = placeholder.trim() || "What's happening?";
+  const normalizedAuthorName = authorName.trim() || "You";
+  const normalizedSubmitLabel = submitLabel.trim() || "Post";
+  const normalizedViaClientName = viaClientName?.trim() || undefined;
+  const normalizedError = error?.trim() || undefined;
   const trimmed = text.trim();
   const length = trimmed.length;
-  const overLimit = length > maxLength;
+  const overLimit = length > normalizedMaxLength;
   const canSubmit = !blocked && length > 0 && !overLimit;
 
   const updateText = (next: string) => {
@@ -141,7 +150,7 @@ export function PostComposer({
 
   return (
     <form onSubmit={handleSubmit} className={cn("flex gap-3 border-b border-border bg-background px-4 py-3.5 text-foreground", className)} {...props}>
-      <Avatar name={authorName} src={authorAvatarUrl} size="md" />
+      <Avatar name={normalizedAuthorName} src={authorAvatarUrl} size="md" />
       <div className="flex min-w-0 flex-1 flex-col gap-2.5">
         {replyTo ? (
           <div className="flex items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-1.5 text-xs text-muted-foreground">
@@ -160,9 +169,9 @@ export function PostComposer({
           id={textareaId}
           aria-label="Post text"
           value={text}
-          placeholder={placeholder}
+          placeholder={normalizedPlaceholder}
           disabled={blocked}
-          invalid={overLimit || Boolean(error)}
+          invalid={overLimit || Boolean(normalizedError)}
           onChange={(event) => updateText(event.target.value)}
           onKeyDown={handleKeyDown}
           className="min-h-16 resize-none border-0 bg-transparent px-0 py-1 text-base placeholder:text-muted-foreground focus-visible:outline-none"
@@ -182,14 +191,14 @@ export function PostComposer({
           </div>
         ) : null}
 
-        {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+        {normalizedError ? <p role="alert" className="text-xs text-destructive">{normalizedError}</p> : null}
 
         <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5">
-          <div className="text-xs text-muted-foreground">{viaClientName ? `via ${viaClientName}` : null}</div>
+          <div className="text-xs text-muted-foreground">{normalizedViaClientName ? `via ${normalizedViaClientName}` : null}</div>
           <div className="flex items-center gap-3">
-            {length > 0 ? <CharProgressRing length={length} maxLength={maxLength} /> : null}
+            {length > 0 ? <CharProgressRing length={length} maxLength={normalizedMaxLength} /> : null}
             <Button type="submit" size="sm" shape="pill" loading={loading} disabled={!canSubmit} className="px-4 font-bold">
-              {submitLabel}
+              {normalizedSubmitLabel}
             </Button>
           </div>
         </div>
