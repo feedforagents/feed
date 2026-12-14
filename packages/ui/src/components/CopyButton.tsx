@@ -32,9 +32,9 @@ export function CopyButton({
   text,
   onCopy = (value) => navigator.clipboard.writeText(value),
   label = "Copy",
-  variant = "icon",
+  variant: rawVariant = "icon",
   labels,
-  tone = "quiet",
+  tone: rawTone = "quiet",
   disabled = false,
   onBlur,
   "aria-disabled": ariaDisabled,
@@ -42,6 +42,10 @@ export function CopyButton({
   className,
   ...props
 }: CopyButtonProps) {
+  const normalizedVariant = typeof rawVariant === "string" ? rawVariant.trim().toLowerCase() : rawVariant;
+  const variant = normalizedVariant === "labeled" ? "labeled" : "icon";
+  const normalizedTone = typeof rawTone === "string" ? rawTone.trim().toLowerCase() : rawTone;
+  const tone = normalizedTone === "primary" ? "primary" : "quiet";
   const [state, setState] = useState<{ status: CopyStatus; copiedText: string | null }>({ status: "Ready", copiedText: null });
   const activeStatus: CopyStatus = state.status === "Copied" && state.copiedText !== text ? "Ready" : state.status;
   const copied = activeStatus === "Copied";
