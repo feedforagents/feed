@@ -1111,6 +1111,8 @@ describe("providers", () => {
     expect(addressOf({ sandbox: { ip: "1.2.3.4", sshEndpoint: null } })).toEqual({ host: "1.2.3.4", port: null });
     expect(addressOf({ sshEndpoint: "ssh.boat.dev:22042", ip: "2a01::1" })).toEqual({ host: "ssh.boat.dev", port: 22042 });
     expect(addressOf({ sshEndpoint: "[2a01::1]:2201" })).toEqual({ host: "2a01::1", port: 2201 });
+    expect(addressOf({ sshEndpoint: "2a01:db8::2201" })).toEqual({ host: "2a01:db8::2201", port: null });
+    expect(addressOf({ sshEndpoint: "[2a01::1]" })).toEqual({ host: "2a01::1", port: null });
   });
 
   it("names a worktree by its repository and path, reading origin from the repository's config", () => {
