@@ -83,7 +83,10 @@ export const finder = () => (process.platform === "win32" ? "where" : "which");
 
 const readJson = <T>(file: string): T | undefined => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
 /** The project's name in its package.json, or its directory's. A trusted call: VibeLang code receives its `Error`s as failures. */
-export const projectName = trusted((root: string) => readJson<{ name?: string }>(path.join(root, "package.json"))?.name ?? path.basename(root), [Error]);
+export const projectName = trusted((root: string) => {
+  const name = readJson<{ name?: unknown }>(path.join(root, "package.json"))?.name;
+  return typeof name === "string" && name.trim() !== "" ? name.trim() : path.basename(root);
+}, [Error]);
 /** What the last publish left for an agent to sync. A trusted call. */
 export const readManifest = trusted((root: string) => readJson<Manifest>(manifestFile(root)), [Error]);
 /** @throws {never} */
