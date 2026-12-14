@@ -6405,6 +6405,12 @@ assert.equal((await other).status, 0);
     assert.equal(versionUpgrade.status, 0, versionUpgrade.stdout + versionUpgrade.stderr);
     assert.match(versionUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/download\/v0\.2\.0\/vibestack-0\.2\.0\.tgz/, versionUpgrade.stdout);
 
+    // A comment on the catalog header still heads the catalog: the pin under it is the one bumped.
+    fs.writeFileSync(path.join(catalogWs, "pnpm-workspace.yaml"), "packages:\n  - apps/*\n\ncatalog: # pinned toolchain\n  vibestack: ^0.2.0\n");
+    const commentedUpgrade = await runCli(cli, catalogWs, "upgrade", "^0.3.0", "--dry-run");
+    assert.equal(commentedUpgrade.status, 0, commentedUpgrade.stdout + commentedUpgrade.stderr);
+    assert.match(commentedUpgrade.stdout, /pnpm-workspace\.yaml catalog\.vibestack -> \^0\.3\.0/, commentedUpgrade.stdout);
+
     const doctorRes = await runCli(cli, brownfield, "doctor");
     assert.equal(doctorRes.status, 0, doctorRes.stdout + doctorRes.stderr);
     assert.match(doctorRes.stdout, /node/i);
