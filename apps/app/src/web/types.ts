@@ -1913,7 +1913,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
 }
 
 function toUiHostId(rawInput: string): AgentHostId | null {
-  const raw = rawInput.replace(/[^A-Za-z0-9]+$/u, "");
+  const raw = rawInput.trim().replace(/[^A-Za-z0-9]+$/u, "");
   const exact = defaultAgentLaunchers.find((l) => l.id === raw)?.id;
   if (exact) return exact;
   switch (raw.toLowerCase()) {
