@@ -16,8 +16,10 @@ export type CodeBlockProps = Omit<ComponentProps<"pre">, "children"> & {
 };
 
 /** Preformatted code or proof text with keyboard-accessible scrolling. */
-export function CodeBlock({ code, label, kind = "code", className, ...props }: CodeBlockProps) {
+export function CodeBlock({ code, label, kind: kindProp = "code", className, ...props }: CodeBlockProps) {
   const id = useId();
+  const normalizedKind = typeof kindProp === "string" ? kindProp.trim().toLowerCase() : kindProp;
+  const kind = normalizedKind === "prose" ? "prose" : "code";
   const block = (
     <pre
       role="group"
