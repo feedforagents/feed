@@ -19,6 +19,7 @@ import {
   type MarketFailure,
   assertSafePositiveInt,
   ceilDivProduct,
+  consumeTradeRateLimitTx,
   creditActorBalance,
   debitActorBalance,
   findIdempotentTradeReceipt,
@@ -1490,6 +1491,9 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
       )
       if (replayed !== null) return replayed
     }
+    if (input.ownerKind === "user") {
+      try consumeTradeRateLimitTx(tx, input.ownerId, now)
+    }
     const market = try lockPerpMarket(tx, input.ticker)
     if (input.leverage > market.maxLeverage) {
       throw marketFail("INVALID_LEVERAGE", `Market leverage cap is ${market.maxLeverage}x`)
@@ -1663,6 +1667,9 @@ export effect function closePerpPosition(input: ClosePerpInput): ClosePerpReceip
     }
     if (requiredText(pos.status) !== "open") {
       throw marketFail("POSITION_CLOSED", "Position is already closed")
+    }
+    if (requiredText(pos.holder_kind) !== "npc") {
+      try consumeTradeRateLimitTx(tx, input.ownerId, now)
     }
     const totalSizeCents = toInt(pos.size_cents)
     let closeSizeCents = totalSizeCents

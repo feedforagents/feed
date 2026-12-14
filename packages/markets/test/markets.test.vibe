@@ -983,6 +983,86 @@ it.effect('Prediction guards, expiry filtering, idempotency, 0-share settlement,
   })
 )
 
+it.effect('Trade rate limit counts committed trades only: replays and rolled-back failures keep quota (spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    const store = try Store
+    try createVerifiedAccount("user-rate", "rateuser", 5_000)
+    const windowStart = Math.floor(now / 3_600_000) * 3_600_000
+    const readTradeCount = effect {
+      const rows = try store.transaction((tx: Tx) =>
+        tx.query("SELECT count FROM feed_rate_limits WHERE scope_key = $1", ["user-rate:trade"])
+      )
+      return rows.length === 0 ? 0 : toInt(rows[0]?.count)
+    }
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query(
+        "INSERT INTO feed_rate_limits (scope_key, window_start, count) VALUES ($1, $2, 119)",
+        ["user-rate:trade", windowStart]
+      )
+    })
+
+    const failedCode = try marketErrorCode(buyPredictionShares({
+      actorId: "user-rate",
+      actorKind: "user",
+      marketId: "seed-market-1",
+      side: "yes",
+      amountCents: 10_000
+    }))
+    const countAfterFailure = try readTradeCount
+
+    const firstBuy = try buyPredictionShares({
+      actorId: "user-rate",
+      actorKind: "user",
+      marketId: "seed-market-1",
+      side: "yes",
+      amountCents: 1_000,
+      idempotencyKey: "rate-key-1"
+    })
+    const countAfterSuccess = try readTradeCount
+
+    const replay = try buyPredictionShares({
+      actorId: "user-rate",
+      actorKind: "user",
+      marketId: "seed-market-1",
+      side: "yes",
+      amountCents: 1_000,
+      idempotencyKey: "rate-key-1"
+    })
+    const countAfterReplay = try readTradeCount
+
+    const limitedCode = try marketErrorCode(buyPredictionShares({
+      actorId: "user-rate",
+      actorKind: "user",
+      marketId: "seed-market-1",
+      side: "yes",
+      amountCents: 1_000,
+      idempotencyKey: "rate-key-2"
+    }))
+    const countAfterLimited = try readTradeCount
+
+    try check(() => assert.deepStrictEqual(
+      {
+        failedCode,
+        countAfterFailure,
+        countAfterSuccess,
+        replayMatches: replay.tradeId === firstBuy.tradeId,
+        countAfterReplay,
+        limitedCode,
+        countAfterLimited
+      },
+      {
+        failedCode: "INSUFFICIENT_POINTS",
+        countAfterFailure: 119,
+        countAfterSuccess: 120,
+        replayMatches: true,
+        countAfterReplay: 120,
+        limitedCode: "RATE_LIMITED",
+        countAfterLimited: 120
+      }
+    ))
+  })
+)
+
 it.effect('Fixed $100 economy, slippage-aware MTM, leaderboard filtering, pagination, server-side metrics, early-sell win rate, and NPC characters board (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"; spec/markets/prediction.md, "Story: Close on schedule, review, resolve, or cancel")', () =>
   runWithSeededMarketDay(effect (now) => {
     const store = try Store

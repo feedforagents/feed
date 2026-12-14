@@ -5,7 +5,6 @@ import {
   UnauthorizedError,
   approveDeviceAuthorization,
   authenticateSessionCookie,
-  checkAndConsumeRateLimit,
   checkOAuthEndpointRateLimit,
   completeEmailOnboarding,
   completeOnboarding,
@@ -1952,7 +1951,6 @@ effect function handlePredictionMarketRoute(
     if (explicitShareUnits !== undefined && rawShares !== undefined && rawShares !== explicitShareUnits) {
       return try badRequest("conflicting_amount", "shares and shareUnits disagree; provide only one or matching values.")
     }
-    try checkAndConsumeRateLimit({ accountId: session.accountId, action: "trade", surface: "web" })
     const receipt = action === "buy"
       ? try buyPredictionShares({
           actorId: session.accountId,
@@ -2191,7 +2189,6 @@ effect function handleMarketRoute(
     const idempotencyKey = request.headers.get("idempotency-key") ?? strField(data, "idempotencyKey", "idempotency_key")
     const order = try parsePerpOrderParams(data)
     const maxSlippageBps = numField(data, "maxSlippageBps", "max_slippage_bps")
-    try checkAndConsumeRateLimit({ accountId: session.accountId, action: "trade", surface: "web" })
     const opened = try openPerpPosition({
       ownerId: session.accountId,
       ownerKind: "user",
@@ -2226,7 +2223,6 @@ effect function handleMarketRoute(
     }
     const closePct = numField(data, "closePct", "close_pct")
     const maxSlippageBps = numField(data, "maxSlippageBps", "max_slippage_bps")
-    try checkAndConsumeRateLimit({ accountId: session.accountId, action: "trade", surface: "web" })
     const closed = try closePerpPosition({
       ownerId: session.accountId,
       positionId: decodeSegment(perpCloseMatch[1] ?? ""),

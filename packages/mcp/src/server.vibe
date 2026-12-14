@@ -102,7 +102,6 @@ import {
   hasBalanceOrPnlField,
   isMutatingMcpTool,
   isPublicMcpTool,
-  isTradeExecutionTool,
   requiredScopeOf,
   toolMetadata,
   type McpTool
@@ -571,9 +570,6 @@ effect function requireAuthenticatedCaller(
 ): VerifiedAccessToken!(UnauthorizedError | InsufficientScopeFailure | RateLimited | AuthFailure | StoreFailure)!Store {
   const caller = try verifyScopedCaller(authorizationHeader, authConfig, requiredScope)
   try checkAndConsumeRateLimit({ accountId: caller.accountId, action: "mcp_call", surface: "mcp" })
-  if (isTradeExecutionTool(specTool)) {
-    try checkAndConsumeRateLimit({ accountId: caller.accountId, action: "trade", surface: "mcp" })
-  }
   if (isMutatingMcpTool(specTool)) {
     try recordAgentAttribution(caller.accountId, caller.grantId)
   }
@@ -1875,6 +1871,16 @@ effect function handleToolsCall(input: {
       return jsonRpcErrorResponse({ id: input.id, status: 400, code: -32602, message: err.message })
     }
     if (err instanceof MarketFailure) {
+      if (err.code === "RATE_LIMITED") {
+        const nowMs = try Clock.currentTimeMillis
+        const retryAfterSeconds = Math.max(1, Math.ceil((Math.floor(nowMs / 3_600_000) * 3_600_000 + 3_600_000 - nowMs) / 1000))
+        return rateLimitedResponse({
+          id: input.id,
+          action: "trade",
+          retryAfterSeconds,
+          message: err.message
+        })
+      }
       if (err.code === "INSUFFICIENT_POINTS") {
         const result: CallToolResult = mcpToolResult(
           {
