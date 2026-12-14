@@ -1439,7 +1439,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
       const createdAtMs = num(entry.createdAt ?? entry.created_at, 0);
       return {
         id,
-        kind: str(entry.kind, "entry"),
+        kind: str(entry.kind, "entry").replace(/[^A-Za-z0-9]+$/u, ""),
         deltaCents: num(entry.deltaCents ?? entry.delta_cents, 0),
         balanceAfterCents: num(entry.balanceAfterCents ?? entry.balance_after_cents, 0),
         refId: optStr(entry.refId ?? entry.ref_id),
