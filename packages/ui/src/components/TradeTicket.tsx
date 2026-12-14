@@ -482,6 +482,10 @@ export function TradeTicket({
   const [amount, setAmount] = useState(defaultAmount);
   const [leverage, setLeverage] = useState(Math.min(cappedMaxLev, Math.max(1, defaultLeverage)));
 
+  const trimmedTicker = ticker?.trim() ? ticker.trim() : undefined;
+  const trimmedMarkPricePts = markPricePts?.trim() ? markPricePts.trim() : undefined;
+  const trimmedIndexPricePts = indexPricePts?.trim() ? indexPricePts.trim() : undefined;
+  const trimmedError = error?.trim() ? error.trim() : undefined;
   const blocked = disabled || loading;
   const numericAmount = Number(amount);
   const validAmount = Number.isFinite(numericAmount) && numericAmount > 0;
@@ -561,7 +565,7 @@ export function TradeTicket({
       <div className="flex flex-col gap-4 rounded-lg border border-border bg-background p-4 text-foreground">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm leading-none font-semibold">{marketKind === "perp" && ticker ? `$${ticker} Perp` : "Trade Market"}</h3>
+            <h3 className="text-sm leading-none font-semibold">{marketKind === "perp" && trimmedTicker ? `$${trimmedTicker} Perp` : "Trade Market"}</h3>
             <span className="font-mono text-xs text-muted-foreground tabular-nums">Avail {balancePts}</span>
           </div>
           <p className="text-xs text-muted-foreground">{marketTitle}</p>
@@ -652,8 +656,8 @@ export function TradeTicket({
             activePricePct={activePricePct}
             sellNetCents={sellNetCents}
             notionalPts={notionalPts}
-            markPricePts={markPricePts}
-            indexPricePts={indexPricePts}
+            markPricePts={trimmedMarkPricePts}
+            indexPricePts={trimmedIndexPricePts}
             perpPreview={perpPreview}
             feeBps={feeBps}
             estimatedFeePts={estimatedFeePts}
@@ -662,7 +666,7 @@ export function TradeTicket({
           {perpBelowMinimum ? (
             <Alert variant="destructive">Notional size must be at least 10 pts (margin × leverage).</Alert>
           ) : null}
-          {error ? <Alert variant="destructive">{error}</Alert> : null}
+          {trimmedError ? <Alert variant="destructive">{trimmedError}</Alert> : null}
         </div>
 
         <div className="flex flex-col items-stretch gap-2">
