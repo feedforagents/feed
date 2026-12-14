@@ -826,6 +826,25 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     try check(() => assert.strictEqual(page2Posts.length, 1))
     try check(() => assert.ok(!page1Ids.has(String(page2Posts[0]?.id ?? ""))))
 
+    try TestClock.adjust("2 seconds")
+    const r2 = try callApp("/api/posts", {
+      method: "POST",
+      cookie: alice.cookie,
+      json: { content: "Parity reply 2", replyToPostId: String(p1Body.id ?? "") }
+    })
+    const r1Body = try readJson(r1)
+    const r2Body = try readJson(r2)
+    const newestThreadRes = try callApp(`/api/posts/${encodeURIComponent(String(p1Body.id ?? ""))}?sort=newest!`)
+    const newestThread = try readJson(newestThreadRes)
+    const oldestThreadRes = try callApp(`/api/posts/${encodeURIComponent(String(p1Body.id ?? ""))}?sort=oldest_`)
+    const oldestThread = try readJson(oldestThreadRes)
+    const newestReplyIds = (newestThread.replies as ReadonlyArray<Record<string, unknown>>).map((reply) => reply.id)
+    const oldestReplyIds = (oldestThread.replies as ReadonlyArray<Record<string, unknown>>).map((reply) => reply.id)
+    try check(() => assert.deepStrictEqual(
+      [r2.status, newestThreadRes.status, newestReplyIds, oldestReplyIds],
+      [201, 200, [r2Body.id, r1Body.id], [r1Body.id, r2Body.id]]
+    ))
+
     const npcDmRes = try callApp("/api/chats/direct", { cookie: bob.cookie, json: { targetHandleOrId: "ailonmusk" } })
     const npcDmBody = try readJson(npcDmRes)
     try check(() => assert.deepStrictEqual([npcDmRes.status, npcDmBody.code], [403, "NpcDmDisallowed"]))
@@ -985,7 +1004,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const countsByKey = Object.fromEntries(rlRows.map((r) => [String(r.scope_key), toInt(r.count)]))
     try check(() => assert.deepStrictEqual(countsByKey, {
       [`${aliceId}:dm`]: 1,
-      [`${aliceId}:post`]: 4,
+      [`${aliceId}:post`]: 5,
       [`${aliceId}:trade`]: 11
     }))
 
