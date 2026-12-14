@@ -45,7 +45,7 @@ export function SegmentedControl({ options, value, onValueChange, disabled = fal
             "h-8 rounded-sm px-3 text-sm font-medium text-muted-foreground transition-colors duration-fast hover:text-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm data-[state=on]:ring-1 data-[state=on]:ring-border",
           )}
         >
-          {option.label}
+          {typeof option.label === "string" && option.label.trim() ? option.label.trim() : option.value}
         </ToggleGroupPrimitive.Item>
       ))}
     </ToggleGroupPrimitive.Root>
