@@ -343,8 +343,11 @@ function JoinEmailDoor({
   }
 
   if (step === "sent") {
-    const displayTarget = pendingEmailMasked || (pendingEmail ? maskEmailPreview(pendingEmail) : trimmedEmail ? maskEmailPreview(trimmedEmail) : "your inbox");
-    const showDevLink = Boolean(devEmailLinkEnabled && (devEmailMagicLinkUrl || onOpenDevMagicLink));
+    const trimmedPendingEmailMasked = pendingEmailMasked?.trim() || undefined;
+    const trimmedPendingEmail = pendingEmail?.trim() || undefined;
+    const trimmedDevEmailMagicLinkUrl = devEmailMagicLinkUrl?.trim() || undefined;
+    const displayTarget = trimmedPendingEmailMasked || (trimmedPendingEmail ? maskEmailPreview(trimmedPendingEmail) : trimmedEmail ? maskEmailPreview(trimmedEmail) : "your inbox");
+    const showDevLink = Boolean(devEmailLinkEnabled && (trimmedDevEmailMagicLinkUrl || onOpenDevMagicLink));
     return (
       <div className="flex flex-col gap-3">
         <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/30 p-3.5">
@@ -364,9 +367,9 @@ function JoinEmailDoor({
             disabled={blocked}
             onClick={() => {
               if (onOpenDevMagicLink) {
-                onOpenDevMagicLink(devEmailMagicLinkUrl);
-              } else if (devEmailMagicLinkUrl && typeof window !== "undefined") {
-                window.location.assign(devEmailMagicLinkUrl);
+                onOpenDevMagicLink(trimmedDevEmailMagicLinkUrl);
+              } else if (trimmedDevEmailMagicLinkUrl && typeof window !== "undefined") {
+                window.location.assign(trimmedDevEmailMagicLinkUrl);
               }
             }}
             className="w-full"
