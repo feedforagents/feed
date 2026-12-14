@@ -314,6 +314,7 @@ export function LeaderboardPanel({
 
         {viewerPosition && audience !== "npcs" ? (
           <div
+            role="group"
             aria-label="Your position"
             className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-sm"
           >
