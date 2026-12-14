@@ -5,7 +5,7 @@
 //
 //   <depot>/pnpm-store/                     pnpm's store (npm_config_store_dir)
 //   <depot>/turbo/<repoKey>/                Turbo's local cache (TURBO_CACHE_DIR)
-//   <depot>/spec/<repoKey>/<slug>/<entry>   spec results; <slug> is the cache directory's worktree path, "/" as "~"
+//   <depot>/spec/<repoKey>/<slug>/<entry>   spec results; <slug> is the cache directory's worktree path, "/" as "~" (see slugOf)
 //   <depot>/spec/<repoKey>/ledger.json      what the pool shared with other boxes
 //   <depot>/provisioned/<repoKey>.json      what provision installed
 import fs from "node:fs";
@@ -44,12 +44,20 @@ export const depotPaths = (depot: Depot, repoKey: string) => ({
 
 export type DepotPaths = ReturnType<typeof depotPaths>;
 
-/** A spec cache directory's name in the pool: its worktree-relative path with "/" as "~". */
-export const slugOf = (dir: string) => dir.split("/").join("~");
+/**
+ * A spec cache directory's name in the pool: its worktree-relative path with "/" as "~". A part's own "~" and "%"
+ * are escaped ("~" as "%7E", "%" as "%25"), so "a~b/.spec-cache" and "a/b/.spec-cache" name different pool
+ * directories instead of the same one; a part with neither keeps the slug it always had.
+ */
+export const slugOf = (dir: string) => dir.split("/").map((part) => part.replaceAll("%", "%25").replaceAll("~", "%7E")).join("~");
 
 /** The worktree-relative directory a pool slug names; null for one that could leave the worktree or is not a spec cache. */
 export function dirOfSlug(slug: string): string | null {
-  const parts = slug.split("~");
+  const parts: string[] = [];
+  for (const raw of slug.split("~")) {
+    if (/%(?!(?:25|7E))/.test(raw)) return null;
+    parts.push(raw.replaceAll("%7E", "~").replaceAll("%25", "%"));
+  }
   const safe = parts.every((part) => part !== "" && part !== "." && part !== ".." && part !== "node_modules" && part !== ".git" && !part.includes("/"));
   return safe && parts.includes(".spec-cache") ? parts.join("/") : null;
 }

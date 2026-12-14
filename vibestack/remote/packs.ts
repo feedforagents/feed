@@ -60,7 +60,7 @@ const ENTRY_FILE = /^([a-z]{1,32})-(?:[!-.0-~]*-)?[0-9a-f]{24}\.json\.(zst|gz)$/
 const SPEC_CACHE = ".spec-cache";
 const SLUG_BYTES = 200;
 const SLUG_PARTS = 8;
-const SLUG_PART = /^[A-Za-z0-9._@+-]{1,64}$/;
+const SLUG_PART = /^(?:[A-Za-z0-9._@+-]|%25|%7E){1,64}$/;
 const NEVER_A_PART = new Set([".", "..", "node_modules", ".git"]);
 const SHA256 = /^[0-9a-f]{64}$/;
 const INCOMING = ".incoming-";
@@ -139,8 +139,9 @@ export const slotKey = (repoKey: string, platform: string, slot: number): string
 
 /**
  * Where "<slug>/<name>" belongs in a pool, or null. A slug is a worktree-relative spec cache directory with "/" as
- * "~": at most 8 parts of letters, digits and "._@+-", one of them ".spec-cache", none of them ".", "..",
- * "node_modules" or ".git". Seeding turns a slug back into a directory, so nothing else may name one.
+ * "~" and a part's own "~" and "%" escaped as "%7E" and "%25" (depot.ts, `slugOf`): at most 8 parts of letters,
+ * digits, "._@+-" and those two escapes, one of them ".spec-cache", none of them ".", "..", "node_modules" or
+ * ".git". Seeding turns a slug back into a directory, so nothing else may name one.
  */
 export function poolPath(item: string): { slug: string; name: string } | null {
   const [slug, name, extra] = item.split("/");

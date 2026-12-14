@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentDigest, agentFiles } from "../agent.ts";
 import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../boat.ts";
 import { jobKey as jobKeyOf } from "../client.ts";
-import { depotPaths, gcDepot, openDepot } from "../depot.ts";
+import { depotPaths, dirOfSlug, gcDepot, openDepot, slugOf } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
@@ -1130,6 +1130,17 @@ describe("providers", () => {
 });
 
 describe("depot", () => {
+  it("names each spec cache directory's pool slug so seeding turns it back into that directory, even when a part holds \"~\" or \"%\"", () => {
+    for (const dir of [".spec-cache", "apps/web/.spec-cache", "a~b/.spec-cache", "a/b/.spec-cache", "100%/.spec-cache", "%7E/.spec-cache", "~/.spec-cache"]) {
+      expect({ dir, back: dirOfSlug(slugOf(dir)) }).toEqual({ dir, back: dir });
+    }
+    expect(slugOf("a~b/.spec-cache")).not.toBe(slugOf("a/b/.spec-cache"));
+    expect(slugOf("apps/web/.spec-cache")).toBe("apps~web~.spec-cache");
+    for (const slug of ["%2e%2e~.spec-cache", "a%2fb~.spec-cache", "a%~.spec-cache", "..~.spec-cache"]) {
+      expect({ slug, dir: dirOfSlug(slug) }).toEqual({ slug, dir: null });
+    }
+  });
+
   const step = (command: string, inputs = "i1") => ({ command, inputs });
   const record = (epoch: string, ...steps: SetupRecord["steps"]): SetupRecord => ({ epoch, steps });
 
