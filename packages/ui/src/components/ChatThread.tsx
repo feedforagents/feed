@@ -329,6 +329,7 @@ export function ChatThread({
   const overLimit = draft.length > maxMessageChars;
   const canSend = !blocked && trimmed.length > 0 && !overLimit && Boolean(onSendMessage);
   const badge = chatTypeBadge[chatType];
+  const visibleSubtitle = subtitle?.trim() ? subtitle : undefined;
   const showOwnerMenu = chatType === "UserGroup" && isGroupOwner && Boolean(onRenameGroup || onRemoveMember || onDeleteGroup);
 
   const commitSend = () => {
@@ -398,10 +399,10 @@ export function ChatThread({
           <Badge variant={badge.variant}>{badge.label}</Badge>
           {unreadCount > 0 ? <Badge variant="default">{unreadCount} unread</Badge> : null}
         </div>
-        {subtitle || memberCount !== undefined ? (
+        {visibleSubtitle || memberCount !== undefined ? (
           <p className="truncate text-xs text-muted-foreground">
-            {subtitle}
-            {subtitle && memberCount !== undefined ? " · " : ""}
+            {visibleSubtitle}
+            {visibleSubtitle && memberCount !== undefined ? " · " : ""}
             {memberCount !== undefined ? `${memberCount} members` : ""}
           </p>
         ) : null}
