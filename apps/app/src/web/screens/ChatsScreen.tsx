@@ -397,6 +397,7 @@ export function ChatsScreen() {
           <div className="flex items-center gap-2">
             <h1 className="hidden text-base font-bold text-foreground md:block">Chats</h1>
             <span
+              role="img"
               aria-label={s.sseConnected ? "Connected" : "Reconnecting"}
               className={`size-2 rounded-full ${s.sseConnected ? "bg-ok" : "bg-muted-foreground/50"}`}
             />
