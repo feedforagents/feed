@@ -27,6 +27,13 @@ export type ToastBannerProps = Omit<ComponentProps<"div">, "children"> & {
   onDismiss?: () => void;
 };
 
+const toastTones: readonly ToastTone[] = ["default", "ok", "warn", "destructive", "info"];
+
+function normalizeTone(tone: unknown): ToastTone {
+  const normalized = typeof tone === "string" ? tone.trim().toLowerCase() : "";
+  return (toastTones as readonly string[]).includes(normalized) ? (normalized as ToastTone) : "default";
+}
+
 function ToastIcon({ tone }: { tone: ToastTone }) {
   const cls = cn("mt-0.5 size-4 shrink-0", toneStyles[tone].icon);
   switch (tone) {
@@ -50,13 +57,14 @@ function ToastIcon({ tone }: { tone: ToastTone }) {
 export function ToastBanner({
   message,
   description,
-  tone = "default",
+  tone: toneProp = "default",
   actionLabel,
   onAction,
   onDismiss,
   className,
   ...props
 }: ToastBannerProps) {
+  const tone = normalizeTone(toneProp);
   return (
     <div
       role={tone === "destructive" ? "alert" : "status"}
