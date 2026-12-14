@@ -211,6 +211,67 @@ describe("project CLI", () => {
     });
   });
 
+  test("verify-live reads a stage spelled with trailing punctuation as the bare stage", async () => {
+    const seenOrigins: string[] = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const parsed = new URL(url);
+      seenOrigins.push(parsed.origin);
+      const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+        Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } }));
+      switch (parsed.pathname) {
+        case "/api/health":
+          return json({ ok: true, service: "feed", gameStart: "run", commit: process.env.COMMIT_SHA ?? process.env.GITHUB_SHA ?? "abc1234" });
+        case "/":
+          return Promise.resolve(new Response('<div id="root"></div>', { status: 200 }));
+        case "/SKILL.md":
+          return Promise.resolve(new Response("# feed.fun skill", { status: 200 }));
+        case "/skill.md":
+          return Promise.resolve(new Response(null, { status: 301, headers: { location: `${parsed.origin}/SKILL.md` } }));
+        case "/.well-known/agent-skills/index.json":
+          return json({ skills: [{ name: "feed" }] });
+        case "/.well-known/oauth-authorization-server":
+          return json({ authorization_endpoint: `${parsed.origin}/oauth/authorize`, token_endpoint: `${parsed.origin}/oauth/token` });
+        case "/api/feed":
+          return json({ items: [{ id: "p1" }] });
+        case "/api/markets":
+          return json({ predictions: [{ id: "m1" }], perps: [{ ticker: "FEED" }] });
+        case "/api/leaderboard":
+          return json({ entries: [], leaderboard: [] });
+        case "/mcp": {
+          const bodyText = typeof init?.body === "string" ? init.body : "";
+          return bodyText.includes("create_post")
+            ? json({ error: "unauthorized" }, 401, { "www-authenticate": "Bearer" })
+            : json({ jsonrpc: "2.0", id: 1, result: {} });
+        }
+        default:
+          return Promise.resolve(new Response("ok", { status: 200 }));
+      }
+    };
+    try {
+      const positive = await runJsonCommand(["verify-live", "--stage=prod!", "--skip-cron", "--json"]);
+      expect(positive.exitCode).toBe(0);
+      expect(seenOrigins).toContain("https://feed.fun");
+      expect(seenOrigins).toContain("https://www.feed.fun");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    const { exitCode, output } = await runJsonCommand(["verify-live", "--stage=produciton!", "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "verify-live",
+      error:
+        'Unknown stage "produciton!". Valid stages: staging, production. Omit --stage to probe the local dev server (http://127.0.0.1:8787).',
+    });
+  });
+
+  test("verify-live rejects a digit-suffixed stage instead of reading it as the bare stage", async () => {
+    const { exitCode } = await runJsonCommand(["verify-live", "--stage=prod2", "--json"]);
+    expect(exitCode).toBe(2);
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
