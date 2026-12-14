@@ -1252,7 +1252,10 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
     })
     .filter((p): p is AppPosition => p !== null);
 
-  return [...predPositions, ...perpPositions];
+  const seen = new Set<string>();
+  return [...predPositions, ...perpPositions].filter(
+    (p) => !seen.has(p.row.id) && (seen.add(p.row.id), true),
+  );
 }
 
 export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedPosition> {
