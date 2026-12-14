@@ -174,7 +174,7 @@ export function skillPath(root: string): string {
  */
 export const ownedFiles = trusted(function ownedFiles(root: string, { signOff }: { signOff: boolean }): Record<string, string> {
   const ledger = path.relative(root, ledgerFile(root));
-  return Object.fromEntries([...(signOff && fs.existsSync(path.join(root, ledger)) ? [ledger] : []), ...filesUnder(root, ".studio")]
+  return Object.fromEntries([...(signOff && fs.existsSync(path.join(root, ledger)) ? [ledger] : []), ...(fs.statSync(path.join(root, ".studio"), { throwIfNoEntry: false })?.isDirectory() ? filesUnder(root, ".studio") : [])]
     .map((f) => [f, fs.readFileSync(path.join(root, f), "utf8")]));
 }, [Error]);
 
