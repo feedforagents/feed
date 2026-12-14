@@ -137,14 +137,14 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
       if (!rule) throw new Error(`${file}:${i + 1}: a quint block must sit under a ### rule`);
       quint = true;
     } else if (kind === "story") {
-      story = { title: text.slice(3).trim(), line: i + 1, prose: "" };
+      story = { title: text.replace(/^ {0,3}#{2}[ \t]*/, "").trim(), line: i + 1, prose: "" };
       // The ledger records a story under its title, so a second one would share its entry.
       const twin = stories.find((s) => s.title === story!.title);
       if (twin) throw new Error(`${file}:${i + 1}: duplicate story "${story.title}" (also at line ${twin.line}); give each ## heading its own title`);
       stories.push(story);
       rule = undefined;
     } else if (kind === "rule") {
-      rule = { key: `${story?.title ?? ""} / ${text.slice(4).trim()}`, story: story?.title ?? "", line: i + 1, prose: "", code: "", defs: [], locals: [] };
+      rule = { key: `${story?.title ?? ""} / ${text.replace(/^ {0,3}#{3}[ \t]*/, "").trim()}`, story: story?.title ?? "", line: i + 1, prose: "", code: "", defs: [], locals: [] };
       if (rules.some((r) => r.key === rule!.key)) throw new Error(`${file}:${i + 1}: duplicate rule "${rule.key}"`);
       rules.push(rule);
     } else if (kind === "prose" || kind === "fenced") {
