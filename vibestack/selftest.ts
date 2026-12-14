@@ -3968,6 +3968,11 @@ function eachCheck() {
     const warm = await keyed("first");
     assert.equal(warm.task.z3.digest, "f".repeat(64), "a later process reuses what an earlier one read of an unchanged installation");
     assert.equal(asked(), before, "and does not ask Dafny its version again");
+    const stale = JSON.parse(fs.readFileSync(said, "utf8"));
+    fs.writeFileSync(said, JSON.stringify({ ...stale, [solver]: { ...stale[solver], at: 1 } }));
+    const touch = await exec(process.execPath, ["--input-type=module", "--eval", `const { lasting } = await import(${JSON.stringify(path.join(project, "vibestack/installed.ts"))}); lasting(${JSON.stringify(solver)}, ${JSON.stringify(stale[solver].files)}, ${JSON.stringify(stale[solver].stamp)});`], root, { ...process.env, XDG_CACHE_HOME: path.join(root, "cache") });
+    assert.equal(touch.status, 0, touch.stderr);
+    assert.ok(JSON.parse(fs.readFileSync(said, "utf8"))[solver].at > 1, "a warm hit alone records when the entry was last used, so eviction keeps it");
     fs.writeFileSync(path.join(root, "first/Dafny.dll"), "the verifieR");
     fs.writeFileSync(path.join(root, "first/z3"), read("first/z3", root).replace("printf", "printf "));
     const rewritten = await keyed("first");
