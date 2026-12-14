@@ -1365,9 +1365,10 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
 
 export function decodeLeaderboard(raw: unknown): ReadonlyArray<AppLeaderboardEntry> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.entries ?? raw.leaderboard ?? raw.rows) : [];
+  const seen = new Set<string>();
   return list
     .map((entry, idx) => decodeLeaderboardEntry(entry, idx + 1))
-    .filter((e): e is AppLeaderboardEntry => e !== null);
+    .filter((e): e is AppLeaderboardEntry => e !== null && !seen.has(e.accountId) && (seen.add(e.accountId), true));
 }
 
 export function decodeLeaderboardPage(
