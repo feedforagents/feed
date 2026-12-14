@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { defaultProvision, jobKey, type Invocation } from "../client.ts";
+import { defaultProvision, jobKey, realBinary, type Invocation } from "../client.ts";
 import { boxHomeFiles, loadMachine, packRemote } from "../machine.ts";
 import { boxRequirements, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { writeFiles } from "./files.ts";
@@ -86,6 +86,22 @@ describe("default provision", () => {
       .toEqual(["node vibestack/spec.ts doctor --install-dafny", "pnpm exec playwright install --with-deps chromium", expect.stringContaining("quint_evaluator-$(uname -m)-unknown-linux-gnu")]);
     expect(defaultProvision(project("app", { "package.json": JSON.stringify({ devDependencies: { vibestack: "^1.0.0" } }) })))
       .toEqual(["pnpm exec vibestack doctor --install-dafny"]);
+  });
+});
+
+describe("the real binary behind a shim", () => {
+  it("skips a directory of the tool's name and a shim directory that is gone", () => {
+    const first = project("path-first", {}), second = project("path-second", {});
+    fs.mkdirSync(path.join(first, "pnpm"));
+    fs.writeFileSync(path.join(second, "pnpm"), "#!/bin/sh\n", { mode: 0o755 });
+    const pathBefore = process.env.PATH, shimBefore = process.env.VIBESTACK_SHIM_DIR;
+    process.env.PATH = [first, second].join(path.delimiter);
+    process.env.VIBESTACK_SHIM_DIR = path.join(root, "gone-shim");
+    try { expect(realBinary("pnpm")).toBe(path.join(second, "pnpm")); }
+    finally {
+      if (pathBefore === undefined) delete process.env.PATH; else process.env.PATH = pathBefore;
+      if (shimBefore === undefined) delete process.env.VIBESTACK_SHIM_DIR; else process.env.VIBESTACK_SHIM_DIR = shimBefore;
+    }
   });
 });
 
