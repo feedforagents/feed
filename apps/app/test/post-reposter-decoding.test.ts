@@ -11,6 +11,8 @@ it("reads a reposter handle and name with trailing punctuation as the bare value
   expect(card(" bob! ", " café! ")?.repostedBy).toEqual({ name: "café", handle: "bob" });
   expect(card("bob_", "cafe\u0301!")?.repostedBy).toEqual({ name: "cafe\u0301", handle: "bob_" });
   expect(card("bob2", "Bob2")?.repostedBy).toEqual({ name: "Bob2", handle: "bob2" });
+  expect(card("@bob", "Bob (CEO)")?.repostedBy).toEqual({ name: "Bob (CEO)", handle: "bob" });
+  expect(card("-bob!", "Bob")?.repostedBy).toEqual({ name: "Bob", handle: "bob" });
   expect(card("bob", "!!!")?.repostedBy).toEqual({ name: "bob", handle: "bob" });
   expect(card("!!!", "Bob")?.repostedBy).toBeUndefined();
 });
