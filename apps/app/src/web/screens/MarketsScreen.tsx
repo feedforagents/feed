@@ -30,6 +30,7 @@ function WorldClockHud({ status }: { readonly status: AppWorldStatus | null }) {
   if (!status) return null;
   return (
     <div
+      role="group"
       aria-label={`World clock: Day ${status.currentDay}, Hour ${status.currentHour}, ${status.phase}`}
       className="inline-flex items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1 font-mono text-xs text-muted-foreground tabular-nums"
     >
