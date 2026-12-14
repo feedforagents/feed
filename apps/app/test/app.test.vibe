@@ -512,6 +512,26 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       }
     ))
 
+    const headLeaderboardRes = try callApp("/api/leaderboard", { method: "HEAD" })
+    const headLeaderboardBody = try readText(headLeaderboardRes)
+    const headUnknownRes = try callApp("/api/nope", { method: "HEAD" })
+    try check(() => assert.deepStrictEqual(
+      {
+        headStatus: headLeaderboardRes.status,
+        headBody: headLeaderboardBody,
+        headContentType: headLeaderboardRes.headers.get("content-type"),
+        headContentLength: Number(headLeaderboardRes.headers.get("content-length")) > 0,
+        headUnknownStatus: headUnknownRes.status
+      },
+      {
+        headStatus: 200,
+        headBody: "",
+        headContentType: "application/json; charset=utf-8",
+        headContentLength: true,
+        headUnknownStatus: 404
+      }
+    ))
+
     const spoofedMetaRes = try callApp("/.well-known/oauth-authorization-server", {
       config: TWILIO_CONFIG,
       headers: { "x-forwarded-host": "evil.example", "x-forwarded-proto": "http" }
