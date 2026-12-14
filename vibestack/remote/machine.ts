@@ -100,8 +100,22 @@ export function findWorktree(cwd: string): Worktree | null {
 export function originOf(commonDir: string): string | null {
   let config: string;
   try { config = fs.readFileSync(path.join(commonDir, "config"), "utf8"); } catch { return null; }
-  const section = config.split(/^\s*\[/m).find((block) => /^remote\s+"origin"\s*\]/.test(block));
-  return section?.match(/^\s*url\s*=\s*(.+?)\s*$/m)?.[1] ?? null;
+  // Git config section and key names are case-insensitive, the legacy
+  // `[remote.origin]` spelling still parses, and `;`/`#` start a comment
+  // outside quotes (the quotes themselves are not part of the value).
+  const section = config.split(/^\s*\[/m).find((block) => /^(?:remote\s+"origin"|remote\.origin)\s*\]/i.test(block));
+  const raw = section?.match(/^\s*url\s*=\s*(.+?)\s*$/im)?.[1];
+  if (!raw) return null;
+  let value = "";
+  let quoted = false;
+  for (let i = 0; i < raw.length; i++) {
+    const char = raw[i]!;
+    if (char === "\\" && (raw[i + 1] === '"' || raw[i + 1] === "\\")) { value += raw[++i]; continue; }
+    if (char === '"') { quoted = !quoted; continue; }
+    if (!quoted && (char === ";" || char === "#")) break;
+    value += char;
+  }
+  return value.trim() || null;
 }
 
 export function readMarker(worktree: Pick<Worktree, "commonDir">): RepoMarker | null {
