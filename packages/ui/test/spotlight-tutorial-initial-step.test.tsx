@@ -23,8 +23,14 @@ it("truncates a fractional initial step to a whole step", () => {
   expect(text).toContain("Read Chart & News");
 });
 
-it("keeps a valid initial step and clamps out-of-range steps", () => {
+it("keeps a valid initial step", () => {
   expect(renderTutorial(2)).toContain("3 / 4");
+});
+
+it("clamps an initial step past the last step", () => {
   expect(renderTutorial(99)).toContain("4 / 4");
+});
+
+it("clamps a negative initial step to the first step", () => {
   expect(renderTutorial(-2)).toContain("1 / 4");
 });
