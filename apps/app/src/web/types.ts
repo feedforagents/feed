@@ -1896,6 +1896,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
 
 export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationEntry> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items) : [];
+  const seen = new Set<string>();
   return list
     .map((entry): AppModerationEntry | null => {
       if (!isRecord(entry)) return null;
@@ -1909,7 +1910,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
         bio: str(entry.bio, ""),
       };
     })
-    .filter((entry): entry is AppModerationEntry => entry !== null);
+    .filter((entry): entry is AppModerationEntry => entry !== null && !seen.has(entry.handle) && (seen.add(entry.handle), true));
 }
 
 function toUiHostId(raw: string): AgentHostId | null {
