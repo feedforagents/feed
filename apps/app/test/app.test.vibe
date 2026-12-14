@@ -836,7 +836,7 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
     const r2Body = try readJson(r2)
     const newestThreadRes = try callApp(`/api/posts/${encodeURIComponent(String(p1Body.id ?? ""))}?sort=newest!`)
     const newestThread = try readJson(newestThreadRes)
-    const oldestThreadRes = try callApp(`/api/posts/${encodeURIComponent(String(p1Body.id ?? ""))}?sort=oldest`)
+    const oldestThreadRes = try callApp(`/api/posts/${encodeURIComponent(String(p1Body.id ?? ""))}?sort=oldest_`)
     const oldestThread = try readJson(oldestThreadRes)
     const newestReplyIds = (newestThread.replies as ReadonlyArray<Record<string, unknown>>).map((reply) => reply.id)
     const oldestReplyIds = (oldestThread.replies as ReadonlyArray<Record<string, unknown>>).map((reply) => reply.id)
