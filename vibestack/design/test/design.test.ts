@@ -8,7 +8,7 @@ import { expect, onTestFinished, test } from "vitest"
 import { designSystem } from "../eslint.ts"
 import { check, syncDoc, themeCss, tokensCss } from "../generate.ts"
 import { buildTokenProject, checkTokenProject } from "../project.ts"
-import { type Tokens, applyChanges, contrast, palette, parseTokens } from "../tokens.ts"
+import { type Tokens, applyChanges, contrast, contrastIssues, palette, parseTokens } from "../tokens.ts"
 
 const here = (file: string) => resolve(import.meta.dirname, file)
 const dir = [here("../../../packages/design-system"), here("../../../../../template/packages/design-system"), here("../../../../../packages/design-system")].find((candidate) => existsSync(join(candidate, "tokens.json"))) ?? here("../../../packages/design-system")
@@ -54,6 +54,8 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
   // A field's outline is seen, not read: 3:1 against the page (WCAG 1.4.11).
   expect(() => applyChanges(tokens, [{ path: "color.dark.input", value: tokens.color.dark.background, reason: "invisible field" }])).toThrow(/color\.dark\.input on background: contrast 1\.00 is below 3/)
   expect(() => applyChanges(tokens, [{ path: "color.light.ring", value: tokens.color.light.card, reason: "invisible focus" }])).toThrow(/color\.light\.ring on card: contrast 1\.00 is below 3/)
+  const invisible = { ...tokens, color: { light: { ...tokens.color.light, "muted-foreground": tokens.color.light.muted }, dark: { ...tokens.color.dark, "muted-foreground": tokens.color.dark.muted } } }
+  expect(contrastIssues(invisible).filter((issue) => issue.includes("muted-foreground on muted"))).toHaveLength(2)
   expect(() => applyChanges(tokens, [{ path: primary.path, value: primary.value }])).toThrow(/reason/)
   const { radius: _, ...rest } = tokens
   expect(() => parseTokens({ ...rest, spacing: "1rem" })).toThrow("unknown token path: spacing\nradius: missing")
