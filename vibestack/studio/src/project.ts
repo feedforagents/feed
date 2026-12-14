@@ -493,6 +493,8 @@ export const planPublish = trusted(function planPublish(root: string, body: Publ
   const inTree = new RegExp(`^${escapeRegex(dir)}/.+\\.md$`);
   const outside = body.files.find((f) => typeof f.file !== "string" || !inTree.test(f.file));
   if (outside) return { status: 400, body: { error: `${String(outside.file)}: a spec lives under ${dir}/ and ends in .md` } };
+  const duplicate = body.files.find((f, i) => body.files.findIndex((g) => g.file === f.file) !== i);
+  if (duplicate) return { status: 400, body: { error: `${duplicate.file}: a publish names each spec once` } };
   const disk = specTexts(root);
   const conflicts = body.force ? [] : body.files.filter((f) => (f.file in disk ? short(disk[f.file]) : null) !== f.base).map((f) => f.file);
   if (conflicts.length) return { status: 409, body: { error: "changed on disk since you loaded it", conflicts } };
