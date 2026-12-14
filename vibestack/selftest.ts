@@ -22,7 +22,7 @@ import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
-import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
+import { appScript, fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
 import { generateTests } from "./testing/generate.ts";
 import { installChromium } from "./chromium.ts";
@@ -3455,6 +3455,14 @@ function eachCheck() {
     assert.equal(json(customInstall, "package.json").scripts["pnpm:devPreinstall"], "my-preinstall");
     assert.equal(json(customInstall, "package.json").scripts.postinstall, "vibestack link");
     assert.deepEqual(init(customInstall), []);
+    for (const [scripts, expected] of [
+      [{ start: "spec studio", dev: "vite" }, "dev"],
+      [{ start: "spec studio" }, undefined],
+      [{ dev: "pnpm studio", studio: "spec studio" }, undefined],
+      [{ start: "node server.js", dev: "vite" }, "start"],
+    ] as const) {
+      assert.equal(appScript(scratch({ "package.json": JSON.stringify({ scripts }) })), expected);
+    }
     if (fs.existsSync(path.join(project, "template/package.json"))) {
     const workspace = scratch({
       "package.json": read("template/package.json"),
