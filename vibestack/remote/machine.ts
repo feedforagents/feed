@@ -165,10 +165,16 @@ export function loadMachine(): MachineConfig {
  * its `apiUrl` and `boxToken` alone, so the write token never reaches a box; one that does not parse is not sent.
  */
 export function boxHomeFiles(machine: Pick<MachineConfig, "homeFiles">, homeDir = home()): [string, Buffer][] {
+  const sameFile = (one: string, other: string) => {
+    try {
+      const [a, b] = [fs.statSync(one), fs.statSync(other)];
+      return a.dev === b.dev && a.ino === b.ino;
+    } catch { return false; }
+  };
   return machine.homeFiles.flatMap((file): [string, Buffer][] => {
     let bytes: Buffer;
     try { bytes = fs.readFileSync(path.join(homeDir, file)); } catch { return []; }
-    if (path.normalize(file) !== TURBO_CACHE) return [[file, bytes]];
+    if (path.normalize(file) !== TURBO_CACHE && !sameFile(path.join(homeDir, file), path.join(homeDir, TURBO_CACHE))) return [[file, bytes]];
     let cache: unknown;
     try { cache = JSON.parse(bytes.toString("utf8")); } catch { return []; }
     const { apiUrl, boxToken } = typeof cache === "object" && cache !== null ? cache as Record<string, unknown> : {};
