@@ -55,7 +55,20 @@ function ExplorePeopleList({ hasSearch, limit }: { readonly hasSearch: boolean; 
       viewerFollows: acct.viewerFollows,
     })),
   ];
-  const visible = limit !== undefined ? combined.slice(0, limit) : combined;
+  const query = s.exploreQuery.trim().toLowerCase().replace(/^[@#$]+/, "");
+  const relevance = (person: (typeof combined)[number]): number => {
+    if (!query) return 2;
+    const handle = person.handle.toLowerCase();
+    const name = person.displayName.toLowerCase();
+    if (handle === query || name === query) return 0;
+    if (handle.startsWith(query) || name.startsWith(query)) return 1;
+    return 2;
+  };
+  const ranked = combined
+    .map((person, index) => ({ person, index, rank: relevance(person) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((entry) => entry.person);
+  const visible = limit !== undefined ? ranked.slice(0, limit) : ranked;
   if (visible.length === 0) {
     return <EmptyState title={hasSearch ? "No matching people" : "Search to find people"} />;
   }
