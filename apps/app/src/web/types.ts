@@ -1594,7 +1594,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
     .map((m): AppChatMember | null => {
       if (!isRecord(m)) return null;
       const memberId = optStr(m.memberId ?? m.member_id);
-      const handle = optStr(m.handle);
+      const handle = optStr(m.handle)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
       if (!memberId && !handle) return null;
       const rawRole = str(m.role, "member");
       const role: AppChatMember["role"] = rawRole === "owner" ? "owner" : rawRole === "admin" ? "admin" : "member";
@@ -1602,7 +1602,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
         memberId: memberId ?? handle ?? "",
         memberKind: str(m.memberKind ?? m.member_kind) === "npc" ? "npc" : "user",
         handle: handle ?? memberId ?? "user",
-        displayName: str(m.displayName ?? m.display_name, handle ?? memberId ?? "User"),
+        displayName: str(m.displayName ?? m.display_name, handle ?? memberId ?? "User").trim().replace(/[.!?,;:]+$/u, "") || (handle ?? memberId ?? "User"),
         avatarUrl: optStr(m.avatarUrl ?? m.avatar_url),
         role,
       };
