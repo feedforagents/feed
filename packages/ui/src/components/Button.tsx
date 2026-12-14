@@ -35,7 +35,13 @@ export type ButtonProps = ComponentProps<"button"> &
   };
 
 /** An action a person can take. Give one without text, such as an icon, an `aria-label`. */
-export function Button({ variant, size, shape, loading = false, asChild = false, type = "button", disabled, className, children, ...props }: ButtonProps) {
+export function Button({ variant: variantProp, size: sizeProp, shape: shapeProp, loading = false, asChild = false, type = "button", disabled, className, children, ...props }: ButtonProps) {
+  const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+  const nv = norm(variantProp);
+  const variant = nv === "secondary" || nv === "outline" || nv === "ghost" || nv === "destructive" || nv === "link" ? nv : "primary";
+  const ns = norm(sizeProp);
+  const size = ns === "sm" || ns === "lg" || ns === "icon" ? ns : "md";
+  const shape = norm(shapeProp) === "pill" ? "pill" : "default";
   const Comp = asChild ? Slot : "button";
   const off = disabled || loading;
   const state = asChild
