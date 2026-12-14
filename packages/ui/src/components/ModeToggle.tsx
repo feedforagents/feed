@@ -40,7 +40,7 @@ export function ModeToggle({
   className,
   ...props
 }: ModeToggleProps) {
-  const isSocial = mode === "SocialMode";
+  const isSocial = typeof mode === "string" && mode.trim().toLowerCase() === "socialmode";
   const blocked = disabled || loading;
 
   const triggerToggle = () => {
