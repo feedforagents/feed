@@ -658,13 +658,13 @@ function optNum(value: unknown): number | null {
 export function decodeViewer(raw: unknown): ViewerSession | null {
   if (!isRecord(raw)) return null;
   const accountId = optStr(raw.accountId ?? raw.account_id);
-  const handle = optStr(raw.handle);
+  const handle = optStr(raw.handle)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
   if (!accountId || !handle) return null;
   const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game");
   return {
     accountId,
     handle,
-    displayName: str(raw.displayName ?? raw.display_name, handle),
+    displayName: str(raw.displayName ?? raw.display_name, handle).trim().replace(/[.!?,;:]+$/u, "") || handle,
     bio: str(raw.bio, ""),
     avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url),
     bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url),
