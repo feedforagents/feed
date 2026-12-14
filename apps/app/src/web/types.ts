@@ -1818,7 +1818,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const handle = optStr(p.handle);
   if (!id || !handle) return null;
   const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
-  const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
+  const balanceCents = typeof p.balanceCents === "number" && Number.isFinite(p.balanceCents) ? p.balanceCents : null;
   const isOwnProfile = viewerAccountId !== null && viewerAccountId === id;
   const createdAtMs = num(p.createdAt ?? p.created_at, 0);
   const joinedLabel = formatJoinedLabel(createdAtMs);
@@ -1842,14 +1842,14 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   return {
     id,
     kind: str(p.kind, "user"),
-    postsCount: num(p.postsCount, 0),
+    postsCount: Math.max(0, Math.floor(num(p.postsCount, 0))),
     createdAtMs,
     actorMeta,
     orgMeta,
     viewerFollowedBy: bool(p.viewerFollowedBy, false),
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
-    tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
-    openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
+    tradeCount: typeof p.tradeCount === "number" && Number.isFinite(p.tradeCount) ? Math.max(0, Math.floor(p.tradeCount)) : null,
+    openPositionCount: typeof p.openPositionCount === "number" && Number.isFinite(p.openPositionCount) ? Math.max(0, Math.floor(p.openPositionCount)) : null,
     posts: decodePosts(raw.posts, viewerAccountId),
     postsNextCursor: optStr(raw.nextCursor),
     positions: decodePositions(raw.positions),
@@ -1862,8 +1862,8 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       ...(joinedLabel ? { joinedLabel } : {}),
       isNpcParody: bool(p.isParody ?? p.isNpcParody, false),
       ...(activeClient ? { connectedClient: activeClient, connectedAgentMark: matchAgentLogo(activeClient) } : {}),
-      followersCount: num(p.followersCount, 0),
-      followingCount: num(p.followingCount, 0),
+      followersCount: Math.max(0, Math.floor(num(p.followersCount, 0))),
+      followingCount: Math.max(0, Math.floor(num(p.followingCount, 0))),
       ...(balanceCents !== null ? { balancePts: formatPts(balanceCents / 100) } : {}),
       isFollowing: bool(p.viewerFollows, false),
       isMuted: bool(p.viewerMutes, false),
