@@ -86,6 +86,8 @@ describe("default provision", () => {
       .toEqual(["node vibestack/spec.ts doctor --install-dafny", "pnpm exec playwright install --with-deps chromium", expect.stringContaining("quint_evaluator-$(uname -m)-unknown-linux-gnu")]);
     expect(defaultProvision(project("app", { "package.json": JSON.stringify({ devDependencies: { vibestack: "^1.0.0" } }) })))
       .toEqual(["pnpm exec vibestack doctor --install-dafny"]);
+    expect(defaultProvision(project("broken", { "package.json": "{oops" }))).toEqual([]);
+    expect(defaultProvision(project("nullish", { "package.json": "null" }))).toEqual([]);
   });
 });
 

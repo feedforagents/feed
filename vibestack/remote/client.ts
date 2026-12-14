@@ -655,7 +655,9 @@ const readText = (file: string) => { try { return fs.readFileSync(file, "utf8");
 const QUINT_EVALUATOR = `v=$(node -p "require('@informalsystems/quint/dist/src/rust/binaryManager.js').QUINT_EVALUATOR_VERSION" 2>/dev/null) || exit 0; d="$HOME/.quint/rust-evaluator-$v"; [ -x "$d/quint_evaluator" ] || { mkdir -p "$d" && curl -fsSL --retry 3 --retry-all-errors "https://github.com/quint-co/quint/releases/download/evaluator/$v/quint_evaluator-$(uname -m)-unknown-linux-gnu.tar.gz" | tar -xz -C "$d"; }`;
 
 export function defaultProvision(root: string): string[] {
-  const manifest = JSON.parse(readText(path.join(root, "package.json")) || "{}") as Record<string, Record<string, string> | undefined>;
+  let manifest: Record<string, Record<string, string> | undefined> = {};
+  try { manifest = JSON.parse(readText(path.join(root, "package.json")) || "{}") as typeof manifest; } catch { manifest = {}; }
+  if (typeof manifest !== "object" || manifest === null || Array.isArray(manifest)) manifest = {};
   const usesVibestack = ["dependencies", "devDependencies"].some((field) => manifest[field]?.vibestack !== undefined);
   const lock = readText(path.join(root, "pnpm-lock.yaml"));
   return [
