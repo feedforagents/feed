@@ -4026,6 +4026,17 @@ function eachCheck() {
       "a preferred bundled solver is discovered, updated, and removed between checks, and otherwise the one beside Dafny is taken before the one the PATH finds first, which is taken only when Dafny has none");
     assert.equal(new Set(selected.map(([, proof]) => proof)).size, 4, "each installed solver has its own proof identity");
     assert.deepEqual(selected[0], selected[3], "removing the preferred solver restores the previous proof identity");
+    const candidates = async () => {
+      const probe = await exec(process.execPath, ["--input-type=module", "--eval", `import { solverCandidates } from ${JSON.stringify(path.join(project, "vibestack/toolchain.ts"))}; console.log(JSON.stringify(solverCandidates()));`], root,
+        { ...process.env, XDG_CACHE_HOME: path.join(root, "cache"), PATH: [audit, process.env.PATH ?? ""].join(path.delimiter) });
+      assert.equal(probe.status, 0, probe.stderr);
+      return JSON.parse(probe.stdout) as string[];
+    };
+    fs.mkdirSync(path.join(root, "libexec/z3/bin/z3-4.12.1"), { recursive: true });
+    assert.ok(!(await candidates()).some((file: string) => file.includes("libexec")), "a directory named as a bundled solver is not a solver");
+    fs.rmSync(path.join(root, "libexec/z3"), { recursive: true });
+    fs.writeFileSync(path.join(root, "libexec/z3"), "not a directory");
+    assert.ok(!(await candidates()).some((file: string) => file.includes("libexec")), "a file where the bundled solver directory would be is not read as one");
   });
 
   test("the shared task cache restores artifacts and metadata, refuses unauthorized or oversized writes, and confines box writes to their own namespace", async () => {
