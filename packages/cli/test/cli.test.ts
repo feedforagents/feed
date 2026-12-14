@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
+import { extractDeployedUrl } from "../src/commands/deploy.ts";
 
 const templateRoot = path.resolve(import.meta.dirname, "../../..");
 const mainPath = path.resolve(import.meta.dirname, "../src/main.ts");
@@ -200,6 +201,21 @@ describe("project CLI", () => {
     expect(parsed.ok).toBe(true);
     expect(parsed.command).toBe("status");
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
+  });
+
+  test("deploy URL extraction trims wrapping punctuation and skips only infra hosts", () => {
+    expect(extractDeployedUrl("deployed [https://preview.feed.fun]")).toBe("https://preview.feed.fun");
+    expect(extractDeployedUrl("url: `https://preview.feed.fun`")).toBe("https://preview.feed.fun");
+    expect(extractDeployedUrl('{"url":"https://preview.feed.fun"}')).toBe("https://preview.feed.fun");
+    expect(extractDeployedUrl("see https://feed.fun/alchemy.run for the deploy")).toBe(
+      "https://feed.fun/alchemy.run",
+    );
+    expect(
+      extractDeployedUrl(
+        "docs https://alchemy.run/guides and api https://api.cloudflare.com/client/v4/zones then https://preview.feed.fun",
+      ),
+    ).toBe("https://preview.feed.fun");
+    expect(extractDeployedUrl("only https://alchemy.run/guides")).toBeUndefined();
   });
 
   test("deploy rejects conflicting --dry-run and --destroy flags", async () => {
