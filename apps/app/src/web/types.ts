@@ -1657,14 +1657,23 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
       const createdAtMs = num(m.createdAt ?? m.created_at, 0);
       const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
-      const reactions = arr(m.reactions)
-        .map((r) => {
-          if (!isRecord(r)) return null;
-          const emoji = optStr(r.emoji);
-          if (!emoji) return null;
-          return { emoji, count: num(r.count, 1), reacted: bool(r.reactedByViewer ?? r.reacted, false) };
-        })
-        .filter((r): r is { emoji: string; count: number; reacted: boolean } => r !== null);
+      const reactionsByEmoji = new Map<string, { emoji: string; count: number; reacted: boolean }>();
+      for (const r of arr(m.reactions)) {
+        if (!isRecord(r)) continue;
+        const emoji = optStr(r.emoji);
+        if (!emoji) continue;
+        const count = Math.floor(num(r.count, 1));
+        if (count < 1) continue;
+        const reacted = bool(r.reactedByViewer ?? r.reacted, false);
+        const held = reactionsByEmoji.get(emoji);
+        if (held) {
+          held.count += count;
+          held.reacted = held.reacted || reacted;
+        } else {
+          reactionsByEmoji.set(emoji, { emoji, count, reacted });
+        }
+      }
+      const reactions = [...reactionsByEmoji.values()];
       return {
         id,
         senderName: str(m.senderDisplayName ?? m.senderName, senderHandle),
