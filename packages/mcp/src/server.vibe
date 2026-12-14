@@ -1518,7 +1518,7 @@ effect function executeProtectedTradeTool(
   switch (toolName) {
     case "buy_prediction": {
       const marketId = asOptionalString(args.marketId) ?? ""
-      const side = args.side === "no" ? "no" : "yes"
+      const side = (asOptionalString(args.side) ?? "").trim().replace(/[^a-zA-Z0-9]+$/, "") === "no" ? "no" : "yes"
       const amountCents = ptsToWholeCents(Number(args.amountPts))
       if (amountCents === undefined) {
         throw new InvalidRpcParamsFailure({ message: "amountPts must equal at least 0.01 pt (1 cent)." })
