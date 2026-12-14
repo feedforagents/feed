@@ -256,6 +256,11 @@ describe("project", () => {
     expect(route("npx", ["-y", "quint", "verify"], needs)).toEqual({ where: "remote", argv: ["npx", "-y", "quint", "verify"], script: "quint" });
     expect(route("vsr", ["node", "vibestack/spec.ts", "check"], needs)).toEqual({ where: "remote", argv: ["node", "vibestack/spec.ts", "check"], script: "node" });
     expect(scriptOf("pnpm", ["--filter", "web", "build"])).toBe("build");
+    expect(scriptOf("npx", ["-p", "@scope/pkg", "storybook"])).toBe("storybook");
+    expect(scriptOf("pnpx", ["--package", "pkg", "dev"])).toBe("dev");
+    expect(scriptOf("pnpm", ["dlx", "--package=pkg", "dev"])).toBe("dev");
+    expect(scriptOf("npx", ["--shell", "/bin/bash", "dev"])).toBe("dev");
+    expect(route("npx", ["-p", "pkg", "deploy"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["exec", "vibestack", "remote", "enable"], needs)).toEqual({ where: "local" });
     expect(route("vsr", ["node", "vibestack/spec.ts", "remote", "status"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["exec", "vibestack", "worktrees", "add", "fix", "--purpose", "x"], needs)).toEqual({ where: "local" });
