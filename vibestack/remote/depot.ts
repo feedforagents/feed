@@ -128,12 +128,23 @@ export function dirsUnder(root: string, depth: number): string[] {
  * tools/vibestack, not at the root. With the box token when the machine has
  * one, so what a box writes stays in the box namespace.
  */
+const endpointKey = (value: unknown): string | null => {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password || url.search || url.hash) return null;
+    return `${url.protocol}//${url.hostname}${url.port ? `:${url.port}` : ""}${url.pathname.replace(/\/+$/, "")}`;
+  } catch { return null; }
+};
+
 export function turboCache(worktree: string, home = HOME): BoxCache | null {
   const cache = boxCache(home);
   if (!cache) return null;
+  const key = endpointKey(cache.apiUrl);
   const names = (dir: string) => {
     try {
-      return (JSON.parse(fs.readFileSync(path.join(worktree, dir, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl === cache.apiUrl;
+      const apiUrl = (JSON.parse(fs.readFileSync(path.join(worktree, dir, "turbo.json"), "utf8")) as { remoteCache?: { apiUrl?: unknown } }).remoteCache?.apiUrl;
+      return apiUrl === cache.apiUrl || (key !== null && endpointKey(apiUrl) === key);
     } catch { return false; }
   };
   return dirsUnder(worktree, 3).some(names) ? cache : null;
