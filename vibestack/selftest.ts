@@ -2040,6 +2040,10 @@ pure val amountValues = Set(0, 1)`;
     const kept = expandListHelpers('pure val note = "xs.some(y)" // xs.every(z)\npure def f(xs: List[int]): bool = xs.some(x => x > 0)');
     assert.ok(kept.includes('"xs.some(y)" // xs.every(z)'), kept);
     assert.match(kept, /xs\.foldl\(false, \(std_some_\d+, x\)/);
+    const spaced = expandListHelpers("pure def f(xs: List[int]): bool = xs.every\n  (x => x > 0) and xs.includes\t(3)");
+    assert.equal(spaced.split("\n").length, 2, spaced);
+    assert.match(spaced, /xs\.foldl\n\s+\(true, \(std_every_\d+, x\)/);
+    assert.match(spaced, /xs\.foldl\t\(false, \(std_includes_\d+, std_x_\d+\)/);
     assert.throws(() => expandListHelpers("pure def f(xs: List[int]): bool = xs.every(x => x > 0 // oops"), /no closing parenthesis/);
   });
 
