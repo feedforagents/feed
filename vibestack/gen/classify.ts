@@ -115,6 +115,9 @@ export function classify(funs: Json[], stateType: Json | undefined, sig: (d: Jso
   // In a library, `withdraw` and `canWithdraw` are a component's functions for a machine elsewhere to build on.
   for (const g of stateType ? funs.filter((d) => /^can[A-Z]/.test(d.name)) : [])
     if (!transitions.some((t) => t.guard === g.name)) fail(`${g.name}: no transition named ${g.name[3].toLowerCase()}${g.name.slice(4)}`);
+  for (const d of funs) for (const t of transitions)
+    if (d.name !== `can${cap(t.name)}` && d.name.replaceAll("_", "").toLowerCase() === `can${t.name}`.replaceAll("_", "").toLowerCase())
+      fail(`${d.name}: write guards as can${cap(t.name)}`);
   const senders = transitions.flatMap((t) => t.params.filter((p) => p.name === SENDER));
   if (senders.some((p) => shape(p.type) !== shape(senders[0].type))) fail(`\`${SENDER}\` names who sent an event, so every transition that takes it takes the same type`);
   return { stateType, transitions, always, sometimes, steps, leadsTo, laws, opaques: [], sender: senders[0]?.type, output, refines: refinement() };
