@@ -85,7 +85,18 @@ const readJson = <T>(file: string): T | undefined => (fs.existsSync(file) ? JSON
 /** The project's name in its package.json, or its directory's. A trusted call: VibeLang code receives its `Error`s as failures. */
 export const projectName = trusted((root: string) => readJson<{ name?: string }>(path.join(root, "package.json"))?.name ?? path.basename(root), [Error]);
 /** What the last publish left for an agent to sync. A trusted call. */
-export const readManifest = trusted((root: string) => readJson<Manifest>(manifestFile(root)), [Error]);
+export const readManifest = trusted((root: string): Manifest | undefined => {
+  let manifest: Manifest | undefined;
+  try {
+    manifest = readJson<Manifest>(manifestFile(root));
+  } catch {
+    return undefined;
+  }
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) return undefined;
+  if (typeof manifest.published !== "string" || !Array.isArray(manifest.changes) || !Array.isArray(manifest.regenerate) || !Array.isArray(manifest.code) || !Array.isArray(manifest.citations)) return undefined;
+  if (!manifest.changes.every((c) => c && typeof c === "object" && Array.isArray(c.what))) return undefined;
+  return manifest;
+}, [Error]);
 /** @throws {never} */
 export const stateFile = (root: string) => path.join(root, ".studio", "state.json");
 /** @throws {never} */
