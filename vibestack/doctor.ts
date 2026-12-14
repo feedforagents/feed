@@ -140,11 +140,11 @@ async function checkPnpm(root: string): Promise<DoctorCheck> {
   return { name: "pnpm", status: "ok", detail: `${res.stdout.trim()} (${pnpm})` };
 }
 
-async function checkDafny(install: boolean): Promise<DoctorCheck> {
+export async function checkDafny(install: boolean, installFn: () => Promise<string> = installDafny): Promise<DoctorCheck> {
   let dafny = findDafny();
   if (!dafny && install) {
     try {
-      dafny = await installDafny();
+      dafny = await installFn();
     } catch (error) {
       return { name: "dafny", status: "fail", detail: `install failed: ${(error as Error).message}` };
     }
@@ -160,9 +160,9 @@ async function checkDafny(install: boolean): Promise<DoctorCheck> {
   const checked = await readDafnyVersion(inst.files ? inst : undefined);
   if (checked.problem) {
     const cachedDir = cachedDafnyDir();
-    if (install && !dafny.startsWith(cachedDir + path.sep)) {
+    if (install) {
       try {
-        const installed = await installDafny();
+        const installed = await installFn();
         const active = findDafny();
         if (active && active !== installed) {
           return {

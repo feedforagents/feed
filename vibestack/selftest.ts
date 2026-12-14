@@ -7137,6 +7137,25 @@ assert.equal((await other).status, 0);
     const alchemyOffline = checkAlchemy(alchemyRoot, {});
     assert.equal(alchemyOffline?.name, "alchemy");
     assert.equal(alchemyOffline?.status, "warn");
+
+    // `doctor --install-dafny` repairs a broken managed Dafny too, not only one on PATH:
+    // findDafny prefers the managed copy, so skipping it left the remedy looping.
+    if (process.platform !== "win32") {
+      const doctorRoot = scratch({});
+      const xdg = path.join(doctorRoot, "xdg");
+      const managed = path.join(xdg, "vibestack", "dafny", "4.11", "dafny");
+      fs.mkdirSync(path.dirname(managed), { recursive: true });
+      fs.writeFileSync(managed, "#!/bin/sh\necho 4.10.0\n", { mode: 0o755 });
+      const doctorModule = JSON.stringify(path.join(project, "vibestack/doctor.ts"));
+      const repaired = await exec(process.execPath, ["--input-type=module", "--eval", `
+        import { checkDafny } from ${doctorModule};
+        let installs = 0;
+        const check = await checkDafny(true, async () => { installs++; return ${JSON.stringify(managed)}; });
+        console.log(JSON.stringify({ status: check.status, installs }));
+      `], doctorRoot, { ...process.env, XDG_CACHE_HOME: xdg });
+      assert.equal(repaired.status, 0, repaired.stderr);
+      assert.deepEqual(JSON.parse(repaired.stdout), { status: "ok", installs: 1 });
+    }
   });
 }
 
