@@ -1752,7 +1752,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       if (!isRecord(n)) return null;
       const id = optStr(n.id);
       if (!id) return null;
-      const eventKind = toNotificationEventKind(str(n.kind, "reply"));
+      const eventKind = toNotificationEventKind(str(n.kind, "reply").replace(/[^A-Za-z0-9]+$/u, ""));
       const kind = toUiNotificationKind(eventKind);
       const createdAtMs = num(n.createdAt ?? n.created_at, 0);
       const actorName = optStr(n.actorName ?? n.actor_name);
@@ -1764,7 +1764,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const chatId = optStr(n.chatId ?? n.chat_id);
       const marketId = optStr(n.marketId ?? n.market_id);
       const ticker = optStr(n.ticker);
-      const rawMarketKind = str(n.marketKind ?? n.market_kind, "").toLowerCase();
+      const rawMarketKind = str(n.marketKind ?? n.market_kind, "").toLowerCase().replace(/[^a-z0-9]+$/u, "");
       const marketKind: "perp" | "prediction" | null =
         rawMarketKind === "perp"
           ? "perp"
@@ -1776,7 +1776,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
                 ? "prediction"
                 : null;
       const read = bool(n.isRead ?? n.read, false);
-      const inviteStatus = str(n.inviteStatus ?? n.invite_status, "").toLowerCase();
+      const inviteStatus = str(n.inviteStatus ?? n.invite_status, "").toLowerCase().replace(/[^a-z0-9]+$/u, "");
       const invitePending =
         typeof n.invitePending === "boolean"
           ? n.invitePending
