@@ -1648,6 +1648,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
 
 export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArray<ChatMessageItem> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.messages ?? raw.items) : [];
+  const seen = new Set<string>();
   return list
     .map((m): ChatMessageItem | null => {
       if (!isRecord(m)) return null;
@@ -1677,7 +1678,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
         reactions,
       };
     })
-    .filter((m): m is ChatMessageItem => m !== null);
+    .filter((m): m is ChatMessageItem => m !== null && !seen.has(m.id) && (seen.add(m.id), true));
 }
 
 export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> {
