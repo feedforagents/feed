@@ -1643,7 +1643,8 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
         isBlocked: bool(c.isBlocked, false),
       };
     })
-    .filter((c): c is AppChatSummary => c !== null);
+    .filter((c): c is AppChatSummary => c !== null)
+    .filter((c, i, all) => all.findIndex((other) => other.id === c.id) === i);
 }
 
 export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArray<ChatMessageItem> {
