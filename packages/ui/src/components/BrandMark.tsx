@@ -100,7 +100,9 @@ export type BrandMarkProps = SVGProps<SVGSVGElement> & {
 };
 
 /** Feed brand lockup combining the Peep icon and optional wordmark. */
-export function BrandMark({ variant = "logo", className, ...props }: BrandMarkProps) {
+export function BrandMark({ variant: variantProp, className, ...props }: BrandMarkProps) {
+  const normalized = typeof variantProp === "string" ? variantProp.trim().toLowerCase() : "";
+  const variant = normalized === "icon" || normalized === "domain" ? normalized : "logo";
   if (variant === "icon") {
     return <FeedIcon className={className} {...props} />;
   }
