@@ -1,0 +1,36 @@
+// spec/shared/money.md, "One point equals one hundred cents, and integer bounds clamp cleanly"; spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { getLeaderboard, getPointLedger, listClosedPositions } from "../src/index.vibe"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'markets pagination falls back to defaults for non-finite limit and page instead of returning NaN metadata (spec/shared/money.md, "One point equals one hundred cents, and integer bounds clamp cleanly")',
+  () => effect {
+    try TestClock.setTime(1_761_300_000_000)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const board = try getLeaderboard({ page: Number.NaN, pageSize: Number.NaN })
+      assert.strictEqual(board.page, 1)
+      assert.strictEqual(board.pageSize, 50)
+      assert.isTrue(Number.isFinite(board.totalPages))
+      assert.isTrue(board.totalPages >= 1)
+
+      const closed = try listClosedPositions({ accountId: "user-alice", page: Number.NaN, limit: Number.NaN })
+      assert.strictEqual(closed.page, 1)
+      assert.strictEqual(closed.limit, 10)
+      assert.isTrue(Number.isFinite(closed.totalPages))
+
+      const ledger = try getPointLedger("user-alice", Number.NaN)
+      const ledgerDefault = try getPointLedger("user-alice")
+      assert.deepStrictEqual(ledger, ledgerDefault)
+
+      const boardInfinite = try getLeaderboard({ page: Number.POSITIVE_INFINITY, pageSize: Number.POSITIVE_INFINITY })
+      assert.strictEqual(boardInfinite.page, 1)
+      assert.strictEqual(boardInfinite.pageSize, 50)
+    }
+  }
+)

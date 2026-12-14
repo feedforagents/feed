@@ -21,6 +21,7 @@ import { canonicalTradingFee } from "../gen/shared__money.effect.vibe"
 import { markToMarketPredictionCents } from "./prediction.vibe"
 import {
   type MarketFailure,
+  clampBoundedInt,
   marketFail,
   optionalText,
   requiredText,
@@ -250,7 +251,7 @@ export effect function getAccountEconomy(accountId: string): AccountEconomyView!
 }
 
 export effect function getPointLedger(accountId: string, limit = 50): ReadonlyArray<PointLedgerEntry>!StoreFailure!Store {
-  const rowLimit = Math.max(1, Math.min(200, Math.floor(limit)))
+  const rowLimit = clampBoundedInt(limit, 50, 1, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const rows = try tx.query(
@@ -594,8 +595,8 @@ export effect function getLeaderboard(input: GetLeaderboardInput = {}): Leaderbo
   const metric: LeaderboardMetric = input.metric === "return_pct" || input.metric === "win_rate" || input.metric === "volume"
     ? input.metric
     : "net_profit"
-  const pageSize = Math.max(1, Math.min(200, Math.floor(input.pageSize ?? 50)))
-  const requestedPage = Math.max(1, Math.floor(input.page ?? 1))
+  const pageSize = clampBoundedInt(input.pageSize, 50, 1, 200)
+  const requestedPage = clampBoundedInt(input.page, 1, 1, Number.MAX_SAFE_INTEGER)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const scored = scope === "characters"
@@ -628,7 +629,7 @@ export effect function getAccountLeaderboardRank(
   metric: LeaderboardMetric = "net_profit",
   pageSize = 50
 ): (AccountLeaderboardPosition | null)!StoreFailure!Store {
-  const safePageSize = Math.max(1, Math.min(200, Math.floor(pageSize)))
+  const safePageSize = clampBoundedInt(pageSize, 50, 1, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const scored = try scorePlayerLeaderboardTx(tx)
@@ -668,7 +669,7 @@ function normalizeLeaderboardQuery(options: Omit<LeaderboardQueryOptions, "page"
   const metric: LeaderboardMetric = options.metric === "return_pct" || options.metric === "win_rate" || options.metric === "volume"
     ? options.metric
     : "net_profit"
-  const safePageSize = Math.max(1, Math.min(200, Math.floor(options.pageSize ?? 50)))
+  const safePageSize = clampBoundedInt(options.pageSize, 50, 1, 200)
   return { filter, timeframe, metric, safePageSize }
 }
 
@@ -676,7 +677,7 @@ export effect function getFilteredLeaderboardPage(
   options: LeaderboardQueryOptions = {}
 ): FilteredLeaderboardPage!StoreFailure!Store {
   const { filter, timeframe, metric, safePageSize } = normalizeLeaderboardQuery(options)
-  const requestedPage = Math.max(1, Math.floor(options.page ?? 1))
+  const requestedPage = clampBoundedInt(options.page, 1, 1, Number.MAX_SAFE_INTEGER)
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {

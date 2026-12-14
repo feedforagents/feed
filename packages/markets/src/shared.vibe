@@ -157,6 +157,13 @@ export function toSpecPerpPosition(row: Row): PerpPosition {
   }
 }
 
+export function clampBoundedInt(value: number | undefined, fallback: number, min: number, max: number): number {
+  if (value === undefined || !Number.isFinite(value)) return fallback
+  const floored = Math.floor(value)
+  if (floored < min) return min
+  return floored > max ? max : floored
+}
+
 export function ceilDivProduct(a: number, b: number, denom: number): number {
   if (denom <= 0 || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(denom)) return 0
   try {
@@ -323,7 +330,7 @@ export effect function getMarketPriceHistory(
   marketRef: string,
   limit = 100
 ): ReadonlyArray<MarketPriceHistoryPoint>!StoreFailure!Store {
-  const safeLimit = Math.max(1, Math.min(500, Math.floor(limit)))
+  const safeLimit = clampBoundedInt(limit, 100, 1, 500)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const rows = try tx.query(
@@ -353,7 +360,7 @@ export effect function listMarketTrades(
   limit = 50,
   viewerId?: string
 ): ReadonlyArray<MarketTradeView>!StoreFailure!Store {
-  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)))
+  const safeLimit = clampBoundedInt(limit, 50, 1, 200)
   const normalizedViewer = viewerId?.trim()
   const effectiveViewer = normalizedViewer === undefined || normalizedViewer === "" ? null : normalizedViewer
   const store = try Store
