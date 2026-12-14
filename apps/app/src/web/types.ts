@@ -1626,16 +1626,16 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
       const createdBy = str(c.createdBy ?? c.created_by, "");
       const members = decodeChatMembers(c.members);
       const peer = members.find((m) => m.memberId !== viewerId) ?? members[0] ?? null;
-      const memberCount = num(c.memberCount, members.length);
+      const memberCount = Math.max(0, Math.floor(num(c.memberCount, members.length)));
       return {
         id,
         chatType,
         title: str(c.title, peer?.displayName ?? "Chat"),
         subtitle: optStr(c.tier) ? `Tier ${str(c.tier)}` : chatType === "Direct" && peer ? `@${peer.handle}` : chatType === "Direct" ? "Direct message" : "Group chat",
         memberCount,
-        unreadCount: num(c.unreadCount, 0),
+        unreadCount: Math.max(0, Math.floor(num(c.unreadCount, 0))),
         lastMessagePreview: optStr(c.lastMessagePreview),
-        lastMessageAt: typeof c.lastMessageAt === "number" ? c.lastMessageAt : null,
+        lastMessageAt: typeof c.lastMessageAt === "number" && Number.isFinite(c.lastMessageAt) ? c.lastMessageAt : null,
         peerAvatarUrl: peer?.avatarUrl ?? null,
         peerHandle: chatType === "Direct" ? peer?.handle ?? null : null,
         members,
