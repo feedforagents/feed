@@ -833,7 +833,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const id = optStr(raw.id);
   if (!id) return null;
   const authorId = str(raw.authorId ?? raw.author_id, "");
-  const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown");
+  const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown").trim().replace(/[^A-Za-z0-9_]+$/u, "") || "unknown";
   const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle);
   const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
   const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
@@ -842,8 +842,8 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const quotePost = isRecord(quoteRaw) && (optStr(quoteRaw.id) || bool(quoteRaw.deleted, false))
     ? {
         id: str(quoteRaw.id, quotePostId ?? "deleted"),
-        authorDisplayName: str(quoteRaw.authorDisplayName ?? quoteRaw.author_display_name, str(quoteRaw.authorHandle, "")),
-        authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, ""),
+        authorDisplayName: str(quoteRaw.authorDisplayName ?? quoteRaw.author_display_name, str(quoteRaw.authorHandle, "").trim().replace(/[^A-Za-z0-9_]+$/u, "")),
+        authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, "").trim().replace(/[^A-Za-z0-9_]+$/u, ""),
         ...(quoteAvatar ? { authorAvatarUrl: quoteAvatar } : {}),
         isNpcParody: bool(quoteRaw.isParody ?? quoteRaw.isNpcParody, false),
         content: str(quoteRaw.content),
