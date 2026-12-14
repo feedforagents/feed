@@ -50,7 +50,7 @@ const VIBE_EXT = /\.vibex?(?:\.jsx)?$/;
 const VIBE_MODULE_OUTPUT = /^(.+\.vibex?)\.[^./\\]+\.jsx?$/;
 const WATCHED_SCRIPT = /\.(?:[cm]?[jt]sx?|json)$/;
 const CONFIG_JSON = /(?:^|\/)(?:(?:ts|js|vibe\.)config(?:\.[^/]+)?|package)\.json$/;
-const STATIC_IMPORT = /(?:^|[\n;])\s*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)/gm;
+const STATIC_IMPORT = /(?:^|[\n;])\s*(?:import\s*["']([^"']+)["']|(?:import|export)(?=\s|[{*])(?:\s+type(?![\w$]))?[^;]*?\bfrom\s*["']([^"']+)["'])|import\s*\(\s*["']([^"']+)["']\s*\)/gm;
 const RESOLVE_EXTS = ["", ".ts", ".tsx", ".mts", ".cts", ".vibe", ".vibex", ".js", ".jsx", ".mjs", ".cjs", ".json"] as const;
 const INDEX_FILES = ["index.ts", "index.tsx", "index.vibe", "index.vibex", "index.js", "index.jsx"] as const;
 
@@ -173,7 +173,7 @@ function createVibeDepTracker() {
     STATIC_IMPORT.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = STATIC_IMPORT.exec(text)) !== null) {
-      const spec = match[1] ?? match[2];
+      const spec = match[1] ?? match[2] ?? match[3];
       if (!spec || !spec.startsWith(".")) continue;
       const resolved = resolveRelativeImport(filePath, spec);
       if (resolved) deps.push(resolved);
