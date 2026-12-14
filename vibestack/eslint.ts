@@ -751,6 +751,11 @@ function extractStaticString(node: unknown): string | undefined {
       return quasis[0].value?.cooked ?? quasis[0].value?.raw
     }
   }
+  if (ast.type === "BinaryExpression" && ast.operator === "+") {
+    const left = extractStaticString(ast.left)
+    const right = extractStaticString(ast.right)
+    if (left !== undefined && right !== undefined) return left + right
+  }
   return undefined
 }
 
