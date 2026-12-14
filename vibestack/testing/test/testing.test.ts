@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfigFromFile } from "vite";
-import { deterministic, effectDriver, encodesStably, fuzz, holds, idempotent, invariant, inverse, planModel, roundTrips, runModel } from "../index.ts";
+import { contract, contractTest, deterministic, effectDriver, encodesStably, fuzz, holds, idempotent, invariant, inverse, planModel, roundTrips, runModel } from "../index.ts";
 import { generateTests } from "../generate.ts";
 import { testInputs, testReceipt } from "../../util.ts";
 import { Lamps, lamps } from "./fixture/good/src/lamps.ts";
@@ -193,6 +193,12 @@ describe("properties", () => {
     const exit = yield* Effect.exit(holds(Schema.Int, invariant((n: number) => n, (_, out) => out < 50), { runs: 200, seed: 7 }));
     assert.match(defect(exit), /Shrunk input: 50\n[^]*Seed: 7\nRerun: node -e /);
   }));
+
+  it("a contract property named as an Object member is not a declared property", () => {
+    const identity = contract({ input: Schema.Int, run: (value: number) => value, deterministic: true });
+    expect(() => contractTest("identity", identity, "toString")).toThrow("identity declares no toString property");
+    expect(() => contractTest("identity", identity, "idempotent")).toThrow("identity declares no idempotent property");
+  });
 });
 
 const root = path.resolve(import.meta.dirname, "../../..");
