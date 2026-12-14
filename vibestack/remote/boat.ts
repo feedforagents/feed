@@ -135,8 +135,10 @@ export function findKey(value: unknown, key: string): unknown {
 export function addressOf(info: unknown): { host: string; port: number | null } | null {
   const endpoint = findKey(info, "sshEndpoint");
   if (typeof endpoint === "string" && endpoint) {
-    const match = endpoint.match(/^\[?([^\]]+?)\]?:(\d+)$/);
-    if (match) return { host: match[1]!, port: Number(match[2]) };
+    const bracketed = /^\[([^\]]+)\](?::(\d+))?$/.exec(endpoint);
+    if (bracketed) return { host: bracketed[1]!, port: bracketed[2] === undefined ? null : Number(bracketed[2]) };
+    const single = /^([^:]+):(\d+)$/.exec(endpoint);
+    if (single) return { host: single[1]!, port: Number(single[2]) };
     return { host: endpoint, port: null };
   }
   const ip = findKey(info, "ip");
