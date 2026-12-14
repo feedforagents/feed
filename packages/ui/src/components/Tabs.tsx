@@ -26,7 +26,8 @@ export function Tabs(props: TabsProps) {
 }
 
 /** Container row of `TabsTrigger` buttons. */
-export function TabsList({ variant = "pills", className, ...props }: TabsListProps) {
+export function TabsList({ variant: variantProp, className, ...props }: TabsListProps) {
+  const variant: TabsVariant = typeof variantProp === "string" && variantProp.trim().toLowerCase() === "underline" ? "underline" : "pills";
   return (
     <TabsVariantContext value={variant}>
       <TabsPrimitive.List
@@ -45,7 +46,7 @@ export function TabsList({ variant = "pills", className, ...props }: TabsListPro
 /** Individual tab button selecting a `TabsContent` panel. */
 export function TabsTrigger({ variant, className, ...props }: TabsTriggerProps) {
   const inheritedVariant = use(TabsVariantContext);
-  const resolvedVariant = variant ?? inheritedVariant;
+  const resolvedVariant: TabsVariant = variant == null ? inheritedVariant : typeof variant === "string" && variant.trim().toLowerCase() === "underline" ? "underline" : "pills";
   return (
     <TabsPrimitive.Trigger
       className={cn(
