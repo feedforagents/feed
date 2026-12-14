@@ -1431,6 +1431,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents, 0),
       }
     : null;
+  const seen = new Set<string>();
   const ledger = arr(rec.ledger)
     .map((entry): AppLedgerEntry | null => {
       if (!isRecord(entry)) return null;
@@ -1447,7 +1448,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         timestamp: formatTimeLabel(createdAtMs),
       };
     })
-    .filter((entry): entry is AppLedgerEntry => entry !== null);
+    .filter((entry): entry is AppLedgerEntry => entry !== null && !seen.has(entry.id) && (seen.add(entry.id), true));
   return { economy, ledger };
 }
 
