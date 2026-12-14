@@ -1267,6 +1267,8 @@ describe("depot", () => {
     const now: Ledger = { ...before, fresh: ["s/sent", "s/left", "s/harvested"] };
     expect(ledgerAfter(before, returned, now)).toEqual({ imported: returned.imported, published: returned.published, fresh: ["s/left", "s/recalled", "s/harvested"] });
     expect(ledgerAfter(emptyLedger, emptyLedger, emptyLedger)).toEqual(emptyLedger);
+    const resent: Ledger = { ...before, fresh: ["s/sent", "s/left", "s/sent"] };
+    expect(ledgerAfter(before, { ...returned, fresh: ["s/left"] }, resent).fresh).toEqual(["s/left", "s/sent"]);
   });
 
   it.skipIf(!hasXz)("moves a box to another Node without taking the running one away, and installs nothing twice", () => {

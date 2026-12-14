@@ -154,10 +154,17 @@ export async function harvest(paths: DepotPaths, worktree: string, store: Depot[
   return fresh.length;
 }
 
-/** Pure. The ledger after one exchange: what the exchange returned, whole, plus the entries harvested while it ran. */
+/** Pure. The ledger after one exchange: what the exchange returned, whole, plus the entries harvested while it ran. An entry harvested again while it ran appears in `now` one more time than in `before`, so known entries are dropped only as many times as `before` held them. */
 export function ledgerAfter(before: Ledger, returned: Ledger, now: Ledger): Ledger {
-  const known = new Set(before.fresh);
-  return { imported: returned.imported, published: returned.published, fresh: [...new Set([...returned.fresh, ...now.fresh.filter((item) => !known.has(item))])] };
+  const known = new Map<string, number>();
+  for (const item of before.fresh) known.set(item, (known.get(item) ?? 0) + 1);
+  const harvested = now.fresh.filter((item) => {
+    const count = known.get(item) ?? 0;
+    if (!count) return true;
+    known.set(item, count - 1);
+    return false;
+  });
+  return { imported: returned.imported, published: returned.published, fresh: [...new Set([...returned.fresh, ...harvested])] };
 }
 
 export interface PackTotals {
