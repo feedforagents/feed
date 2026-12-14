@@ -32,6 +32,17 @@ it("finds the exported components and nothing else", () => {
   expect(component("Kinds")).toMatchObject({ package: "@fixture/kit", title: "Kit/Kinds", description: "One prop of every kind.", source: { file: "src/Kinds.tsx", line: 17 } });
 });
 
+it("catalogues a component whose package.json name is not a string under its directory", () => {
+  const workspace = join(root, "package-name");
+  writeFiles(workspace, {
+    "package.json": '{"name":123}',
+    "tsconfig.json": readFileSync(join(root, "tsconfig.json"), "utf8"),
+    "src/Badge.tsx": "export function Badge({ label }: { label?: string }) { return <span>{label}</span>; }\n",
+  });
+  const result = generator({ root: workspace })();
+  expect(component("Badge", result)).toMatchObject({ id: "package-name-badge", package: "package-name" });
+});
+
 it("reads each kind of prop, with the defaults its destructuring gives", () => {
   expect(component("Kinds").props).toEqual([
     { name: "label", kind: "string", required: true, description: "What it is called." },
