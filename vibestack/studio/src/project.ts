@@ -81,7 +81,7 @@ export const opener = () => (process.platform === "darwin" ? "open" : process.pl
 /** The program that says whether another is on the PATH. @throws {never} */
 export const finder = () => (process.platform === "win32" ? "where" : "which");
 
-const readJson = <T>(file: string): T | undefined => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
+const readJson = <T>(file: string): T | undefined => (fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
 /** The project's name in its package.json, or its directory's. A trusted call: VibeLang code receives its `Error`s as failures. */
 export const projectName = trusted((root: string) => readJson<{ name?: string }>(path.join(root, "package.json"))?.name ?? path.basename(root), [Error]);
 /** What the last publish left for an agent to sync. A trusted call. */
