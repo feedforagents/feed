@@ -1314,7 +1314,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
 export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLeaderboardEntry | null {
   if (!isRecord(entry)) return null;
   const accountId = optStr(entry.accountId ?? entry.account_id);
-  const handle = optStr(entry.handle);
+  const handle = optStr(entry.handle)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
   if (!accountId && !handle) return null;
   const winRatePct = typeof entry.winRatePct === "number"
     ? Math.round(entry.winRatePct)
@@ -1342,7 +1342,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   return {
     rank: num(entry.rank, fallbackRank),
     accountId: accountId ?? handle ?? String(fallbackRank),
-    displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader"),
+    displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader").trim().replace(/[.!?,;:]+$/u, "") || (handle ?? accountId ?? "Trader"),
     handle: handle ?? accountId ?? "trader",
     ...(avatarUrl ? { avatarUrl } : {}),
     isNpc: bool(entry.isNpc, false),
