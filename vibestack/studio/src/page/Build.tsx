@@ -325,7 +325,7 @@ export function BuildDrawer() {
         <IconButton name="close" label="Close activity drawer" onClick={() => setDrawer(false)} />
       </div>
 
-      <div aria-label="Where the project stands" className="relative grid grid-cols-5 before:absolute before:inset-x-[10%] before:top-2.75 before:h-0.5 before:bg-border">
+      <div role="group" aria-label="Where the project stands" className="relative grid grid-cols-5 before:absolute before:inset-x-[10%] before:top-2.75 before:h-0.5 before:bg-border">
         {steps.map((st) => <Stage key={st.name} name={st.name} state={st.state} mark={st.count || ""} label={st.label} />)}
       </div>
 
