@@ -19,6 +19,7 @@ import {
   type MarketFailure,
   assertSafePositiveInt,
   ceilDivProduct,
+  consumeTradeRateLimitTx,
   creditActorBalance,
   debitActorBalance,
   findIdempotentTradeReceipt,
@@ -718,7 +719,7 @@ const StoredTradeReceiptSchema = Schema.Struct({
 })
 
 effect function withLockedPredictionMarket(
-  input: Pick<BuyPredictionInput, "marketId" | "viaClientName" | "actorId" | "idempotencyKey" | "nowMs">,
+  input: Pick<BuyPredictionInput, "marketId" | "viaClientName" | "actorId" | "actorKind" | "idempotencyKey" | "nowMs">,
   requestFingerprint: string,
   run: (ctx: LockedPredictionContext) => TradeReceipt!(MarketFailure | StoreFailure)
 ): TradeReceipt!(MarketFailure | StoreFailure)!Store {
@@ -737,6 +738,9 @@ effect function withLockedPredictionMarket(
         "TradeReceipt"
       )
       if (replayed !== null) return replayed
+    }
+    if (input.actorKind === "user") {
+      try consumeTradeRateLimitTx(tx, input.actorId, now)
     }
     const market = try lockOpenPredictionMarket(tx, input.marketId, now)
     return try run({ tx, market, now, viaClientName, idempotencyKey, requestFingerprint })

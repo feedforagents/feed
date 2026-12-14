@@ -107,6 +107,42 @@ export effect function parseJsonBody(text: string, code: string, message: string
   })
 }
 
+// spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP": the trade
+// budget is consumed inside the trade transaction, after the idempotent-replay check, so a replayed
+// receipt and a trade that fails and rolls back never burn quota. The scope key and hourly window match
+// the auth package's trade counter (`<accountId>:trade`, DEFAULT_MAX_TRADES_PER_HOUR = 120), so the
+// rate-limit status view keeps reporting the same counter web and MCP share.
+const TRADE_RATE_LIMIT_PER_HOUR = 120
+const TRADE_RATE_LIMIT_WINDOW_MS = 3_600_000
+
+export effect function consumeTradeRateLimitTx(
+  tx: Tx,
+  actorId: string,
+  now: number
+): void!(MarketFailure | StoreFailure) {
+  const windowStart = Math.floor(now / TRADE_RATE_LIMIT_WINDOW_MS) * TRADE_RATE_LIMIT_WINDOW_MS
+  const rows = try tx.query(
+    `INSERT INTO feed_rate_limits (scope_key, window_start, count)
+     VALUES ($1, $2, 1)
+     ON CONFLICT (scope_key) DO UPDATE
+     SET count = CASE
+           WHEN feed_rate_limits.window_start < EXCLUDED.window_start THEN 1
+           ELSE feed_rate_limits.count + 1
+         END,
+         window_start = CASE
+           WHEN feed_rate_limits.window_start < EXCLUDED.window_start THEN EXCLUDED.window_start
+           ELSE feed_rate_limits.window_start
+         END
+     WHERE feed_rate_limits.window_start < EXCLUDED.window_start
+        OR feed_rate_limits.count < $3
+     RETURNING count`,
+    [`${actorId}:trade`, windowStart, TRADE_RATE_LIMIT_PER_HOUR]
+  )
+  if (rows.length === 0) {
+    throw marketFail("RATE_LIMITED", "Hourly trade rate limit exceeded.")
+  }
+}
+
 export effect function findIdempotentTradeReceipt<A>(
   tx: Tx,
   actorId: string,
