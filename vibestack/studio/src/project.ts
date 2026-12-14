@@ -45,11 +45,12 @@ const VIBESTACK_RELEASE_TARBALL = "https://github.com/lalalune/vibestack/release
  * @throws {never}
  */
 export function specCommand(root: string, args: string[]): [string, string[]] {
+  const isFile = (file: string) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
   const localBin = path.join(root, "node_modules", ".bin", SPEC_BIN);
-  if (fs.existsSync(localBin)) return [localBin, args];
+  if (isFile(localBin)) return [localBin, args];
 
   const vendored = path.join(root, "vibestack", "spec.ts");
-  if (fs.existsSync(vendored)) return [NODE, [vendored, ...args]];
+  if (isFile(vendored)) return [NODE, [vendored, ...args]];
 
   const siblingCandidates = BUNDLED
     ? [
@@ -64,7 +65,7 @@ export function specCommand(root: string, args: string[]): [string, string[]] {
         path.join(root, "packages", "vibestack", "src", "spec.ts"),
         path.join(root, "packages", "vibestack", "dist", "spec.js"),
       ];
-  const sibling = siblingCandidates.find((file) => fs.existsSync(file));
+  const sibling = siblingCandidates.find(isFile);
   if (sibling) return [NODE, [sibling, ...args]];
 
   return ["pnpm", ["dlx", `--package=${VIBESTACK_RELEASE_TARBALL}`, "vibestack", ...args]];
