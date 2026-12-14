@@ -12,6 +12,9 @@ it("reads a notification actor handle and name with trailing punctuation as the 
   expect(item(" bob! ", " café! ")?.actorName).toBe("café");
   expect(item("bob_", "cafe\u0301!")?.actorHandle).toBe("bob_");
   expect(item("bob2", "Bob2")?.actorName).toBe("Bob2");
+  expect(item("@bob", "Bob (CEO)")?.actorHandle).toBe("bob");
+  expect(item("@bob", "Bob (CEO)")?.actorName).toBe("Bob (CEO)");
+  expect(item("-bob!", "Bob")?.actorHandle).toBe("bob");
   expect(item("!!!", "!!!")?.actorHandle).toBeUndefined();
   expect(item("!!!", "!!!")?.actorName).toBeUndefined();
 });
