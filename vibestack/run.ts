@@ -28,7 +28,11 @@ export const onPath = (name: string) => (process.env.PATH ?? "").split(path.deli
   });
 
 /** The managed Dafny 4.11 cache directory (`~/.cache/vibestack/dafny/4.11`). */
-export const cachedDafnyDir = () => path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "vibestack", "dafny", "4.11");
+export const cacheHome = () => {
+  const configured = process.env.XDG_CACHE_HOME;
+  return configured && path.isAbsolute(configured) ? configured : path.join(os.homedir(), ".cache");
+};
+export const cachedDafnyDir = () => path.join(cacheHome(), "vibestack", "dafny", "4.11");
 
 /** Locate Dafny in the managed vibestack cache first (respecting XDG_CACHE_HOME), then on PATH, then default ~/.cache. */
 export function findDafny(): string | undefined {
