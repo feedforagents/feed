@@ -125,6 +125,19 @@ function formatSignedPct(pct: number): string {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
 
+function normalizeLabel(label: string | undefined): string | undefined {
+  const trimmed = label?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function normalizeLeverage(leverage: number | undefined): number | undefined {
+  return leverage !== undefined && Number.isFinite(leverage) && leverage > 0 ? leverage : undefined;
+}
+
+function normalizePageSize(pageSize: number): number {
+  return Number.isFinite(pageSize) && pageSize >= 1 ? Math.floor(pageSize) : 6;
+}
+
 function WalletHeroMetrics({ summary }: { summary: WalletSummary }) {
   const profitPositive = summary.netProfitPts >= 0;
   return (
@@ -195,6 +208,8 @@ function OpenPositionsSection({
           <p className="py-6 text-center text-sm text-muted-foreground">No open positions.</p>
         ) : (
           positions.map((pos) => {
+            const leverage = normalizeLeverage(pos.leverage);
+            const liquidationLabel = normalizeLabel(pos.liquidationLabel);
             const bullish = pos.side === "Long" || pos.side === "YES";
             const positive = pos.pnlPts >= 0;
             const nearLiq = pos.liquidationDistancePct !== undefined && pos.liquidationDistancePct < 5;
@@ -203,7 +218,7 @@ function OpenPositionsSection({
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                     <Badge variant={bullish ? "ok" : "destructive"} className="font-mono">{pos.side}</Badge>
-                    {pos.leverage ? <Badge variant="outline" className="font-mono">{pos.leverage}x</Badge> : null}
+                    {leverage ? <Badge variant="outline" className="font-mono">{leverage}x</Badge> : null}
                     {onSelectPosition ? (
                       <button
                         type="button"
@@ -226,8 +241,8 @@ function OpenPositionsSection({
                   <span>Size {pos.sizeLabel}</span>
                   <span>Entry {pos.entryLabel}</span>
                   <span>Mark {pos.markLabel}</span>
-                  {pos.liquidationLabel ? (
-                    <span className={cn(nearLiq && "font-semibold text-warn")}>Liq {pos.liquidationLabel}</span>
+                  {liquidationLabel ? (
+                    <span className={cn(nearLiq && "font-semibold text-warn")}>Liq {liquidationLabel}</span>
                   ) : null}
                 </div>
 
@@ -278,9 +293,10 @@ function ClosedPositionsSection({
     return positions;
   }, [positions, filter]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePageSize = normalizePageSize(pageSize);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / safePageSize));
   const safePage = Math.min(page, totalPages);
-  const slice = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const slice = filtered.slice((safePage - 1) * safePageSize, safePage * safePageSize);
 
   const switchFilter = (next: ClosedOutcomeFilter) => {
     setFilter(next);
@@ -416,7 +432,7 @@ export function WalletPanel({
   return (
     <div onClick={onClick} className={cn("flex flex-col gap-6 xl:flex-row xl:items-start", className)} {...props}>
       <div className="flex min-w-0 flex-1 flex-col gap-6">
-        {error ? <Alert variant="destructive">{error}</Alert> : null}
+        {normalizeLabel(error) ? <Alert variant="destructive">{normalizeLabel(error)}</Alert> : null}
 
         <WalletHeroMetrics summary={summary} />
 
