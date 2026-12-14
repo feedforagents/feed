@@ -1,0 +1,36 @@
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
+import { assert, it } from "@effect/vitest"
+import { SocialFailure, validateProfileImageUrl } from "../src/index.vibe"
+
+effect function profileImageUrlOutcome(raw: string) {
+  const outcome = try exit(validateProfileImageUrl(raw, "avatarUrl"))
+  if (Exit.isSuccess(outcome)) return outcome.value
+  const err = Cause.squash(outcome.cause)
+  return err instanceof SocialFailure ? err.code : "unexpected_err"
+}
+
+it.effect(
+  'validateProfileImageUrl rejects percent-encoded parent traversal in local paths (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    assert.deepStrictEqual(
+      {
+        encodedAssets: try profileImageUrlOutcome("/assets/%2e%2e/%2e%2e/api/me"),
+        encodedImages: try profileImageUrlOutcome("/images/%2E%2E/admin"),
+        mixedDot: try profileImageUrlOutcome("/assets/.%2e/secret"),
+        encodedSlash: try profileImageUrlOutcome("/assets/..%2fsecret"),
+        literal: try profileImageUrlOutcome("/assets/../secret"),
+        plainAsset: try profileImageUrlOutcome("/assets/user-pfps/pfp-007.jpg"),
+        plainImage: try profileImageUrlOutcome("/images/actors/ailon-musk.jpg"),
+      },
+      {
+        encodedAssets: "InvalidInput",
+        encodedImages: "InvalidInput",
+        mixedDot: "InvalidInput",
+        encodedSlash: "InvalidInput",
+        literal: "InvalidInput",
+        plainAsset: "/assets/user-pfps/pfp-007.jpg",
+        plainImage: "/images/actors/ailon-musk.jpg",
+      },
+    )
+  },
+)
