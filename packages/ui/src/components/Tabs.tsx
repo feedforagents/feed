@@ -6,6 +6,12 @@ export type TabsVariant = "pills" | "underline";
 
 const TabsVariantContext = createContext<TabsVariant>("pills");
 
+function normalizeTabsVariant(value: unknown, fallback: TabsVariant): TabsVariant {
+  if (typeof value !== "string") return fallback;
+  const normalized = value.trim().toLowerCase();
+  return normalized === "underline" || normalized === "pills" ? normalized : fallback;
+}
+
 export type TabsProps = ComponentProps<typeof TabsPrimitive.Root>;
 
 export type TabsListProps = ComponentProps<typeof TabsPrimitive.List> & {
@@ -27,11 +33,12 @@ export function Tabs(props: TabsProps) {
 
 /** Container row of `TabsTrigger` buttons. */
 export function TabsList({ variant = "pills", className, ...props }: TabsListProps) {
+  const resolvedVariant = normalizeTabsVariant(variant, "pills");
   return (
-    <TabsVariantContext value={variant}>
+    <TabsVariantContext value={resolvedVariant}>
       <TabsPrimitive.List
         className={cn(
-          variant === "underline"
+          resolvedVariant === "underline"
             ? "flex w-full items-stretch border-b border-border bg-transparent p-0 text-muted-foreground"
             : "inline-flex items-center gap-1 rounded-md border border-border bg-muted p-1 text-muted-foreground",
           className,
@@ -45,7 +52,7 @@ export function TabsList({ variant = "pills", className, ...props }: TabsListPro
 /** Individual tab button selecting a `TabsContent` panel. */
 export function TabsTrigger({ variant, className, ...props }: TabsTriggerProps) {
   const inheritedVariant = use(TabsVariantContext);
-  const resolvedVariant = variant ?? inheritedVariant;
+  const resolvedVariant = normalizeTabsVariant(variant, normalizeTabsVariant(inheritedVariant, "pills"));
   return (
     <TabsPrimitive.Trigger
       className={cn(
