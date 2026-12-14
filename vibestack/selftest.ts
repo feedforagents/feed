@@ -38,6 +38,7 @@ import { harnessFiles, search, simulate, simulation } from "./simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "./pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
 import { checkAlchemy } from "./doctor.ts";
+import { vibelangHmrGuard } from "./vite.ts";
 import { GITIGNORE_ENTRIES } from "./upgrade.ts";
 
 const project = path.join(import.meta.dirname, "..");
@@ -588,6 +589,36 @@ pure def finish(entry: Entry): Entry = match entry {
     for (const output of ["Error: browser disconnected", "Test stopped after the browser stalled!", "Error: could not read trace"]) {
       assert.equal(explored(1, "", output, true).kind, "failed");
     }
+  });
+
+  test("the HMR guard follows a vibe module's imports as they are now, not as they first resolved", () => {
+    const root = scratch({
+      "src/page.vibe": 'import { a } from "./a"\nexport const page = a\n',
+      "src/a.ts": "export const a = 1\n",
+      "src/b.ts": "export const b = 2\n",
+    });
+    const seen: string[] = [];
+    const vibe = { name: "vibelang", watchChange(id: string) { seen.push(path.basename(id)); } };
+    const guard = vibelangHmrGuard();
+    const page = path.join(root, "src/page.vibe");
+    (guard.configureServer as unknown as (server: unknown) => void)({
+      moduleGraph: { idToModuleMap: new Map([["page", { file: page, importers: new Set() }]]) },
+    });
+    (guard.configResolved as unknown as (config: unknown) => void)({ plugins: [vibe] });
+    const watch = (file: string) => vibe.watchChange(path.join(root, file));
+    const kept = new Date("2026-01-01T00:00:00Z");
+    fs.utimesSync(page, kept, kept);
+    watch("src/a.ts");
+    assert.deepEqual(seen, ["a.ts"], "an edit to what the page imports reaches the vibe plugin");
+    // The import now resolves to another file, though the importer never changed.
+    fs.renameSync(path.join(root, "src/a.ts"), path.join(root, "src/a.tsx"));
+    watch("src/a.tsx");
+    assert.deepEqual(seen, ["a.ts", "a.tsx"], "a renamed dependency is still the page's dependency");
+    // And the importer itself can change under a kept mtime, as a copy or an archive leaves it.
+    fs.writeFileSync(page, 'import { b } from "./b"\nexport const page = b\n');
+    fs.utimesSync(page, kept, kept);
+    watch("src/b.ts");
+    assert.deepEqual(seen, ["a.ts", "a.tsx", "b.ts"], "an import rewritten under the same mtime is read again");
   });
 
   test("transitions return effects and step rules inspect their order", async () => {
