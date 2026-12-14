@@ -1628,12 +1628,14 @@ export function validateToolArguments(
 
 /** @throws {never} */
 export function toPtsNumber(cents: number): number {
-  return Math.round(cents) / 100
+  // Non-finite cents rendered as "NaN pts" / serialized to null, which reads as a
+  // missing balance; fall back to 0 like the UI formatPts does.
+  return Number.isFinite(cents) ? Math.round(cents) / 100 : 0
 }
 
 /** @throws {never} */
 export function formatPtsLabeled(cents: number): string {
-  return `${(cents / 100).toFixed(2)} pts (${CURRENCY_DISCLAIMER})`
+  return `${(Number.isFinite(cents) ? cents / 100 : 0).toFixed(2)} pts (${CURRENCY_DISCLAIMER})`
 }
 
 /** @throws {never} */
@@ -1645,7 +1647,7 @@ export function ptsToWholeCents(pts: number): number | undefined {
 
 /** @throws {never} */
 export function shareUnitsToShares(shareUnits: number): number {
-  return Math.round(shareUnits) / 100
+  return Number.isFinite(shareUnits) ? Math.round(shareUnits) / 100 : 0
 }
 
 /** @throws {never} */
