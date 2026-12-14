@@ -211,7 +211,7 @@ function addMissingScripts(json: Record<string, any>, mode: VibestackMode, isWor
     if (!existing) {
       scripts[name] = cmd;
       added.push(name);
-    } else if (!existing.includes("spec") && !scripts[`spec:${name}`]) {
+    } else if (!/\bspec\b/.test(existing) && !scripts[`spec:${name}`]) {
       scripts[`spec:${name}`] = cmd;
       added.push(`spec:${name}`);
     }
