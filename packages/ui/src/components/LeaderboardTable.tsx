@@ -108,6 +108,22 @@ const formatReturnPct = (value: number): string => {
   return `${prefix}${normalized.toFixed(1)}%`;
 };
 
+/** Blank optional text is absent, not a truthy value to render verbatim. */
+const trimmedOrUndefined = (value: string | undefined): string | undefined => {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+};
+
+/** A trader row always needs a readable name; a blank handle renders no bare `@`. */
+const traderIdentity = (row: LeaderboardEntry) => {
+  const handle = trimmedOrUndefined(row.handle)?.replace(/^@+/, "") || undefined;
+  return {
+    displayName: trimmedOrUndefined(row.displayName) ?? handle ?? "Unknown trader",
+    handle,
+    avatarUrl: trimmedOrUndefined(row.avatarUrl),
+  };
+};
+
 function PinnedCurrentUserBar({
   row,
   disabled,
@@ -118,12 +134,13 @@ function PinnedCurrentUserBar({
   readonly onJumpToCurrentUser?: () => void;
 }) {
   const roi = row.returnPct ?? row.roiPct;
+  const identity = traderIdentity(row);
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-feed-brand/5 px-4 py-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">
         <RankNumber rank={row.rank} size="sm" />
-        <span className="font-semibold text-foreground">{row.displayName}</span>
-        <span className="text-muted-foreground">@{row.handle}</span>
+        <span className="font-semibold text-foreground">{identity.displayName}</span>
+        {identity.handle ? <span className="text-muted-foreground">@{identity.handle}</span> : null}
         <Badge variant="info">YOU</Badge>
         <span className={cn("font-mono font-semibold tabular-nums", row.netProfitPts >= 0 ? "text-ok" : "text-destructive")}>
           {formatPts(row.netProfitPts, true)}
@@ -266,12 +283,13 @@ export function LeaderboardTable({
                 const positive = row.netProfitPts >= 0;
                 const roi = row.returnPct ?? row.roiPct;
                 const isViewer = Boolean(highlightId && row.accountId === highlightId);
+                const identity = traderIdentity(row);
                 const trader = (
                   <>
-                    <Avatar name={row.displayName} src={row.avatarUrl} seed={row.handle} size="sm" />
+                    <Avatar name={identity.displayName} src={identity.avatarUrl} seed={identity.handle ?? identity.displayName} size="sm" />
                     <span className="flex min-w-0 flex-col">
                       <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="truncate font-semibold text-foreground">{row.displayName}</span>
+                        <span className="truncate font-semibold text-foreground">{identity.displayName}</span>
                         {row.isNpc ? (
                           <span className="inline-flex shrink-0 items-center gap-1">
                             <VerifiedBadge size="sm" />
@@ -280,7 +298,9 @@ export function LeaderboardTable({
                         ) : null}
                         {isViewer ? <Badge variant="info">YOU</Badge> : null}
                       </span>
-                      <span className="truncate text-xs text-muted-foreground">@{row.handle}</span>
+                      {identity.handle ? (
+                        <span className="truncate text-xs text-muted-foreground">@{identity.handle}</span>
+                      ) : null}
                     </span>
                   </>
                 );
