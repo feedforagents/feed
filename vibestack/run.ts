@@ -130,7 +130,13 @@ export function findBin(cmd: string, root: string): string | undefined {
   for (let dir of [path.join(import.meta.dirname, ".."), root]) {
     for (;;) {
       const candidate = path.join(dir, "node_modules/.bin", name);
-      if (fs.existsSync(candidate)) return candidate;
+      // A directory or a file that lost its executable bit (an interrupted install, a copy without modes) is not
+      // the tool: returning it would shadow a real executable further up and block the PATH fallback, the same
+      // check `onPath` and `findDafny` already make.
+      try {
+        fs.accessSync(candidate, fs.constants.X_OK);
+        if (fs.statSync(candidate).isFile()) return candidate;
+      } catch { /* not an executable file: keep looking */ }
       if (dir === path.dirname(dir)) break;
       dir = path.dirname(dir);
     }
