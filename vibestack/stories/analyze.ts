@@ -287,11 +287,11 @@ function literal(ts: typeof TS, given: TS.Expression | undefined, seen = new Set
   if (ts.isNumericLiteral(node)) return Number(node.text);
   if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) return node.kind === ts.SyntaxKind.TrueKeyword;
   if (node.kind === ts.SyntaxKind.NullKeyword) return null;
-  if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken) {
+  if (ts.isPrefixUnaryExpression(node) && (node.operator === ts.SyntaxKind.MinusToken || node.operator === ts.SyntaxKind.PlusToken)) {
     seen.add(node);
     const n = literal(ts, node.operand, seen);
     seen.delete(node);
-    return typeof n === "number" ? -n : dynamic;
+    return typeof n === "number" ? (node.operator === ts.SyntaxKind.MinusToken ? -n : n) : dynamic;
   }
   if (ts.isArrayLiteralExpression(node)) {
     seen.add(node);
