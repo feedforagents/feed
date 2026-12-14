@@ -10,7 +10,7 @@ const anywhere = new RegExp(`^${hex}$|(?<![\\w&[/-])${functional}`, "i")
 // A style object's property that holds a color, wherever the object is declared.
 const colored = /color$|^(?:background|border|outline|boxShadow|textShadow|textDecoration|columnRule|fill|stroke)/i
 
-export interface DesignNode { type: string; parent?: DesignNode; name?: { name?: string }; key?: { name?: string } }
+export interface DesignNode { type: string; parent?: DesignNode; name?: { name?: string }; key?: { name?: string; value?: unknown } }
 const attribute = (node: DesignNode | undefined): string | undefined => node && (node.type === "JSXAttribute" ? node.name?.name : attribute(node.parent))
 // An anchor or an id may spell a hex: "#feed".
 const names = /^(?:href|id|htmlFor|to)$/
@@ -36,7 +36,9 @@ const noLiteralColors = {
       const within = attribute(node)
       if (names.test(within ?? "")) return
       const holder = node.parent?.type === "TemplateLiteral" ? node.parent.parent : node.parent
-      const style = within === "style" || holder?.type === "Property" && colored.test(holder.key?.name ?? "")
+      const key = holder?.key?.name ?? (typeof holder?.key?.value === "string" ? holder.key.value : "")
+      const style = within === "style" || within === "fill" || within === "stroke" || within === "stopColor" || within === "floodColor" || within === "lightingColor"
+        || holder?.type === "Property" && colored.test(key)
       if ((style ? inStyle : anywhere).test(trimmed)) context.report({ node, messageId: "literal", data: { value } })
     }
     return {
