@@ -108,6 +108,14 @@ const formatReturnPct = (value: number): string => {
   return `${prefix}${normalized.toFixed(1)}%`;
 };
 
+/** A count is only renderable when finite and non-negative; fractional counts floor. */
+const normalizeCount = (value: number | undefined): number | undefined =>
+  value !== undefined && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined;
+
+/** Win rate is documented as `0..100`; non-finite values render as absent instead of `NaN%`. */
+const normalizeWinRatePct = (value: number): number | undefined =>
+  Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : undefined;
+
 function PinnedCurrentUserBar({
   row,
   disabled,
@@ -181,10 +189,14 @@ export function LeaderboardTable({
   const highlightId = currentUserId ?? viewerAccountId ?? currentUserRow?.accountId;
   const currentUserVisible = Boolean(highlightId && rows.some((row) => row.accountId === highlightId));
   const showPinnedCurrentUser = Boolean(currentUserRow && !currentUserVisible);
-  const currentPage = Math.max(1, page);
-  const showPagination = Boolean(onPageChange && totalPages !== undefined && totalPages > 1);
+  const normalizedTotalPages = normalizeCount(totalPages);
+  const normalizedTotalCount = normalizeCount(totalCount);
+  const basePage = Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1;
+  const currentPage =
+    normalizedTotalPages !== undefined ? Math.min(basePage, Math.max(1, normalizedTotalPages)) : basePage;
+  const showPagination = Boolean(onPageChange && normalizedTotalPages !== undefined && normalizedTotalPages > 1);
   const showEquity = rows.some((row) => row.equityPts !== undefined);
-  const showTrades = rows.some((row) => row.tradeCount !== undefined);
+  const showTrades = rows.some((row) => normalizeCount(row.tradeCount) !== undefined);
   const showFollow = Boolean(onFollow);
   const colSpan = 6 + (showEquity ? 1 : 0) + (showTrades ? 1 : 0) + (showFollow ? 1 : 0);
 
@@ -209,14 +221,14 @@ export function LeaderboardTable({
               { value: "characters", label: "Characters" },
             ]}
           />
-          {totalCount !== undefined ? (
+          {normalizedTotalCount !== undefined ? (
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              {totalCount}{" "}
+              {normalizedTotalCount}{" "}
               {scope === "characters"
-                ? totalCount === 1
+                ? normalizedTotalCount === 1
                   ? "character"
                   : "characters"
-                : totalCount === 1
+                : normalizedTotalCount === 1
                   ? "player"
                   : "players"}
             </span>
@@ -265,6 +277,8 @@ export function LeaderboardTable({
               rows.map((row) => {
                 const positive = row.netProfitPts >= 0;
                 const roi = row.returnPct ?? row.roiPct;
+                const winRatePct = normalizeWinRatePct(row.winRatePct);
+                const tradeCount = normalizeCount(row.tradeCount);
                 const isViewer = Boolean(highlightId && row.accountId === highlightId);
                 const trader = (
                   <>
@@ -322,10 +336,12 @@ export function LeaderboardTable({
                         {row.equityPts !== undefined ? formatPts(row.equityPts) : "—"}
                       </TableCell>
                     ) : null}
-                    <TableCell className="px-2.5 py-2.5 text-right font-mono whitespace-nowrap tabular-nums">{row.winRatePct}%</TableCell>
+                    <TableCell className="px-2.5 py-2.5 text-right font-mono whitespace-nowrap tabular-nums">
+                      {winRatePct !== undefined ? `${winRatePct}%` : "—"}
+                    </TableCell>
                     {showTrades ? (
                       <TableCell className="hidden px-2.5 py-2.5 text-right font-mono whitespace-nowrap text-muted-foreground tabular-nums 2xl:table-cell">
-                        {row.tradeCount !== undefined ? row.tradeCount : "—"}
+                        {tradeCount !== undefined ? tradeCount : "—"}
                       </TableCell>
                     ) : null}
                     <TableCell className="hidden px-2.5 py-2.5 text-right font-mono whitespace-nowrap text-muted-foreground tabular-nums 2xl:table-cell">{formatPts(row.volumePts)}</TableCell>
@@ -353,11 +369,11 @@ export function LeaderboardTable({
         </Table>
       </div>
 
-      {showPagination && totalPages !== undefined && onPageChange ? (
+      {showPagination && normalizedTotalPages !== undefined && onPageChange ? (
         <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
           <span className="font-mono tabular-nums">
-            Page {currentPage} of {totalPages}
-            {totalCount !== undefined ? ` · ${totalCount} total` : ""}
+            Page {currentPage} of {normalizedTotalPages}
+            {normalizedTotalCount !== undefined ? ` · ${normalizedTotalCount} total` : ""}
           </span>
           <div className="flex items-center gap-1.5">
             <Button
@@ -373,7 +389,7 @@ export function LeaderboardTable({
               type="button"
               variant="outline"
               size="sm"
-              disabled={disabled || currentPage >= totalPages}
+              disabled={disabled || currentPage >= normalizedTotalPages}
               onClick={() => !disabled && onPageChange(currentPage + 1)}
             >
               Next
