@@ -410,6 +410,8 @@ it("records optional part, children, citations, and gen uses metadata and omits 
     "gen/order.effect.vibe": "export const send = () => {};\n",
     "src/helper.ts": "export const helper = () => 1;\n",
     "src/Badge.tsx": 'import type { Status } from "../gen/status.ts";\nexport function Badge({ status }: { status?: Status }) { return <span>{status}</span>; }\n',
+    "src/Gauge.tsx": "export function Gauge({ value }: { value: number }) { return <span>{value}</span>; }\n",
+    "src/Gauge.meta.ts": "export const meta = { bounds: { value: [+0, +10] } };\n",
   });
   const result = generator({ root: workspace })();
   const badge = component("Badge", result);
@@ -437,4 +439,6 @@ it("records optional part, children, citations, and gen uses metadata and omits 
 
   expect(footer.part).toBe("Card");
   expect(footer.children).toEqual(["Badge"]);
+
+  expect(component("Gauge", result).stories.map((s) => s.args)).toContainEqual({ value: 10 });
 });
