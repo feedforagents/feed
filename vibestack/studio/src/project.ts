@@ -428,8 +428,14 @@ export async function buildPage(): Promise<void> {
 export const componentsOf = trusted(function componentsOf(root: string): ComponentIndex | undefined {
   const dirs = [".", ...["apps", "packages"].flatMap((d) => (fs.existsSync(path.join(root, d)) ? fs.readdirSync(path.join(root, d)).map((n) => `${d}/${n}`) : []))];
   const found = dirs.flatMap((dir) => {
-    const index = readJson<ComponentIndex>(path.join(root, dir, "generated/stories/catalog.json"));
-    return index ? [{ dir, index }] : [];
+    try {
+      const index = readJson<ComponentIndex>(path.join(root, dir, "generated/stories/catalog.json"));
+      if (!index || !Array.isArray(index.components)) return [];
+      const components = index.components.filter((c) => typeof c?.name === "string" && typeof c?.source?.file === "string");
+      return [{ dir, index: { ...index, components } }];
+    } catch {
+      return [];
+    }
   });
   if (!found.length) return undefined;
   return {
