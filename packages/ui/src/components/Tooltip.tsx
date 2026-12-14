@@ -21,10 +21,14 @@ export function Tooltip(props: TooltipProps) {
 export const TooltipTrigger = TooltipPrimitive.Trigger;
 
 /** Floating tooltip label rendered in a portal. */
-export function TooltipContent({ sideOffset = 6, className, ...props }: TooltipContentProps) {
+export function TooltipContent({ align: alignProp = "center", side: sideProp = "top", sideOffset = 6, className, ...props }: TooltipContentProps) {
+  const normalizedAlign = typeof alignProp === "string" ? alignProp.trim().toLowerCase() : alignProp;
+  const align = normalizedAlign === "start" || normalizedAlign === "end" ? normalizedAlign : "center";
+  const normalizedSide = typeof sideProp === "string" ? sideProp.trim().toLowerCase() : sideProp;
+  const side = normalizedSide === "right" || normalizedSide === "bottom" || normalizedSide === "left" ? normalizedSide : "top";
   return (
     <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content sideOffset={sideOffset} className={cn(popover, "px-2.5 py-1 text-xs font-medium", className)} {...props} />
+      <TooltipPrimitive.Content align={align} side={side} sideOffset={sideOffset} className={cn(popover, "px-2.5 py-1 text-xs font-medium", className)} {...props} />
     </TooltipPrimitive.Portal>
   );
 }
