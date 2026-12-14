@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import { type Component, generator, listener, watched } from "../emit.ts";
+import { defineMain } from "../storybook.ts";
 
 const root = mkdtempSync(join(realpathSync(tmpdir()), "stories-fixtures-"));
 cpSync(join(import.meta.dirname, "fixtures"), root, { recursive: true });
@@ -437,4 +438,8 @@ it("records optional part, children, citations, and gen uses metadata and omits 
 
   expect(footer.part).toBe("Card");
   expect(footer.children).toEqual(["Badge"]);
+});
+
+it("lists hand-written stories from workspace packages beside the project's own", () => {
+  expect(defineMain(join(root, ".storybook")).stories).toContain("../packages/*/src/**/*.stories.@(ts|tsx)");
 });

@@ -23,7 +23,7 @@ export function defineMain(dir: string, options: Omit<Options, "root"> = {}) {
   let initialObserved: InitialObservation | undefined = { paths: initialPaths, stamps: stampObserved(initialPaths) };
   return {
     framework: "@storybook/react-vite",
-    stories: [`${relative(dir, resolve(root, options.out ?? outOf(root))).replaceAll("\\", "/")}/*.stories.tsx`, "../src/**/*.stories.@(ts|tsx)"],
+    stories: [`${relative(dir, resolve(root, options.out ?? outOf(root))).replaceAll("\\", "/")}/*.stories.tsx`, "../src/**/*.stories.@(ts|tsx)", "../packages/*/src/**/*.stories.@(ts|tsx)"],
     addons: ["@storybook/addon-a11y", "@storybook/addon-vitest"],
     core: { disableTelemetry: true },
     viteFinal: <Config extends { plugins?: unknown[] }>(config: Config) => {
