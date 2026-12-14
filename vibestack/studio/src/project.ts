@@ -516,7 +516,18 @@ export const planPublish = trusted(function planPublish(root: string, body: Publ
     const stray = nodesOf(f.file, f.text).find((n) => !origins.has(n.id));
     if (stray) return { status: 400, body: { error: `${f.file}: "${stray.heading}" would be a heading; a line of prose may not start with ## or ###` } };
   }
-  const state = readJson<State>(stateFile(root)) ?? { baseline: disk, ids: {} };
+  const state = ((): State => {
+    try {
+      const raw = readJson<State>(stateFile(root));
+      const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+      if (!raw || !record(raw.baseline) || !record(raw.ids)) return { baseline: disk, ids: {} };
+      if (!Object.values(raw.baseline).every((t) => typeof t === "string")) return { baseline: disk, ids: {} };
+      if (!Object.values(raw.ids).every((id) => id === null || typeof id === "string")) return { baseline: disk, ids: {} };
+      return raw;
+    } catch {
+      return { baseline: disk, ids: {} };
+    }
+  })();
   const inBaseline = new Set(Object.entries(state.baseline).flatMap(([f, t]) => nodesOf(f, t).map((n) => n.id)));
   const baseOf = (id: string) => (id in state.ids ? state.ids[id] : inBaseline.has(id) ? id : null);
   const ids: Ids = {};
