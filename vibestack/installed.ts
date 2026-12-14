@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { findBin, formatStamp, stamp, tryLock, writeWhole } from "./run.ts";
+import { cacheHome, findBin, formatStamp, stamp, tryLock, writeWhole } from "./run.ts";
 
 export class InstallationChanged extends Error {
   constructor() { super("a tool installation changed during this check; run the check again"); }
@@ -13,7 +13,7 @@ export class InstallationChanged extends Error {
  * What was said of installed files, remembered across processes while each is unchanged: the same device, inode, size,
  * and modification and change times, which a copy or an archive cannot set back. An unchanged toolchain is not read again.
  */
-export const LASTING = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "vibestack", "toolchain.json");
+export const LASTING = path.join(cacheHome(), "vibestack", "toolchain.json");
 const MAX_TOOLCHAIN_ENTRIES = 4096;
 const programsPrefix = path.join(path.dirname(LASTING), "programs") + path.sep;
 interface Known { files: string[]; stamp: string; value: string; at?: number }
