@@ -5142,6 +5142,7 @@ await win.close();
       "spec/c.md": specFor(2),
       "spec/d.md": specFor(1),
       "spec/e.md": specFor(1),
+      "spec/toString.md": specFor(1),
       "weights.json": JSON.stringify({ a: 90, b: 40, c: 35, d: 20, e: 15 }),
       "bad-weights.json": JSON.stringify({ a: -1 }),
     });
@@ -5152,13 +5153,13 @@ await win.close();
       return JSON.parse(res.stdout) as { shard: number; shards: number; totalSpecs: number; estimatedWeight: number; modules: string[] };
     };
     const [d1, d2, d3] = await Promise.all([listShard(1, 3), listShard(2, 3), listShard(3, 3)]);
-    assert.deepEqual([d1.totalSpecs, d2.totalSpecs, d3.totalSpecs], [5, 5, 5]);
-    assert.deepEqual([...d1.modules, ...d2.modules, ...d3.modules].sort(), ["a", "b", "c", "d", "e"]);
+    assert.deepEqual([d1.totalSpecs, d2.totalSpecs, d3.totalSpecs], [6, 6, 6]);
+    assert.deepEqual([...d1.modules, ...d2.modules, ...d3.modules].sort(), ["a", "b", "c", "d", "e", "toString"]);
     const [w1, w2] = await Promise.all([listShard(1, 2, ["--weights", "weights.json"]), listShard(2, 2, ["--weights", "weights.json"])]);
     assert.deepEqual(w1.modules, ["a", "e"]);
     assert.equal(w1.estimatedWeight, 105);
-    assert.deepEqual(w2.modules, ["b", "c", "d"]);
-    assert.equal(w2.estimatedWeight, 95);
+    assert.deepEqual(w2.modules, ["b", "c", "d", "toString"]);
+    assert.equal(w2.estimatedWeight, 98);
     const bad = await exec(process.execPath, [cli, "ci", "precompute-simulations", "--shard", "1", "--shards", "2", "--list", "--weights", "bad-weights.json"], root);
     assert.notEqual(bad.status, 0);
     assert.match(bad.stderr + bad.stdout, /positive finite number/);
