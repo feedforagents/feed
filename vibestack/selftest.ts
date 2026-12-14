@@ -1120,6 +1120,20 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     assert.equal(contradiction.said("always", /no table the simulator chose for code satisfies the laws stated with them/)?.ok, false, contradiction.text);
     assert.equal(contradiction.said("model", /import of badge: it declares opaque functions \(code\)/)?.ok, false, contradiction.text);
   });
+  test("an empty proof file is not the absence of one: the laws it may call reach the final Dafny, and deleting it takes them out again", async () => {
+    const root = fixtures(["badge"]);
+    const dfy = () => fs.readFileSync(path.join(root, "gen/proof/badge/badge.dfy"), "utf8");
+    await run(root);
+    assert.ok(!dfy().includes("lawCodeIsADigit_ensures"), dfy());
+    // An empty proof file is still a proof file, so it is offered the opaque function's laws; a remembered
+    // result from when there was no file must not be served for it, nor the other way round.
+    fs.writeFileSync(path.join(root, "spec/badge.proof.dfy"), "");
+    await run(root);
+    assert.match(dfy(), /^lemma \{:axiom\} lawCodeIsADigit_ensures\(name: string\)$/m, dfy());
+    fs.rmSync(path.join(root, "spec/badge.proof.dfy"));
+    await run(root);
+    assert.ok(!dfy().includes("lawCodeIsADigit_ensures"), dfy());
+  });
   test("a rule broken only on the way to a `sometimes` goal is still reported", async () => {
     // Only the witness search goes deep enough: the goal is three steps away and the break is on the way.
     const quint = "pure val initial: int = 0\npure def up(n: int): int = n + 1\npure def canUp(n: int): bool = n < 5\npure def alwaysBelowThree(n: int): bool = n < 3\npure def sometimesFour(n: int): bool = n == 4";
