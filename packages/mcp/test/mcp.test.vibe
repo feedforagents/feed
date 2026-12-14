@@ -449,7 +449,7 @@ effect function assertSocialModeRedaction(
   const whoamiSocial = unwrapToolPayload(try callMcpTool(31, "whoami", {}, authConfig, token))
   const portfolioSocial = unwrapToolPayload(try callMcpTool(32, "get_portfolio", {}, authConfig, token))
   const notifsSocial = unwrapToolPayload(try callMcpTool(33, "get_notifications", { limit: 20 }, authConfig, token))
-  const feedSocial = unwrapToolPayload(try callMcpTool(34, "get_home_feed", { tab: "latest", limit: 20 }, authConfig, token))
+  const feedSocial = unwrapToolPayload(try callMcpTool(34, "get_home_feed", { tab: "top_! !", limit: 20 }, authConfig, token))
   const profileSocial = unwrapToolPayload(try callMcpTool(35, "get_profile", { handleOrId: accountHandle }, authConfig, token))
   const marketsSocial = unwrapToolPayload(try callMcpTool(36, "list_markets", { kind: "all", status: "open", limit: 10 }, authConfig, token))
   const marketDetailSocial = unwrapToolPayload(try callMcpTool(37, "get_market", { marketId: "seed-market-1" }, authConfig, token))
@@ -481,6 +481,7 @@ effect function assertSocialModeRedaction(
       readonly showTradeEmbed: boolean
       readonly linkCashtags: boolean
     }>
+    assert.strictEqual(feedSocial.tab, "top")
     assert.strictEqual(feedSocial.mode, "social")
     assert.isAbove(feedItems.length, 0)
     for (const item of feedItems) {
