@@ -20,7 +20,7 @@ import { answeringCode, cacheCredentials, collectGarbage, entry, isActionEntry, 
 import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "./prove.ts";
 import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
-import { exec, run as tool, toolCpuSeconds } from "./run.ts";
+import { exec, findBin, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
@@ -4195,6 +4195,30 @@ function eachCheck() {
     assert.equal(after.next, "all green");
     // The total is the `ensures` of the generated Dafny: three remain after the paid-order clause is removed; loop invariants are not counted.
     assert.ok(after.said("proof", /^src-ledger\.ts: all 3 obligations proved/), after.text);
+  });
+
+  test("findBin skips a directory or non-executable shim and keeps looking for the real executable", async () => {
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "findbin-selftest-")));
+    try {
+      const name = process.platform === "win32" ? "vibestack-findbin-probe.cmd" : "vibestack-findbin-probe";
+      const outer = path.join(base, "node_modules/.bin", name);
+      const inner = path.join(base, "project/node_modules/.bin", name);
+      fs.mkdirSync(path.dirname(outer), { recursive: true });
+      fs.writeFileSync(outer, "#!/bin/sh\n");
+      fs.chmodSync(outer, 0o755);
+      fs.mkdirSync(inner, { recursive: true });
+      assert.equal(findBin("vibestack-findbin-probe", path.join(base, "project")), outer, "a directory is not the tool");
+      fs.rmSync(inner, { recursive: true });
+      fs.writeFileSync(inner, "#!/bin/sh\n");
+      if (process.platform !== "win32") {
+        fs.chmodSync(inner, 0o644);
+        assert.equal(findBin("vibestack-findbin-probe", path.join(base, "project")), outer, "a shim without its executable bit is not the tool");
+      }
+      fs.chmodSync(inner, 0o755);
+      assert.equal(findBin("vibestack-findbin-probe", path.join(base, "project")), inner, "the nearest executable shim wins");
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
   });
 
   test("a second check is refused, stale locks are taken over, and cache retention preserves recent branches within its budget", async () => {
