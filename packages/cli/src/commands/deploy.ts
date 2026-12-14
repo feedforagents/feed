@@ -26,13 +26,48 @@ function findAlchemyBin(rootDir: string): string | undefined {
   }
 }
 
-function extractDeployedUrl(output: string): string | undefined {
+function trimUrlSuffix(candidate: string): string {
+  let url = candidate;
+  for (;;) {
+    const last = url.at(-1);
+    if (last === undefined) return url;
+    if (".,);`|".includes(last)) {
+      url = url.slice(0, -1);
+      continue;
+    }
+    const opener = last === "]" ? "[" : last === "}" ? "{" : last === ")" ? "(" : undefined;
+    if (opener !== undefined) {
+      const opens = url.split(opener).length - 1;
+      const closes = url.split(last).length - 1;
+      if (closes > opens) {
+        url = url.slice(0, -1);
+        continue;
+      }
+    }
+    return url;
+  }
+}
+
+export function extractDeployedUrl(output: string): string | undefined {
   const matches = output.match(/https?:\/\/[^\s"'<>]+/g);
   if (!matches) return undefined;
-  for (const candidate of matches.toReversed()) {
-    if (!candidate.includes("alchemy.run") && !candidate.includes("cloudflare.com/client/v4")) {
-      return candidate.replace(/[.,);]+$/, "");
+  for (const raw of matches.toReversed()) {
+    const candidate = trimUrlSuffix(raw);
+    let parsed: URL;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      continue;
     }
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
+    if (host === "alchemy.run" || host.endsWith(".alchemy.run")) continue;
+    if (
+      (host === "cloudflare.com" || host.endsWith(".cloudflare.com")) &&
+      parsed.pathname.startsWith("/client/v4")
+    ) {
+      continue;
+    }
+    return candidate;
   }
   return undefined;
 }
