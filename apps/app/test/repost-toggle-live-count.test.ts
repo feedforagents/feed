@@ -126,3 +126,16 @@ it("keeps each copy's server repost count when a feed refresh lands and the repo
   await toggle;
   expect(repostCopies()).toEqual([[false, 5], [false, 5]]);
 });
+
+it("keeps a live repost count after an own engagement event whose kind has trailing punctuation (spec/social/posts.md, \"Story: Like, repost, follow, and block enforcement\")", async () => {
+  for (const suffix of ["!", "_"]) {
+    resetWorldFeedStore({ feedPosts: [basePost], errorMessage: null });
+    reconnectRealtime();
+    const toggle = repostPost("post-1");
+    dispatchRepostEngagement("alice", `repost${suffix}`, 4);
+    dispatchRepostEngagement("bob", "repost", 5);
+    releaseRepost?.(jsonPayload({ postId: "post-1", reposted: true, repostCount: 4 }));
+    await toggle;
+    expect(getStoreSnapshot().feedPosts[0]?.card.repostCount).toBe(5);
+  }
+});

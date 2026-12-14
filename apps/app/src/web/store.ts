@@ -525,7 +525,7 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
       const repostCount = typeof data.repostCount === "number" ? data.repostCount : undefined;
       if (likeCount !== undefined) markLikeServerCountLanded(postId);
       if (repostCount !== undefined) markRepostServerCountLanded(postId);
-      const engagementKind = optStr(data.kind);
+      const engagementKind = optStr(data.kind)?.trim().replace(/[^A-Za-z0-9]+$/u, "");
       if (engagementKind && optStr(data.accountId) === s.viewer?.accountId) {
         markLikeOwnEngagementLanded(postId, engagementKind);
         markRepostOwnEngagementLanded(postId, engagementKind);
