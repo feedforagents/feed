@@ -6909,6 +6909,16 @@ assert.equal((await other).status, 0);
 
   test("alchemy helpers, R2 state client, gitignore entries, and doctor preflight", async () => {
     assert.equal(GITIGNORE_ENTRIES.includes(".alchemy/"), true);
+    const whole = scratch({ "tool.sh": "old\n", "secret.txt": "old\n" });
+    fs.chmodSync(path.join(whole, "tool.sh"), 0o755);
+    fs.chmodSync(path.join(whole, "secret.txt"), 0o600);
+    writeWhole(path.join(whole, "tool.sh"), "new\n");
+    writeWhole(path.join(whole, "secret.txt"), "new\n");
+    assert.equal(read("tool.sh", whole), "new\n");
+    if (process.platform !== "win32") {
+      assert.equal(fs.statSync(path.join(whole, "tool.sh")).mode & 0o777, 0o755, "writing a file whole keeps it executable");
+      assert.equal(fs.statSync(path.join(whole, "secret.txt")).mode & 0o777, 0o600, "writing a file whole keeps it private");
+    }
     assert.equal(GITIGNORE_ENTRIES.includes(".wrangler/"), true);
 
     const devStage = resolveStage({ cwd: project, env: { USER: "Alice.Dev" } });

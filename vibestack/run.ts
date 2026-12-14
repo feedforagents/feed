@@ -61,12 +61,14 @@ export function relativeTo(root: string, text: string): string {
   }
   return text.replace(pattern, (at) => /[\\/]$/.test(at) ? "" : ".");
 }
-/** Write a file whole or not at all: to a file of its own beside it, then renamed into place. */
+/** Write a file whole or not at all: to a file of its own beside it, then renamed into place, keeping the permissions the file had. */
 export function writeWhole(file: string, text: string | Uint8Array) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
     fs.writeFileSync(temporary, text);
+    const was = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (was?.isFile()) fs.chmodSync(temporary, was.mode & 0o7777);
     fs.renameSync(temporary, file);
   } finally {
     fs.rmSync(temporary, { force: true });
