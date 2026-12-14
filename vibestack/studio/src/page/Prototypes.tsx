@@ -70,7 +70,7 @@ function NoteComposer({ pick }: { pick: ProtoPickDraft }) {
         </span>
         {pick.vp === "m" && (
           <Tooltip label="Mobile viewport" align="right">
-            <span aria-label="Mobile viewport" className="text-muted-foreground">
+            <span role="img" aria-label="Mobile viewport" className="text-muted-foreground">
               <Icon name="mobile" className="size-3" />
             </span>
           </Tooltip>
@@ -173,7 +173,7 @@ function NoteCard({
           </span>
           {showFile && <span className="truncate font-mono text-xs text-muted-foreground">{note.file}</span>}
           {note.vp === "m" && (
-            <span aria-label="Mobile viewport" title="Mobile viewport" className="text-muted-foreground">
+            <span role="img" aria-label="Mobile viewport" title="Mobile viewport" className="text-muted-foreground">
               <Icon name="mobile" className="size-3" />
             </span>
           )}
