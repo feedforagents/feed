@@ -18,6 +18,7 @@ import { providerFor } from "../provider.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { around, harvest, ledgerAfter, seedPool } from "../warm.ts";
 import { decodeFromBox, decodeToBox, encode, isJobKey, lineReader, type FromBox, type JobKey, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
+import { sshRun } from "../ssh.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true }); });
@@ -1290,4 +1291,23 @@ describe("depot", () => {
     expect(after).toEqual({ runsOn: `node-${FAKE_NODE}`, whole: true, strays: [], downloads: "node-9.9.8\n" });
     expect([bootstrap().status, box()]).toEqual([0, after]);
   }, 120_000);
+});
+
+it("reports the exit code of an ssh that exits while its input is still being written", async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-ssh-"));
+  dirs.push(home);
+  write(home, "bin/ssh", "#!/bin/sh\nexit 7\n");
+  fs.chmodSync(path.join(home, "bin/ssh"), 0o755);
+  vi.stubEnv("HOME", home);
+  vi.stubEnv("PATH", `${path.join(home, "bin")}:${process.env.PATH}`);
+  try {
+    const result = await sshRun(
+      { host: "box.test", port: null, user: null, identityFile: null, hostKeyAlias: null, knownHostsFile: null },
+      "true",
+      { input: Buffer.alloc(8 * 1024 * 1024, 65) },
+    );
+    expect(result.code).toBe(7);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
