@@ -542,10 +542,23 @@ function driverImports(root: string, entries: readonly (readonly [string, string
       ? !!node.importClause && (node.importClause.isTypeOnly || !node.importClause.name && !!node.importClause.namedBindings
         && ts.isNamedImports(node.importClause.namedBindings) && node.importClause.namedBindings.elements.length > 0 && node.importClause.namedBindings.elements.every((e) => e.isTypeOnly))
       : node.isTypeOnly || !!node.exportClause && ts.isNamedExports(node.exportClause) && node.exportClause.elements.length > 0 && node.exportClause.elements.every((e) => e.isTypeOnly);
+    const loaders = new Set<string>();
+    const collect = (node: TS.Node) => {
+      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.isCallExpression(node.initializer)
+        && ts.isIdentifier(node.initializer.expression) && node.initializer.expression.text === "createRequire")
+        loaders.add(node.name.text);
+      node.forEachChild(collect);
+    };
+    collect(source);
     const found: string[] = [];
     const visit = (node: TS.Node) => {
+      const callee = ts.isCallExpression(node) ? node.expression : undefined;
+      const required = callee && ((ts.isIdentifier(callee) && (callee.text === "require" || loaders.has(callee.text)))
+        || (ts.isCallExpression(callee) && ts.isIdentifier(callee.expression) && callee.expression.text === "createRequire"))
+        ? node.arguments[0] : undefined;
       const module = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && !typesOnly(node) ? node.moduleSpecifier
-        : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : undefined;
+        : ts.isImportEqualsDeclaration(node) && !node.isTypeOnly && ts.isExternalModuleReference(node.moduleReference) ? node.moduleReference.expression
+        : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : required;
       const name = moduleName(module);
       const resolved = name && ts.resolveModuleName(name, source.fileName, options, ts.sys, cache, undefined, ts.ModuleKind.ESNext).resolvedModule?.resolvedFileName;
       if (name !== undefined && /(?:^|\/)gen\//.test((resolved ?? name).split(path.sep).join("/")))
