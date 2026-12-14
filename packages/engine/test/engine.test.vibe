@@ -1107,6 +1107,8 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.strictEqual(reduceRes.success, true)
       assert.strictEqual(reduceRes.data?.action, "reduce")
       assert.strictEqual(reduceRes.data?.side, "short")
+      assert.strictEqual(reduceRes.data?.leverage, 3)
+      assert.strictEqual(reduceRes.data?.collateralCents, 0)
       assert.strictEqual(toText(reducedPerpRow.side), "SHORT")
       assert.strictEqual(toInt(reducedPerpRow.size_cents), 5_000)
       assert.strictEqual(toText(reducedPerpRow.status), "open")

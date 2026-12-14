@@ -595,7 +595,7 @@ function buildNpcActions(actor: DbActorRow, runWithStore: StoreEffectRunner, now
         positionId: opened.positionId,
         markPriceCents: opened.position.markPriceCents,
       })
-      return { success: true, text: `Perp ${opened.action} ${opened.position.side} ${opened.leverage}x ${ticker}`, data: { ticker, side: opened.position.side, action: opened.action, collateralCents, leverage, positionId: opened.positionId } }
+      return { success: true, text: `Perp ${opened.action} ${opened.position.side} ${opened.leverage}x ${ticker}`, data: { ticker, side: opened.position.side, action: opened.action, collateralCents: opened.collateralCents, leverage: opened.leverage, positionId: opened.positionId } }
     }),
     wrap("CLOSE_PERP", "Close or reduce an open NPC perpetual position", effect (p) => {
       const positionId = String(p.positionId ?? "")
