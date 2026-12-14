@@ -183,7 +183,7 @@ function stripComments(text: string): string {
     else if (mode === "" && ch === "/" && text[i + 1] === "/") { mode = "//"; i++; }
     else if (mode === "" && ch === "/" && text[i + 1] === "*") { mode = "/*"; i++; }
     else if (mode === "") out += ch;
-    else if (mode === '"') { out += ch; if (ch === '"') mode = ""; }
+    else if (mode === '"') { out += ch; if (ch === "\\" && i + 1 < text.length) out += text[++i]; else if (ch === '"') mode = ""; }
     else if (mode === "//" && ch === "\n") { mode = ""; out += "\n"; }
     else if (mode === "/*" && ch === "*" && text[i + 1] === "/") { mode = ""; i++; }
     else if (mode === "/*" && ch === "\n") out += "\n";
@@ -196,7 +196,7 @@ function scanTopLevel(text: string, onTop: (index: number) => boolean | void): v
   let inStr = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
-    if (inStr) { if (ch === '"') inStr = false; continue; }
+    if (inStr) { if (ch === "\\") i++; else if (ch === '"') inStr = false; continue; }
     if (ch === '"') { inStr = true; continue; }
     if (ch === "(" || ch === "[" || ch === "{") depth++;
     else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
@@ -224,7 +224,7 @@ function findMatching(text: string, openAt: number, open: string, close: string)
   let inStr = false;
   for (let i = openAt; i < text.length; i++) {
     const ch = text[i];
-    if (inStr) { if (ch === '"') inStr = false; continue; }
+    if (inStr) { if (ch === "\\") i++; else if (ch === '"') inStr = false; continue; }
     if (ch === '"') { inStr = true; continue; }
     if (ch === open) depth++;
     else if (ch === close) {
@@ -315,8 +315,9 @@ function splitDeclarations(code: string): string[] {
       current.push(line);
     }
     let inStr = false;
-    for (const ch of line) {
-      if (inStr) { if (ch === '"') inStr = false; continue; }
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (inStr) { if (ch === "\\") i++; else if (ch === '"') inStr = false; continue; }
       if (ch === '"') { inStr = true; continue; }
       if (ch === "(" || ch === "[" || ch === "{") depth++;
       else if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
