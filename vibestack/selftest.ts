@@ -7124,6 +7124,10 @@ assert.equal((await other).status, 0);
       "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>notes/&#38;lt;draft&#38;amp;.txt</Key></Contents><Contents><Key>a&#x26;lt;b</Key></Contents></ListBucketResult>",
     );
     assert.deepEqual(await numericAmp.listKeys(""), ["notes/&lt;draft&amp;.txt", "a&lt;b"]);
+    const outOfRange = entityClient(
+      "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>bad&#x110000;key</Key></Contents><Contents><Key>sur&#xD800;key</Key></Contents></ListBucketResult>",
+  );
+    assert.deepEqual(await outOfRange.listKeys(""), ["bad&#x110000;key", "sur&#xD800;key"]);
     assert.equal((await s3Client.read("stack/prod/__lease__.json"))?.version, leaseEtag);
     await s3Client.delete("stack/prod/__lease__.json", leaseEtag);
     assert.equal(await s3Client.read("stack/prod/__lease__.json"), undefined);
