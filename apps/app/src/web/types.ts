@@ -909,7 +909,10 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
 
 export function decodePosts(raw: unknown, viewerAccountId?: string | null): ReadonlyArray<AppPost> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.posts) : [];
-  return list.map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null);
+  const seen = new Set<string>();
+  return list
+    .map((item) => decodePost(item, viewerAccountId))
+    .filter((p): p is AppPost => p !== null && !seen.has(p.card.id) && (seen.add(p.card.id), true));
 }
 
 export function decodeFeedPage(raw: unknown, viewerAccountId?: string | null): AppFeedPage {
