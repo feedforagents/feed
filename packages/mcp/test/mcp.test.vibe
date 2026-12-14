@@ -894,7 +894,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
     const buyNo = unwrapToolPayload(try callMcpTool(
       11911,
       "buy_prediction",
-      { marketId: "seed-market-1", side: "no!", amountPts: 1, idempotencyKey: "mcp-buy-no-idem-1" },
+      { marketId: "seed-market-1", side: "no_", amountPts: 1, idempotencyKey: "mcp-buy-no-idem-1" },
       authConfig,
       aliceToken
     ))
