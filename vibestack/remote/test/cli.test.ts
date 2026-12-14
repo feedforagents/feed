@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { largestBoat, suggestLimit } from "../cli.ts";
+import { largestBoat, option, suggestLimit } from "../cli.ts";
 import type { RunRecord } from "../wire.ts";
 
 const GB = 1024 ** 3;
@@ -18,6 +18,20 @@ describe("suggestLimit", () => {
   it("never suggests more than 90% of the largest box, and says so", () => {
     expect(suggestLimit([run("oom", 15, 16)], 16 * GB)).toEqual({ gb: 14, capped: true });
     expect(suggestLimit([run("exited", 10)], 16 * GB)).toEqual({ gb: 13, capped: false });
+  });
+});
+
+describe("option", () => {
+  it("reads the space and equals spellings alike, removing the option from the arguments", () => {
+    const spaced = ["--tail", "200", "r1"];
+    expect(option(spaced, "--tail")).toBe("200");
+    expect(spaced).toEqual(["r1"]);
+    const equals = ["--tail=200", "r1"];
+    expect(option(equals, "--tail")).toBe("200");
+    expect(equals).toEqual(["r1"]);
+    expect(option(["r1"], "--tail")).toBeUndefined();
+    expect(() => option(["--tail"], "--tail")).toThrow();
+    expect(() => option(["--tail="], "--tail")).toThrow();
   });
 });
 
