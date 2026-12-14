@@ -15,7 +15,9 @@ export type VerifiedBadgeProps = Omit<SVGProps<SVGSVGElement>, "children"> & {
 };
 
 /** Blue scalloped verification checkmark for verified characters and accounts. */
-export function VerifiedBadge({ className, size = "md", label = "Verified character", ...props }: VerifiedBadgeProps) {
+export function VerifiedBadge({ className, size, label = "Verified character", ...props }: VerifiedBadgeProps) {
+  const normalizedSize = typeof size === "string" ? size.trim().toLowerCase() : size;
+  const resolvedSize = normalizedSize === "sm" || normalizedSize === "md" || normalizedSize === "lg" ? normalizedSize : "md";
   return (
     <svg
       viewBox="0 0 18 18"
@@ -23,7 +25,7 @@ export function VerifiedBadge({ className, size = "md", label = "Verified charac
       xmlns="http://www.w3.org/2000/svg"
       role="img"
       aria-label={label}
-      className={cn(sizeMap[size], "inline-block shrink-0", className)}
+      className={cn(sizeMap[resolvedSize], "inline-block shrink-0", className)}
       {...props}
     >
       <title>{label}</title>
