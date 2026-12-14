@@ -11,3 +11,13 @@ it("reads position status with trailing punctuation as the bare status", () => {
   const fallback = decodePositions({ perpPositions: [{ id: "p1", ticker: "ACME", side: "long", status: "open2" }] });
   expect(fallback[0]?.isClosed).toBe(true);
 });
+
+it("reads position status with trailing punctuation as the bare status (trailing underscore)", () => {
+  const perp = decodePositions({ perpPositions: [{ id: "p1", ticker: "ACME", side: "long", status: "open!" }] });
+  expect(perp[0]?.isClosed).toBe(false);
+  expect(perp[0]?.marketStatus).toBe("open");
+  const pred = decodePositions({ predictionPositions: [{ marketId: "m1", side: "yes", shares: 100, marketStatus: "open!" }] });
+  expect(pred[0]?.marketStatus).toBe("open");
+  const fallback = decodePositions({ perpPositions: [{ id: "p1", ticker: "ACME", side: "long", status: "open2" }] });
+  expect(fallback[0]?.isClosed).toBe(true);
+});
