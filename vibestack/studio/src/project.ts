@@ -110,7 +110,8 @@ export const buildable = trusted((root: string) => buildCommand(root) !== undefi
  */
 export const buildCommand = trusted(function buildCommand(root: string): [string, string[]] | undefined {
   const apps = path.join(root, "apps");
-  const workspaceApps = fs.existsSync(path.join(root, "pnpm-workspace.yaml")) && fs.existsSync(apps)
+  const workspaceApps = fs.existsSync(path.join(root, "pnpm-workspace.yaml"))
+    && fs.statSync(apps, { throwIfNoEntry: false })?.isDirectory() === true
     && fs.readdirSync(apps).some((name) => packageScripts(path.join(apps, name)).build);
   return workspaceApps ? ["pnpm", ["--filter", "./apps/*", "run", "build"]] : packageScripts(root).build ? ["pnpm", ["run", "build"]] : undefined;
 }, [Error]);
