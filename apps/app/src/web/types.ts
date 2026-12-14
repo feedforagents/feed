@@ -1995,9 +1995,13 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
 }
 
 function decodeScopeList(scopeRaw: unknown): ReadonlyArray<string> {
-  if (Array.isArray(scopeRaw)) return scopeRaw.filter((s): s is string => typeof s === "string");
-  if (typeof scopeRaw === "string") return scopeRaw.trim().split(/\s+/u).filter(Boolean);
-  return ["read", "social:write", "messages", "trade"];
+  const tokens = Array.isArray(scopeRaw)
+    ? scopeRaw.filter((s): s is string => typeof s === "string")
+    : typeof scopeRaw === "string"
+      ? [scopeRaw]
+      : null;
+  if (!tokens) return ["read", "social:write", "messages", "trade"];
+  return [...new Set(tokens.flatMap((s) => s.split(/[\s,]+/u)).filter(Boolean))];
 }
 
 export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
