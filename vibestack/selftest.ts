@@ -22,7 +22,7 @@ import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
-import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
+import { fileCitations, filesUnder, missingCitations, packageScripts, servedAt, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
 import { generateTests } from "./testing/generate.ts";
 import { installChromium } from "./chromium.ts";
@@ -6909,6 +6909,9 @@ assert.equal((await other).status, 0);
 
   test("alchemy helpers, R2 state client, gitignore entries, and doctor preflight", async () => {
     assert.equal(GITIGNORE_ENTRIES.includes(".alchemy/"), true);
+    assert.equal(servedAt("  Local:   http://0.0.0.0:5173/"), "http://localhost:5173/", "a dev server printing its wildcard address serves on localhost");
+    assert.equal(servedAt("listening at http://[::]:3000/app"), "http://localhost:3000/app");
+    assert.equal(servedAt("  Local:   http://localhost:5173/"), "http://localhost:5173/");
     assert.equal(GITIGNORE_ENTRIES.includes(".wrangler/"), true);
 
     const devStage = resolveStage({ cwd: project, env: { USER: "Alice.Dev" } });
