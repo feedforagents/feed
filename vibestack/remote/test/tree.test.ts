@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { expandInclude, snapshot } from "../tree.ts";
+import { expandInclude, git as gitInput, snapshot } from "../tree.ts";
 import { writeFiles } from "./files.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-tree-"));
@@ -59,4 +59,10 @@ describe("expandInclude", () => {
       ".env", "dist/.env", "packages/a/.env",
     ]);
   });
+});
+
+it("rejects with git's error when git exits while its input is still being written", async () => {
+  const dir = repo("epipe", { "a.txt": "a\n" });
+  const input = "garbage\0" + `${"x".repeat(1024)}\0`.repeat(20_000);
+  await expect(gitInput(dir, ["update-index", "-z", "--index-info"], { input })).rejects.toThrow(/git update-index/);
 });

@@ -42,7 +42,10 @@ export function git(cwd: string, args: readonly string[], options: { env?: NodeJ
       if (error) reject(new Error(`git ${args.slice(0, 3).join(" ")}: ${stderr.toString().trim() || error.message}`));
       else resolve(stdout);
     });
-    if (options.input !== undefined) child.stdin!.end(options.input);
+    if (options.input !== undefined) {
+      child.stdin!.on("error", () => undefined);
+      child.stdin!.end(options.input);
+    }
   });
 }
 
@@ -245,6 +248,7 @@ async function readBlobs(worktree: string, blobs: readonly Sha[]): Promise<Map<S
     child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
     child.on("error", reject);
     child.on("close", (code) => (code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(`git cat-file: ${stderr.trim()}`))));
+    child.stdin.on("error", () => undefined);
     child.stdin.end(unique.join("\n") + "\n");
   });
   let offset = 0;
