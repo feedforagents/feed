@@ -523,15 +523,16 @@ export function LightweightChartBase({
       ) : null}
 
       <div
-        role="img"
-        aria-label={ariaLabel}
         className={cn(
           "relative w-full overflow-hidden rounded-lg bg-muted/10",
           fillHeight ? "min-h-0 flex-1" : "shrink-0",
         )}
         style={fillHeight ? undefined : { height }}
       >
-        <div ref={mountChart} className="size-full" />
+        {/* role="img" belongs on the canvas mount alone: its children are
+            presentational, so the error/loading/empty overlays below must
+            stay outside it or assistive tech never hears them. */}
+        <div ref={mountChart} role="img" aria-label={ariaLabel} className="size-full" />
         {error ? (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-background/60 p-4">
             <div className="rounded-md border border-destructive/30 bg-card px-4 py-2 text-center text-sm text-destructive">{error}</div>
