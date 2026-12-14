@@ -20,7 +20,7 @@ import { answeringCode, cacheCredentials, collectGarbage, entry, isActionEntry, 
 import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "./prove.ts";
 import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
-import { exec, run as tool, toolCpuSeconds } from "./run.ts";
+import { exec, run as tool, toolCpuSeconds, tryLock } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
@@ -4198,6 +4198,18 @@ function eachCheck() {
   });
 
   test("a second check is refused, stale locks are taken over, and cache retention preserves recent branches within its budget", async () => {
+    const ownLock = path.join(scratch({}), "lock");
+    const releaseOwn = tryLock(ownLock);
+    assert.equal(typeof releaseOwn, "function");
+    (releaseOwn as () => void)();
+    assert.ok(!fs.existsSync(ownLock), "releasing a lock removes it");
+    const replacedLock = path.join(scratch({}), "lock");
+    const releaseReplaced = tryLock(replacedLock);
+    assert.equal(typeof releaseReplaced, "function");
+    fs.rmSync(replacedLock);
+    fs.writeFileSync(replacedLock, `${process.pid}\n`);
+    (releaseReplaced as () => void)();
+    assert.ok(fs.existsSync(replacedLock), "releasing a lock that was deleted and retaken leaves the new holder's lock");
     const root = fixtures(["door"]);
     const lock = path.join(root, ".spec-cache/lock");
     fs.mkdirSync(path.dirname(lock), { recursive: true });
