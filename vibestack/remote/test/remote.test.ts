@@ -12,7 +12,7 @@ import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
-import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
+import { planSetup, prepare, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { providerFor } from "../provider.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
@@ -1188,6 +1188,37 @@ describe("depot", () => {
     expect(fs.readdirSync(path.dirname(worktree))).toEqual(["wt"]);
     fs.rmSync(path.join(box, "blocked"));
     expect(openDepot(path.join(box, "blocked"), worktree, path.join(box, "own"))).toEqual({ root: path.join(box, "blocked", ".vibestack-depot"), store: "linked" });
+  });
+
+  it("lets npm ci, bun install and a bare yarn be their own setup, like pnpm install", async () => {
+    const dir = repo({ "package.json": "{}\n" });
+    fs.mkdirSync(path.join(dir, "node_modules"));
+    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-state-"));
+    dirs.push(stateDir);
+    const needs = requirementsFor([], null);
+    const ran: string[] = [];
+    let code = 0;
+    const run = (argv: string[]) => prepare({
+      run: {
+        agent: "", repoKey: "repo", key: "key", worktree: dir, home: dir, cwd: "", origin: null, originToken: null,
+        state: "a".repeat(40), tree: "b".repeat(40), head: null, delivered: null, argv, script: null, env: {}, needs,
+        job: "0".repeat(32) as JobKey, stayOn: null, packs: null,
+      },
+      worktree: dir, stateDir, depot: { root: path.join(stateDir, "depot"), store: "linked" }, boot: "boot",
+      shell: async (command) => { ran.push(command); return code; },
+      phase: () => {}, say: () => {}, stopped: () => false,
+    });
+    expect(await run(["pnpm", "check"])).toBe(0);
+    expect(ran).toEqual(needs.setup);
+    write(dir, "package.json", "{\"dependencies\":{\"leftpad\":\"1\"}}\n");
+    code = 1;
+    ran.length = 0;
+    for (const argv of [["npm", "ci"], ["bun", "install"], ["yarn"], ["yarn", "install"]]) {
+      expect({ argv, code: await run(argv) }).toEqual({ argv, code: 0 });
+    }
+    expect(ran).toEqual([]);
+    expect(await run(["bun", "run", "build"])).toBe(1);
+    expect(ran).toEqual(needs.setup);
   });
 
   it("forgets pool entries and Turbo artifacts nobody touched for long and the oldest past a cap, once a day, and again after a pass that was cut short", async () => {

@@ -155,7 +155,8 @@ function inputDigests(worktree: string, globs: readonly string[]): { readonly al
   return { all: all.digest("hex").slice(0, 24), locks: locks.digest("hex").slice(0, 24) };
 }
 
-const isInstall = (argv: readonly string[]) => /^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "") && ["install", "i", "add", "remove", "rm", "update", "up"].includes(argv[1] ?? "");
+const isInstall = (argv: readonly string[]) => /^(?:pnpm|npm|yarn|bun)$/.test(argv[0] ?? "")
+  && (argv.length === 1 ? argv[0] === "yarn" : ["install", "i", "ci", "add", "remove", "rm", "update", "up"].includes(argv[1] ?? ""));
 
 export interface PrepareWant {
   readonly run: RunRequest;
