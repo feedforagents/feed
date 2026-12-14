@@ -371,8 +371,9 @@ function replaceYamlPin(content: string, section: "catalog" | "overrides", pkg: 
   const keyPattern = new RegExp(`^(\\s+)(["']?${escaped}["']?):\\s*(.+?)\\s*$`);
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (/^[A-Za-z0-9_-]+:\s*$/.test(line)) {
-      inSection = line.trim() === `${section}:`;
+    const header = /^([A-Za-z0-9_-]+):[ \t]*(?:#.*)?$/.exec(line);
+    if (header) {
+      inSection = header[1] === section;
       continue;
     }
     if (!inSection || !line.startsWith(" ")) continue;
