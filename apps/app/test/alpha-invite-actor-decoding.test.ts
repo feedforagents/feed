@@ -12,6 +12,9 @@ it("reads an alpha invite actor handle and name with trailing punctuation as the
   expect(invite(" bob! ", " café! ")?.actorDisplayName).toBe("café");
   expect(invite("bob_", "cafe\u0301!")?.actorHandle).toBe("bob_");
   expect(invite("bob2", "Bob2")?.actorDisplayName).toBe("Bob2");
+  expect(invite("@bob", "Bob (CEO)")?.actorHandle).toBe("bob");
+  expect(invite("@bob", "Bob (CEO)")?.actorDisplayName).toBe("Bob (CEO)");
+  expect(invite("-bob!", "Bob")?.actorHandle).toBe("bob");
   expect(invite("!!!", "!!!")?.actorHandle).toBe("user");
   expect(invite("!!!", "!!!")?.actorDisplayName).toBe("Character");
 });
