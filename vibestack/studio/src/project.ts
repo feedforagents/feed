@@ -162,7 +162,7 @@ export const checkCommand = trusted(function checkCommand(root: string): string 
 export function skillPath(root: string): string {
   for (let dir = root; ; dir = path.dirname(dir)) {
     const file = path.join(dir, ".agents/skills/sync/SKILL.md");
-    if (fs.existsSync(file)) return path.relative(root, file);
+    if (fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return path.relative(root, file);
     if (dir === path.dirname(dir)) return ".agents/skills/sync/SKILL.md";
   }
 }
