@@ -924,15 +924,17 @@ export function decodePostThread(raw: unknown, viewerAccountId?: string | null):
   const post = decodePost(raw.post, viewerAccountId);
   if (!post) return null;
   const parentPost = decodePost(raw.parentPost, viewerAccountId);
+  const seenAncestors = new Set<string>();
   const decodedAncestors = arr(raw.ancestors)
     .map((item) => decodePost(item, viewerAccountId))
-    .filter((p): p is AppPost => p !== null);
+    .filter((p): p is AppPost => p !== null && !seenAncestors.has(p.card.id) && (seenAncestors.add(p.card.id), true));
   const ancestors = decodedAncestors.length > 0 ? decodedAncestors : parentPost ? [parentPost] : [];
+  const seenReplies = new Set<string>();
   return {
     post,
     parentPost,
     ancestors,
-    replies: arr(raw.replies).map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null),
+    replies: arr(raw.replies).map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null && !seenReplies.has(p.card.id) && (seenReplies.add(p.card.id), true)),
   };
 }
 
