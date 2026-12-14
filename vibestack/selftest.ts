@@ -6405,6 +6405,18 @@ assert.equal((await other).status, 0);
     assert.equal(versionUpgrade.status, 0, versionUpgrade.stdout + versionUpgrade.stderr);
     assert.match(versionUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/download\/v0\.2\.0\/vibestack-0\.2\.0\.tgz/, versionUpgrade.stdout);
 
+    // A standalone VibeLang package keeps its platform-node-shared override in package.json (init writes it there),
+    // so upgrade aligns that copy too, not only the pnpm-workspace.yaml one.
+    const pinnedApp = scratch({
+      "vibestack.json": JSON.stringify({ mode: "vibelang" }),
+      "package.json": JSON.stringify({ name: "pinned-app", private: true, type: "module", dependencies: { "@effect/platform-node": "0.0.0-old" }, pnpm: { overrides: { "@effect/platform-node-shared": "0.0.0-old" } } }, null, 2) + "\n",
+    });
+    fs.mkdirSync(path.join(pinnedApp, "node_modules"), { recursive: true });
+    fs.symlinkSync(path.join(project), path.join(pinnedApp, "node_modules/vibestack"), "dir");
+    const pinnedUpgrade = await runCli(cli, pinnedApp, "upgrade", "--dry-run", "--from", path.join(project));
+    assert.equal(pinnedUpgrade.status, 0, pinnedUpgrade.stdout + pinnedUpgrade.stderr);
+    assert.match(pinnedUpgrade.stdout, /pnpm\.overrides\.@effect\/platform-node-shared -> \d/, pinnedUpgrade.stdout);
+
     const doctorRes = await runCli(cli, brownfield, "doctor");
     assert.equal(doctorRes.status, 0, doctorRes.stdout + doctorRes.stderr);
     assert.match(doctorRes.stdout, /node/i);
