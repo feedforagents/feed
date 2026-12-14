@@ -8,13 +8,15 @@ import { applyChanges } from "./tokens.ts"
 const read = (file: string) => readFileSync(file, "utf8")
 const directory = process.cwd()
 const [command, ...rest] = process.argv.slice(2)
-const file = rest.find((word) => !word.startsWith("--"))
+const file = command === "apply" && rest[0] && !rest[0].startsWith("--") ? rest[0] : undefined
+const wellFormed = command === "build" || command === "check" ? rest.length === 0
+  : file !== undefined && (rest.length === 1 || (rest.length === 2 && rest[1] === "--write"))
 try {
-  if (command === "build") buildTokenProject(directory)
-  else if (command === "check") {
+  if (command === "build" && wellFormed) buildTokenProject(directory)
+  else if (command === "check" && wellFormed) {
     const issues = checkTokenProject(directory)
     if (issues.length) throw new Error(issues.join("\n"))
-  } else if (command === "apply" && file) {
+  } else if (command === "apply" && file && wellFormed) {
     const { tokens, diff } = applyChanges(loadTokens(directory), JSON.parse(read(file)))
     console.log(diff)
     if (rest.includes("--write")) {
