@@ -2036,8 +2036,8 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
         jobName,
         lastStatus: str(t.lastStatus ?? t.last_status, "unknown"),
         lastError: optStr(t.lastError ?? t.last_error),
-        pendingCount: num(t.pendingCount ?? t.pending_count, 0),
-        durationMs: num(t.durationMs ?? t.duration_ms, 0),
+        pendingCount: Math.max(0, Math.floor(num(t.pendingCount ?? t.pending_count, 0))),
+        durationMs: Math.max(0, Math.floor(num(t.durationMs ?? t.duration_ms, 0))),
         lastSuccessLabel: successAt > 0 ? formatTimeLabel(successAt) : "never",
       };
     })
@@ -2056,8 +2056,8 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
     })
     .filter((h): h is AdminHoldMarket => h !== null);
   return {
-    currentDay: num(world.currentDay ?? world.current_day, 1),
-    currentHour: num(world.currentHour ?? world.current_hour, 0),
+    currentDay: Math.max(1, Math.floor(num(world.currentDay ?? world.current_day, 1))),
+    currentHour: Math.max(0, Math.floor(num(world.currentHour ?? world.current_hour, 0))),
     phase: str(world.phase, "active"),
     gameRunning: bool(world.gameRunning ?? world.game_running, true),
     ticks,
