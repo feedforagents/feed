@@ -375,7 +375,7 @@ function nextNoteId(notes: readonly PrototypeNote[]): string {
     const match = /^n(\d+)$/.exec(n.id);
     if (match) {
       const value = Number.parseInt(match[1], 10);
-      if (value > max) max = value;
+      if (Number.isSafeInteger(value) && value > max) max = value;
     }
   }
   let candidate = max + 1;
