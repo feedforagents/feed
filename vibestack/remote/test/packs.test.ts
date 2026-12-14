@@ -391,6 +391,42 @@ describe("packs", () => {
     expect(a.lines.join("")).not.toContain("failed");
   }, 120_000);
 
+  it("does not read a slot body past the limit when it arrives without a content-length", async () => {
+    const ref: PackRef = { sha256: "c".repeat(64), bytes: 100, entries: 1, at: new Date().toISOString() };
+    const huge = JSON.stringify({ v: 1, packs: [ref], padding: "x".repeat(1024 * 1024) });
+    const seen: string[] = [];
+    const server = http.createServer((req, res) => {
+      seen.push(`${req.method} ${req.url}`);
+      req.resume();
+      req.on("end", () => {
+        if (req.method === "POST") {
+          res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ [slotKey("repo-chunked", CLASS, 0)]: { size: 1 } }));
+          return;
+        }
+        if (req.url?.includes(ref.sha256)) {
+          res.writeHead(404).end();
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        for (let i = 0; i < huge.length; i += 65536) res.write(huge.slice(i, i + 65536));
+        res.end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const pool = temp(), lines: string[] = [];
+      const result = await exchange(
+        { apiUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}`, token: TOKENS.box, mode: "r" },
+        { key: "repo-chunked", platformClass: CLASS, pool }, emptyLedger, (line) => lines.push(line),
+      );
+      expect(result).toMatchObject({ pulled: 0, rejected: 0, ledger: { imported: {} } });
+      expect(seen.some((line) => line.includes(ref.sha256))).toBe(false);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it("republishes the results still in use when their pack ages out, so they stay shared past 30 days", async () => {
     const a = box(idFor(2));
     const items = computed(a.pool, ".spec-cache", 3);

@@ -219,6 +219,25 @@ const over = (round: Round) => {
 };
 const pause = (round: Round, ms: number) => sleep(Math.max(0, Math.min(ms, round.deadline - Date.now())));
 
+/** A response body read up to `limit` bytes; null when it runs past the limit, however its length was declared. */
+async function readCapped(response: Response, limit: number): Promise<Buffer | null> {
+  if (!response.body) return Buffer.alloc(0);
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes += value.byteLength;
+    if (bytes > limit) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(Buffer.from(value));
+  }
+  return Buffer.concat(chunks);
+}
+
 /**
  * One Turbo v8 request, retried on a 5xx or a network failure and cut off at the round's deadline. Null when it did
  * not happen (every try failed, or the round is halted); status 413 for an answer longer than `limit`.
@@ -238,13 +257,15 @@ async function send(round: Round, method: "GET" | "PUT" | "POST", target: string
         await response.body?.cancel();
         return { status: 413, body: Buffer.alloc(0) };
       }
-      const reply = { status: response.status, body: Buffer.from(await response.arrayBuffer()) };
-      if (reply.status === 401 || reply.status === 403) {
-        round.halted ??= `the cache turned this box's token away (HTTP ${reply.status})`;
+      if (response.status === 401 || response.status === 403) {
+        await response.body?.cancel();
+        round.halted ??= `the cache turned this box's token away (HTTP ${response.status})`;
         return null;
       }
-      if (reply.status < 500) return reply;
-      why = `HTTP ${reply.status}`;
+      const capped = await readCapped(response, limit);
+      if (capped === null && response.status < 500) return { status: 413, body: Buffer.alloc(0) };
+      if (capped !== null && response.status < 500) return { status: response.status, body: capped };
+      why = `HTTP ${response.status}`;
     } catch (error) {
       why = (error as Error).message;
     }
