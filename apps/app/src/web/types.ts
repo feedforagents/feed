@@ -2146,10 +2146,10 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
       return {
         id,
         reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id, "user"),
-        targetKind: str(r.targetKind ?? r.target_kind, "post").replace(/[^a-z0-9_]+$/u, ""),
+        targetKind: str(r.targetKind ?? r.target_kind, "post").replace(/[^A-Za-z0-9]+$/u, ""),
         targetId: str(r.targetId ?? r.target_id, ""),
         reason: str(r.reason, ""),
-        status: str(r.status, "open").replace(/[^a-z0-9_]+$/u, ""),
+        status: str(r.status, "open").replace(/[^A-Za-z0-9]+$/u, ""),
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "just now",
       };
     })
@@ -2194,7 +2194,7 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
       return {
         id,
         factText: str(f.factText ?? f.fact_text, ""),
-        category: str(f.category, "markets").replace(/[^a-z0-9_]+$/u, ""),
+        category: str(f.category, "markets").replace(/[^A-Za-z0-9]+$/u, ""),
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
