@@ -3243,7 +3243,7 @@ function eachCheck() {
   });
 
   test("init exposes every skill, preserves local instructions and refreshes its marked procedure", () => {
-    const root = scratch({ "AGENTS.md": "mine\n", "package.json": `{"scripts":{"check":"mine"}}` });
+    const root = scratch({ "AGENTS.md": "mine\n", "package.json": `{"scripts":{"check":"node --inspect mine.js"}}` });
     const added = init(root);
     const agents = path.join(root, "AGENTS.md");
     const claude = path.join(root, "CLAUDE.md");
@@ -3253,7 +3253,7 @@ function eachCheck() {
     assert.ok(expected.includes(`](${typeReference})`));
     assert.equal(read(typeReference, root), read(typeReference));
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).scripts, {
-      check: "mine", "spec:check": "spec check", dev: "spec studio", studio: "spec studio", gen: "spec gen", accept: "spec accept", new: "spec new", build: "vibelang", test: "vitest run", postinstall: "vibestack link",
+      check: "node --inspect mine.js", "spec:check": "spec check", dev: "spec studio", studio: "spec studio", gen: "spec gen", accept: "spec accept", new: "spec new", build: "vibelang", test: "vitest run", postinstall: "vibestack link",
     });
     const ignoreLines = (file: string) => read(".gitignore", file).trim().split("\n").filter((line) => line && !line.startsWith("#")).sort();
     assert.deepEqual(ignoreLines(root), [...scaffoldedIgnores].sort());
