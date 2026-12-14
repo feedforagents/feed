@@ -33,6 +33,28 @@ export function resolveReleaseSpec(version?: string): string {
   return version;
 }
 
+/** The release tag a `releases/latest` redirect landed on, or undefined when it landed anywhere else. */
+export function releaseTagFromUrl(url: string): string | undefined {
+  return /\/releases\/tag\/(v\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)(?:[?#].*)?$/.exec(url)?.[1];
+}
+
+/**
+ * The spec a no-argument upgrade bumps to: the current release's versioned tarball, so the spec itself
+ * changes when a new release lands. The constant `latest` URL never changes, so once it is written into
+ * package.json every later upgrade finds nothing to bump, skips `pnpm install`, and syncs managed files
+ * from the stale node_modules copy forever: pnpm does not re-resolve an unchanged tarball spec, and
+ * `pnpm update vibestack` does not either. When the redirect cannot be read (offline), the constant
+ * `latest` URL is kept, which is the previous behaviour.
+ */
+export async function resolveLatestReleaseSpec(): Promise<string> {
+  try {
+    const response = await fetch(`${GITHUB_RELEASES_BASE}/latest`, { method: "HEAD", redirect: "follow", signal: AbortSignal.timeout(10_000) });
+    const tag = releaseTagFromUrl(response.url);
+    if (tag) return versionedReleaseTarballUrl("vibestack", tag);
+  } catch { /* offline: keep the constant latest URL */ }
+  return latestReleaseTarballUrl("vibestack");
+}
+
 const VIBELANG_DEPS = ["effect", "@effect/platform-node", "vibelang-runtime"] as const;
 const VIBELANG_DEV_DEPS = ["vibelang", "vibelang-vite", "vite", "vitest", "@effect/vitest", "@types/node", "@antithesishq/bombadil"] as const;
 const ALIGNED_PINS = ["effect", "@effect/platform-node", "@effect/vitest", "@antithesishq/bombadil", "vibelang", "vibelang-runtime", "vibelang-vite", "vite", "vitest"] as const;
@@ -577,6 +599,8 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     const local = resolveLocalPackage(root, options.from);
     localSourceDir = local.dir;
     bumped.push(...bumpVibestackSpec(root, local.spec, dryRun));
+  } else if (!options.version || options.version === "latest") {
+    bumped.push(...bumpVibestackSpec(root, await resolveLatestReleaseSpec(), dryRun));
   } else {
     bumped.push(...bumpVibestackSpec(root, resolveReleaseSpec(options.version), dryRun));
   }

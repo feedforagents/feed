@@ -38,7 +38,7 @@ import { harnessFiles, search, simulate, simulation } from "./simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "./pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
 import { checkAlchemy } from "./doctor.ts";
-import { GITIGNORE_ENTRIES } from "./upgrade.ts";
+import { GITIGNORE_ENTRIES, releaseTagFromUrl } from "./upgrade.ts";
 
 const project = path.join(import.meta.dirname, "..");
 isolatedInstalls();
@@ -6398,9 +6398,14 @@ assert.equal((await other).status, 0);
     assert.match(memberUpgrade.stderr, /^note: signOff now defaults to false: apps\/web records reviews in its spec lock\.json/m, "a workspace package that checks its own spec tree is told by name");
     fs.rmSync(path.join(catalogWs, "apps/web/spec"), { recursive: true });
     assert.match(localUpgrade.stdout, /apps\/web\/package\.json devDependencies\.vibestack -> file:/, localUpgrade.stdout);
+    // A no-argument upgrade resolves `latest` to that release's versioned tarball, so the spec changes
+    // with each release and a repeat upgrade is not stuck on the constant latest URL (which pnpm never
+    // re-resolves). Offline, it falls back to the constant latest URL.
+    assert.equal(releaseTagFromUrl("https://github.com/lalalune/vibestack/releases/tag/v0.4.7"), "v0.4.7");
+    assert.equal(releaseTagFromUrl("https://github.com/lalalune/vibestack/releases/latest"), undefined);
     const defaultUpgrade = await runCli(cli, catalogWs, "upgrade", "--dry-run");
     assert.equal(defaultUpgrade.status, 0, defaultUpgrade.stdout + defaultUpgrade.stderr);
-    assert.match(defaultUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/latest\/download\/vibestack\.tgz/, defaultUpgrade.stdout);
+    assert.match(defaultUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/(?:download\/v\d+\.\d+\.\d+\/vibestack-\d+\.\d+\.\d+|latest\/download\/vibestack)\.tgz/, defaultUpgrade.stdout);
     const versionUpgrade = await runCli(cli, catalogWs, "upgrade", "0.2.0", "--dry-run");
     assert.equal(versionUpgrade.status, 0, versionUpgrade.stdout + versionUpgrade.stderr);
     assert.match(versionUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/download\/v0\.2\.0\/vibestack-0\.2\.0\.tgz/, versionUpgrade.stdout);
