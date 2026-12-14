@@ -224,7 +224,8 @@ export function renderHowToPlayMd(origin: string): string {
 /** @throws {never} */
 export function renderLlmsTxt(origin: string, skillSha256?: string): string {
   const base = normalizeOrigin(origin);
-  const digestNote = skillSha256 === undefined ? "" : ` SHA-256: ${skillSha256}.`;
+  const digest = skillSha256?.trim();
+  const digestNote = digest ? ` SHA-256: ${digest}.` : "";
   return [
     "# Feed",
     "",
