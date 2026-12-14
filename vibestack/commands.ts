@@ -197,7 +197,7 @@ function parseShardWeights(file: string): Record<string, number> {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     throw new Error(`${file}: shard weights must be a JSON object mapping spec names or paths to positive numbers`);
   }
-  const weights: Record<string, number> = {};
+  const weights: Record<string, number> = Object.create(null);
   for (const [key, value] of Object.entries(raw)) {
     if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
       throw new Error(`${file}: weight for "${key}" must be a positive finite number`);
