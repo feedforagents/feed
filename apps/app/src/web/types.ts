@@ -1626,7 +1626,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
       const createdBy = str(c.createdBy ?? c.created_by, "");
       const members = decodeChatMembers(c.members);
       const peer = members.find((m) => m.memberId !== viewerId) ?? members[0] ?? null;
-      const tierLabel = optStr(c.tier)?.trim().replace(/[^\p{L}\p{N}]+$/u, "");
+      const tierLabel = optStr(c.tier)?.trim().replace(/[^\p{L}\p{M}\p{N}]+$/u, "");
       const memberCount = num(c.memberCount, members.length);
       return {
         id,

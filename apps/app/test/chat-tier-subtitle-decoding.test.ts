@@ -8,6 +8,7 @@ it("reads a chat tier with trailing punctuation as the bare tier in the subtitle
   expect(subtitle("S_")).toBe("Tier S");
   expect(subtitle(" S!")).toBe("Tier S");
   expect(subtitle("café!")).toBe("Tier café");
+  expect(subtitle("cafe\u0301!")).toBe("Tier cafe\u0301");
   expect(subtitle("S2")).toBe("Tier S2");
   expect(subtitle("!!!")).toBe("Group chat");
 });
