@@ -701,18 +701,20 @@ export function decodeAuthMe(raw: unknown): AuthMePayload {
 function decodeBadgeSparkline(raw: unknown): Array<{ time: number; yesProbability: number }> | undefined {
   const list = arr(raw);
   if (list.length === 0) return undefined;
-  const now = Date.now();
+  const now = Math.floor(Date.now() / 1000);
   const points: Array<{ time: number; yesProbability: number }> = [];
   for (let i = 0; i < list.length; i += 1) {
     const item = list[i];
     if (typeof item === "number" && Number.isFinite(item)) {
       const ratio = item > 1 ? item / 100 : item;
       points.push({
-        time: now - (list.length - 1 - i) * 60_000,
+        time: now - (list.length - 1 - i) * 60,
         yesProbability: Math.min(1, Math.max(0, ratio)),
       });
     } else if (isRecord(item)) {
-      const time = num(item.time ?? item.recordedAt ?? item.timestamp, now - (list.length - 1 - i) * 60_000);
+      const fallback = now - (list.length - 1 - i) * 60;
+      const rawTime = num(item.time ?? item.recordedAt ?? item.timestamp, fallback);
+      const time = rawTime > 100_000_000_000 ? Math.floor(rawTime / 1000) : rawTime > 0 ? Math.floor(rawTime) : fallback;
       const rawProb =
         item.yesProbability !== undefined
           ? num(item.yesProbability, 0.5)
@@ -725,7 +727,10 @@ function decodeBadgeSparkline(raw: unknown): Array<{ time: number; yesProbabilit
       points.push({ time, yesProbability: Math.min(1, Math.max(0, ratio)) });
     }
   }
-  return points.length > 0 ? points : undefined;
+  if (points.length === 0) return undefined;
+  const byTime = new Map<number, { time: number; yesProbability: number }>();
+  for (const point of points) byTime.set(point.time, point);
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
 }
 
 function decodeBadgeStatus(raw: unknown, resolvedFlag: boolean): "active" | "expired" | "resolved" | "cancelled" {
