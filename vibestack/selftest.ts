@@ -39,6 +39,7 @@ import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, dangl
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
 import { checkAlchemy } from "./doctor.ts";
 import { GITIGNORE_ENTRIES } from "./upgrade.ts";
+import { linkProjectAgents } from "./skill-links.ts";
 
 const project = path.join(import.meta.dirname, "..");
 isolatedInstalls();
@@ -3240,6 +3241,15 @@ function eachCheck() {
     assert.equal(read(".agents/skills/project/SKILL.md", root), "Project skill\n");
     assert.deepEqual(fs.readdirSync(home).filter((name) => name === "skills" || name === ".agents" || harnessSkillPaths.some((alias) => name === alias.split("/")[0])), [".agents"]);
     assert.equal(read(".agents/skills/personal/SKILL.md", home), "Personal skill\n");
+
+    const shared = scratch({ "demo/SKILL.md": "Demo skill\n" });
+    const linked = scratch({ "AGENTS.md": "Project instructions\n" });
+    fs.mkdirSync(path.join(linked, ".agents"), { recursive: true });
+    fs.symlinkSync(shared, path.join(linked, ".agents/skills"), "dir");
+    linkProjectAgents(linked);
+    for (const alias of harnessSkillPaths) {
+      assert.equal(fs.realpathSync(path.join(linked, alias)), fs.realpathSync(shared), alias);
+    }
   });
 
   test("init exposes every skill, preserves local instructions and refreshes its marked procedure", () => {
