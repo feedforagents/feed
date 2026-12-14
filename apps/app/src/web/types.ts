@@ -2104,7 +2104,7 @@ export function decodeWorldStatus(raw: unknown): AppWorldStatus | null {
 
 export function decodePnlHistory(raw: unknown): ReadonlyArray<LightweightChartPoint> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.points) : [];
-  return list
+  const points = list
     .map((pt): LightweightChartPoint | null => {
       if (!isRecord(pt)) return null;
       const time = num(pt.timestamp ?? pt.time, 0);
@@ -2117,6 +2117,9 @@ export function decodePnlHistory(raw: unknown): ReadonlyArray<LightweightChartPo
       return { time, value };
     })
     .filter((pt): pt is LightweightChartPoint => pt !== null);
+  const byTime = new Map<number, LightweightChartPoint>();
+  for (const pt of points) byTime.set(pt.time, pt);
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
 }
 
 export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
