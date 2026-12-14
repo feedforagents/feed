@@ -25,7 +25,7 @@ export function parseStamps(entries: Stamps): ParsedStamp[] {
       continue;
     }
     const parts = expected.split(":");
-    if (parts.length !== 5) out.push([file, false, -1n, -1n, -1n, -1n, -1n]);
+    if (parts.length !== 5 || parts.some((part) => !/^-?\d+$/.test(part))) out.push([file, false, -1n, -1n, -1n, -1n, -1n]);
     else out.push([file, false, BigInt(parts[0]), BigInt(parts[1]), BigInt(parts[2]), BigInt(parts[3]), BigInt(parts[4])]);
   }
   return out;
