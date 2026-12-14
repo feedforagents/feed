@@ -54,7 +54,7 @@ const pruneStaleLastingTemps = (now: number) => {
   } catch { /* optional cleanup */ }
 };
 const keepSaid = () => {
-  if (!Object.keys(learned).length && !needsCompact) return true;
+  if (!Object.keys(learned).length && !touched.size && !needsCompact) return true;
   let release: (() => void) | number | undefined;
   try {
     fs.mkdirSync(path.dirname(LASTING), { recursive: true });
@@ -91,6 +91,7 @@ export function lasting(key: string, files: string[], now = stamp(files)) {
   if (hit) {
     known.at = Date.now();
     touched.add(key);
+    hookExit();
   }
   return {
     value: hit ? known.value : undefined,
