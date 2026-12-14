@@ -409,12 +409,12 @@ function extractSender(guardBody: string | undefined, roles: string[]): string |
 function extractFromStates(guardBody: string | undefined, stateParam: string, statusField: string, variants: string[]): string[] | undefined {
   if (!guardBody) return undefined;
   const escaped = `${stateParam}\\.${statusField}`;
-  const eqMatches = [...guardBody.matchAll(new RegExp(`\\b${escaped}\\s*==\\s*([A-Z][A-Za-z0-9_]*)\\b`, "g"))]
-    .map((m) => m[1]).filter((v) => variants.includes(v));
-  const neqMatches = [...guardBody.matchAll(new RegExp(`\\b${escaped}\\s*!=\\s*([A-Z][A-Za-z0-9_]*)\\b`, "g"))]
-    .map((m) => m[1]).filter((v) => variants.includes(v));
+  const eqMatches = [...guardBody.matchAll(new RegExp(`(?:\\b${escaped}\\s*==\\s*([A-Z][A-Za-z0-9_]*)\\b|\\b([A-Z][A-Za-z0-9_]*)\\s*==\\s*${escaped}\\b)`, "g"))]
+    .map((m) => m[1] ?? m[2]).filter((v) => variants.includes(v));
+  const neqMatches = [...guardBody.matchAll(new RegExp(`(?:\\b${escaped}\\s*!=\\s*([A-Z][A-Za-z0-9_]*)\\b|\\b([A-Z][A-Za-z0-9_]*)\\s*!=\\s*${escaped}\\b)`, "g"))]
+    .map((m) => m[1] ?? m[2]).filter((v) => variants.includes(v));
   if (eqMatches.length) {
-    const isNegated = new RegExp(`not\\s*\\([^)]*\\b${escaped}\\s*==`).test(guardBody);
+    const isNegated = new RegExp(`not\\s*\\([^)]*(?:\\b${escaped}\\s*==|\\b[A-Z][A-Za-z0-9_]*\\s*==\\s*${escaped}\\b)`).test(guardBody);
     if (!isNegated) return [...new Set(eqMatches)];
   }
   if (neqMatches.length) {
