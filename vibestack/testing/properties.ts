@@ -79,7 +79,10 @@ export const declared = <A, B>(c: Contract<A, B>): Record<string, ((input: A) =>
 });
 
 export function contractTest<A, B>(name: string, c: Contract<A, B>, property: string) {
-  it.effect(`${name} is ${property}`, () => holds(c.input, declared(c)[property] ?? (() => { throw new Error(`${name} declares no ${property} property`); })));
+  const properties = declared(c);
+  const check = Object.hasOwn(properties, property) ? properties[property] : undefined;
+  if (!check) throw new Error(`${name} declares no ${property} property`);
+  it.effect(`${name} is ${property}`, () => holds(c.input, check));
 }
 
 export function schemaTests<A, I>(name: string, schema: Schema.Codec<A, I>) {
