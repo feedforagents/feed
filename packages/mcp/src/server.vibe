@@ -1547,7 +1547,7 @@ effect function executeProtectedTradeTool(
     }
     case "sell_prediction": {
       const marketId = asOptionalString(args.marketId) ?? ""
-      const side = (asOptionalString(args.side) ?? "").trim().replace(/[^a-zA-Z0-9_-]+$/, "") === "no" ? "no" : "yes"
+      const side = (asOptionalString(args.side) ?? "").trim().replace(/[^a-zA-Z0-9]+$/, "") === "no" ? "no" : "yes"
       const shareUnits = try resolveSellShareUnits(args)
       const idempotencyKey = asOptionalString(args.idempotencyKey)
       const receipt = try sellPredictionShares({

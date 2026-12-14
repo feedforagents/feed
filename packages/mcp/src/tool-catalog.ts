@@ -1611,7 +1611,7 @@ export function validateToolArguments(
   if (definition.name === "sell_prediction" && candidate !== null && typeof candidate === "object" && !Array.isArray(candidate)) {
     const record = candidate as Record<string, unknown>
     const cleaned: Record<string, unknown> = { ...record }
-    if (typeof record.side === "string") cleaned.side = record.side.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+    if (typeof record.side === "string") cleaned.side = record.side.trim().replace(/[^a-zA-Z0-9]+$/, "")
     candidate = cleaned
   }
   const secretKey = findForbiddenSecretKey(candidate)
