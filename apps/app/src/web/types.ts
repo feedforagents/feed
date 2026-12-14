@@ -1053,7 +1053,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
 
 export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketHistoryPoint> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.history ?? raw.points ?? raw.items) : [];
-  return list
+  const points = list
     .map((entry, idx): AppMarketHistoryPoint | null => {
       if (!isRecord(entry)) return null;
       const recordedAt = num(entry.recordedAt ?? entry.recorded_at ?? entry.time, 0);
@@ -1080,6 +1080,9 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
     })
     .filter((pt): pt is AppMarketHistoryPoint => pt !== null)
     .sort((a, b) => a.recordedAt - b.recordedAt);
+  const byTime = new Map<number, AppMarketHistoryPoint>();
+  for (const pt of points) byTime.set(pt.recordedAt, pt);
+  return [...byTime.values()];
 }
 
 export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry> {
