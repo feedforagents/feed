@@ -1,0 +1,14 @@
+// spec/engine/worldClock.md, "Story: Advance the world clock without blocking on inference"
+import { assert, it } from "@effect/vitest"
+import { hasFirstPersonSingularLeak } from "../src/index.vibe"
+
+it.effect('An org post opening with a capitalized first-person pronoun is a leak, not third-person wire copy (spec/engine/worldClock.md, "Story: Advance the world clock without blocking on inference")', () => effect {
+  assert.isTrue(hasFirstPersonSingularLeak("My desk is tracking live developments across Feed markets."))
+  assert.isTrue(hasFirstPersonSingularLeak("Myself and the desk are tracking live developments."))
+  assert.isTrue(hasFirstPersonSingularLeak("Me and the desk are tracking live developments."))
+  assert.isTrue(hasFirstPersonSingularLeak("MY TAKE: markets are moving across Feed today."))
+  assert.isTrue(hasFirstPersonSingularLeak("i think markets are moving across Feed today."))
+  assert.isTrue(hasFirstPersonSingularLeak("The desk is tracking my live developments."))
+  assert.isFalse(hasFirstPersonSingularLeak("Myriad markets are moving; the message is clear."))
+  assert.isFalse(hasFirstPersonSingularLeak("BREAKING: markets are moving across Feed today."))
+})
