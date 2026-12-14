@@ -92,6 +92,7 @@ export function sshRun(target: SshTarget, command: string, options: { input?: st
       if (timer) clearTimeout(timer);
       resolve({ code: code ?? 255, stdout: Buffer.concat(out), stderr });
     });
+    child.stdin.on("error", () => undefined);
     child.stdin.end(options.input ?? "");
   });
 }
