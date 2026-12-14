@@ -1611,7 +1611,7 @@ export function validateToolArguments(
   if (definition.name === "get_home_feed" && candidate !== null && typeof candidate === "object" && !Array.isArray(candidate)) {
     const record = candidate as Record<string, unknown>
     const cleaned: Record<string, unknown> = { ...record }
-    if (typeof record.tab === "string") cleaned.tab = record.tab.trim().replace(/[^a-zA-Z0-9_-]+$/, "")
+    if (typeof record.tab === "string") cleaned.tab = record.tab.trim().replace(/[^a-zA-Z0-9]+$/, "")
     candidate = cleaned
   }
   const secretKey = findForbiddenSecretKey(candidate)
