@@ -210,8 +210,11 @@ function isDisallowedIpv4(host: string): boolean {
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 192 && b === 31 && c === 196) ||
+    (a === 192 && b === 52 && c === 193) ||
     (a === 192 && b === 88 && c === 99) ||
     (a === 192 && b === 168) ||
+    (a === 192 && b === 175 && c === 48) ||
     (a === 198 && (b === 18 || b === 19)) ||
     (a === 198 && b === 51 && c === 100) ||
     (a === 203 && b === 0 && c === 113) ||
@@ -278,6 +281,9 @@ function isDisallowedIpv6(host: string): boolean {
   const teredoOrBenchOrDoc =
     g0 === 0x2001 &&
     (g1 === 0x0000 || g1 === 0x0002 || (g1 >= 0x0010 && g1 <= 0x002f) || g1 === 0x0db8)
+  const specialPurpose2001 = g0 === 0x2001 && g1 <= 0x01ff
+  const as112Direct = g0 === 0x2620 && g1 === 0x004f && g2 === 0x8000
+  const srv6Sids = g0 === 0x5f00
   const sixToFour = g0 === 0x2002
   const uniqueLocal = (g0 & 0xfe00) === 0xfc00
   const linkOrSiteLocal = (g0 & 0xffc0) === 0xfe80 || (g0 & 0xffc0) === 0xfec0
@@ -290,6 +296,9 @@ function isDisallowedIpv6(host: string): boolean {
     nat64Local ||
     discardPrefix ||
     teredoOrBenchOrDoc ||
+    specialPurpose2001 ||
+    as112Direct ||
+    srv6Sids ||
     sixToFour ||
     uniqueLocal ||
     linkOrSiteLocal ||
