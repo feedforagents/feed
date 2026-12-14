@@ -1755,8 +1755,8 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const eventKind = toNotificationEventKind(str(n.kind, "reply"));
       const kind = toUiNotificationKind(eventKind);
       const createdAtMs = num(n.createdAt ?? n.created_at, 0);
-      const actorName = optStr(n.actorName ?? n.actor_name);
-      const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
+      const actorName = optStr(n.actorName ?? n.actor_name)?.trim().replace(/[.!?,;:]+$/u, "");
+      const actorHandle = optStr(n.actorHandle ?? n.actor_handle)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
       const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
       const actorIsVerified = bool(n.actorIsVerified ?? n.isVerified ?? n.actorIsParody ?? n.isParody, false);
       const detail = optStr(n.body ?? n.detail);
