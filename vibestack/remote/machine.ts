@@ -71,11 +71,17 @@ const slug = (value: string) => value.replace(/[^A-Za-z0-9._-]+/g, "-").replace(
 /** github.com/owner/name, without credentials or .git, for keys and seeding. */
 export function normalizeOrigin(url: string): { key: string; https: string | null } | null {
   const ssh = url.match(/^(?:ssh:\/\/)?[^@/]+@([^:/]+)[:/](.+?)(?:\.git)?\/?$/);
-  const http = url.match(/^https?:\/\/(?:[^@/]+@)?([^/]+)\/(.+?)(?:\.git)?\/?$/);
-  const match = http ?? ssh;
-  if (!match) return null;
-  const [, host, repoPath] = match as unknown as [string, string, string];
-  return { key: `${host}/${repoPath}`, https: `https://${host}/${repoPath}` };
+  const http = url.match(/^(https?):\/\/(?:[^@/]+@)?([^/]+)\/(.+?)(?:\.git)?\/?$/);
+  if (http) {
+    const [, scheme, authority, repoPath] = http as unknown as [string, string, string, string];
+    const port = authority.match(/:(\d+)$/)?.[1];
+    const host = (port && ((scheme === "https" && port === "443") || (scheme === "http" && port === "80"))
+      ? authority.slice(0, -port.length - 1) : authority).toLowerCase();
+    return { key: `${host}/${repoPath}`, https: `https://${host}/${repoPath}` };
+  }
+  if (!ssh) return null;
+  const [, host, repoPath] = ssh as unknown as [string, string, string];
+  return { key: `${host.toLowerCase()}/${repoPath}`, https: `https://${host.toLowerCase()}/${repoPath}` };
 }
 
 export function findWorktree(cwd: string): Worktree | null {
