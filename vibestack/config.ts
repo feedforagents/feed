@@ -60,11 +60,15 @@ function normalizeRelativeDir(value: unknown, field: string, source: string): st
   if (typeof value !== "string" || !value.trim()) {
     throw new Error(`${source}: ${field} must be a non-empty relative path`);
   }
-  const posix = value.trim().replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
-  if (!posix || posix.startsWith("/") || posix.split("/").includes("..")) {
+  const posix = value.trim().replaceAll("\\", "/");
+  if (posix.startsWith("/") || posix.split("/").includes("..")) {
     throw new Error(`${source}: ${field} must stay within the project root`);
   }
-  return posix;
+  const segments = posix.split("/").filter((segment) => segment !== "" && segment !== ".");
+  if (!segments.length) {
+    throw new Error(`${source}: ${field} must stay within the project root`);
+  }
+  return segments.join("/");
 }
 
 function readJsonFile(file: string): unknown {

@@ -38,6 +38,7 @@ import { harnessFiles, search, simulate, simulation } from "./simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "./pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
 import { checkAlchemy } from "./doctor.ts";
+import { loadConfig } from "./config.ts";
 import { GITIGNORE_ENTRIES } from "./upgrade.ts";
 
 const project = path.join(import.meta.dirname, "..");
@@ -6909,6 +6910,12 @@ assert.equal((await other).status, 0);
 
   test("alchemy helpers, R2 state client, gitignore entries, and doctor preflight", async () => {
     assert.equal(GITIGNORE_ENTRIES.includes(".alchemy/"), true);
+    const dotted = scratch({ "vibestack.json": JSON.stringify({ spec: { dir: "././spec", exclude: ["drafts//./old"] }, cacheDir: ".cache//./spec" }) });
+    assert.deepEqual(
+      [loadConfig(dotted).spec.dir, loadConfig(dotted).spec.exclude, loadConfig(dotted).cacheDir],
+      ["spec", ["drafts/old"], ".cache/spec"],
+      "a config directory spelled with dot segments names the same directory as its canonical spelling",
+    );
     assert.equal(GITIGNORE_ENTRIES.includes(".wrangler/"), true);
 
     const devStage = resolveStage({ cwd: project, env: { USER: "Alice.Dev" } });
