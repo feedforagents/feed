@@ -668,6 +668,9 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
 export async function replay<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E, V>, trace: Trace<E>, options: Options<S, V> = {}, from = "a saved trace") {
   const gone = trace.find(([, { by, ...event }]) => oracle.parseEvent(event) === undefined || (found.sender ? oracle.parseSender?.(by) === undefined : by !== undefined));
   if (gone) throw new Error(`the spec has outgrown ${from}: ${show(gone[1])} is not one of its events now; bring the trace up to date, or delete it`);
+  const keys = options.keys ?? ["a", "b"];
+  const stray = trace.find(([key]) => !keys.includes(key));
+  if (stray) throw new Error(`the spec has outgrown ${from}: it sends ${show(stray[1])} to ${JSON.stringify(stray[0])}, which is not one of the entities checked (${keys.join(", ")}); bring the trace up to date, or delete it`);
   const why = await runner(oracle, found, driver, options).differ(trace);
   if (why) throw new ConformanceError(`conformance to ${found.source}: ${from}, replayed, ${trace.length} events:\n${lines(trace)}\n${why}`, trace, options.seed ?? 1, "replay");
 }
