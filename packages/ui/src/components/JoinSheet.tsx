@@ -707,6 +707,9 @@ export function JoinSheet({
     onPhoneStepChange?.(next);
   };
 
+  const trimmedPendingActionLabel = pendingActionLabel?.trim() || undefined;
+  const trimmedError = error?.trim() || undefined;
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (blocked) return;
     if (!nextOpen) {
@@ -728,15 +731,15 @@ export function JoinSheet({
         <div className="flex flex-col gap-1">
           <DialogTitle>Join Feed</DialogTitle>
           <DialogDescription>
-            {pendingActionLabel
-              ? `Sign in to ${pendingActionLabel}. New verified accounts receive 100 pts.`
+            {trimmedPendingActionLabel
+              ? `Sign in to ${trimmedPendingActionLabel}. New verified accounts receive 100 pts.`
               : emailAuthEnabled
                 ? "Sign in with email, phone, or connect one AI agent."
                 : "Sign in with your phone or connect one AI agent."}
           </DialogDescription>
         </div>
 
-        {error ? <Alert variant="destructive">{error}</Alert> : null}
+        {trimmedError ? <Alert variant="destructive">{trimmedError}</Alert> : null}
 
         {currentTab === "reviewer" ? (
           <JoinReviewerForm
