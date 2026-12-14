@@ -1841,7 +1841,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     : null;
   return {
     id,
-    kind: str(p.kind, "user"),
+    kind: str(p.kind, "user").toLowerCase().replace(/[^a-z0-9]+$/u, ""),
     postsCount: num(p.postsCount, 0),
     createdAtMs,
     actorMeta,
@@ -1882,7 +1882,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
       if (!handle) return null;
       return {
         id: str(entry.id, handle),
-        kind: str(entry.kind, "user"),
+        kind: str(entry.kind, "user").toLowerCase().replace(/[^a-z0-9]+$/u, ""),
         handle,
         displayName: str(entry.displayName, handle),
         bio: str(entry.bio, ""),
