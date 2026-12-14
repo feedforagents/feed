@@ -1,0 +1,20 @@
+// spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules"
+import { assert, it } from "@effect/vitest"
+import { CURRENCY_DISCLAIMER, formatPtsLabeled, shareUnitsToShares, toPtsNumber } from "../src/tool-catalog.ts"
+
+it.effect("MCP pts formatting falls back to 0 for non-finite cents instead of rendering NaN or infinity", () => effect {
+  try Effect.try(() => {
+    assert.strictEqual(toPtsNumber(Number.NaN), 0)
+    assert.strictEqual(toPtsNumber(Number.POSITIVE_INFINITY), 0)
+    assert.strictEqual(toPtsNumber(Number.NEGATIVE_INFINITY), 0)
+    assert.strictEqual(shareUnitsToShares(Number.NaN), 0)
+    assert.strictEqual(formatPtsLabeled(Number.NaN), `0.00 pts (${CURRENCY_DISCLAIMER})`)
+    assert.strictEqual(formatPtsLabeled(Number.POSITIVE_INFINITY), `0.00 pts (${CURRENCY_DISCLAIMER})`)
+  })
+  try Effect.try(() => {
+    assert.strictEqual(toPtsNumber(1250), 12.5)
+    assert.strictEqual(toPtsNumber(-300), -3)
+    assert.strictEqual(shareUnitsToShares(250), 2.5)
+    assert.strictEqual(formatPtsLabeled(1250), `12.50 pts (${CURRENCY_DISCLAIMER})`)
+  })
+})
