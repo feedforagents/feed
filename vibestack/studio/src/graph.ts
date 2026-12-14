@@ -435,10 +435,13 @@ function parseIfExpr(expr: string): { cond: string; thenBranch: string; elseBran
   const cond = collapse(trimmed.slice(open + 1, close));
   const rest = trimmed.slice(close + 1).trim();
   let elseAt = -1;
+  let pending = 0;
   scanTopLevel(rest, (i) => {
-    if (rest.startsWith("else", i) && (i === 0 || /\W/.test(rest[i - 1])) && (i + 4 >= rest.length || /\W/.test(rest[i + 4]))) {
-      elseAt = i;
-      return true;
+    const word = (w: string) => rest.startsWith(w, i) && (i === 0 || /\W/.test(rest[i - 1])) && (i + w.length >= rest.length || /\W/.test(rest[i + w.length]));
+    if (word("if")) pending++;
+    else if (word("else")) {
+      if (pending > 0) pending--;
+      else { elseAt = i; return true; }
     }
   });
   if (elseAt < 0) return undefined;
