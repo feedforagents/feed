@@ -2043,6 +2043,17 @@ pure val amountValues = Set(0, 1)`;
     assert.throws(() => expandListHelpers("pure def f(xs: List[int]): bool = xs.every(x => x > 0 // oops"), /no closing parenthesis/);
   });
 
+  test("a builtin written with a newline before its parenthesis keeps the lines after it where they were", () => {
+    const md = ruleSpec("pure def f(m: int -> int): int = m.getOr\n  (1, 9)\npure def g(m: int -> int): int = m.getOr(2, 9)");
+    const spec = parseSpec(".", "spec/builtin.md", md);
+    assert.match(spec.qnt, /m\.std_getOr_builtin\n\s+\(1, 9\)/);
+    assert.equal(
+      spec.qnt.split("\n").findIndex((line) => line.includes("pure def g")),
+      md.split("\n").findIndex((line) => line.includes("pure def g")),
+      spec.qnt,
+    );
+  });
+
   test("a state whose stages carry different data, with match and sets, is simulated, replayed, fully proved and parsed", async () => {
     const root = fixtures(["parcel"]);
     const { failed, said, text } = await run(root);
