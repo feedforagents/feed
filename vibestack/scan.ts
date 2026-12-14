@@ -20,7 +20,8 @@ export function scanSpec(text: string): { text: string; kind: LineKind }[] {
       fence = { mark: marker[1], quint: marker[2].trim().split(/\s+/)[0] === "quint" };
       return { text, kind: fence.quint ? "open quint" : "open" };
     }
-    return { text, kind: text.startsWith("## ") ? "story" : text.startsWith("### ") ? "rule" : "prose" };
+    const heading = text.match(/^ {0,3}(#{2,3})(?:[ \t]|$)/);
+    return { text, kind: heading ? (heading[1].length === 2 ? "story" : "rule") : "prose" };
   });
 }
 
