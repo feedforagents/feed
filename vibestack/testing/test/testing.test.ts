@@ -141,6 +141,19 @@ describe("model-based testing", () => {
     await expect(runModel(doorOracle, noopDoorAdapter, { events: [] }))
       .rejects.toThrow(/Model test requires at least one event/);
 
+    const toStringOracle = {
+      initial: { count: 0 },
+      enabled: (state: { count: number }, _event: { type: "toString" }) => state.count < 2,
+      step: (state: { count: number }, _event: { type: "toString" }) => ({ count: state.count + 1 }),
+      parseState: (raw: unknown): { count: number } | undefined =>
+        raw && typeof raw === "object" && Number.isSafeInteger((raw as Record<string, unknown>).count)
+          ? { count: (raw as Record<string, unknown>).count as number } : undefined,
+      parseEvent: (raw: unknown): { type: "toString" } | undefined =>
+        raw && typeof raw === "object" && (raw as Record<string, unknown>).type === "toString" ? { type: "toString" } : undefined,
+    };
+    await expect(runModel(toStringOracle, { setup: () => undefined, events: {} as never, assertState: () => {} }, { events: [{ type: "toString" }] }))
+      .rejects.toThrow(/No handler registered for event type "toString"/);
+
     await expect(runModel(doorOracle, {
       setup: () => ({ status: "Closed" as Door["status"], opens: 0 }),
       teardown: () => { throw new Error("teardown boom"); },
