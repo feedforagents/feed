@@ -28,7 +28,8 @@ export const DialogClose = DialogPrimitive.Close;
 export const DialogFooter = CardFooter;
 
 /** The panel over a dimmed page. Needs a `DialogTitle`; Escape and the close button dismiss it. */
-export function DialogContent({ closeLabel = "Close", className, children, ...props }: DialogContentProps) {
+export function DialogContent({ closeLabel: closeLabelProp = "Close", className, children, ...props }: DialogContentProps) {
+  const closeLabel = typeof closeLabelProp === "string" && closeLabelProp.trim() ? closeLabelProp.trim() : "Close";
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={overlay} />
