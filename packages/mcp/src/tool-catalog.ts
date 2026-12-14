@@ -1859,7 +1859,7 @@ export function rateLimitedResponse(options: {
   readonly retryAfterSeconds: number
   readonly message: string
 }): Response {
-  const retryAfter = Math.max(1, Math.ceil(options.retryAfterSeconds))
+  const retryAfter = Number.isFinite(options.retryAfterSeconds) ? Math.max(1, Math.ceil(options.retryAfterSeconds)) : 60
   return jsonRpcErrorResponse({
     id: options.id,
     status: 429,
