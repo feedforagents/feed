@@ -296,14 +296,22 @@ function blendWeightedEntryPrice(
   }
 }
 
+function floorDivBig(numerator: bigint, denominator: bigint): bigint {
+  const quo = numerator / denominator
+  return numerator % denominator !== 0n && (numerator < 0n) !== (denominator < 0n) ? quo - 1n : quo
+}
+
 export function computeLiquidationPriceCents(pos: PerpPosition): number {
   if (pos.sizeCents <= 0 || pos.entryPriceCents <= 0) return 1
   const maint = maintenanceMarginCents(pos.sizeCents)
   const netBuffer = pos.marginCents - pos.fundingPaidCents - maint
+  const entry = BigInt(pos.entryPriceCents)
+  const size = BigInt(pos.sizeCents)
+  const buffer = BigInt(netBuffer)
   const raw = pos.perpSide === "Long"
-    ? Math.floor((pos.entryPriceCents * (pos.sizeCents - netBuffer + 1) - 1) / pos.sizeCents)
-    : Math.floor((pos.entryPriceCents * (pos.sizeCents + netBuffer - 1)) / pos.sizeCents) + 1
-  return Math.max(1, raw)
+    ? floorDivBig(entry * (size - buffer + 1n) - 1n, size)
+    : floorDivBig(entry * (size + buffer - 1n), size) + 1n
+  return Math.max(1, Number(raw))
 }
 
 interface Perp24hStats {

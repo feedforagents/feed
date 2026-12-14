@@ -1,0 +1,47 @@
+// spec/markets/spotPerp.md, "Story: 8-hour funding accrual and mark-price liquidation"
+import { assert, it } from "@effect/vitest"
+import { computeLiquidationPriceCents } from "../src/index.vibe"
+
+it("liquidation price stays exact at thin-pool index prices (spec/markets/spotPerp.md, \"Story: 8-hour funding accrual and mark-price liquidation\")", () => {
+  const base = {
+    posId: 1,
+    owner: "alice",
+    leverage: 20,
+    openedPeriod: 0,
+    lastFundingPeriod: 0,
+    fundingPaidCents: 0,
+  }
+  // entry * size overflows float64 integer precision here; the float formula
+  // returned 59367858969645, one cent above the exact boundary.
+  assert.strictEqual(
+    computeLiquidationPriceCents({
+      ...base,
+      fundingPaidCents: 999,
+      perpSide: "Long",
+      entryPriceCents: 74453982414256,
+      sizeCents: 92261099,
+      marginCents: 21001790,
+    }),
+    59367858969644
+  )
+  assert.strictEqual(
+    computeLiquidationPriceCents({
+      ...base,
+      perpSide: "Long",
+      entryPriceCents: 10000,
+      sizeCents: 100000,
+      marginCents: 5000,
+    }),
+    9750
+  )
+  assert.strictEqual(
+    computeLiquidationPriceCents({
+      ...base,
+      perpSide: "Short",
+      entryPriceCents: 10000,
+      sizeCents: 100000,
+      marginCents: 5000,
+    }),
+    10250
+  )
+})
