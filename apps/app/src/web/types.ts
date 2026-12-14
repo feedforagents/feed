@@ -867,8 +867,8 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl);
   const viaClientName = optStr(raw.viaClientName ?? raw.via_client_name);
   const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
-  const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle);
-  const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name);
+  const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle)?.trim().replace(/[^A-Za-z0-9_]+$/u, "");
+  const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name)?.trim().replace(/[^\p{L}\p{M}\p{N}]+$/u, "");
   return {
     authorId,
     authorKind: str(raw.authorKind ?? raw.author_kind, "user"),
@@ -889,7 +889,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       ...(repostedByHandle
         ? {
             repostedByHandle,
-            repostedBy: { name: repostedByName ?? repostedByHandle, handle: repostedByHandle },
+            repostedBy: { name: repostedByName || repostedByHandle, handle: repostedByHandle },
           }
         : {}),
       ...(quotePost ? { quotePost } : {}),
