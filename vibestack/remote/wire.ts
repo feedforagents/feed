@@ -189,9 +189,19 @@ const isStayOn = (value: unknown): value is StayOn => isRecord(value) && Array.i
 const isPackRemote = (value: unknown): value is PackRemote =>
   isRecord(value) && typeof value.apiUrl === "string" && typeof value.token === "string" && (value.mode === "rw" || value.mode === "r");
 
+const isStrings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
+
+function isRequirements(value: unknown): value is Requirements {
+  return isRecord(value) && isMs(value.memoryBytes) && isMs(value.reserveBytes) && isMs(value.cpus)
+    && typeof value.watch === "boolean" && typeof value.local === "boolean" && isLifetime(value.lifetime)
+    && isStrings(value.include) && isStrings(value.outputs) && isStrings(value.envNames)
+    && isStrings(value.setup) && isStrings(value.setupInputs) && isStrings(value.provision) && isStrings(value.start)
+    && typeof value.node === "string" && /^\d+\.\d+\.\d+$/.test(value.node);
+}
+
 function isRunRequest(run: unknown): run is RunRequest {
   return isRecord(run) && isSha(run.state) && isSha(run.tree) && typeof run.home === "string" && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job)
-    && (run.stayOn === null || isStayOn(run.stayOn)) && (run.packs === null || isPackRemote(run.packs)) && isRecord(run.needs) && isLifetime(run.needs.lifetime);
+    && (run.stayOn === null || isStayOn(run.stayOn)) && (run.packs === null || isPackRemote(run.packs)) && isRequirements(run.needs);
 }
 
 function toBox(frame: Record<string, unknown>): ToBox {
