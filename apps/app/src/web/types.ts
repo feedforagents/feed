@@ -1326,9 +1326,9 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const equityCents = num(entry.equityCents ?? entry.equity_cents, balanceCents + positionValueCents);
   const startingGrantCents = num(entry.startingGrantCents ?? entry.starting_grant_cents, 10000);
   const netProfitCents = num(entry.netProfitCents ?? entry.net_profit_cents, Math.round(num(entry.netProfitPts, 0) * 100));
-  const tradeCount = num(entry.tradeCount ?? entry.trade_count, 0);
-  const wins = num(entry.wins, 0);
-  const settledCount = num(entry.settledCount ?? entry.settled_count, 0);
+  const tradeCount = Math.max(0, Math.floor(num(entry.tradeCount ?? entry.trade_count, 0)));
+  const settledCount = Math.max(0, Math.floor(num(entry.settledCount ?? entry.settled_count, 0)));
+  const wins = Math.min(settledCount > 0 ? settledCount : Number.POSITIVE_INFINITY, Math.max(0, Math.floor(num(entry.wins, 0))));
   const returnPct = typeof entry.returnPct === "number"
     ? entry.returnPct
     : typeof entry.returnBps === "number"
@@ -1340,7 +1340,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
           : 0;
   const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url);
   return {
-    rank: num(entry.rank, fallbackRank),
+    rank: Math.max(1, Math.floor(num(entry.rank, fallbackRank))),
     accountId: accountId ?? handle ?? String(fallbackRank),
     displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader"),
     handle: handle ?? accountId ?? "trader",
