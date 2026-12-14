@@ -384,8 +384,27 @@ it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app
       method: "POST",
       headers: { authorization: "Bearer test-cron-secret" }
     })
+    const cronEmptyHeaderRes = try callApp("/api/cron/npc-tick", {
+      method: "POST",
+      headers: { authorization: "Bearer test-cron-secret", "x-cron-secret": "" }
+    })
+    const cronWrongHeaderRes = try callApp("/api/cron/npc-tick", {
+      method: "POST",
+      headers: { authorization: "Bearer test-cron-secret", "x-cron-secret": "stale-secret" }
+    })
+    const cronNoSecretRes = try callApp("/api/cron/npc-tick", {
+      method: "POST",
+      headers: { "x-cron-secret": "" }
+    })
+    const cronWrongBothRes = try callApp("/api/cron/npc-tick", {
+      method: "POST",
+      headers: { authorization: "Bearer wrong-secret", "x-cron-secret": "stale-secret" }
+    })
     const lbRes = try callApp("/api/leaderboard")
-    try check(() => assert.strictEqual(cronRes.status, 200))
+    try check(() => assert.deepStrictEqual(
+      [cronRes.status, cronEmptyHeaderRes.status, cronWrongHeaderRes.status, cronNoSecretRes.status, cronWrongBothRes.status],
+      [200, 200, 200, 401, 401]
+    ))
     try check(() => assert.strictEqual(lbRes.status, 200))
   }
 }, 180_000)
