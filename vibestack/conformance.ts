@@ -805,7 +805,7 @@ function serializeCanonical(raw: unknown, shape: ComparisonShape): string | unde
   if (value === null) return "null";
   const t = typeof value;
   if (t === "string") return JSON.stringify(value);
-  if (t === "number") return Number.isFinite(value) ? String(value) : "null";
+  if (t === "number") return String(value);
   if (t === "boolean") return value ? "true" : "false";
   if (t === "undefined" || t === "function" || t === "symbol") return undefined;
   if (t === "bigint") throw new TypeError("Do not know how to serialize a BigInt");
