@@ -2118,6 +2118,7 @@ export effect function probe() {
       taken: [
         takes(Schemas.Till, { taken: 1 }), takes(Schemas.Till, { taken: 1.5 }), takes(Schemas.Event, { type: "take", amount: 2 ** 53 }), takes(Schemas.Who, "Owner"),
         takes(Hall.Hall, { booked: [{ row: 1, kind: "Child" }], byRow: { "1": 2 }, byKind: { Child: 1 } }), takes(Hall.Hall, { booked: [], byRow: { one: 2 }, byKind: {} }), takes(Hall.Hall, { booked: [], byRow: {}, byKind: { Senior: 1 } }),
+        takes(Hall.Hall, { booked: [], byRow: { "1000000000000000": 2 }, byKind: {} }), takes(Hall.Hall, { booked: [], byRow: { "9007199254740992": 2 }, byKind: {} }),
         takes(Hall.Desk, { seats: { "2": "Adult" }, names: { $ann: 1 } }), takes(Hall.Desk, { seats: {}, names: { ann: 1 } }),
         takes(Parcel.Parcel, { tag: "Packed", weight: 1, labels: ["a", "b"] }), takes(Parcel.Parcel, { tag: "Packed", weight: 1, labels: ["a", "a"] }), takes(Parcel.Parcel, { tag: "Packed", labels: [] }),
       ],
@@ -2138,7 +2139,7 @@ it.effect("a till", effect () => {
     ],
     states: [2, 2, 2, 2],
     copied: true,
-    taken: [true, false, false, false, true, false, false, true, false, true, false, false],
+    taken: [true, false, false, false, true, false, false, true, false, true, false, true, false, false],
   }))
 })
 `,
