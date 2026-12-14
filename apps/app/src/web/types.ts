@@ -660,7 +660,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
   const accountId = optStr(raw.accountId ?? raw.account_id);
   const handle = optStr(raw.handle);
   if (!accountId || !handle) return null;
-  const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game");
+  const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game").replace(/[^A-Za-z0-9]+$/u, "");
   return {
     accountId,
     handle,
@@ -2170,7 +2170,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         handle,
         displayName: str(u.displayName ?? u.display_name, handle),
         avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
-        uiMode: str(u.uiMode ?? u.ui_mode) === "social" ? "social" : "game",
+        uiMode: ["social", "socialmode"].includes(str(u.uiMode ?? u.ui_mode).replace(/[^A-Za-z0-9]+$/u, "").toLowerCase()) ? "social" : "game",
         balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
         isAdmin: bool(u.isAdmin ?? u.is_admin, false),
         isReviewer: bool(u.isReviewer ?? u.is_reviewer, false),
