@@ -164,35 +164,40 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   const postMatch = /^\/(?:post|comment)\/([^/]+)$/u.exec(cleanPath);
   if (postMatch?.[1]) {
     const postId = decodePart(postMatch[1]);
+    const canonicalPath = `/post/${encodeURIComponent(postId)}${search}`;
     return {
       ...base,
       route: "PostDetail",
       postId,
-      canonicalPath: `/post/${encodeURIComponent(postId)}${search}`,
-      replaceCanonical: cleanPath.startsWith("/comment/"),
+      canonicalPath,
+      replaceCanonical: canonicalPath !== `${cleanPath}${search}`,
     };
   }
 
   const articleMatch = /^\/article\/([^/]+)$/u.exec(cleanPath);
   if (articleMatch?.[1]) {
     const articleId = decodePart(articleMatch[1]);
+    const canonicalPath = `/article/${encodeURIComponent(articleId)}${search}`;
     return {
       ...base,
       route: "Explore",
       articleId,
-      canonicalPath: `/article/${encodeURIComponent(articleId)}${search}`,
+      canonicalPath,
+      replaceCanonical: canonicalPath !== `${cleanPath}${search}`,
     };
   }
 
   const trendingMatch = /^\/trending\/([^/]+)$/u.exec(cleanPath);
   if (trendingMatch?.[1]) {
     const tag = decodePart(trendingMatch[1]);
+    const canonicalPath = `/trending/${encodeURIComponent(tag)}`;
     return {
       ...base,
       route: "Explore",
       trendingTag: tag,
       exploreQuery: tag,
-      canonicalPath: `/trending/${encodeURIComponent(tag)}`,
+      canonicalPath,
+      replaceCanonical: canonicalPath !== `${cleanPath}${search}`,
     };
   }
 
