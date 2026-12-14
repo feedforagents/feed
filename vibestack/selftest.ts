@@ -1101,14 +1101,16 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     const badge = (edit: (s: string) => string = (s) => s, files: Record<string, string> = { "spec/badge.proof.dfy": proof }) =>
       fixtures(["badge"], (f) => { f["spec/badge.md"] = edit(f["spec/badge.md"]); Object.assign(f, files); });
     const root = badge();
-    const [ok, unproved, chance, contradiction] = await Promise.all([
+    const [ok, unproved, chance, contradiction, spaced] = await Promise.all([
       run(root),
       run(badge(undefined, {})),
       run(badge((s) => s.replace("0 <= d.last and d.last <= 9", "d.last <= 5"))),
       run(badge((s) => s.replace("pure def lawCodeIsADigit", "pure def lawCodeIsNegative(name: str): bool = code(name) < 0\npure def lawCodeIsADigit"),
-        { "spec/user.md": `# User\n\n## Group\n\n### Uses badges\n\n${F}quint\nimport badge as B from "./badge"\npure val two = 2\n${F}\n` })),
+        { "spec/user.md": `# User\n\n## Group\n\n### Uses badges\n\n${F}quint\nimport badge as B from "./badge"\npure val two = 2\n${F}\n` }),
+      run(badge((s) => s.replace("pure def lawCodeIsADigit", "pure  def lawCodeIsADigit").replace("pure val initial", "pure\tval initial"))),
     ]);
     assert.deepEqual(ok.failed, ["review"], ok.text);
+    assert.deepEqual(spaced.failed, ["review"], spaced.text);
     assert.ok(ok.said("proof", /^badge\.ts: all 3 obligations proved/), ok.text);
     assert.match(fs.readFileSync(path.join(root, "gen/proof/badge/badge.dfy"), "utf8"), /^function \{:axiom\} code\(p0: string\): int$[\s\S]*^lemma \{:axiom\} lawCodeIsADigit_ensures\(name: string\)$/m);
     const gen = await import(path.join(root, "gen/badge.ts"));
