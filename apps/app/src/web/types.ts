@@ -607,17 +607,9 @@ export function toSpecAgentHost(hostId: AgentHostId): AgentHost {
 }
 
 function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
-  if (Array.isArray(raw)) {
-    const set = new Set(raw.filter((v): v is string => typeof v === "string"));
-    return {
-      read: set.has("read"),
-      socialWrite: set.has("social:write"),
-      messages: set.has("messages"),
-      trade: set.has("trade"),
-    };
-  }
-  if (typeof raw === "string") {
-    const set = new Set(raw.trim().split(/\s+/));
+  if (Array.isArray(raw) || typeof raw === "string") {
+    const entries = Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [raw];
+    const set = new Set(entries.flatMap((entry) => entry.split(/[\s,]+/u)).filter(Boolean));
     return {
       read: set.has("read"),
       socialWrite: set.has("social:write"),
