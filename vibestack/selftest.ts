@@ -21,7 +21,7 @@ import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from ".
 import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "./run.ts";
-import { pendingSpecs, showPending, writeLedger } from "./review.ts";
+import { defines, pendingSpecs, showPending, writeLedger } from "./review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
 import { generateTests } from "./testing/generate.ts";
@@ -2041,6 +2041,12 @@ pure val amountValues = Set(0, 1)`;
     assert.ok(kept.includes('"xs.some(y)" // xs.every(z)'), kept);
     assert.match(kept, /xs\.foldl\(false, \(std_some_\d+, x\)/);
     assert.throws(() => expandListHelpers("pure def f(xs: List[int]): bool = xs.every(x => x > 0 // oops"), /no closing parenthesis/);
+  });
+
+  test("a parameterized sum type defines its variants for review dependencies", () => {
+    const rule = { key: "", story: "", line: 1, prose: "", defs: ["Option", "Result"], locals: [],
+      code: "type Option[a] =\n  | Some(a)\n  | None\ntype Result[ok, err] = Ok(ok) | Err(err)" };
+    assert.deepEqual(defines(rule), ["Option", "Result", "Some", "None", "Ok", "Err"]);
   });
 
   test("a state whose stages carry different data, with match and sets, is simulated, replayed, fully proved and parsed", async () => {

@@ -72,7 +72,7 @@ export function defines(rule: Rule): string[] {
   let inType = false;
   for (const line of bare(rule.code).split("\n")) {
     const declared = line.match(/^\s*(?:pure\s+)?(?:def|val|type|import|var|const)\b/);
-    if (declared) inType = /^\s*type\s+\w+\s*=/.test(line);
+    if (declared) inType = /^\s*type\s+\w+(?:\[[^\]]*\])?\s*=/.test(line);
     if (!inType) continue;
     const after = declared ? line.slice(line.indexOf("=") + 1) : line;
     for (const m of after.matchAll(/(?:^|\|)\s*([A-Z]\w*)\s*(?=\(|\||$)/g)) variants.push(m[1]);
