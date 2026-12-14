@@ -267,11 +267,11 @@ function loadThemeCss(root: string, dirs: string[], useTailwind: boolean): strin
   }
   const sources = ["src", "packages", "apps"]
     .filter((dir) => fs.existsSync(path.join(root, dir)))
-    .map((dir) => `@source "${path.join(root, dir).replaceAll("\\", "/")}";`)
+    .map((dir) => `@source "${path.join(root, dir).replaceAll("\\", "/").replaceAll('"', '\\"')}";`)
     .join("\n");
   const twBase = resolveDepBase(dirs, "tailwindcss");
   const twImport = twBase
-    ? `@import "${path.join(twBase, "node_modules", "tailwindcss", "index.css").replaceAll("\\", "/")}";`
+    ? `@import "${path.join(twBase, "node_modules", "tailwindcss", "index.css").replaceAll("\\", "/").replaceAll('"', '\\"')}";`
     : '@import "tailwindcss";';
   if (!tokens) return `${twImport}\n${sources}\n`;
   const body = themeCss(tokens)
