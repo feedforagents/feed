@@ -4046,6 +4046,7 @@ function eachCheck() {
           method, headers: { Authorization: `Bearer ${token}`, ...headers }, ...(body === undefined ? {} : { body }),
         });
       for (const token of ["", "wrong-".padEnd(48, "x")]) assert.equal((await request("GET", "status", token)).status, 401);
+      assert.equal((await request("GET", "status", reader, undefined, { Authorization: `bearer ${reader}` })).status, 200);
       let response = await request("PUT", hash, writer, payload, { "Content-Length": String(payload.length), "x-artifact-duration": "42", "x-artifact-tag": "c2lnbmF0dXJl", "x-artifact-sha": "1".repeat(40) });
       assert.equal(response.status, 200, await response.text());
       response = await request("GET", hash);
