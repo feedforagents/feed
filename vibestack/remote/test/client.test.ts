@@ -26,6 +26,7 @@ describe("box sizing", () => {
     expect(requirementsFor(layers, "check")).toMatchObject({ memoryBytes: 12 * GB, reserveBytes: 12 * GB });
     expect(requirementsFor(layers, "lint")).toMatchObject({ memoryBytes: 6 * GB, reserveBytes: 2 * GB });
     expect(requirementsFor([{ memoryGb: 1 }], null)).toMatchObject({ memoryBytes: GB, reserveBytes: GB });
+    expect(requirementsFor([{ memoryGb: 12, commands: { lint: { cpus: 2 } } }], "lint")).toMatchObject({ memoryBytes: 12 * GB, reserveBytes: 12 * GB });
     expect(requirementsFor([{ commands: { "*": { memoryGb: 5 } } }], "anything").reserveBytes).toBe(5 * GB);
   });
 });
