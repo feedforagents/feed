@@ -382,7 +382,7 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
   let previous: { manifest: string; catalog: string; smoke: string; browser: string; preview?: string } | undefined;
   let built: ReturnType<ReturnType<typeof programs>> | undefined;
   const rel = (file: string) => relative(root, file).replaceAll("\\", "/");
-  const from = (file: string) => JSON.stringify(relative(out, file).replaceAll("\\", "/").replace(/^(?!\.)/, "./"));
+  const from = (file: string) => JSON.stringify(relative(out, file).replaceAll("\\", "/").replace(/^(?!\.\.?\/)/, "./"));
   const safeRealpath = (file: string) => {
     try { return realpathSync(file); } catch { return file; }
   };

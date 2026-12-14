@@ -437,4 +437,8 @@ it("records optional part, children, citations, and gen uses metadata and omits 
 
   expect(footer.part).toBe("Card");
   expect(footer.children).toEqual(["Badge"]);
+
+  writeFiles(workspace, { ".storybook/preview.ts": "export const parameters = {};\n" });
+  generator({ root: workspace, out: workspace })();
+  expect(readFileSync(join(workspace, "stories.browser.test.tsx"), "utf8")).toContain('import * as preview from "./.storybook/preview.ts";');
 });
