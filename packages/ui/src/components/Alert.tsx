@@ -14,7 +14,9 @@ export type AlertProps = ComponentProps<"div"> &
   };
 
 /** A message about what just happened. `warn` and `destructive` interrupt a screen reader; the others wait their turn. */
-export function Alert({ variant, action, className, children, ...props }: AlertProps) {
+export function Alert({ variant: variantProp, action, className, children, ...props }: AlertProps) {
+  const normalized = typeof variantProp === "string" ? variantProp.trim().toLowerCase() : "";
+  const variant = normalized === "ok" || normalized === "warn" || normalized === "destructive" ? normalized : "info";
   const urgent = variant === "warn" || variant === "destructive";
   return (
     <div role={urgent ? "alert" : "status"} className={cn(alertVariants({ variant }), className)} {...props}>
