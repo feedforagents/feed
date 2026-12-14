@@ -1692,6 +1692,8 @@ export effect function probe() {
     // A fence with an info string does not close a quint block, so what follows is still Quint (and here not valid Quint).
     const fence = await failedStages("spec/index.md", (s) => s.replace("pure val unitPrice = 5", "pure val unitPrice = 5\n```text\nnot quint"));
     assert.ok(fence.includes("model"), fence.join());
+    const tabbed = parseSpec(project, "spec/tabbed.md", `# T\n\n##\tStory\n\n###\tRule\n\n${F}quint\npure val x = 1\n${F}\n`);
+    assert.deepEqual([tabbed.stories.map((s) => s.title), tabbed.rules.map((r) => heading(r))], [["Story"], ["Rule"]]);
   });
 
   test("duplicate story headings are rejected instead of sharing review state", async () => {
