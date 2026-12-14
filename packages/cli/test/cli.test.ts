@@ -267,6 +267,11 @@ describe("project CLI", () => {
     });
   });
 
+  test("verify-live rejects a digit-suffixed stage instead of reading it as the bare stage", async () => {
+    const { exitCode } = await runJsonCommand(["verify-live", "--stage=prod2", "--json"]);
+    expect(exitCode).toBe(2);
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
