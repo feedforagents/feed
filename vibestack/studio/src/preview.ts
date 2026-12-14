@@ -183,18 +183,19 @@ function searchDirs(root: string, studioRoot: string): string[] {
   return [...new Set([root, ...workspaceChildren, studioRoot, repoRoot])];
 }
 
-function esmEntryFromExports(exp: unknown): string | undefined {
-  if (typeof exp === "string") return exp;
-  if (!exp || typeof exp !== "object") return undefined;
+function esmEntriesFromExports(exp: unknown): string[] {
+  if (typeof exp === "string") return [exp];
+  if (Array.isArray(exp)) return exp.flatMap((entry) => esmEntriesFromExports(entry));
+  if (!exp || typeof exp !== "object") return [];
   const record = exp as Record<string, unknown>;
-  if ("." in record) return esmEntryFromExports(record["."]);
+  if ("." in record) return esmEntriesFromExports(record["."]);
   for (const key of ["import", "node", "default"]) {
     if (key in record) {
-      const found = esmEntryFromExports(record[key]);
-      if (found) return found;
+      const found = esmEntriesFromExports(record[key]);
+      if (found.length) return found;
     }
   }
-  return undefined;
+  return [];
 }
 
 function resolvePackageFromDir(dir: string, specifier: string): string | undefined {
@@ -211,12 +212,17 @@ function resolvePackageFromDir(dir: string, specifier: string): string | undefin
   if (!fs.existsSync(depPkgFile)) return undefined;
   try {
     const depPkg = JSON.parse(fs.readFileSync(depPkgFile, "utf8")) as Record<string, unknown>;
-    const entry = esmEntryFromExports(depPkg.exports)
-      ?? (typeof depPkg.module === "string" ? depPkg.module : undefined)
+    const entries = esmEntriesFromExports(depPkg.exports);
+    const candidates = entries.length ? entries : [
+      (typeof depPkg.module === "string" ? depPkg.module : undefined)
       ?? (typeof depPkg.main === "string" ? depPkg.main : undefined)
-      ?? "index.js";
-    const resolved = path.resolve(depDir, entry);
-    return fs.existsSync(resolved) ? resolved : undefined;
+      ?? "index.js",
+    ];
+    for (const entry of candidates) {
+      const resolved = path.resolve(depDir, entry);
+      if (fs.existsSync(resolved)) return resolved;
+    }
+    return undefined;
   } catch {
     return undefined;
   }
