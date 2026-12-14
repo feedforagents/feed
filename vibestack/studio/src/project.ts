@@ -491,6 +491,14 @@ export const planPublish = trusted(function planPublish(root: string, body: Publ
   // Nothing but a spec is written or deleted, whatever the page sends.
   const dir = specDirOf(root);
   const inTree = new RegExp(`^${escapeRegex(dir)}/.+\\.md$`);
+  if (!Array.isArray(body.files) || body.files.some((f) => !f || typeof f !== "object" || Array.isArray(f)
+    || (f.text !== null && typeof f.text !== "string") || (f.base !== null && typeof f.base !== "string"))) {
+    return { status: 400, body: { error: "files must be a list of file edits" } };
+  }
+  if (!Array.isArray(body.origins) || body.origins.some((o) => !Array.isArray(o) || typeof o[0] !== "string"
+    || (o[1] !== null && typeof o[1] !== "string"))) {
+    return { status: 400, body: { error: "origins must be a list of heading origins" } };
+  }
   const outside = body.files.find((f) => typeof f.file !== "string" || !inTree.test(f.file));
   if (outside) return { status: 400, body: { error: `${String(outside.file)}: a spec lives under ${dir}/ and ends in .md` } };
   const disk = specTexts(root);
