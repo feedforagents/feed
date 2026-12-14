@@ -1687,8 +1687,8 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
       if (!isRecord(inv)) return null;
       const id = optStr(inv.id);
       if (!id) return null;
-      const rawKind = str(inv.chatKind ?? inv.chat_kind, bool(inv.isAlpha, true) ? "npc_alpha" : "user_group");
-      const chatKind: "user_group" | "npc_alpha" = rawKind === "user_group" ? "user_group" : "npc_alpha";
+      const rawKind = str(inv.chatKind ?? inv.chat_kind, bool(inv.isAlpha, true) ? "npc_alpha" : "user_group").toLowerCase().replace(/_/gu, "");
+      const chatKind: "user_group" | "npc_alpha" = rawKind === "usergroup" ? "user_group" : "npc_alpha";
       const isAlpha = bool(inv.isAlpha, chatKind === "npc_alpha");
       return {
         id,
@@ -1700,7 +1700,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
         tier: optStr(inv.tier),
-        status: str(inv.status, "pending"),
+        status: str(inv.status, "pending").trim().toLowerCase(),
       };
     })
     .filter((inv): inv is AppAlphaInvite => inv !== null && inv.status === "pending");
