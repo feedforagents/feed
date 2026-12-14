@@ -1515,12 +1515,12 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
   const accounts = arr(searchRec.accounts)
     .map((u): ExploreAccountHit | null => {
       if (!isRecord(u)) return null;
-      const handle = optStr(u.handle);
+      const handle = optStr(u.handle)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
       if (!handle) return null;
       return {
         accountId: str(u.accountId, handle),
         handle,
-        displayName: str(u.displayName, handle),
+        displayName: str(u.displayName, handle).trim().replace(/[.!?,;:]+$/u, "") || handle,
         bio: str(u.bio, ""),
         avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
@@ -1530,12 +1530,12 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
   const actors = arr(searchRec.actors)
     .map((a): ExploreActorHit | null => {
       if (!isRecord(a)) return null;
-      const username = optStr(a.username);
+      const username = optStr(a.username)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
       if (!username) return null;
       return {
         id: str(a.id, username),
         username,
-        name: str(a.name, username),
+        name: str(a.name, username).trim().replace(/[.!?,;:]+$/u, "") || username,
         tier: str(a.tier, "NPC"),
         description: str(a.description, ""),
         avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl),
