@@ -25,8 +25,8 @@ const breaks = /(https?:\/\/[^/\s]+\/)/u;
 /** Displays a copyable shell command or agent prompt with clean break points and copy feedback. */
 export function CommandBlock({
   command,
-  label = "Command",
-  copyLabel = "Copy command",
+  label: labelProp,
+  copyLabel: copyLabelProp,
   onCopy,
   links,
   layout = "block",
@@ -34,6 +34,8 @@ export function CommandBlock({
   className,
   ...props
 }: CommandBlockProps) {
+  const label = typeof labelProp === "string" && labelProp.trim() ? labelProp.trim() : "Command";
+  const copyLabel = typeof copyLabelProp === "string" && copyLabelProp.trim() ? copyLabelProp.trim() : "Copy command";
   if (layout === "inline") {
     return (
       <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-lg border border-border bg-muted/40 p-4", className)} {...props}>
