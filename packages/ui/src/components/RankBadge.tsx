@@ -32,13 +32,14 @@ export type RankBadgeProps = {
 
 /** Trophy, medal, or award badge for top-10 leaderboard positions. */
 export function RankBadge({ rank, size = "md", showLabel = true, className }: RankBadgeProps) {
-  if (rank > 10 || rank < 1) {
+  const safeRank = Number.isFinite(rank) ? Math.trunc(rank) : null;
+  if (safeRank === null || safeRank > 10 || safeRank < 1) {
     return null;
   }
 
-  const BadgeIcon = rank === 1 ? Trophy : rank <= 3 ? Medal : Award;
-  const badgeColor = rank === 1 ? "text-warn" : rank <= 3 ? "text-foreground" : "text-muted-foreground";
-  const badgeLabel = rank === 1 ? "1st Place" : rank === 2 ? "2nd Place" : rank === 3 ? "3rd Place" : `Top ${rank}`;
+  const BadgeIcon = safeRank === 1 ? Trophy : safeRank <= 3 ? Medal : Award;
+  const badgeColor = safeRank === 1 ? "text-warn" : safeRank <= 3 ? "text-foreground" : "text-muted-foreground";
+  const badgeLabel = safeRank === 1 ? "1st Place" : safeRank === 2 ? "2nd Place" : safeRank === 3 ? "3rd Place" : `Top ${safeRank}`;
 
   return (
     <span
@@ -63,12 +64,17 @@ export type RankNumberProps = {
 
 /** Circular numeric rank indicator highlighting top-3 and top-10 placements. */
 export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
+  const safeRank = Number.isFinite(rank) ? Math.trunc(rank) : null;
+  if (safeRank === null || safeRank < 1) {
+    return null;
+  }
+
   const tone =
-    rank === 1
+    safeRank === 1
       ? "bg-warn/15 text-warn"
-      : rank <= 3
+      : safeRank <= 3
         ? "bg-foreground text-background"
-        : rank <= 10
+        : safeRank <= 10
           ? "bg-muted text-foreground"
           : "bg-muted text-muted-foreground";
 
@@ -81,7 +87,7 @@ export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
         className,
       )}
     >
-      {rank}
+      {safeRank}
     </span>
   );
 }
