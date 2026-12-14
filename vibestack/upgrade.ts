@@ -400,7 +400,8 @@ function memberDirectories(root: string): string[] {
     const containerDir = path.join(root, container);
     if (!fs.existsSync(containerDir)) return [];
     return fs.readdirSync(containerDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(containerDir, entry.name, "package.json")))
+      .filter((entry) => (entry.isDirectory() || (entry.isSymbolicLink() && fs.statSync(path.join(containerDir, entry.name), { throwIfNoEntry: false })?.isDirectory()))
+        && fs.existsSync(path.join(containerDir, entry.name, "package.json")))
       .map((entry) => entry.name).sort((a, b) => a.localeCompare(b)).map((name) => `${container}/${name}`);
   });
 }
