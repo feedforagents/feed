@@ -66,7 +66,10 @@ export interface Found {
 export function packageOf(dir: string, observe?: (file: string) => void): { name: string; dir: string } {
   const file = join(dir, "package.json");
   observe?.(file);
-  if (existsSync(file)) return { name: JSON.parse(readFileSync(file, "utf8")).name ?? basename(dir), dir };
+  if (existsSync(file)) {
+    const name: unknown = JSON.parse(readFileSync(file, "utf8"))?.name;
+    return { name: typeof name === "string" && name ? name : basename(dir), dir };
+  }
   return dirname(dir) === dir ? { name: basename(dir), dir } : packageOf(dirname(dir), observe);
 }
 
