@@ -6981,6 +6981,21 @@ assert.equal((await other).status, 0);
     assert.equal(verified.ok, true);
     assert.equal(verifyAttempts, 3);
     assert.equal(seenRedirect, "manual");
+    const location = /\/new$/g;
+    const repeated = await verifyDeploymentEndpoints(
+      "https://example.test",
+      [
+        { path: "/old", expectedStatus: 301, expectedHeaders: { location } },
+        { path: "/older", expectedStatus: 301, expectedHeaders: { location } },
+      ],
+      {
+        maxAttempts: 1,
+        initialDelayMs: 0,
+        sleep: () => Promise.resolve(),
+        fetch: () => Promise.resolve(new Response(null, { status: 301, headers: { location: "/new" } })),
+      },
+    );
+    assert.equal(repeated.ok, true, JSON.stringify(repeated.probes));
 
     const tlaRetry = spawnSync(
       process.execPath,
