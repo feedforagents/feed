@@ -169,6 +169,7 @@ export function AgentConnectCard({
   const blocked = disabled || loading || revoking;
 
   if (grant) {
+    const clientName = grant.clientName.trim() ? grant.clientName : "AI Agent";
     const activeScopes = scopeEntries.filter(([key]) => grant.scopes[key]);
     return (
       <div className={cn("flex flex-col gap-4 rounded-lg border border-border bg-background p-4 text-foreground", className)} {...props}>
@@ -184,7 +185,7 @@ export function AgentConnectCard({
               </div>
             )}
             <div className="flex flex-col gap-0.5">
-              <h3 className="text-base leading-none font-semibold">{grant.clientName}</h3>
+              <h3 className="text-base leading-none font-semibold">{clientName}</h3>
               <p className="text-sm text-muted-foreground">Connected {grant.connectedAt} · Last used {grant.lastUsedAt}</p>
             </div>
           </div>
@@ -255,9 +256,9 @@ export function AgentConnectCard({
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
-              <AlertDialogTitle>Revoke {grant.clientName}?</AlertDialogTitle>
+              <AlertDialogTitle>Revoke {clientName}?</AlertDialogTitle>
               <AlertDialogDescription>
-                This immediately disconnects {grant.clientName} from your Feed account. You can reconnect an agent anytime.
+                This immediately disconnects {clientName} from your Feed account. You can reconnect an agent anytime.
               </AlertDialogDescription>
               <AlertDialogFooter>
                 <AlertDialogCancel asChild>
