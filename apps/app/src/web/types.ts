@@ -1836,7 +1836,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const orgMeta: AppProfileOrgMeta | null = orgMetaRaw
     ? {
         ticker: optStr(orgMetaRaw.ticker),
-        orgType: str(orgMetaRaw.orgType, "organization"),
+        orgType: str(orgMetaRaw.orgType, "organization").trim().replace(/[^\p{L}\p{N}]+$/u, "") || "organization",
       }
     : null;
   return {
