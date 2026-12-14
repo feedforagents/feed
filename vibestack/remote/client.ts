@@ -836,14 +836,18 @@ async function unavailable(inv: Invocation, why: string): Promise<number> {
 /** The real binary for a shimmed tool: the next one on PATH after the shim's directory. */
 export function realBinary(tool: string): string | null {
   const shimDir = process.env.VIBESTACK_SHIM_DIR;
+  let shimReal: string | null = null;
+  try { shimReal = shimDir ? fs.realpathSync(shimDir) : null; } catch { shimReal = null; }
   for (const dir of (process.env.PATH ?? "").split(path.delimiter)) {
     if (!dir || (shimDir && path.resolve(dir) === path.resolve(shimDir))) continue;
     const candidate = path.join(dir, tool);
     try {
+      if (!fs.statSync(candidate).isFile()) continue;
       fs.accessSync(candidate, fs.constants.X_OK);
-      if (shimDir && fs.realpathSync(candidate).startsWith(fs.realpathSync(shimDir))) continue;
+      const real = shimReal ? fs.realpathSync(candidate) : null;
+      if (real && shimReal && (real === shimReal || real.startsWith(shimReal + path.sep))) continue;
       return candidate;
-    } catch { /* not here */ }
+    } catch { continue; }
   }
   return null;
 }
