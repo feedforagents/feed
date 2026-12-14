@@ -1234,7 +1234,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
         pnlPct,
         avgPricePct: 0,
         currentPricePct: 0,
-        isClosed: str(entry.status, "open") !== "open",
+        isClosed: str(entry.status, "open").trim().toLowerCase() !== "open",
         marketStatus: str(entry.status, "open"),
         row: {
           id,
