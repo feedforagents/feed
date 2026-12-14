@@ -558,6 +558,7 @@ export function formatJoinedLabel(ms: number): string | undefined {
 export function formatFullTimestamp(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return "";
   const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return "";
   const month = MONTH_NAMES[d.getMonth()] ?? "Jan";
   const hours = d.getHours();
   const mins = String(d.getMinutes()).padStart(2, "0");
