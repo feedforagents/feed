@@ -883,6 +883,12 @@ it.effect('REST parity: fixed 100 pts capital, no Stripe routes, session revocat
       },
       { alphaInvitesStatus: 200, alphaInvitesCount: 0, allInvitesCount: 1 }
     ))
+    const charliePunctuatedKindRes = try callApp("/api/chats/invites?kind=npc_alpha_", { cookie: charlie.cookie })
+    const charliePunctuatedKindInvites = (try readJson(charliePunctuatedKindRes)).invites as ReadonlyArray<Record<string, unknown>>
+    try check(() => assert.deepStrictEqual(
+      [charliePunctuatedKindRes.status, charliePunctuatedKindInvites.length],
+      [200, 0]
+    ))
     const inviteId = String(charlieInvites[0]?.id ?? "")
     const acceptInviteRes = try callApp(`/api/chats/invites/${encodeURIComponent(inviteId)}/respond`, {
       cookie: charlie.cookie,
