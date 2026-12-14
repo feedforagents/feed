@@ -193,8 +193,20 @@ module web {
   export function randomUuid(): string {
     return globalThis.crypto.randomUUID()
   }
+
+  /** @throws {never} */
+  export function asGetRequest(request: Request): Request {
+    return new Request(request, { method: "GET" })
+  }
+
+  export async function headResponse(response: Response): Promise<Response> {
+    const text = await response.text().catch(() => "")
+    const headers = new Headers(response.headers)
+    headers.set("content-length", String(new TextEncoder().encode(text).length))
+    return new Response(null, { status: response.status, statusText: response.statusText, headers })
+  }
 }
-import { makeHeaders, makeResponse, randomUuid } from web
+import { asGetRequest, headResponse, makeHeaders, makeResponse, randomUuid } from web
 
 error HttpRequestError { status: number; code: string; message: string }
 
@@ -2669,15 +2681,22 @@ export effect function resolveOptionalRouteResponse(
   options?: RouteRequestOptions
 ): (Response | undefined)!!(Store | RealtimeBus) {
   const path = new URL(request.url).pathname
+  const isHead = request.method.toUpperCase() === "HEAD"
+    && (path.startsWith("/api/") || path.startsWith("/.well-known/"))
+    && path !== "/api/events"
+  const effectiveRequest = isHead ? asGetRequest(request) : request
   const shouldPreAuthenticate = path.startsWith("/api/") && path !== "/api/skills/hosts" && path !== "/api/health" && path !== "/api/auth/me"
   if (!shouldPreAuthenticate) {
-    const publicResponse = routeOptionalResponse(request, config, options) catch (err) => mapDomainError(err)
-    return publicResponse
+    const publicResponse = routeOptionalResponse(effectiveRequest, config, options) catch (err) => mapDomainError(err)
+    if (publicResponse === undefined || !isHead) return publicResponse
+    return try tryPromise(() => headResponse(publicResponse))
   }
-  const session = optionalSession(request, config) catch () => null
-  const response = routeOptionalResponse(request, config, options) catch (err) => mapDomainError(err)
+  const session = optionalSession(effectiveRequest, config) catch () => null
+  const response = routeOptionalResponse(effectiveRequest, config, options) catch (err) => mapDomainError(err)
   if (response === undefined) return undefined
-  return withRefreshedSessionCookie(response, session)
+  const withCookie = withRefreshedSessionCookie(response, session)
+  if (!isHead) return withCookie
+  return try tryPromise(() => headResponse(withCookie))
 }
 
 export interface ScheduledTickOptions {
