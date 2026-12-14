@@ -256,7 +256,7 @@ export function harness(
  * The spec's module as the harness of a spec with opaque functions imports it: each `const f: (A, B) => R` becomes a
  * table the harness chooses, and every definition may read it, so none is `pure`. Every line stays where it was.
  */
-export const simulated = (qnt: string, opaques: Opaque[]): string => qnt.replace(/^(\s*)pure (def|val)\b/gm, "$1$2").replace(/^(\s*)const (\w+)\s*:\s*\((.*)\)\s*=>\s*(.*)$/gm, (line, indent, name, args, result) => {
+export const simulated = (qnt: string, opaques: Opaque[]): string => qnt.replace(/^(\s*)pure(\s+)(def|val)\b/gm, "$1$2$3").replace(/^(\s*)const (\w+)\s*:\s*\((.*)\)\s*=>\s*(.*)$/gm, (line, indent, name, args, result) => {
   const o = opaques.find((o) => o.name === name);
   if (!o) return line;
   const ps = o.params.map((p) => p.name);
