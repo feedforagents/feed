@@ -8,6 +8,7 @@ it("reads a post via-client name with trailing punctuation as the bare name", ()
   expect(via("Claude_")).toBe("Claude");
   expect(via(" Claude!")).toBe("Claude");
   expect(via("café!")).toBe("café");
+  expect(via("cafe\u0301!")).toBe("cafe\u0301");
   expect(via("Claude2")).toBe("Claude2");
   expect(via("!!!")).toBeUndefined();
 });
