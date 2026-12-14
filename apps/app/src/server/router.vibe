@@ -2304,8 +2304,12 @@ effect function authorizeCronRequest(
   config: AppServerConfig
 ): void!(AuthFailure | StoreFailure)!Store {
   const bearerMatch = /^\s*Bearer\s+(.+)\s*$/i.exec(request.headers.get("authorization") ?? "")
-  const headerSecret = request.headers.get("x-cron-secret")?.trim() ?? bearerMatch?.[1]?.trim() ?? ""
-  if (config.cronSecret !== "" && constantTimeEquals(headerSecret, config.cronSecret)) {
+  const headerSecret = request.headers.get("x-cron-secret")?.trim() ?? ""
+  const bearerSecret = bearerMatch?.[1]?.trim() ?? ""
+  if (
+    config.cronSecret !== ""
+    && (constantTimeEquals(headerSecret, config.cronSecret) || constantTimeEquals(bearerSecret, config.cronSecret))
+  ) {
     return
   }
   if (config.deploymentEnv === "localnet") {
