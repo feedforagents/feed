@@ -40,7 +40,8 @@ export const SheetClose = DialogPrimitive.Close;
 export const SheetFooter = CardFooter;
 
 /** Slide-over panel rendered over the modal scrim. */
-export function SheetContent({ side = "right", closeLabel = "Close", className, children, ...props }: SheetContentProps) {
+export function SheetContent({ side = "right", closeLabel: closeLabelProp = "Close", className, children, ...props }: SheetContentProps) {
+  const closeLabel = typeof closeLabelProp === "string" && closeLabelProp.trim() ? closeLabelProp.trim() : "Close";
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className={overlay} />
