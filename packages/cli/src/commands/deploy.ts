@@ -15,11 +15,20 @@ interface DeploySummary {
   readonly verification?: FeedVerificationReport;
 }
 
-function findAlchemyBin(rootDir: string): string | undefined {
+function isExecutableFile(candidate: string): boolean {
+  try {
+    fs.accessSync(candidate, fs.constants.X_OK);
+    return fs.statSync(candidate).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function findAlchemyBin(rootDir: string): string | undefined {
   const name = process.platform === "win32" ? "alchemy.cmd" : "alchemy";
   for (let dir = path.resolve(rootDir); ; ) {
     const candidate = path.join(dir, "node_modules", ".bin", name);
-    if (fs.existsSync(candidate)) return candidate;
+    if (isExecutableFile(candidate)) return candidate;
     const parent = path.dirname(dir);
     if (parent === dir) return undefined;
     dir = parent;
