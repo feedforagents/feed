@@ -33,10 +33,14 @@ export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 /** Floating menu surface rendered in a portal. */
-export function DropdownMenuContent({ sideOffset = 6, className, ...props }: DropdownMenuContentProps) {
+export function DropdownMenuContent({ align: alignProp = "center", side: sideProp = "bottom", sideOffset = 6, className, ...props }: DropdownMenuContentProps) {
+  const normalizedAlign = typeof alignProp === "string" ? alignProp.trim().toLowerCase() : alignProp;
+  const align = normalizedAlign === "start" || normalizedAlign === "end" ? normalizedAlign : "center";
+  const normalizedSide = typeof sideProp === "string" ? sideProp.trim().toLowerCase() : sideProp;
+  const side = normalizedSide === "top" || normalizedSide === "right" || normalizedSide === "left" ? normalizedSide : "bottom";
   return (
     <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.Content sideOffset={sideOffset} className={cn(popover, "min-w-44 p-1", className)} {...props} />
+      <DropdownMenuPrimitive.Content align={align} side={side} sideOffset={sideOffset} className={cn(popover, "min-w-44 p-1", className)} {...props} />
     </DropdownMenuPrimitive.Portal>
   );
 }
