@@ -2067,7 +2067,7 @@ it.effect(
 )
 
 it.effect(
-  "Articles linked to a market remain available even when older than the 50 newest articles (spec/social/posts.md, \"Story: Feed surface, articles, and Social mode rules\")",
+  'Articles linked to a market remain available even when older than the 50 newest articles (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
   () => withSocialWorld(effect {
     const store = try Store
     const now = Date.now()

@@ -131,16 +131,20 @@ function downsampleBucketed<T>(
 ): ReadonlyArray<T> {
   const limit = Math.max(2, Math.floor(maxPoints))
   if (points.length <= limit) return points
-  const result: Array<T> = [points[0]!]
+  const first = points[0]
+  const lastPoint = points[points.length - 1]
+  if (first === undefined || lastPoint === undefined) return points
+  const result: Array<T> = [first]
   const middle = points.slice(1, -1)
   const buckets = limit - 2
   for (let i = 0; i < buckets; i++) {
     const start = Math.floor((i * middle.length) / buckets)
     const end = Math.floor(((i + 1) * middle.length) / buckets)
     const slice = middle.slice(start, end)
-    result.push(combine(slice, slice[slice.length - 1]!))
+    const sliceLast = slice[slice.length - 1]
+    if (sliceLast !== undefined) result.push(combine(slice, sliceLast))
   }
-  result.push(points[points.length - 1]!)
+  result.push(lastPoint)
   return result
 }
 
@@ -225,10 +229,10 @@ export effect function getPerpPriceHistory(
       "SELECT ticker, index_price_cents, mark_price_cents, updated_at FROM feed_perp_markets WHERE ticker = $1 LIMIT 1",
       [input.ticker]
     )
-    if (marketRows.length === 0) {
+    const market = marketRows[0]
+    if (market === undefined) {
       throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${input.ticker}`)
     }
-    const market = marketRows[0]!
     const liveIndex = toInt(market.index_price_cents)
     const liveMark = toInt(market.mark_price_cents)
     const durationMs = rangeDurationMs(range)
@@ -257,8 +261,9 @@ export effect function getPerpPriceHistory(
          LIMIT 1`,
         [input.ticker, cutoffMs]
       )
-      if (priorRows.length > 0) {
-        rows = [priorRows[0]!, ...rows]
+      const priorRow = priorRows[0]
+      if (priorRow !== undefined) {
+        rows = [priorRow, ...rows]
       }
     }
     const points = rows.map(mapPerpHistoryRow)
@@ -330,8 +335,9 @@ export effect function getPredictionPriceHistory(
          LIMIT 1`,
         [input.marketId, cutoffMs]
       )
-      if (priorRows.length > 0) {
-        rows = [priorRows[0]!, ...rows]
+      const priorRow = priorRows[0]
+      if (priorRow !== undefined) {
+        rows = [priorRow, ...rows]
       }
     }
     const points = rows.map(mapPredictionHistoryRow)
@@ -515,16 +521,18 @@ export effect function listUserTrades(input: {
        LIMIT 1`,
       [raw, lower]
     )
-    if (acctRows.length > 0) {
-      traderId = requiredText(acctRows[0]!.account_id)
+    const acctRow = acctRows[0]
+    if (acctRow !== undefined) {
+      traderId = requiredText(acctRow.account_id)
       traderKind = "user"
     } else {
       const actorRows = try tx.query(
         `SELECT id FROM feed_actors WHERE id NOT LIKE 'test-%' AND (id = $1 OR LOWER(username) = $2) LIMIT 1`,
         [raw, lower]
       )
-      if (actorRows.length > 0) {
-        traderId = requiredText(actorRows[0]!.id)
+      const actorRow = actorRows[0]
+      if (actorRow !== undefined) {
+        traderId = requiredText(actorRow.id)
         traderKind = "npc"
       }
     }

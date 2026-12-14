@@ -463,7 +463,15 @@ function computeHeaderTitle(s: ReturnType<typeof useAppStore>): string | undefin
       return "Sign in";
     case "Admin":
       return "Admin Console";
-    default:
+    case "Home":
+    case "Explore":
+    case "Markets":
+    case "Leaderboard":
+    case "Notifications":
+    case "Chats":
+    case "Profile":
+    case "Settings":
+    case "HowToPlay":
       return undefined;
   }
 }
@@ -526,6 +534,7 @@ export function App() {
           <button
             type="button"
             aria-label="Feed Home"
+            data-story='spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"'
             onClick={() => { void storeActions.navigate("/"); }}
             className="inline-flex items-center rounded-full p-1 transition-opacity hover:opacity-85"
           >

@@ -69,6 +69,7 @@ const { test, beforeAll, afterAll, deploy, destroy } = Test.make({
 const stack = beforeAll(deploy(FeedWorkerTestStack));
 afterAll(destroy(FeedWorkerTestStack));
 
+// spec/app/navigation.md, "Story: Browse public world content without a login wall"; spec/mcp/skill.md, "Story: Generate, verify, and serve Feed's canonical skill and one-click host launchers"
 test("boots compiled Feed worker and serves SPA assets and discovery routes in offline workerd", Effect.gen(function* () {
   const outputs = yield* stack;
   expect(outputs?.url).toMatch(/^http:\/\/(?:localhost|127\.0\.0\.1):/);

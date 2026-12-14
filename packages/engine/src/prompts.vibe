@@ -426,8 +426,8 @@ export function sampleActorPostExamples(
     if (pool.length === 0) return
     for (let i = 0; i < n && picked.length < count; i += 1) {
       const idx = hashString(`${packActor?.id ?? "actor"}:${seed}:${salt}:${i}`) % pool.length
-      const item = pool[idx]!
-      if (!seen.has(item)) {
+      const item = pool[idx]
+      if (item !== undefined && !seen.has(item)) {
         seen.add(item)
         picked.push(item)
       }
@@ -438,8 +438,8 @@ export function sampleActorPostExamples(
   takeFrom(shortPool, "short", 1)
   for (let i = 0; i < examples.length && picked.length < count; i += 1) {
     const idx = (seed + i * 7) % examples.length
-    const item = examples[idx]!
-    if (!seen.has(item)) {
+    const item = examples[idx]
+    if (item !== undefined && !seen.has(item)) {
       seen.add(item)
       picked.push(item)
     }
@@ -460,8 +460,8 @@ export function sampleOrgPostExamples(
   const seen = new Set<string>()
   for (let i = 0; i < Math.min(count * 3, pool.length) && picked.length < count; i += 1) {
     const idx = hashString(`${packOrg?.id ?? "org"}:${seed}:${i}`) % pool.length
-    const item = pool[idx]!
-    if (!seen.has(item)) {
+    const item = pool[idx]
+    if (item !== undefined && !seen.has(item)) {
       seen.add(item)
       picked.push(item)
     }

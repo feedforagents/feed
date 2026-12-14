@@ -37,7 +37,7 @@ export function BackHeader({
   );
 }
 
-export async function copyPostLink(postId: string): Promise<void> {
+async function copyPostLink(postId: string): Promise<void> {
   const origin = typeof window !== "undefined" ? window.location.origin : "https://feed.fun";
   const url = `${origin}/post/${encodeURIComponent(postId)}`;
   const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;

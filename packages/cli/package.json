@@ -14,7 +14,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "vibestack": "workspace:*",
+    "vibestack": "https://github.com/lalalune/vibestack/releases/download/v0.4.7/vibestack-0.4.7.tgz",
     "vitest": "catalog:"
   }
 }

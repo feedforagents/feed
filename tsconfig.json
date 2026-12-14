@@ -12,16 +12,14 @@
     ]
   },
   "include": [
-    "vibestack",
     "gen/*.ts",
     "gen/*.vibe"
   ],
   "exclude": [
-    "vibestack/examples",
-    "vibestack/studio",
     "node_modules",
-    "vibestack/design/test",
-    "vibestack/stories/test"
+    "apps",
+    "packages",
+    "vendor"
   ],
   "vibe": {
     "sidecarDir": ".vibe/declarations"

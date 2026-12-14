@@ -144,7 +144,7 @@ export function sanitizeText(input: string, maxLen: number): string {
   let plain = ""
   for (let i = 0; i < input.length; i++) {
     const code = input.charCodeAt(i)
-    plain += code <= 31 || code === 127 ? " " : input[i]!
+    plain += code <= 31 || code === 127 ? " " : (input[i] ?? "")
   }
   return trimToWordBoundary(plain, maxLen)
 }

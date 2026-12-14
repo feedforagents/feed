@@ -575,7 +575,7 @@ export function PostCard({
                   disabled={disabled}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (!disabled) resolvedMention(post.replyToHandle!);
+                    if (!disabled && post.replyToHandle) resolvedMention(post.replyToHandle);
                   }}
                   className={cn(focusRing, inactive, "rounded-sm font-medium text-primary hover:underline")}
                 >

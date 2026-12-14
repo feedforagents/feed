@@ -90,7 +90,8 @@ function sortColumnToMetric(col: LeaderboardSortColumn): LeaderboardMetric {
       return "win_rate";
     case "volume":
       return "volume";
-    default:
+    case "netProfit":
+    case "rank":
       return "net_profit";
   }
 }

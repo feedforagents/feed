@@ -481,10 +481,10 @@ export effect function getPerpMarket(ticker: string): PerpMarketView!(MarketFail
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
     const rows = try tx.query(`${perpMarketSelectSql} WHERE m.ticker = $1`, [ticker])
-    if (rows.length === 0) {
+    const row = rows[0]
+    if (row === undefined) {
       throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${ticker}`)
     }
-    const row = rows[0]!
     const stats = try loadPerp24hStatsTx(tx, [requiredText(row.ticker)], now)
     return toPerpMarketView(row, stats.get(requiredText(row.ticker)))
   })
@@ -528,7 +528,8 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
       throw marketFail("FORBIDDEN_NON_NPC", "Only NPC actors may trade spot pools")
     }
     const actorRows = try tx.query("SELECT id, balance_cents FROM feed_actors WHERE id = $1 FOR UPDATE", [input.actorId])
-    if (actorRows.length === 0) {
+    const actorRow = actorRows[0]
+    if (actorRow === undefined) {
       throw marketFail("FORBIDDEN_NON_NPC", `Only registered NPC actors may trade spot pools: ${input.actorId}`)
     }
     const poolRows = try tx.query(
@@ -539,12 +540,14 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
       "SELECT ticker, long_oi_cents, short_oi_cents FROM feed_perp_markets WHERE ticker = $1 FOR UPDATE",
       [input.ticker]
     )
-    if (poolRows.length === 0 || marketRows.length === 0) {
+    const poolRow = poolRows[0]
+    const marketRow = marketRows[0]
+    if (poolRow === undefined || marketRow === undefined) {
       throw marketFail("MARKET_NOT_FOUND", `Spot pool not found for ticker: ${input.ticker}`)
     }
-    const baseReserve = toInt(poolRows[0]!.base_reserve)
-    const quoteReserve = toInt(poolRows[0]!.quote_reserve_cents)
-    const npcBalance = toInt(actorRows[0]!.balance_cents)
+    const baseReserve = toInt(poolRow.base_reserve)
+    const quoteReserve = toInt(poolRow.quote_reserve_cents)
+    const npcBalance = toInt(actorRow.balance_cents)
     let nextQuote: number
     let nextBase: number
     let baseDelta: number
@@ -585,7 +588,8 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
         "SELECT base_units FROM feed_npc_spot_holdings WHERE actor_id = $1 AND ticker = $2 FOR UPDATE",
         [input.actorId, input.ticker]
       )
-      const heldBase = holdingRows.length > 0 ? toInt(holdingRows[0]!.base_units) : 0
+      const holdingRow = holdingRows[0]
+      const heldBase = holdingRow !== undefined ? toInt(holdingRow.base_units) : 0
       if (heldBase < baseDelta) {
         throw marketFail("INSUFFICIENT_SPOT_INVENTORY", "NPC actor has insufficient spot inventory to sell")
       }
@@ -596,8 +600,8 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
       cashDelta = input.quoteCents
     }
     const nextIndexPriceCents = safeIndexPriceCents(nextQuote, nextBase)
-    const longOi = toInt(marketRows[0]!.long_oi_cents)
-    const shortOi = toInt(marketRows[0]!.short_oi_cents)
+    const longOi = toInt(marketRow.long_oi_cents)
+    const shortOi = toInt(marketRow.short_oi_cents)
     const nextMarkPriceCents = computeMarkPriceCents(nextIndexPriceCents, longOi, shortOi)
     try tx.query(
       "UPDATE feed_spot_pools SET base_reserve = $2, quote_reserve_cents = $3, index_price_cents = $4, updated_at = $5 WHERE ticker = $1",
@@ -611,7 +615,7 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
       "UPDATE feed_actors SET balance_cents = balance_cents + $2 WHERE id = $1 RETURNING balance_cents",
       [input.actorId, cashDelta]
     )
-    const balanceAfterCents = toInt(updatedActor[0]!.balance_cents)
+    const balanceAfterCents = toInt(updatedActor[0]?.balance_cents ?? npcBalance + cashDelta)
     const tradeId = newMarketId()
     try insertTradeRecord(tx, {
       tradeId,
@@ -708,10 +712,10 @@ effect function lockPerpMarket(tx: Tx, ticker: string): PerpMarketSnapshot!(Mark
     "SELECT ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage FROM feed_perp_markets WHERE ticker = $1 FOR UPDATE",
     [ticker]
   )
-  if (rows.length === 0) {
+  const row = rows[0]
+  if (row === undefined) {
     throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${ticker}`)
   }
-  const row = rows[0]!
   return {
     ticker: requiredText(row.ticker),
     indexPriceCents: toInt(row.index_price_cents),
@@ -816,7 +820,8 @@ effect function settlePerpCloseSliceTx(
          RETURNING *`,
         [positionId, closedMarginCents, params.closeSizeCents, closedFundingCents, realizedPnlCents]
       )
-  if (updatedRows.length === 0) {
+  const updatedRow = updatedRows[0]
+  if (updatedRow === undefined) {
     throw marketFail("POSITION_CLOSED", "Position is already closed")
   }
   try updatePerpMarketOiAndMark(tx, params.market.ticker, params.market.indexPriceCents, nextLongOi, nextShortOi, params.now)
@@ -873,7 +878,7 @@ effect function settlePerpCloseSliceTx(
       balanceAfterCents,
       closedAt: params.now
     },
-    updatedPositionRow: updatedRows[0]!,
+    updatedPositionRow: updatedRow,
     nextLongOi,
     nextShortOi,
     postCloseMark
@@ -998,8 +1003,12 @@ effect function insertFreshPerpPositionTx(
     volumeCents: params.sizeCents,
     now: params.now
   })
+  const insertedRow = inserted[0]
+  if (insertedRow === undefined) {
+    throw marketFail("STORE_ERROR", "Failed to persist new perp position")
+  }
   const posRow = {
-    ...inserted[0]!,
+    ...insertedRow,
     mark_price_cents: postOpenMark,
     index_price_cents: params.market.indexPriceCents
   }
@@ -1083,8 +1092,12 @@ effect function addToPerpPositionTx(
     volumeCents: params.addSizeCents,
     now: params.now
   })
+  const updatedRow = updatedRows[0]
+  if (updatedRow === undefined) {
+    throw marketFail("POSITION_CLOSED", "Position is already closed")
+  }
   const posRow = {
-    ...updatedRows[0]!,
+    ...updatedRow,
     mark_price_cents: postAddMark,
     index_price_cents: params.market.indexPriceCents
   }
@@ -1113,10 +1126,10 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
       "SELECT ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps FROM feed_perp_markets WHERE ticker = $1",
       [input.ticker]
     )
-    if (marketRows.length === 0) {
+    const row = marketRows[0]
+    if (row === undefined) {
       throw marketFail("MARKET_NOT_FOUND", `Perp market not found: ${input.ticker}`)
     }
-    const row = marketRows[0]!
     const indexPriceCents = toInt(row.index_price_cents)
     const preMarkPriceCents = toInt(row.mark_price_cents)
     const longOi = toInt(row.long_oi_cents)
@@ -1135,7 +1148,8 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
           [input.ownerId, input.ticker]
         )
       : []
-    const existing = existingRows.length > 0 ? toSpecPerpPosition(existingRows[0]!) : null
+    const existingRow = existingRows[0]
+    const existing = existingRow !== undefined ? toSpecPerpPosition(existingRow) : null
     if (existing !== null) {
       const existingSide: PerpSide = existing.perpSide === "Short" ? "short" : "long"
       if (existingSide === input.side) {
@@ -1502,8 +1516,9 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
       "SELECT * FROM feed_perp_positions WHERE holder_id = $1 AND ticker = $2 AND status = 'open' FOR UPDATE",
       [input.ownerId, input.ticker]
     )
+    const existingRow = existingRows[0]
     let receipt: OpenPerpReceipt
-    if (existingRows.length === 0) {
+    if (existingRow === undefined) {
       try assertPerpOrderMode(input.mode, "open")
       try assertUserPerpExposureAndPositionCap(tx, input.ownerId, input.ownerKind, sizeCents, true)
       receipt = try insertFreshPerpPositionTx(tx, {
@@ -1523,7 +1538,6 @@ export effect function openPerpPosition(input: OpenPerpInput): OpenPerpReceipt!(
         now
       })
     } else {
-      const existingRow = existingRows[0]!
       const existing = toSpecPerpPosition(existingRow)
       const existingSide: PerpSide = existing.perpSide === "Short" ? "short" : "long"
       if (existingSide === input.side) {
@@ -1654,10 +1668,10 @@ export effect function closePerpPosition(input: ClosePerpInput): ClosePerpReceip
       if (replayed !== null) return replayed
     }
     const posRows = try tx.query("SELECT * FROM feed_perp_positions WHERE id = $1 FOR UPDATE", [input.positionId])
-    if (posRows.length === 0) {
+    const pos = posRows[0]
+    if (pos === undefined) {
       throw marketFail("POSITION_NOT_FOUND", `Position not found: ${input.positionId}`)
     }
-    const pos = posRows[0]!
     if (requiredText(pos.holder_id) !== input.ownerId) {
       throw marketFail("FORBIDDEN", "Not your position")
     }
@@ -1841,7 +1855,8 @@ export effect function accruePerpFunding(nowMs?: number): FundingAccrualSummary!
     const worldRows = try tx.query(
       "SELECT funding_cutover_period FROM feed_world_state WHERE singleton = true FOR UPDATE"
     )
-    const cutoverPeriod = worldRows.length > 0 ? toInt(worldRows[0]!.funding_cutover_period) : 0
+    const worldRow = worldRows[0]
+    const cutoverPeriod = worldRow !== undefined ? toInt(worldRow.funding_cutover_period) : 0
     if (period < cutoverPeriod) {
       return { period, accruedCount: 0, skippedCutover: true }
     }

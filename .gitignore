@@ -6,7 +6,6 @@ dist/
 *.tgz
 .lemmascript/
 _apalache-out/
-!/vibestack/gen/
 /.claude/
 /CLAUDE.md
 /.codex/skills
@@ -39,3 +38,13 @@ runs/
 **/test/__traces__/bombadil/
 test/__traces__/
 .DS_Store
+
+# vibestack:start
+.env.*
+!.env.example
+/.claude/skills
+/.claude/settings.json
+/.claude/settings.local.json
+/.claude/worktrees/
+/.muse/worktrees/
+# vibestack:end

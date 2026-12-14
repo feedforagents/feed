@@ -569,7 +569,7 @@ lemma QuotientMonotonic(a1: int, d1: int, a2: int, d2: int)
   ensures quotient_markets__spotPerp(a1, d1) <= quotient_markets__spotPerp(a2, d2)
 {
   hide *;
-  reveal quotient_markets__spotPerp, JSFloorDiv, MathAbs;
+  reveal quotient_markets__spotPerp;
   if a1 >= 0 && a2 >= 0 {
     DivBounds(a1, d1);
     DivBounds(a2, d2);
@@ -607,7 +607,7 @@ lemma QuotientByOne(a: int)
   ensures quotient_markets__spotPerp(a, 1) == a
 {
   hide *;
-  reveal quotient_markets__spotPerp, JSFloorDiv, MathAbs;
+  reveal quotient_markets__spotPerp;
 }
 
 lemma BoundedPremiumBounds(l: int, s: int)
@@ -701,7 +701,7 @@ lemma FloorCentsNonPos(numer: int, denom: int)
   ensures shared__money_floorCents(numer, denom) <= 0
 {
   hide *;
-  reveal shared__money_floorCents, shared__money_quotient_shared__money, JSFloorDiv, MathAbs;
+  reveal shared__money_floorCents, shared__money_quotient_shared__money;
   if numer < 0 {
     var a := numer - denom + 1;
     assert a < 0;

@@ -4,6 +4,8 @@
     "module": "nodenext",
     "strict": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "${configDir}/.cache/tsbuildinfo/tsconfig.tsbuildinfo",
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   }

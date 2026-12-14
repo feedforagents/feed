@@ -9,7 +9,7 @@
     "./styles.css": "./styles.css"
   },
   "scripts": {
-    "gen": "node ../../vibestack/stories/cli.ts gen --check",
+    "gen": "spec stories gen --check",
     "storybook": "storybook dev --no-open",
     "storybook:build": "storybook build",
     "test": "vitest run",
@@ -60,7 +60,7 @@
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vibelang": "0.0.13",
-    "vibestack": "workspace:*",
+    "vibestack": "https://github.com/lalalune/vibestack/releases/download/v0.4.7/vibestack-0.4.7.tgz",
     "vite": "catalog:",
     "vitest": "catalog:"
   }

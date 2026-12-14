@@ -1,18 +1,22 @@
 packages:
   - apps/*
   - packages/*
-  - vibestack/studio
   - vendor/eliza/packages/core
   - vendor/eliza/packages/cloud
   - vendor/eliza/packages/agent
 
+patchedDependencies:
+  vibelang-vite@0.0.13: patches/vibelang-vite@0.0.13.patch
+  vibestack@0.4.7: patches/vibestack@0.4.7.patch
+
 # One version of each shared dependency; a package writes "catalog:".
-# Effect and VibeLang are pinned exactly in the root package.json instead,
-# where `spec init` reads them: VibeLang 0.0.13 accepts Effect 4.1.1 only.
+# Effect and VibeLang are pinned exactly: VibeLang 0.0.13 accepts Effect 4.1.1 only.
 catalog:
   "@alchemy.run/cloudflare": 2.0.0-beta.85
   "@alchemy.run/test": 2.0.0-beta.85
+  "@antithesishq/bombadil": 0.7.10
   "@cloudflare/workers-types": ^4.20260429.1
+  "@effect/vitest": 4.1.1
   "@electric-sql/pglite": ^0.4.6
   "@eslint-react/eslint-plugin": ^5.30.2
   "@eslint/js": ^10.0.1
@@ -26,10 +30,12 @@ catalog:
   "@vitest/browser": 5.1.0
   "@vitest/browser-playwright": 5.1.0
   alchemy: 2.0.0-beta.85
+  effect: 4.1.1
   eslint: ^10.14.0
   eslint-plugin-better-tailwindcss: ^4.11.0
   eslint-plugin-boundaries: ^7.4.3
   eslint-plugin-react-hooks: ^7.1.1
+  eslint-plugin-react-refresh: ^0.5.8
   happy-dom: ^21.0.4
   jose: 6.2.17
   jscpd: ^5.4.2
@@ -46,6 +52,9 @@ catalog:
   turbo: ^2.11.11
   typescript: ^6.0.3
   typescript-eslint: ^8.72.2
+  vibelang: 0.0.13
+  vibelang-runtime: 0.0.13
+  vibelang-vite: 0.0.13
   vite: 8.3.5
   vitest: 5.1.0
   wrangler: ^4.129.1
@@ -77,7 +86,14 @@ catalog:
   tailwind-merge: ^3.7.0
 
 overrides:
+  "@effect/platform-bun": 4.1.1
+  "@effect/platform-node": 4.1.1
   "@effect/platform-node-shared": 4.1.1
+  "@effect/sql-d1": 4.1.1
+  rolldown: ^1.2.19
+  typescript: ^6.0.3
+  unenv: 2.0.0-rc.24
+  workerd: 1.20261113.1
 
 # madge 8 declares TypeScript 5 as an optional peer; it reads TypeScript 6
 # projects through --ts-config all the same.
@@ -89,7 +105,6 @@ onlyBuiltDependencies:
   - esbuild
   - workerd
 
-allowBuilds:
-  esbuild: true
-  protobufjs: false
-  workerd: true
+ignoredBuiltDependencies:
+  - dprint
+  - protobufjs

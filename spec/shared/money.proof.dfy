@@ -44,6 +44,7 @@ lemma FloorCentsAdd(a: int, b: int, d: int)
   requires a >= 0 && b >= 0 && d > 0
   ensures floorCents(a, d) + floorCents(b, d) <= floorCents(a + b, d)
 {
+  hide *;
   QuotientNonNeg(a, d);
   QuotientNonNeg(b, d);
   QuotientNonNeg(a + b, d);

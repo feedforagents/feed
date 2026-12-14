@@ -998,13 +998,16 @@ function pickWeightedFromPool(
     let cursor = hashString(`${bucketKey}:${salt}:${slot}`) % Math.max(1, totalWeight)
     let pickedIdx = 0
     for (let i = 0; i < pool.length; i += 1) {
-      cursor -= actorSelectionWeight(pool[i]!.tier)
+      const candidate = pool[i]
+      if (candidate === undefined) continue
+      cursor -= actorSelectionWeight(candidate.tier)
       if (cursor < 0) {
         pickedIdx = i
         break
       }
     }
-    picked.push(pool[pickedIdx]!)
+    const pickedActor = pool[pickedIdx]
+    if (pickedActor !== undefined) picked.push(pickedActor)
     pool.splice(pickedIdx, 1)
   }
   return picked

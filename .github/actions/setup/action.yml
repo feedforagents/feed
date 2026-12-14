@@ -170,7 +170,7 @@ runs:
           echo "key=$key"
           echo "path<<EOF"
           if [[ $JOB == selftest-* ]]; then printf '%s\n' .cache/selftest/.spec-cache
-          else printf '%s\n' .spec-cache 'apps/*/.spec-cache' 'packages/*/.spec-cache' vibestack/studio/.spec-cache 'vibestack/examples/*/.spec-cache'
+          else printf '%s\n' .spec-cache 'apps/*/.spec-cache' 'packages/*/.spec-cache'
           fi
           echo '~/.quint'
           echo "EOF"
@@ -413,7 +413,7 @@ runs:
       if: inputs.verification == 'true'
       shell: bash
       run: |
-        version=$(node -p "require('@informalsystems/quint/dist/src/rust/binaryManager.js').QUINT_EVALUATOR_VERSION")
+        version=$(node --input-type=module -e 'import { createRequire } from "node:module"; const r = createRequire(import.meta.url); const v = createRequire(r.resolve("vibestack/package.json")); console.log(v("@informalsystems/quint/dist/src/rust/binaryManager.js").QUINT_EVALUATOR_VERSION);')
         echo "version=$version" >> "$GITHUB_OUTPUT"
     - id: quint-cache
       if: inputs.verification == 'true' && inputs.cache-verification == 'false'
@@ -473,15 +473,12 @@ runs:
         path: ~/.cache/ms-playwright
         key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}-${{ steps.resolve-options.outputs.install-chromium }}
     - name: Install Chromium
-      if: inputs.verification == 'true' && inputs.job != 'selftest-b' && inputs.job != 'selftest-rest' && !startsWith(inputs.job, 'simulate-')
+      if: inputs.verification == 'true' && !startsWith(inputs.job, 'simulate-')
       run: |
-        node --input-type=module - "${{ inputs.job == 'selftest-a' }}" "${{ inputs.job == 'verify' }}" "${{ inputs.cache-verification == 'true' }}" <<'JS'
-        import { installChromium, prepareChromiumShell } from "./vibestack/chromium.ts";
-        import { hostedCachedFixture } from "./vibestack/selftests/install.ts";
-        const [fullOnly, verify, cacheVerification] = process.argv.slice(2);
-        if (fullOnly === "true") {
-          if (cacheVerification !== "true" || !hostedCachedFixture()) await installChromium("full");
-        } else if (verify !== "true" || cacheVerification !== "true" || !await prepareChromiumShell()) {
+        node --input-type=module - "${{ inputs.job == 'verify' }}" "${{ inputs.cache-verification == 'true' }}" <<'JS'
+        import { installChromium, prepareChromiumShell } from "vibestack/chromium";
+        const [verify, cacheVerification] = process.argv.slice(2);
+        if (verify !== "true" || cacheVerification !== "true" || !await prepareChromiumShell()) {
           await installChromium("both");
         }
         JS

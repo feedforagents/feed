@@ -8,6 +8,7 @@ import {
 } from "@repo/db"
 import { SignJWT, jwtVerify } from "jose"
 import {
+  Schemas as EmailSchemas,
   canCompleteEmailOnboarding,
   canConsumeMagicLink,
   canRequestLinkEmail,
@@ -199,7 +200,7 @@ export effect function normalizeEmail(raw: string): string!AuthFailure {
 
 export function maskEmail(normalized: string): string {
   const atIndex = normalized.indexOf("@")
-  if (atIndex <= 0) return declassifyEmailMasked(normalized)
+  if (atIndex <= 0) return declassifyEmailMasked(Schema.decodeUnknownSync(EmailSchemas.SecretEmail)(normalized))
   const local = normalized.slice(0, atIndex)
   const domain = normalized.slice(atIndex + 1)
   return `${local[0]}***@${domain}`
@@ -511,12 +512,14 @@ effect function sendEmailMagicLinkInternal(input: {
       throw err
     }
   }
+  const secretEmail = Schema.decodeUnknownSync(EmailSchemas.SecretEmail)(normalizedEmail)
+  const secretMagicToken = Schema.decodeUnknownSync(EmailSchemas.SecretMagicToken)(magicToken)
   if (input.purpose === "link_email") {
     stepRequestLinkEmail(
       { ...initialEmailAuth, status: "EmailActive", emailHash: "", now },
-      normalizedEmail,
+      secretEmail,
       emailHash,
-      magicToken,
+      secretMagicToken,
       tokenHash,
       input.recentSignInOrFirstLink,
       true,
@@ -527,9 +530,9 @@ effect function sendEmailMagicLinkInternal(input: {
   } else {
     stepRequestMagicLink(
       { ...initialEmailAuth, now },
-      normalizedEmail,
+      secretEmail,
       emailHash,
-      magicToken,
+      secretMagicToken,
       tokenHash,
       true,
       turnstilePassed,

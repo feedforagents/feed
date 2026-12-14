@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { cn } from "../lib/cn.ts";
 import { description, heading, overlay, panel } from "../lib/overlay.ts";
-import { buttonVariants } from "./Button.tsx";
+import { buttonVariants } from "../lib/button-variants.ts";
 import { CardFooter } from "./Card.tsx";
 
 export type AlertDialogProps = ComponentProps<typeof AlertDialogPrimitive.Root>;

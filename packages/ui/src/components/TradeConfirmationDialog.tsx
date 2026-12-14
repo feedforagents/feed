@@ -13,7 +13,7 @@ import {
   AlertDialogTitle,
 } from "./AlertDialog.tsx";
 import { Badge } from "./Badge.tsx";
-import { buttonVariants } from "./Button.tsx";
+import { buttonVariants } from "../lib/button-variants.ts";
 
 export type TradeConfirmationDetails =
   | {

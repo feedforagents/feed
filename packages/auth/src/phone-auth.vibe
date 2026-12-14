@@ -13,6 +13,7 @@ import {
 import { HttpClientRequest } from "effect/http"
 import { SignJWT, jwtVerify } from "jose"
 import {
+  Schemas as PhoneSchemas,
   admitPasswordSignIn,
   canCompleteOnboarding,
   canDeleteAccount,
@@ -316,7 +317,7 @@ effect function normalizePhoneE164(raw: string): string!AuthFailure {
 }
 
 function extractLast2(phoneE164: string): string {
-  return phoneE164.length >= 2 ? phoneE164.slice(-2) : declassifyPhoneLast2(phoneE164)
+  return phoneE164.length >= 2 ? phoneE164.slice(-2) : declassifyPhoneLast2(Schema.decodeUnknownSync(PhoneSchemas.SecretPhone)(phoneE164))
 }
 
 export function normalizeIpPrefix(ipAddress: string): string {
@@ -687,7 +688,8 @@ effect function parseOnboardingInputAndVerifyJwt<C>(
     throw new AuthFailure({ code: "invalid_onboarding_token", message: "Invalid onboarding token.", status: 401 })
   }
   const bio = (input.bio ?? "").trim().slice(0, 280)
-  const displayName = (input.displayName?.trim() ?? "") !== "" ? input.displayName!.trim().slice(0, 80) : username
+  const trimmedDisplayName = input.displayName?.trim() ?? ""
+  const displayName = trimmedDisplayName !== "" ? trimmedDisplayName.slice(0, 80) : username
   return { username, bio, displayName, claims }
 }
 
@@ -1077,10 +1079,12 @@ effect function sendPhoneChallenge(input: {
       throw err
     }
   }
+  const secretPhone = Schema.decodeUnknownSync(PhoneSchemas.SecretPhone)(normalizedPhone)
+  const secretCode = Schema.decodeUnknownSync(PhoneSchemas.SecretCode)(issuedCode)
   if (input.purposeKey === "feed_phone_change") {
-    requestPhoneChangeCode({ ...initial, status: "AccountActive", phoneHash, now }, normalizedPhone, phoneHash, issuedCode, country, false, false, turnstilePassed, true, input.oldPhoneVerifiedOrRecovery, true)
+    requestPhoneChangeCode({ ...initial, status: "AccountActive", phoneHash, now }, secretPhone, phoneHash, secretCode, country, false, false, turnstilePassed, true, input.oldPhoneVerifiedOrRecovery, true)
   } else {
-    requestSignInCode({ ...initial, now }, normalizedPhone, phoneHash, issuedCode, country, false, false, turnstilePassed, true)
+    requestSignInCode({ ...initial, now }, secretPhone, phoneHash, secretCode, country, false, false, turnstilePassed, true)
   }
   try store.transaction(effect (tx: Tx) => {
     try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`feed:sms-send:${phoneHash}`])

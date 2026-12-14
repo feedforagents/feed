@@ -19,7 +19,7 @@ import { formatPts } from "../lib/hosts.ts";
 export type LeaderboardAudienceFilter = "all" | "traders" | "npcs";
 export type LeaderboardTimeframe = "24H" | "7D" | "30D" | "ALL";
 
-export const LEADERBOARD_TIMEFRAMES: readonly LeaderboardTimeframe[] = ["24H", "7D", "30D", "ALL"];
+const LEADERBOARD_TIMEFRAMES: readonly LeaderboardTimeframe[] = ["24H", "7D", "30D", "ALL"];
 
 export type LeaderboardPanelProps = Omit<ComponentProps<"div">, "children"> & {
   /** Ranked rows for the current page and filters. */

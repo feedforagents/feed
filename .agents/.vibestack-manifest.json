@@ -1,0 +1,13 @@
+{
+  "version": "0.4.7",
+  "files": {
+    ".agents/claude-settings.json": "fe80c496f6ec5bc3c3233a4b6a83113a754271cd7adc61df670f6d3ea927b09b",
+    ".agents/skills/alchemy/SKILL.md": "b0e806d27d53aa70a5d6fc8ae2695f3a8f7eab29c2f8bdd403db2c05df58eef4",
+    ".agents/skills/benchmark-checklist/SKILL.md": "7b6018df84cefc7e65625026a4eee354cd1ba7370c96dc767c6051047837af62",
+    ".agents/skills/branches/SKILL.md": "41600944c664b939db59712d21edaf361383e8457528138a98f56a63e7402c87",
+    ".agents/skills/LICENSE.pstack": "bc957ca6bee02792566a1a028d105e02e247c6e77cf057061674273da77b200e",
+    ".agents/skills/prove/SKILL.md": "4fa105b411a8c76b0ad348ff6a54cf356288127954b15abac516017248fa675f",
+    ".agents/skills/remote/SKILL.md": "214de8002b4b08e412a5941442618449011ee2f0e5a97bb0fdab61caf432f34c",
+    "SPEC.md": "57cf0f5f841fc11a843acec78b8df3c2d39f16137458ef2f19eac6f06e2b7bc0"
+  }
+}

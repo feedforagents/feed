@@ -1,0 +1,54 @@
+diff --git a/dist/gen/secrecy.js b/dist/gen/secrecy.js
+index 1111111111111111111111111111111111111111..2222222222222222222222222222222222222222 100644
+--- a/dist/gen/secrecy.js
++++ b/dist/gen/secrecy.js
+@@ -268,17 +268,37 @@ export function sealing({ funs, vals, sig, inferred, variants }, { isSecret, res
+         return r?.kind === "rec" ? fields(r).find((x) => x.fieldName === f)?.fieldType : undefined;
+     };
+     const elem = (t) => { const r = t && resolve(t); return r?.kind === "list" || r?.kind === "set" ? r.elem : r?.kind === "fun" ? r.res : undefined; };
+-    const record = (e, slot) => (slot && resolve(slot).kind === "rec" ? slot : named(inferred(e.id) ?? { kind: "none" }, "rec")?.type ?? inferred(e.id));
++    const record = (e, slot) => {
++        const t = slot && resolve(slot).kind === "rec" ? slot : inferred(e.id);
++        return t?.kind === "const" ? t : named(t ?? { kind: "none" }, "rec")?.type ?? t;
++    };
++    const letSlot = (d) => {
++        const t = d.typeAnnotation ?? inferred(d.id);
++        if (!t || t.kind === "const")
++            return t;
++        if (t.kind === "sum" || t.kind === "rec") {
++            const decl = named(t, t.kind);
++            if (decl) return { kind: "const", name: decl.name };
++        }
++        return t;
++    };
++    const heldOf = (e) => {
++        if (e.kind === "app" && e.opcode === "field")
++            return field(record(e.args[0], undefined), e.args[1].value) ?? inferred(e.id);
++        if (e.kind === "app" && byName.has(e.opcode))
++            return byName.get(e.opcode).typeAnnotation?.res ?? sig(byName.get(e.opcode)).result;
++        return inferred(e.id);
++    };
+     const visit = (e, slot) => {
+         if (slot) {
+-            const held = isSecret(inferred(e.id)), wanted = slot !== OPERAND && isSecret(slot);
++            const held = isSecret(heldOf(e)), wanted = slot !== OPERAND && isSecret(slot);
+             if (held && !wanted)
+                 reveal.add(e.id);
+             if (!held && wanted)
+                 conceal.add(e.id);
+         }
+         if (e.kind === "let")
+-            return [visit(e.opdef.expr), visit(e.expr, slot)].at(-1);
++            return [visit(e.opdef.expr, letSlot(e.opdef)), visit(e.expr, slot)].at(-1);
+         if (e.kind === "lambda")
+             return visit(e.expr);
+         if (e.kind !== "app")
+@@ -310,7 +330,7 @@ export function sealing({ funs, vals, sig, inferred, variants }, { isSecret, res
+         if (/^std_(getOr|nthOr)_/.test(op))
+             return visit(a[0]), visit(a[1]), visit(a[2], elem(inferred(a[0].id)));
+         if (op === "matchVariant")
+-            return visit(a[0]), a.forEach((x, i) => i % 2 === 0 && i && visit(x.expr, slot));
++            return visit(a[0], OPERAND), a.forEach((x, i) => i % 2 === 0 && i && visit(x.expr, slot));
+         if (variants.has(op))
+             return a.forEach((x) => visit(x, payload(fields(ownerOf(op).type).find((f) => f.fieldName === op.split("::").pop()))));
+         if (own)

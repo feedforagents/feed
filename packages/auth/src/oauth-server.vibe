@@ -1368,15 +1368,23 @@ effect function loadPendingDeviceCodeRowTx(
   now: number,
   forUpdate: boolean
 ): { readonly row: Row; readonly expiresAt: number }!(AuthFailure | StoreFailure) {
-  const suffix = forUpdate ? " FOR UPDATE" : ""
-  const rows = try tx.query(
-    `SELECT device_code_hash, user_code, client_id, client_name, scope, status, expires_at
-     FROM feed_device_codes
-     WHERE user_code = $1
-     ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, expires_at DESC
-     LIMIT 1${suffix}`,
-    [userCode]
-  )
+  const rows = forUpdate
+    ? try tx.query(
+        `SELECT device_code_hash, user_code, client_id, client_name, scope, status, expires_at
+         FROM feed_device_codes
+         WHERE user_code = $1
+         ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, expires_at DESC
+         LIMIT 1 FOR UPDATE`,
+        [userCode]
+      )
+    : try tx.query(
+        `SELECT device_code_hash, user_code, client_id, client_name, scope, status, expires_at
+         FROM feed_device_codes
+         WHERE user_code = $1
+         ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, expires_at DESC
+         LIMIT 1`,
+        [userCode]
+      )
   const row = rows[0]
   if (row === undefined) {
     throw new AuthFailure({ code: "invalid_user_code", message: "Pairing code not found.", status: 404 })

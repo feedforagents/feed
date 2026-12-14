@@ -1,0 +1,63 @@
+{
+  "signOff": true,
+  "remote": {
+    "memoryGb": 6,
+    "setup": [
+      "pnpm install --frozen-lockfile --prefer-offline",
+      "pnpm run --if-present eliza:gen"
+    ],
+    "provision": [
+      "pnpm exec vibestack doctor --install"
+    ],
+    "commands": {
+      "check": {
+        "memoryGb": 14
+      },
+      "verify": {
+        "memoryGb": 12
+      },
+      "all": {
+        "memoryGb": 12
+      },
+      "test:all": {
+        "memoryGb": 12
+      },
+      "test:browser": {
+        "memoryGb": 12
+      },
+      "test:models": {
+        "memoryGb": 12
+      },
+      "build:all": {
+        "memoryGb": 8
+      },
+      "eliza:gen": {
+        "memoryGb": 8
+      },
+      "quick": {
+        "memoryGb": 8
+      },
+      "lint": {
+        "memoryGb": 8
+      },
+      "lint:js": {
+        "memoryGb": 8
+      },
+      "analyze": {
+        "memoryGb": 8
+      },
+      "deploy": {
+        "local": true
+      },
+      "deploy:plan": {
+        "local": true
+      },
+      "deploy:staging": {
+        "local": true
+      },
+      "deploy:production": {
+        "local": true
+      }
+    }
+  }
+}

@@ -118,7 +118,7 @@ function deterministicMarketFallback(user: string, seed: number): string {
     `Will ${actor?.name ?? "Sam AIltman"} push $${ticker} orderbook flow higher during this ${timeframe} epoch?`,
     `Will $${ticker} finish the ${timeframe} slot above consensus expectations?`,
   ]
-  const question = templates[(seed + Number(slot || 0)) % templates.length] ?? templates[0]!
+  const question = templates[(seed + Number(slot || 0)) % templates.length] ?? templates[0] ?? `Will $${ticker} finish the ${timeframe} slot above consensus expectations?`
   return JSON.stringify({
     question,
     description: `Slot ${slot} (${timeframe}) catalyst tracker around ${org?.name ?? ticker} and Feed market liquidity flows.`,
@@ -142,10 +142,10 @@ function parseFirstHeldPrediction(user: string): { readonly marketId: string; re
     const match = /^([^:]+):(yes|no)\((\d+)\)$/i.exec(item)
     if (!match) continue
     const shares = Number(match[3])
-    if (Number.isFinite(shares) && shares >= 100) {
+    if (Number.isFinite(shares) && shares >= 100 && match[1] !== undefined && match[2] !== undefined) {
       return {
-        marketId: match[1]!.trim(),
-        side: match[2]!.toLowerCase() === "no" ? "no" : "yes",
+        marketId: match[1].trim(),
+        side: match[2].toLowerCase() === "no" ? "no" : "yes",
         shares: Math.max(100, Math.floor(shares / 2)),
       }
     }
@@ -170,7 +170,7 @@ function pickActorFallbackPost(actorId: string | undefined, seed: number, ticker
     ticker ? `Still sizing up $${ticker} — the consensus narrative feels one news cycle behind.` : "Half the timeline is mistaking noise for signal again.",
     ticker ? `Interesting divergence between $${ticker} spot flow and the prediction tape.` : "Keeping dry powder until the next real move hits the tape.",
   ]
-  return sanitizeNarrativeText(templates[seed % templates.length] ?? templates[0]!, 240)
+  return sanitizeNarrativeText(templates[seed % templates.length] ?? templates[0] ?? "", 240)
 }
 
 function pickOrgFallbackPost(promptId: PromptId | undefined, orgId: string | undefined, orgField: string, seed: number): string {
@@ -181,7 +181,8 @@ function pickOrgFallbackPost(promptId: PromptId | undefined, orgId: string | und
   if (packOrg?.postExample && packOrg.postExample.length > 0) {
     const clean = packOrg.postExample.filter((line) => line.trim().length >= 20 && !hasFirstPersonSingularLeak(line))
     if (clean.length > 0) {
-      return sanitizeNarrativeText(clean[seed % clean.length]!, 240)
+      const pickedClean = clean[seed % clean.length]
+      if (pickedClean !== undefined) return sanitizeNarrativeText(pickedClean, 240)
     }
   }
   const displayName = packOrg?.name ?? (cleanOrgName || "Feed Wire")
@@ -192,7 +193,7 @@ function pickOrgFallbackPost(promptId: PromptId | undefined, orgId: string | und
         `WIRE: Traders reprice short-dated narrative odds as major tech desks brace for the next announcement window.`,
         `EXCLUSIVE: Industry insiders tell ${displayName} that compute supply timelines are tightening ahead of quarter-end.`,
       ]
-      return sanitizeNarrativeText(lines[seed % lines.length]!, 240)
+      return sanitizeNarrativeText(lines[seed % lines.length] ?? "", 240)
     }
     case "orgGovernmentPost": {
       const lines = [
@@ -200,7 +201,7 @@ function pickOrgFallbackPost(promptId: PromptId | undefined, orgId: string | und
         `Official bulletin: interagency working groups continue evaluating systemic AI compute concentration and compliance standards.`,
         `Public affairs notice: ${displayName} has opened a formal inquiry window regarding emerging sector practices.`,
       ]
-      return sanitizeNarrativeText(lines[seed % lines.length]!, 240)
+      return sanitizeNarrativeText(lines[seed % lines.length] ?? "", 240)
     }
     case "orgVcPost": {
       const lines = [
@@ -208,7 +209,7 @@ function pickOrgFallbackPost(promptId: PromptId | undefined, orgId: string | und
         `We back technical teams shipping faster than incumbents can schedule a committee review.`,
         `New thesis note: distribution plus proprietary data compounds faster than raw model hype.`,
       ]
-      return sanitizeNarrativeText(lines[seed % lines.length]!, 240)
+      return sanitizeNarrativeText(lines[seed % lines.length] ?? "", 240)
     }
     case "orgFinancialPost": {
       const lines = [
@@ -216,7 +217,7 @@ function pickOrgFallbackPost(promptId: PromptId | undefined, orgId: string | und
         `Our macro desk is tracking tighter funding spreads and disciplined institutional positioning across index benchmarks.`,
         `Capital markets note: liquidity depth remains resilient even as short-term headline risk spikes.`,
       ]
-      return sanitizeNarrativeText(lines[seed % lines.length]!, 240)
+      return sanitizeNarrativeText(lines[seed % lines.length] ?? "", 240)
     }
     case "orgFoundationPost": {
       const lines = [
@@ -224,7 +225,7 @@ function pickOrgFallbackPost(promptId: PromptId | undefined, orgId: string | und
         `Our working group continues coordinating open standards and resilient infrastructure upgrades across the network.`,
         `Community notice: governance discussions for the upcoming release cycle are now open for review.`,
       ]
-      return sanitizeNarrativeText(lines[seed % lines.length]!, 240)
+      return sanitizeNarrativeText(lines[seed % lines.length] ?? "", 240)
     }
     default: {
       const lines = [
@@ -232,7 +233,7 @@ function pickOrgFallbackPost(promptId: PromptId | undefined, orgId: string | und
         `We remain focused on shipping next-generation reliability and customer velocity across every product line.`,
         `Operational update: demand across our core stack continues outpacing legacy competitors.`,
       ]
-      return sanitizeNarrativeText(lines[seed % lines.length]!, 240)
+      return sanitizeNarrativeText(lines[seed % lines.length] ?? "", 240)
     }
   }
 }
@@ -319,7 +320,7 @@ function buildDeterministicFallback(request: CompletionRequest): string {
         `Policy Shockwaves Put Silicon Valley Prediction Odds on Edge`,
         `Capital Flows Shift as Institutional Traders Test Leveraged Benchmarks`,
       ]
-      const title = headlines[seed % headlines.length]!
+      const title = headlines[seed % headlines.length] ?? headlines[0] ?? "Feed Market Update"
       return JSON.stringify({
         title,
         summary: `${sanitizeText(orgName, 40)} examines shifting desk positioning and headline catalysts across active Feed markets.`,
@@ -344,7 +345,7 @@ function buildDeterministicFallback(request: CompletionRequest): string {
         `Silicon Valley desks react as "${rawHeadline}" triggers fresh prediction-market bets`,
         `Sources say "${rawHeadline}" has rival executives frantically rewriting Q3 decks`,
       ]
-      return sanitizeNarrativeText(patterns[seed % patterns.length]!, 155)
+      return sanitizeNarrativeText(patterns[seed % patterns.length] ?? patterns[0] ?? rawHeadline, 155)
     }
     case "cluePost": {
       const question = extractField(request.user, "Market Question") || "the active catalyst"

@@ -16,7 +16,7 @@ export interface SpotlightTutorialStep {
   highlightLabel?: string;
 }
 
-export const DEFAULT_MARKETS_TUTORIAL_STEPS: readonly SpotlightTutorialStep[] = [
+const DEFAULT_MARKETS_TUTORIAL_STEPS: readonly SpotlightTutorialStep[] = [
   {
     id: "pick-market",
     title: "Pick a Market",

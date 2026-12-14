@@ -18,7 +18,7 @@ import { cn, focusRing } from "../lib/cn.ts";
 
 export type MarketTimeRange = "1H" | "4H" | "1D" | "1W" | "ALL";
 
-export const MARKET_TIME_RANGES: readonly MarketTimeRange[] = ["1H", "4H", "1D", "1W", "ALL"];
+const MARKET_TIME_RANGES: readonly MarketTimeRange[] = ["1H", "4H", "1D", "1W", "ALL"];
 
 export interface LightweightChartPoint {
   /** Unix timestamp in milliseconds or seconds. */

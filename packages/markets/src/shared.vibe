@@ -123,8 +123,8 @@ export effect function findIdempotentTradeReceipt<A>(
      LIMIT 1`,
     [actorId, idempotencyKey]
   )
-  if (existingRows.length === 0) return null
-  const existing = existingRows[0]!
+  const existing = existingRows[0]
+  if (existing === undefined) return null
   const storedFingerprint = optionalText(existing.request_fingerprint)
   if (storedFingerprint !== requestFingerprint) {
     throw marketFail("IDEMPOTENCY_CONFLICT", "Idempotency-Key was already used with different trade parameters")

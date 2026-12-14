@@ -25,7 +25,7 @@ lemma CeilDivMulGe(numer: int, denom: int)
   ensures shared__money_ceilDiv(numer, denom) * denom >= numer
 {
   hide *;
-  reveal shared__money_ceilDiv, shared__money_quotient_shared__money, JSFloorDiv, MathAbs;
+  reveal shared__money_ceilDiv, shared__money_quotient_shared__money;
   var a := (numer + denom) - 1;
   DivNonNegAndBound(a, denom);
   var q := a / denom;
@@ -50,7 +50,7 @@ lemma FloorCentsBounds(numer: int, denom: int)
   ensures shared__money_floorCents(numer, denom) * denom <= numer
 {
   hide *;
-  reveal shared__money_floorCents, shared__money_quotient_shared__money, JSFloorDiv, MathAbs;
+  reveal shared__money_floorCents, shared__money_quotient_shared__money;
   DivNonNegAndBound(numer, denom);
   assert shared__money_floorCents(numer, denom) == numer / denom;
 }
@@ -61,7 +61,7 @@ lemma QuotientBounds(a: int, b: int)
   ensures quotient_markets__prediction(a, b) * b <= a
 {
   hide *;
-  reveal quotient_markets__prediction, JSFloorDiv, MathAbs;
+  reveal quotient_markets__prediction;
   DivNonNegAndBound(a, b);
   assert quotient_markets__prediction(a, b) == a / b;
 }

@@ -68,10 +68,11 @@ export function ProfileMediaPickers({
       <div className="flex flex-col gap-2">
         <span className="text-xs font-semibold text-muted-foreground">{avatarLabel}</span>
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-          {PRESET_AVATARS.map((url) => (
+          {PRESET_AVATARS.map((url, index) => (
             <button
               key={url}
               type="button"
+              aria-label={`Select preset avatar ${index + 1}`}
               onClick={() => onSelectAvatar(url)}
               className={`overflow-hidden rounded-full border-2 p-0.5 transition-colors ${avatarUrl === url ? "border-feed-brand" : "border-transparent hover:border-border"}`}
             >
@@ -84,10 +85,11 @@ export function ProfileMediaPickers({
       <div className="flex flex-col gap-2">
         <span className="text-xs font-semibold text-muted-foreground">{bannerLabel}</span>
         <div className="grid grid-cols-3 gap-2">
-          {PRESET_BANNERS.map((url) => (
+          {PRESET_BANNERS.map((url, index) => (
             <button
               key={url}
               type="button"
+              aria-label={`Select preset banner ${index + 1}`}
               onClick={() => onSelectBanner(url)}
               className={`overflow-hidden rounded-lg border-2 transition-colors ${bannerUrl === url ? "border-feed-brand" : "border-border hover:border-foreground/40"}`}
             >

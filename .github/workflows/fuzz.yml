@@ -47,21 +47,3 @@ jobs:
           git push origin "$BRANCH"
           gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "Fuzz counterexamples, nightly profile" \
             --body "The nightly fuzz run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID failed and saved these shrunk traces. Each is a regression test: decide whether the application or the spec is wrong, fix that, and keep the trace."
-  vibestack-fixture-selftests:
-    name: selftest (${{ matrix.shard }})
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [a, b, rest]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-      - uses: ./.github/actions/setup
-        with:
-          job: selftest-${{ matrix.shard }}
-          cache-verification: "false"
-      - run: pnpm selftest:tools:${{ matrix.shard }}

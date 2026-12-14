@@ -14,7 +14,7 @@ function hashSeed(input: string): number {
 }
 
 /** Deterministic fallback avatar path under `/assets/user-pfps/pfp-NNN.jpg` for a given seed string. */
-export function getDefaultAvatarUrl(seed: string): string {
+function getDefaultAvatarUrl(seed: string): string {
   const index = (hashSeed(seed.trim() || "feed") % PFP_COUNT) + 1;
   return `/assets/user-pfps/pfp-${String(index).padStart(3, "0")}.jpg`;
 }

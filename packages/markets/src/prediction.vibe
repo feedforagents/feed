@@ -484,10 +484,11 @@ export effect function getPredictionMarket(marketId: string): PredictionMarketVi
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const rows = try tx.query(`${publicMarketWithVolumeSql} WHERE m.id = $1`, [marketId])
-    if (rows.length === 0) {
+    const row = rows[0]
+    if (row === undefined) {
       throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${marketId}`)
     }
-    return toPredictionMarketView(rows[0]!)
+    return toPredictionMarketView(row)
   })
 }
 
@@ -509,10 +510,10 @@ effect function validateSellInput(side: PredictionSide, shares: number): void!Ma
 
 effect function readOpenPredictionMarketTx(tx: Tx, marketId: string, now: number): Row!(MarketFailure | StoreFailure) {
   const rows = try tx.query(`SELECT ${publicMarketColumns} FROM feed_prediction_markets WHERE id = $1`, [marketId])
-  if (rows.length === 0) {
+  const market = rows[0]
+  if (market === undefined) {
     throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${marketId}`)
   }
-  const market = rows[0]!
   if (parsePredictionStatus(market.status) !== "open" || now >= toInt(market.expires_at)) {
     throw marketFail("MARKET_CLOSED", "Prediction market is closed for trading")
   }
@@ -582,10 +583,11 @@ export effect function previewPredictionSell(input: PreviewPredictionSellInput):
         "SELECT shares, settled_at FROM feed_prediction_positions WHERE market_id = $1 AND holder_id = $2 AND side = $3",
         [input.marketId, input.holderId, toDbSide(input.side)]
       )
-      if (posRows.length === 0 || posRows[0]!.settled_at !== null) {
+      const pos = posRows[0]
+      if (pos === undefined || pos.settled_at !== null) {
         throw marketFail("INSUFFICIENT_SHARES", "No active prediction position to sell")
       }
-      const held = toInt(posRows[0]!.shares)
+      const held = toInt(pos.shares)
       if (held < input.shares) {
         throw marketFail("INSUFFICIENT_SHARES", "Insufficient shares to sell")
       }
@@ -634,10 +636,10 @@ effect function lockOpenPredictionMarket(tx: Tx, marketId: string, now: number):
     `SELECT ${publicMarketColumns} FROM feed_prediction_markets WHERE id = $1 FOR UPDATE`,
     [marketId]
   )
-  if (marketRows.length === 0) {
+  const market = marketRows[0]
+  if (market === undefined) {
     throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${marketId}`)
   }
-  const market = marketRows[0]!
   const status = parsePredictionStatus(market.status)
   const expiresAt = toInt(market.expires_at)
   if (status !== "open" || now >= expiresAt) {
@@ -913,7 +915,7 @@ export effect function buyPredictionShares(input: BuyPredictionInput): TradeRece
         viaClientName,
         idempotencyKey,
         requestFingerprint,
-        updatedMarketRow: updatedMarkets[0]!,
+        updatedMarketRow: updatedMarkets[0] ?? market,
         now
       })
     }
@@ -935,11 +937,12 @@ export effect function sellPredictionShares(input: SellPredictionInput): TradeRe
          FOR UPDATE`,
         [input.marketId, input.actorId, dbSide]
       )
-      if (posRows.length === 0 || posRows[0]!.settled_at !== null) {
+      const pos = posRows[0]
+      if (pos === undefined || pos.settled_at !== null) {
         throw marketFail("INSUFFICIENT_SHARES", "No active prediction position to sell")
       }
-      const heldShares = toInt(posRows[0]!.shares)
-      const prevCost = toInt(posRows[0]!.cost_basis_cents)
+      const heldShares = toInt(pos.shares)
+      const prevCost = toInt(pos.cost_basis_cents)
       if (heldShares < input.shares) {
         throw marketFail("INSUFFICIENT_SHARES", "Insufficient shares to sell")
       }
@@ -1003,7 +1006,7 @@ export effect function sellPredictionShares(input: SellPredictionInput): TradeRe
         viaClientName,
         idempotencyKey,
         requestFingerprint,
-        updatedMarketRow: updatedMarkets[0]!,
+        updatedMarketRow: updatedMarkets[0] ?? market,
         now
       })
     }
@@ -1019,10 +1022,10 @@ export effect function resolvePredictionMarketTx(
     "SELECT id, question, status, secret_outcome, resolved_outcome FROM feed_prediction_markets WHERE id = $1 FOR UPDATE",
     [input.marketId]
   )
-  if (marketRows.length === 0) {
+  const market = marketRows[0]
+  if (market === undefined) {
     throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${input.marketId}`)
   }
-  const market = marketRows[0]!
   const question = requiredText(market.question)
   const status = parsePredictionStatus(market.status)
   if (status === "resolved") {
@@ -1127,10 +1130,11 @@ export effect function cancelPredictionMarket(marketId: string): CancelPredictio
       "SELECT id, status FROM feed_prediction_markets WHERE id = $1 FOR UPDATE",
       [marketId]
     )
-    if (marketRows.length === 0) {
+    const marketRow = marketRows[0]
+    if (marketRow === undefined) {
       throw marketFail("MARKET_NOT_FOUND", `Prediction market not found: ${marketId}`)
     }
-    const status = parsePredictionStatus(marketRows[0]!.status)
+    const status = parsePredictionStatus(marketRow.status)
     if (status === "cancelled") {
       return {
         marketId,

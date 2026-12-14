@@ -333,8 +333,9 @@ effect function simulateCorrelatedSpotActivity(nowMs: number): number!StoreFailu
   const minuteIdx = minuteIndexOf(nowMs)
   const primaryPool =
     majorPools.length > 0 && minuteIdx % 2 === 0
-      ? majorPools[hashString(`spot-major:${minuteIdx}`) % majorPools.length]!
-      : poolList[hashString(`spot-all:${minuteIdx}`) % poolList.length]!
+      ? majorPools[hashString(`spot-major:${minuteIdx}`) % majorPools.length]
+      : poolList[hashString(`spot-all:${minuteIdx}`) % poolList.length]
+  if (primaryPool === undefined) return 0
   const baseSeed = hashString(`spot-sim:${minuteIdx}:${primaryPool.ticker}`)
   const primarySide: "buy" | "sell" = baseSeed % 2 === 0 ? "buy" : "sell"
   const primaryQuoteCents = 3_000 + (baseSeed % 10) * 1_000
@@ -370,15 +371,18 @@ effect function simulateCorrelatedSpotActivity(nowMs: number): number!StoreFailu
     let actorId = ""
     if (effectiveSide === "sell") {
       const holders = (holdingsByTicker.get(trade.ticker) ?? []).filter((h) => h.baseUnits >= neededUnits * 2)
-      if (holders.length > 0) {
-        actorId = holders[hashString(`seller:${minuteIdx}:${trade.salt}:${trade.ticker}`) % holders.length]!.actorId
+      const pickedSeller = holders.length > 0
+        ? holders[hashString(`seller:${minuteIdx}:${trade.salt}:${trade.ticker}`) % holders.length]
+        : undefined
+      if (pickedSeller !== undefined) {
+        actorId = pickedSeller.actorId
       } else {
         effectiveSide = "buy"
       }
     }
     if (actorId.length === 0) {
-      const buyerRow = snap.actorRows[hashString(`buyer:${minuteIdx}:${trade.salt}:${trade.ticker}`) % snap.actorRows.length]!
-      actorId = toText(buyerRow.id) ?? ""
+      const buyerRow = snap.actorRows[hashString(`buyer:${minuteIdx}:${trade.salt}:${trade.ticker}`) % snap.actorRows.length]
+      actorId = buyerRow !== undefined ? (toText(buyerRow.id) ?? "") : ""
     }
     if (actorId.length === 0) continue
     const receipt = executeNpcSpotTrade({
@@ -650,13 +654,16 @@ function pickWeightedOrgTypes(
     let cursor = hashString(`org-type:${bucket}:${slot}`) % Math.max(1, totalWeight)
     let pickedIdx = 0
     for (let i = 0; i < remaining.length; i += 1) {
-      cursor -= remaining[i]!.weight
+      const entry = remaining[i]
+      if (entry === undefined) continue
+      cursor -= entry.weight
       if (cursor < 0) {
         pickedIdx = i
         break
       }
     }
-    chosen.push(remaining[pickedIdx]!.type)
+    const pickedEntry = remaining[pickedIdx]
+    if (pickedEntry !== undefined) chosen.push(pickedEntry.type)
     remaining.splice(pickedIdx, 1)
   }
   return chosen
@@ -736,12 +743,14 @@ export effect function runOrganizationTick(nowMs?: number): { readonly skipped: 
       const selected: Array<Readonly<Record<string, unknown>>> = []
       const chosenIds = new Set<string>()
       for (let slot = 0; slot < chosenTypes.length; slot += 1) {
-        const typeKey = chosenTypes[slot]!
+        const typeKey = chosenTypes[slot]
+        if (typeKey === undefined) continue
         const pool = byType.get(typeKey) ?? []
         if (pool.length === 0) continue
         const startIdx = hashString(`org:${bucket}:${typeKey}:${slot}`) % pool.length
         for (let offset = 0; offset < pool.length; offset += 1) {
-          const pick = pool[(startIdx + offset) % pool.length]!
+          const pick = pool[(startIdx + offset) % pool.length]
+          if (pick === undefined) continue
           const id = toText(pick.id) ?? ""
           if (id && !chosenIds.has(id)) {
             selected.push(pick)
@@ -754,7 +763,8 @@ export effect function runOrganizationTick(nowMs?: number): { readonly skipped: 
       if (selected.length < targetCount) {
         const startIdx = hashString(`org-fill:${bucket}:${selected.length}`) % candidateRows.length
         for (let offset = 0; offset < candidateRows.length && selected.length < targetCount; offset += 1) {
-          const fallback = candidateRows[(startIdx + offset) % candidateRows.length]!
+          const fallback = candidateRows[(startIdx + offset) % candidateRows.length]
+          if (fallback === undefined) continue
           const id = toText(fallback.id) ?? ""
           if (id && !chosenIds.has(id)) {
             selected.push(fallback)
@@ -846,7 +856,7 @@ export effect function runArticleTick(nowMs?: number): { readonly skipped: boole
       })
       const fallbackOrg = organizations.find((o) => o.type === "media") ?? organizations[0]
       const cadenceBucket = Math.floor(resolvedNow / (routeCadenceMinutes("RouteArticleTick") * 60_000))
-      const chosen = data.mediaRows.length > 0 ? data.mediaRows[hashString(`article:${cadenceBucket}`) % data.mediaRows.length]! : null
+      const chosen = data.mediaRows.length > 0 ? (data.mediaRows[hashString(`article:${cadenceBucket}`) % data.mediaRows.length] ?? null) : null
       const orgId = toText(chosen?.id) ?? fallbackOrg?.id ?? "feed-wire"
       const orgName = toText(chosen?.name) ?? fallbackOrg?.name ?? "The Feed Wire"
       const orgDesc = toText(chosen?.description) ?? fallbackOrg?.description ?? "Feed financial wire"
@@ -1076,7 +1086,8 @@ export effect function runRssRefreshTick(nowMs?: number): RssRefreshResult!(Engi
       const feedCount = Math.min(6, configuredUrls.length)
       const selectedUrls: string[] = []
       for (let i = 0; i < feedCount; i += 1) {
-        selectedUrls.push(configuredUrls[(bucket + i) % configuredUrls.length]!)
+        const nextUrl = configuredUrls[(bucket + i) % configuredUrls.length]
+        if (nextUrl !== undefined) selectedUrls.push(nextUrl)
       }
       const feedAttempts = try Effect.forEach(
         selectedUrls,

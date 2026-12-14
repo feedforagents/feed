@@ -184,14 +184,21 @@ function buildLedger(
 }
 
 effect function loadOpenPerpRows(tx: Tx, holderKind: "user" | "npc", accountId?: string): ReadonlyArray<Row>!StoreFailure {
-  const accountFilter = accountId === undefined ? "" : " AND p.holder_id = $2"
-  return try tx.query(
-    `SELECT p.holder_id, p.side, p.margin_cents, p.size_cents, p.entry_price_cents, p.leverage, p.accrued_funding_cents, p.last_funding_period, p.created_at, m.mark_price_cents
-     FROM feed_perp_positions p
-     JOIN feed_perp_markets m ON m.ticker = p.ticker
-     WHERE p.holder_kind = $1 AND p.status = 'open'${accountFilter}`,
-    accountId === undefined ? [holderKind] : [holderKind, accountId]
-  )
+  return accountId === undefined
+    ? try tx.query(
+        `SELECT p.holder_id, p.side, p.margin_cents, p.size_cents, p.entry_price_cents, p.leverage, p.accrued_funding_cents, p.last_funding_period, p.created_at, m.mark_price_cents
+         FROM feed_perp_positions p
+         JOIN feed_perp_markets m ON m.ticker = p.ticker
+         WHERE p.holder_kind = $1 AND p.status = 'open'`,
+        [holderKind]
+      )
+    : try tx.query(
+        `SELECT p.holder_id, p.side, p.margin_cents, p.size_cents, p.entry_price_cents, p.leverage, p.accrued_funding_cents, p.last_funding_period, p.created_at, m.mark_price_cents
+         FROM feed_perp_positions p
+         JOIN feed_perp_markets m ON m.ticker = p.ticker
+         WHERE p.holder_kind = $1 AND p.status = 'open' AND p.holder_id = $2`,
+        [holderKind, accountId]
+      )
 }
 
 export effect function getAccountEconomyIn(tx: Tx, accountId: string): AccountEconomyView!(MarketFailure | StoreFailure) {
@@ -201,10 +208,10 @@ export effect function getAccountEconomyIn(tx: Tx, accountId: string): AccountEc
      WHERE account_id = $1`,
     [accountId]
   )
-  if (accountRows.length === 0) {
+  const acct = accountRows[0]
+  if (acct === undefined) {
     throw marketFail("ACCOUNT_NOT_FOUND", `Account not found: ${accountId}`)
   }
-  const acct = accountRows[0]!
   const now = try Clock.currentTimeMillis
   const predRows = try tx.query(
     `SELECT p.side, p.shares, m.yes_shares, m.no_shares
@@ -303,7 +310,8 @@ function rankScoredEntries(
   let prevMetricValue: number | null = null
   let prevRank = 1
   for (let idx = 0; idx < sorted.length; idx++) {
-    const row = sorted[idx]!
+    const row = sorted[idx]
+    if (row === undefined) continue
     const currentMetric = metricValueFor(row, metric)
     const rank = prevMetricValue !== null && currentMetric === prevMetricValue ? prevRank : idx + 1
     prevMetricValue = currentMetric
@@ -377,8 +385,6 @@ effect function loadTradingAggregatesTx(
       tradeCount: toInt(row.trade_count)
     })
   }
-  const cutoffParams = cutoffMs === null ? [holderKind] : [holderKind, cutoffMs]
-  const settledCutoff = cutoffMs === null ? "" : " AND p.settled_at >= $2"
   const resolvedPredRows = try tx.query(
     `SELECT
        p.holder_id,
@@ -388,13 +394,13 @@ effect function loadTradingAggregatesTx(
      FROM feed_prediction_positions p
      JOIN feed_prediction_markets m ON m.id = p.market_id
      WHERE p.holder_kind = $1
-       AND p.settled_at IS NOT NULL${settledCutoff}
+       AND p.settled_at IS NOT NULL
+       AND ($2::bigint IS NULL OR p.settled_at >= $2)
        AND p.shares > 0
        AND m.status = 'resolved'
      GROUP BY p.holder_id`,
-    cutoffParams
+    [holderKind, cutoffMs]
   )
-  const tradeCutoff = cutoffMs === null ? "" : " AND created_at >= $2"
   const tradeExitRows = try tx.query(
     `SELECT
        trader_id AS holder_id,
@@ -402,14 +408,15 @@ effect function loadTradingAggregatesTx(
        SUM(CASE WHEN realized_pnl_cents > 0 THEN 1 ELSE 0 END) AS wins,
        COALESCE(SUM(realized_pnl_cents), 0) AS realized_pnl_cents
      FROM feed_trades
-     WHERE trader_kind = $1${tradeCutoff}
+     WHERE trader_kind = $1
+       AND ($2::bigint IS NULL OR created_at >= $2)
        AND realized_pnl_cents IS NOT NULL
        AND (
          (market_kind = 'prediction' AND side IN ('sell_yes', 'sell_no'))
          OR (market_kind = 'perp' AND side IN ('close_long', 'close_short', 'reduce_long', 'reduce_short', 'liquidate_long', 'liquidate_short'))
        )
      GROUP BY trader_id`,
-    cutoffParams
+    [holderKind, cutoffMs]
   )
   const statsMap = new Map<string, { wins: number; settledCount: number; realizedPnlCents: number }>()
   for (const row of [...resolvedPredRows, ...tradeExitRows]) {
@@ -634,8 +641,8 @@ export effect function getAccountLeaderboardRank(
     const scored = try scorePlayerLeaderboardTx(tx)
     const ranked = rankScoredEntries(scored, metric)
     const idx = ranked.findIndex((entry) => entry.accountId === accountId)
-    if (idx === -1) return null
-    const entry = ranked[idx]!
+    const entry = idx === -1 ? undefined : ranked[idx]
+    if (entry === undefined) return null
     return {
       rank: entry.rank,
       page: Math.floor(idx / safePageSize) + 1,
@@ -714,8 +721,8 @@ export effect function getFilteredLeaderboardViewerRank(
   return try store.transaction(effect (tx: Tx) => {
     const ranked = try computeFilteredRankedLeaderboardTx(tx, filter, timeframe, metric, now)
     const idx = ranked.findIndex((entry) => !entry.isNpc && entry.accountId === accountId)
-    if (idx === -1) return { rank: null, page: null, entry: null }
-    const entry = ranked[idx]!
+    const entry = idx === -1 ? undefined : ranked[idx]
+    if (entry === undefined) return { rank: null, page: null, entry: null }
     return {
       rank: entry.rank,
       page: Math.floor(idx / safePageSize) + 1,

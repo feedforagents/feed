@@ -35,7 +35,7 @@ jobs:
           eliza-build: "false"
       - name: Simulate the specs assigned to this shard
         id: precompute
-        run: node vibestack/spec.ts ci precompute-simulations --shard ${{ matrix.shard }} --shards 4
+        run: pnpm exec vibestack ci precompute-simulations --shard ${{ matrix.shard }} --shards 4
       - if: always() && steps.precompute.outputs.directory != ''
         uses: actions/upload-artifact@v7
         with:
@@ -95,7 +95,7 @@ jobs:
           console.log(`Imported ${imported} simulation receipts.`);
           JS
       - id: verify-tasks
-        run: node vibestack/spec.ts tasks build typecheck test test:browser check //#lint:js //#lint:css //#analyze --filter='!@elizaos/*' --continue=dependencies-successful --summarize --log-order=stream
+        run: pnpm exec vibestack tasks build typecheck test test:browser check //#lint:js //#lint:css //#analyze --filter='!@elizaos/*' --continue=dependencies-successful --summarize --log-order=stream
       - name: Verify Cloudflare Worker in offline workerd
         env:
           ALCHEMY_FAST_DISTILLED: "1"

@@ -4,6 +4,7 @@ import { resolvePredictionMarket, resolvePredictionMarketTx, type MarketFailure 
 import { actors, organizations, type PackActor } from "@repo/pack-default"
 import { SocialFailure, createPost } from "@repo/social"
 import {
+  Schemas as NarrativeSchemas,
   declassifyClueSignal,
   declassifyResolution,
   isOpenTradingPhase,
@@ -125,9 +126,15 @@ function phaseToCluePhase(phase: MarketPhase): { readonly spec: CluePhase; reado
 }
 
 function parseSecretOutcome(value: string | undefined): SecretOutcome {
-  if (value === "YES") return "SecretYes"
-  if (value === "NO") return "SecretNo"
-  return "SecretUnset"
+  const tag = value === "YES" ? "SecretYes" : value === "NO" ? "SecretNo" : "SecretUnset"
+  return Schema.decodeUnknownSync(NarrativeSchemas.SecretOutcome)(tag)
+}
+
+function declassifyOutcomeSide(secretVal: SecretOutcome): "yes" | "no" | null {
+  const proof = declassifyResolution(secretVal, makeSecretDraft(secretVal))
+  if (proof === "proof-yes") return "yes"
+  if (proof === "proof-no") return "no"
+  return null
 }
 
 function describeClueSignalGuidance(signal: ClueSignal, phaseSlug: string): string {
@@ -193,14 +200,17 @@ function selectClueActor(
     }
   }
   if (affiliated.length > 0) {
-    const picked = affiliated[hashString(clueKey) % affiliated.length]!
-    return { row: picked.row, packActor: picked.packActor, isAffiliatedInsider: true }
+    const picked = affiliated[hashString(clueKey) % affiliated.length]
+    if (picked !== undefined) return { row: picked.row, packActor: picked.packActor, isAffiliatedInsider: true }
   }
   if (categoryMatched.length > 0) {
-    const picked = categoryMatched[hashString(clueKey) % categoryMatched.length]!
-    return { row: picked.row, packActor: picked.packActor, isAffiliatedInsider: false }
+    const picked = categoryMatched[hashString(clueKey) % categoryMatched.length]
+    if (picked !== undefined) return { row: picked.row, packActor: picked.packActor, isAffiliatedInsider: false }
   }
-  const fallbackRow = poolRows[hashString(clueKey) % poolRows.length]!
+  const fallbackRow = poolRows[hashString(clueKey) % poolRows.length]
+  if (fallbackRow === undefined) {
+    return { row: {}, packActor: undefined, isAffiliatedInsider: false }
+  }
   return { row: fallbackRow, packActor: packActorById.get(toText(fallbackRow.id) ?? ""), isAffiliatedInsider: false }
 }
 
@@ -506,8 +516,8 @@ effect function resolveMediaOrgIdTx(tx: Tx, seedKey: string): string!StoreFailur
   const mediaRows = try tx.query("SELECT id FROM feed_organizations WHERE org_type = 'media' ORDER BY id ASC")
   const rows = mediaRows.length > 0 ? mediaRows : try tx.query("SELECT id FROM feed_organizations ORDER BY id ASC")
   if (rows.length > 0) {
-    const picked = rows[hashString(seedKey) % rows.length]!
-    const found = toText(picked.id)
+    const picked = rows[hashString(seedKey) % rows.length]
+    const found = picked !== undefined ? toText(picked.id) : undefined
     if (found) return found
   }
   return organizations.find((o) => o.type === "media")?.id ?? organizations[0]?.id ?? "feed-wire"
@@ -581,7 +591,8 @@ export effect function ensureRollingMarketSlots(nowMs?: number): ReadonlyArray<s
   const existingQuestions = [...state.snapshot.existingQuestions]
   for (let slotIndex = 0; slotIndex < ROLLING_SLOT_TIMEFRAMES.length; slotIndex++) {
     if (state.occupied.has(slotIndex)) continue
-    const slotSpec = ROLLING_SLOT_TIMEFRAMES[slotIndex]!
+    const slotSpec = ROLLING_SLOT_TIMEFRAMES[slotIndex]
+    if (slotSpec === undefined) continue
     const rendered = renderPrompt("marketQuestion", {
       slotIndex: String(slotIndex),
       timeframe: slotSpec.timeframe,
@@ -761,13 +772,14 @@ export effect function recoverExpiredMarkets(nowMs?: number): RecoveryRunResult!
     const description = toText(row.description) ?? ""
     const rawSecret = toText(row.secret_outcome)
     const secretSpec = parseSecretOutcome(rawSecret)
-    if (secretSpec === "SecretUnset" || attempts >= 3) {
+    const resolvedSide = declassifyOutcomeSide(secretSpec)
+    if (resolvedSide === null || attempts >= 3) {
       try moveMarketToManualHold(store, marketId)
       manualHolds += 1
       continue
     }
-    const outcomeLower: "yes" | "no" = secretSpec === "SecretYes" ? "yes" : "no"
-    const outcomeUpper = secretSpec === "SecretYes" ? "YES" : "NO"
+    const outcomeLower: "yes" | "no" = resolvedSide
+    const outcomeUpper = resolvedSide === "yes" ? "YES" : "NO"
     try store.transaction(effect (tx: Tx) => {
       try tx.query(
         `UPDATE feed_prediction_markets SET status = 'awaiting_proof', phase = 'awaiting_proof' WHERE id = $1 AND status = 'expired'`,
@@ -881,8 +893,7 @@ effect function resolveHoldCommon(
       throw new EngineFailure({ code: "MANUAL_HOLD_INVALID", message: `Market ${cleanId} is not in manual_hold status.` })
     }
     const storedOutcome = parseSecretOutcome(toText(market.secret_outcome))
-    const storedSide: "yes" | "no" | null =
-      storedOutcome === "SecretYes" ? "yes" : storedOutcome === "SecretNo" ? "no" : null
+    const storedSide: "yes" | "no" | null = declassifyOutcomeSide(storedOutcome)
     if (!requireReason) {
       if (storedSide === null) {
         throw new EngineFailure({

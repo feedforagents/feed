@@ -579,14 +579,17 @@ effect function hydratePostRowsTx(
   if (rows.length === 0) return []
   const quoteIds = [...new Set(rows.map((r) => toText(r.quote_post_id)).filter((id): id is string => id !== undefined && id !== ""))]
   let quoteRows: ReadonlyArray<Row> = []
+  const isSocialMode = mode === "social"
+  const effectiveViewerId = viewerId !== undefined && viewerId !== "" ? viewerId : null
   if (quoteIds.length > 0) {
-    const quoteWhere = `p.id = ANY($1) AND p.deleted_at IS NULL${mode === "social" ? ` AND ${socialModeMarketExclusionSql("p")}` : ""}`
-    quoteRows = viewerId !== undefined && viewerId !== ""
-      ? try tx.query(
-          `SELECT p.* FROM feed_posts p WHERE ${quoteWhere} AND ${viewerAuthorVisibilitySql("$2", "p.author_id")}`,
-          [quoteIds, viewerId]
-        )
-      : try tx.query(`SELECT p.* FROM feed_posts p WHERE ${quoteWhere}`, [quoteIds])
+    quoteRows = try tx.query(
+      `SELECT p.* FROM feed_posts p
+       WHERE p.id = ANY($1)
+         AND p.deleted_at IS NULL
+         AND ($2::boolean = false OR NOT ((p.author_kind = 'org' AND (p.market_id IS NOT NULL OR p.ticker IS NOT NULL)) OR p.content ILIKE 'NEW MARKET (%' OR p.content ILIKE '%prediction market resolution%' OR p.content ILIKE 'Settlement Wire:%' OR p.content ILIKE 'Admin Resolution:%'))
+         AND ($3::text IS NULL OR (NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $3 AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = $3)) AND NOT EXISTS (SELECT 1 FROM feed_mutes m WHERE m.muter_id = $3 AND m.muted_id = p.author_id)))`,
+      [quoteIds, isSocialMode, effectiveViewerId]
+    )
   }
   const replyParentIds = [...new Set(rows.map((r) => toText(r.reply_to_post_id)).filter((id): id is string => id !== undefined && id !== ""))]
   const parentAuthorByPostId = new Map<string, { readonly authorId: string; readonly authorKind: PostAuthorKind }>()
@@ -625,11 +628,15 @@ effect function hydratePostRowsTx(
   const postIds = rows.map((r) => toText(r.id) ?? "").filter(Boolean)
   const replyCountMap = new Map<string, number>()
   if (postIds.length > 0) {
-    const viewerReplySql = viewerId !== undefined && viewerId !== "" ? ` AND ${viewerAuthorVisibilitySql("$2", "r.author_id")}` : ""
-    const socialReplySql = mode === "social" ? ` AND ${socialModeMarketExclusionSql("r")}` : ""
     const replyCountRows = try tx.query(
-      `SELECT r.reply_to_post_id AS post_id, count(*)::int AS visible_count FROM feed_posts r WHERE r.reply_to_post_id = ANY($1) AND r.deleted_at IS NULL${viewerReplySql}${socialReplySql} GROUP BY r.reply_to_post_id`,
-      viewerReplySql === "" ? [postIds] : [postIds, viewerId]
+      `SELECT r.reply_to_post_id AS post_id, count(*)::int AS visible_count
+       FROM feed_posts r
+       WHERE r.reply_to_post_id = ANY($1)
+         AND r.deleted_at IS NULL
+         AND ($2::boolean = false OR NOT ((r.author_kind = 'org' AND (r.market_id IS NOT NULL OR r.ticker IS NOT NULL)) OR r.content ILIKE 'NEW MARKET (%' OR r.content ILIKE '%prediction market resolution%' OR r.content ILIKE 'Settlement Wire:%' OR r.content ILIKE 'Admin Resolution:%'))
+         AND ($3::text IS NULL OR (NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $3 AND b.blocked_id = r.author_id) OR (b.blocker_id = r.author_id AND b.blocked_id = $3)) AND NOT EXISTS (SELECT 1 FROM feed_mutes m WHERE m.muter_id = $3 AND m.muted_id = r.author_id)))
+       GROUP BY r.reply_to_post_id`,
+      [postIds, isSocialMode, effectiveViewerId]
     )
     for (const row of replyCountRows) {
       const pid = toText(row.post_id)
@@ -1050,10 +1057,15 @@ export effect function getPostThread(
   const viewer = normalizeOptionalText(viewerId) ?? undefined
   return try store.transaction(effect (tx: Tx) => {
     const effectiveMode = mode ?? (try readViewerUiModeTx(tx, viewer))
-    const socialExclusion = effectiveMode === "social" ? ` AND ${socialModeMarketExclusionSql("p")}` : ""
+    const isSocialMode = effectiveMode === "social"
+    const effectiveViewer = viewer ?? null
     const rootRows = try tx.query(
-      `SELECT p.* FROM feed_posts p WHERE p.id = $1 AND p.deleted_at IS NULL${socialExclusion} LIMIT 1`,
-      [postId]
+      `SELECT p.* FROM feed_posts p
+       WHERE p.id = $1
+         AND p.deleted_at IS NULL
+         AND ($2::boolean = false OR NOT ((p.author_kind = 'org' AND (p.market_id IS NOT NULL OR p.ticker IS NOT NULL)) OR p.content ILIKE 'NEW MARKET (%' OR p.content ILIKE '%prediction market resolution%' OR p.content ILIKE 'Settlement Wire:%' OR p.content ILIKE 'Admin Resolution:%'))
+       LIMIT 1`,
+      [postId, isSocialMode]
     )
     const rootRow = rootRows[0]
     if (rootRow === undefined) {
@@ -1063,19 +1075,28 @@ export effect function getPostThread(
     if (viewer !== undefined) {
       try checkViewerCanSeeAuthorTx(tx, viewer, rootAuthorId)
     }
-    const visibilitySuffix = viewer === undefined ? "" : ` AND ${viewerAuthorVisibilitySql("$2", "p.author_id")}`
-    const replyOrderBy = sort === "popular"
-      ? "(p.like_count * 2 + p.repost_count * 3 + p.reply_count * 2) DESC, p.created_at DESC, p.id DESC"
-      : sort === "newest"
-        ? "p.created_at DESC, p.id DESC"
-        : "p.created_at ASC, p.id ASC"
-    const replyParams: unknown[] = viewer === undefined ? [postId] : [postId, viewer]
-    const replyRows = try tx.query(
-      `SELECT p.* FROM feed_posts p WHERE p.reply_to_post_id = $1 AND p.deleted_at IS NULL${socialExclusion}${visibilitySuffix} ORDER BY ${replyOrderBy}`,
-      replyParams
+    const fetchedReplyRows = try tx.query(
+      `SELECT p.* FROM feed_posts p
+       WHERE p.reply_to_post_id = $1
+         AND p.deleted_at IS NULL
+         AND ($2::boolean = false OR NOT ((p.author_kind = 'org' AND (p.market_id IS NOT NULL OR p.ticker IS NOT NULL)) OR p.content ILIKE 'NEW MARKET (%' OR p.content ILIKE '%prediction market resolution%' OR p.content ILIKE 'Settlement Wire:%' OR p.content ILIKE 'Admin Resolution:%'))
+         AND ($3::text IS NULL OR (NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $3 AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = $3)) AND NOT EXISTS (SELECT 1 FROM feed_mutes m WHERE m.muter_id = $3 AND m.muted_id = p.author_id)))
+       ORDER BY p.created_at ASC, p.id ASC`,
+      [postId, isSocialMode, effectiveViewer]
     )
+    const replyRows = sort === "popular"
+      ? [...fetchedReplyRows].sort((a, b) => {
+          const scoreA = safeInt(a.like_count, 0) * 2 + safeInt(a.repost_count, 0) * 3 + safeInt(a.reply_count, 0) * 2
+          const scoreB = safeInt(b.like_count, 0) * 2 + safeInt(b.repost_count, 0) * 3 + safeInt(b.reply_count, 0) * 2
+          if (scoreB !== scoreA) return scoreB - scoreA
+          const createdDiff = safeInt(b.created_at, 0) - safeInt(a.created_at, 0)
+          if (createdDiff !== 0) return createdDiff
+          return (toText(b.id) ?? "").localeCompare(toText(a.id) ?? "")
+        })
+      : sort === "newest"
+        ? [...fetchedReplyRows].reverse()
+        : fetchedReplyRows
     const parentId = toText(rootRow.reply_to_post_id) ?? null
-    const ancestorVisibility = viewer === undefined ? "" : ` AND ${viewerAuthorVisibilitySql("$4", "p.author_id")}`
     const ancestorRows = parentId === null
       ? []
       : try tx.query(
@@ -1094,14 +1115,17 @@ export effect function getPostThread(
            SELECT p.*
            FROM chain c
            INNER JOIN feed_posts p ON p.id = c.id
-           WHERE p.deleted_at IS NULL${socialExclusion}${ancestorVisibility}
+           WHERE p.deleted_at IS NULL
+             AND ($4::boolean = false OR NOT ((p.author_kind = 'org' AND (p.market_id IS NOT NULL OR p.ticker IS NOT NULL)) OR p.content ILIKE 'NEW MARKET (%' OR p.content ILIKE '%prediction market resolution%' OR p.content ILIKE 'Settlement Wire:%' OR p.content ILIKE 'Admin Resolution:%'))
+             AND ($5::text IS NULL OR (NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $5 AND b.blocked_id = p.author_id) OR (b.blocker_id = p.author_id AND b.blocked_id = $5)) AND NOT EXISTS (SELECT 1 FROM feed_mutes m WHERE m.muter_id = $5 AND m.muted_id = p.author_id)))
            ORDER BY c.depth DESC`,
-          viewer === undefined
-            ? [postId, parentId, MAX_REPLY_ANCESTOR_DEPTH]
-            : [postId, parentId, MAX_REPLY_ANCESTOR_DEPTH, viewer]
+          [postId, parentId, MAX_REPLY_ANCESTOR_DEPTH, isSocialMode, effectiveViewer]
         )
     const allHydrated = try hydratePostRowsTx(tx, [rootRow, ...ancestorRows, ...replyRows], viewer, effectiveMode)
-    const post = allHydrated[0]!
+    const post = allHydrated[0]
+    if (post === undefined) {
+      throw new SocialFailure({ code: "NotFound", message: "Post not found" })
+    }
     const ancestors = allHydrated.slice(1, 1 + ancestorRows.length)
     const parentPost = parentId === null ? null : (ancestors.find((a) => a.id === parentId) ?? null)
     const replies = allHydrated.slice(1 + ancestorRows.length)
