@@ -978,7 +978,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const expiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
   return {
     description: str(raw.description, ""),
-    category: str(raw.category, "markets").trim().replace(/[^A-Za-z0-9]+$/u, "") || "markets",
+    category: str(raw.category, "markets").trim().replace(/[^\p{L}\p{N}]+$/u, "") || "markets",
     status,
     yesPriceBps,
     noPriceBps,

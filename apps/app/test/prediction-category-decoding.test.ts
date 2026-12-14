@@ -7,5 +7,6 @@ it("reads prediction market category with trailing punctuation as the bare categ
   expect(decodePredictionMarket({ id: "m1", category: "markets_" })?.category).toBe("markets");
   expect(decodePredictionMarket({ id: "m1", category: " markets!" })?.category).toBe("markets");
   expect(decodePredictionMarket({ id: "m1", category: "markets2" })?.category).toBe("markets2");
+  expect(decodePredictionMarket({ id: "m1", category: "café!" })?.category).toBe("café");
   expect(decodePredictionMarket({ id: "m1", category: "!!!" })?.category).toBe("markets");
 });
