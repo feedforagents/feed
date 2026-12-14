@@ -466,10 +466,12 @@ function JoinPhoneDoor({
     );
   };
 
+  const normalizedDevSmsCode = devSmsCode?.replace(/\D/g, "").slice(0, 6) || undefined;
+
   const handleFillDevCode = async () => {
     if (blocked) return;
-    if (devSmsCode) {
-      setSmsCode(devSmsCode.replace(/\D/g, "").slice(0, 6));
+    if (normalizedDevSmsCode) {
+      setSmsCode(normalizedDevSmsCode);
       return;
     }
     if (!onFillDevCode) return;
@@ -480,7 +482,7 @@ function JoinPhoneDoor({
     }
   };
 
-  const showDevCodeHelper = Boolean(devSmsCode) || (Boolean(devSmsCodeEnabled) && Boolean(onFillDevCode));
+  const showDevCodeHelper = Boolean(normalizedDevSmsCode) || (Boolean(devSmsCodeEnabled) && Boolean(onFillDevCode));
 
   if (step === "entry") {
     return (
@@ -688,6 +690,7 @@ export function JoinSheet({
   const currentEmailStep = emailStep ?? internalEmailStep;
   const currentPhoneStep = phoneStep ?? internalPhoneStep;
   const blocked = disabled || loading;
+  const normalizedSkillPrompt = skillPrompt.trim() || defaultSkillPrompt;
 
   const setTab = (next: JoinTab) => {
     if (blocked) return;
@@ -809,7 +812,7 @@ export function JoinSheet({
                 <AgentHostGrid launchers={launchers} onSelectHost={onLaunchHost} disabled={blocked} />
                 <CommandBlock
                   layout="inline"
-                  command={skillPrompt}
+                  command={normalizedSkillPrompt}
                   label="Feed agent SKILL.md prompt"
                   copyLabel="Copy SKILL.md prompt"
                   copyLabels={{ ready: "Copy", copied: "Copied", failed: "Select text" }}
