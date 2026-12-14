@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
-import { Check, Circle } from "lucide-react";
+import { Check, Circle, Minus } from "lucide-react";
 import { cn } from "../lib/cn.ts";
 import { popover } from "../lib/overlay.ts";
 
@@ -52,7 +52,7 @@ export function DropdownMenuCheckboxItem({ children, checked, className, ...prop
     <DropdownMenuPrimitive.CheckboxItem checked={checked} className={cn(itemBase, "pl-8", className)} {...props}>
       <span className="absolute left-2 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <Check aria-hidden className="size-3.5" />
+          {checked === "indeterminate" ? <Minus aria-hidden className="size-3.5" /> : <Check aria-hidden className="size-3.5" />}
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
