@@ -1817,7 +1817,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const id = optStr(p.id ?? p.accountId);
   const handle = optStr(p.handle);
   if (!id || !handle) return null;
-  const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
+  const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient)?.trim().replace(/[^\p{L}\p{M}\p{N}]+$/u, "");
   const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
   const isOwnProfile = viewerAccountId !== null && viewerAccountId === id;
   const createdAtMs = num(p.createdAt ?? p.created_at, 0);
