@@ -31,13 +31,17 @@ export function conformanceFound(model: Model, spec: Spec, traces: Step[][], wit
     }
   }
   const transitionByGuard = new Map(model.transitions.filter((t) => t.guard).map((t) => [t.guard!, t]));
+  const borrowedBy = [...sampleByType.values()].find((event) => event.by !== undefined)?.by;
   for (const trace of traces) {
     for (const { evaluated } of trace) {
       if (!evaluated) continue;
       const t = transitionByGuard.get(evaluated.name);
       const sample = t ? sampleByType.get(t.name) : undefined;
-      if (t && sample) {
-        const event = { ...sample, ...evaluated.picks };
+      const complete = t?.params.every((p) => Object.hasOwn(evaluated.picks, p.name));
+      if (t && (sample || complete)) {
+        const event = sample ? { ...sample, ...evaluated.picks }
+          : { type: t.name, ...evaluated.picks, ...(model.sender && borrowedBy !== undefined && !Object.hasOwn(evaluated.picks, "by") ? { by: borrowedBy } : {}) };
+        if (model.sender && event.by === undefined) continue;
         const key = canonical(event, "scalar");
         if (!events.has(key)) events.set(key, event);
       }
