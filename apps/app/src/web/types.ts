@@ -1682,6 +1682,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
 
 export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.invites ?? raw.items) : [];
+  const seen = new Set<string>();
   return list
     .map((inv): AppAlphaInvite | null => {
       if (!isRecord(inv)) return null;
@@ -1703,7 +1704,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         status: str(inv.status, "pending"),
       };
     })
-    .filter((inv): inv is AppAlphaInvite => inv !== null && inv.status === "pending");
+    .filter((inv): inv is AppAlphaInvite => inv !== null && inv.status === "pending" && !seen.has(inv.id) && (seen.add(inv.id), true));
 }
 
 function toNotificationEventKind(rawKind: string): AppNotificationEventKind {
