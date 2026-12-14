@@ -268,12 +268,10 @@ function hasAlchemyProject(root: string): boolean {
   const pkgPath = path.join(root, "package.json");
   if (!fs.existsSync(pkgPath)) return false;
   try {
-    const parsed = JSON.parse(fs.readFileSync(pkgPath, "utf8")) as {
-      dependencies?: Record<string, unknown>;
-      devDependencies?: Record<string, unknown>;
-    };
-    return Boolean(parsed.dependencies && "alchemy" in parsed.dependencies)
-      || Boolean(parsed.devDependencies && "alchemy" in parsed.devDependencies);
+    const parsed: unknown = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+    const namesAlchemy = (value: unknown) => typeof value === "object" && value !== null && !Array.isArray(value) && "alchemy" in value;
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      && (namesAlchemy((parsed as Record<string, unknown>).dependencies) || namesAlchemy((parsed as Record<string, unknown>).devDependencies));
   } catch {
     return false;
   }
