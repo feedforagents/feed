@@ -6,10 +6,15 @@ export type InputProps = Omit<ComponentProps<"input">, "children"> & {
   invalid?: boolean;
 };
 
+const INPUT_TYPES = ["button","checkbox","color","date","datetime-local","email","file","hidden","image","month","number","password","radio","range","reset","search","submit","tel","text","time","url","week"] as const;
+
 /** A single-line text field. Name it with a `Label` or `aria-label`. */
-export function Input({ invalid = false, className, ...props }: InputProps) {
+export function Input({ invalid = false, type, className, ...props }: InputProps) {
+  const normalized = typeof type === "string" ? type.trim().toLowerCase() : "";
+  const inputType = (INPUT_TYPES as readonly string[]).includes(normalized) ? normalized : "text";
   return (
     <input
+      type={inputType as InputProps["type"]}
       aria-invalid={invalid || undefined}
       className={cn(
         focusRing,
