@@ -53,6 +53,11 @@ export const formatPts = (pts: number, signed = false) => {
   return `${normalized < 0 ? "-" : ""}${formatted} pts`;
 };
 
+export const canonicalDeviceUserCode = (raw: string): string => {
+  const compact = raw.trim().toUpperCase().replace(/[-\s]+/g, "");
+  return /^[A-HJ-NP-Z2-9]{8}$/.test(compact) ? `${compact.slice(0, 4)}-${compact.slice(4)}` : compact;
+};
+
 export const splitTextSegments = (text: string, pattern: RegExp): { key: string; text: string; matched: boolean }[] => {
   const parts: { key: string; text: string; matched: boolean }[] = [];
   let cursor = 0;
