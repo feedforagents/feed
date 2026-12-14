@@ -26,10 +26,10 @@ export const SelectGroup = SelectPrimitive.Group;
 export const SelectValue = SelectPrimitive.Value;
 
 /** Button that opens the select listbox. */
-export function SelectTrigger({ invalid = false, className, children, ...props }: SelectTriggerProps) {
+export function SelectTrigger({ invalid = false, className, children, "aria-invalid": ariaInvalid, ...props }: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
-      aria-invalid={invalid || undefined}
+      aria-invalid={invalid ? true : ariaInvalid}
       className={cn(
         focusRing,
         inactive,
