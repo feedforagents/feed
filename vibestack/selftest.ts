@@ -6545,7 +6545,7 @@ assert.equal((await other).status, 0);
     assert.equal(git(moved, "worktree", "list", "--porcelain").includes(repo + path.sep), false);
 
     const outer = path.join(moved, ".worktrees/outer");
-    const inner = path.join(outer, ".claude/worktrees/inner");
+    const inner = path.join(outer, "..foo/inner");
     git(moved, "worktree", "add", "-q", "-b", "outer", outer, "main");
     commit(outer, "outer");
     git(moved, "merge", "-q", "--no-ff", "-m", "outer", "outer");

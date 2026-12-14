@@ -306,7 +306,7 @@ const agentRoots = (main: string) => [
 
 const within = (parent: string, dir: string) => {
   const relative = path.relative(parent, dir);
-  return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+  return relative !== "" && relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 };
 
 /** The repository a `.git` file names: a linked worktree's administrative directory sits in its `worktrees/`. */
