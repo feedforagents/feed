@@ -1,7 +1,10 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
+import { findAlchemyBin } from "../src/commands/deploy.ts";
 
 const templateRoot = path.resolve(import.meta.dirname, "../../..");
 const mainPath = path.resolve(import.meta.dirname, "../src/main.ts");
@@ -200,6 +203,45 @@ describe("project CLI", () => {
     expect(parsed.ok).toBe(true);
     expect(parsed.command).toBe("status");
     expect(parsed.data.packages.map((pkg) => pkg.name)).toContain("@repo/cli");
+  });
+
+  test("deploy finds only an executable alchemy file, skipping directory and non-executable shims", () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "feed-alchemy-bin-"));
+    try {
+      const name = process.platform === "win32" ? "alchemy.cmd" : "alchemy";
+      const outerBin = path.join(base, "node_modules", ".bin");
+      fs.mkdirSync(outerBin, { recursive: true });
+      const outer = path.join(outerBin, name);
+      fs.writeFileSync(outer, "#!/bin/sh\n");
+      fs.chmodSync(outer, 0o755);
+
+      const innerWith = (label: string, setup: (candidate: string) => void): string => {
+        const inner = path.join(base, label);
+        const innerBin = path.join(inner, "node_modules", ".bin");
+        fs.mkdirSync(innerBin, { recursive: true });
+        setup(path.join(innerBin, name));
+        return inner;
+      };
+
+      expect(findAlchemyBin(innerWith("directory-shim", (candidate) => fs.mkdirSync(candidate)))).toBe(outer);
+      if (process.platform !== "win32") {
+        expect(
+          findAlchemyBin(
+            innerWith("nonexec-shim", (candidate) => {
+              fs.writeFileSync(candidate, "not executable");
+              fs.chmodSync(candidate, 0o644);
+            }),
+          ),
+        ).toBe(outer);
+      }
+      const nearest = innerWith("nearest-executable", (candidate) => {
+        fs.writeFileSync(candidate, "#!/bin/sh\n");
+        fs.chmodSync(candidate, 0o755);
+      });
+      expect(findAlchemyBin(nearest)).toBe(path.join(nearest, "node_modules", ".bin", name));
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
   });
 
   test("deploy rejects conflicting --dry-run and --destroy flags", async () => {
