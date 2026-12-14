@@ -300,6 +300,9 @@ describe("wire", () => {
     expect(() => decodeToBox(start({ job: "short" }))).toThrow();
     expect(() => decodeToBox(start({ tree: "short" }))).toThrow();
     expect(() => decodeToBox(start({ home: 42 }))).toThrow();
+    expect(() => decodeToBox(start({ env: null }))).toThrow();
+    expect(() => decodeToBox(start({ env: "PATH=/usr/bin" }))).toThrow();
+    expect(() => decodeToBox(start({ env: { VIBESTACK_REMOTE_PORTS: 5173 } }))).toThrow();
     expect(() => decodeToBox(start({ packs: { apiUrl: "https://x", token: "t", mode: "off" } }))).toThrow();
     expect(() => decodeToBox(start({ stayOn: { argv: [], everyMs: 1, idleMs: 1 } }))).toThrow();
     expect(() => decodeToBox(start({ needs: { ...run.needs, lifetime: { kind: "service" } } }))).toThrow();
