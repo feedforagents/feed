@@ -7131,6 +7131,29 @@ assert.equal((await other).status, 0);
     );
     assert.deepEqual(await Effect.runPromise(wrappedObjects.listKeys("a/")), ["a/b.json"]);
 
+    const loopingS3 = createR2BucketClient({
+      kind: "s3",
+      accountId: "acct123",
+      bucket: "state-bucket",
+      accessKeyId: "AKIAEXAMPLE",
+      secretAccessKey: "SECRETEXAMPLE",
+      fetch: () => Promise.resolve(new Response(
+        "<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>same</NextContinuationToken></ListBucketResult>",
+        { status: 200 },
+      )),
+    });
+    await assert.rejects(() => loopingS3.listKeys("stack/"), /repeated continuation token/, "a truncated listing that repeats its continuation token fails instead of paging forever");
+    const loopingApi = createR2BucketClient({
+      kind: "api",
+      accountId: "acct123",
+      bucket: "state-bucket",
+      apiToken: "cf-token",
+      fetch: () => Promise.resolve(new Response(JSON.stringify({
+        success: true, result: [], result_info: { is_truncated: true, cursor: "same" },
+      }), { status: 200 })),
+    });
+    await assert.rejects(() => loopingApi.listKeys("stack/"), /repeated cursor/, "a truncated listing that repeats its cursor fails instead of paging forever");
+
     const plainRoot = scratch({ "package.json": '{"name":"plain","private":true}\n' });
     assert.equal(checkAlchemy(plainRoot, {}), undefined);
     const alchemyRoot = scratch({ "package.json": '{"name":"cf-app","devDependencies":{"alchemy":"2.0.0-beta.85"}}\n', "alchemy.run.ts": "export default {};\n" });
