@@ -244,6 +244,15 @@ describe.concurrent("generated tests", () => {
     ]);
     expect(await generateTests(dir)).toEqual({ written: [], unchanged: files, removed: [], skipped });
     expect(tree(out)).toEqual(first);
+    fs.mkdirSync(path.join(dir, "lib"));
+    fs.writeFileSync(path.join(dir, "lib/extra.ts"), 'import { Schema } from "effect";\nexport const Extra = Schema.String;\n');
+    fs.appendFileSync(path.join(dir, "src/user.schema.ts"), 'export { Extra } from "../lib/extra.ts";\n');
+    expect((await generateTests(dir)).written).toEqual(["src/user.schema.test.ts"]);
+    expect(fs.readFileSync(path.join(out, "src/user.schema.test.ts"), "utf8")).toContain('schemaTests("Extra"');
+    const fingerprinted = JSON.parse(tree(out)["manifest.json"]).inputHash;
+    fs.writeFileSync(path.join(dir, "lib/extra.ts"), 'import { Schema } from "effect";\nexport const Extra = Schema.NonEmptyString;\n');
+    await generateTests(dir);
+    expect(JSON.parse(tree(out)["manifest.json"]).inputHash).not.toBe(fingerprinted);
 
     const plain = fs.mkdtempSync(path.join(tmpdir(), "vibestack-plain-contract-"));
     try {

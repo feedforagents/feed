@@ -79,7 +79,7 @@ function generationFingerprint(root: string, testingPackage: string | undefined,
     hash.update(JSON.stringify(name));
     const own = name === ".";
     const keep = (file: string) => /\.(?:[cm]?[jt]sx?|vibex?|json)$/.test(file) && !/(?:^|\/)\.|\.d(?:\.vibe)?\.[cm]?ts$/.test(file) && (own
-      ? (file === "package.json" || file === "tsconfig.json" || (file.startsWith("src/") && !isFixture(file)))
+      ? (file === "package.json" || file === "tsconfig.json" || (!file.startsWith("test/") && !file.startsWith("spec/") && !isFixture(file)))
       : (!file.startsWith("test/") && !file.startsWith("spec/") && !file.startsWith("gen/")));
     if (scanFiles(from, own ? packageFiles(from, keep) : dependencyFiles(from, keep))) return { hash: undefined, hasVibe: true };
     const genDir = path.join(from, "gen");
