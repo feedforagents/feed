@@ -993,7 +993,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
       kind: "prediction",
       id,
       question: str(raw.question, id),
-      timeframe: str(raw.timeframe, "1d"),
+      timeframe: str(raw.timeframe, "1d").trim().replace(/[^A-Za-z0-9]+$/u, "") || "1d",
       phase: toPredictionPhase(status),
       yesOddsPct: Math.min(98, Math.max(2, Math.round(yesPriceBps / 100))),
       liquidityPts: formatPts(liquidityCents / 100),
@@ -2050,7 +2050,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       return {
         id,
         question: str(h.question, id),
-        timeframe: str(h.timeframe, "1h"),
+        timeframe: str(h.timeframe, "1h").trim().replace(/[^A-Za-z0-9]+$/u, "") || "1h",
         expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
       };
     })
