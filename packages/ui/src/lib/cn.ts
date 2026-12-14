@@ -4,6 +4,9 @@ import tokens from "@repo/design-system/tokens.json" with { type: "json" };
 
 export const cnFor = (groups: Record<string, unknown>) => {
   const names = (group: string) => Object.keys(groups[group] ?? {});
+  // The motion scales nest under `motion` in the tokens, unlike the flat scales above.
+  const motion = groups.motion as Record<string, unknown> | undefined;
+  const motionNames = (group: string) => Object.keys((motion?.[group] ?? {}) as Record<string, unknown>);
   const twMerge = extendTailwindMerge({
     extend: {
       theme: {
@@ -16,7 +19,11 @@ export const cnFor = (groups: Record<string, unknown>) => {
         leading: names("leading"),
         tracking: names("tracking"),
       },
-      classGroups: { z: [{ z: names("z") }] },
+      classGroups: {
+        z: [{ z: names("z") }],
+        duration: [{ duration: motionNames("duration") }],
+        ease: [{ ease: motionNames("ease") }],
+      },
     },
   });
   return (...inputs: ClassValue[]) => twMerge(clsx(inputs));
