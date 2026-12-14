@@ -45,6 +45,7 @@ const SLOT_BYTES = 1024 * 1024;
 const SLOT_WRITES = 4;
 const SETTLE_MS = 300;
 const KEEP_MS = 30 * 24 * 60 * 60_000;
+const CLOCK_SKEW_MS = 24 * 60 * 60_000;
 const HOT_MS = 7 * 24 * 60 * 60_000;
 const MERGE_AT = 8;
 const MERGE_BELOW = [512 * 1024, 4 * 1024 * 1024];
@@ -189,10 +190,13 @@ function parseSlot(body: Buffer): PackRef[] {
   }
 }
 
-/** Every listed pack once, younger than KEEP_MS, oldest first. */
+/** Every listed pack once, younger than KEEP_MS and not dated past a day's clock skew, oldest first. */
 function union(lists: readonly (readonly PackRef[])[], now: number): PackRef[] {
   const byKey = new Map<string, PackRef>();
-  for (const ref of lists.flat()) if (!byKey.has(ref.sha256) && now - Date.parse(ref.at) < KEEP_MS) byKey.set(ref.sha256, ref);
+  for (const ref of lists.flat()) {
+    const at = Date.parse(ref.at);
+    if (!byKey.has(ref.sha256) && now - at < KEEP_MS && at - now <= CLOCK_SKEW_MS) byKey.set(ref.sha256, ref);
+  }
   return oldestFirst([...byKey.values()]);
 }
 
@@ -405,7 +409,7 @@ export async function exchange(
   const round: Round = { remote, deadline: deadline ?? Infinity, failures: [], halted: null };
   const now = Date.now();
   const aged = (ref: PackRef) => now - Date.parse(ref.at) >= KEEP_MS;
-  const imported: Record<string, string> = Object.fromEntries(Object.entries(ledger.imported).filter(([, at]) => now - Date.parse(at) < KEEP_MS));
+  const imported: Record<string, string> = Object.fromEntries(Object.entries(ledger.imported).filter(([, at]) => now - Date.parse(at) < KEEP_MS && Date.parse(at) - now <= CLOCK_SKEW_MS));
   const settle = (refs: readonly PackRef[]) => { for (const ref of refs) imported[ref.sha256] = new Date().toISOString(); };
   const settledSince = (ref: PackRef) => Date.parse(imported[ref.sha256] ?? "") >= Date.parse(ref.at);
   const owned = new Map(ledger.published.filter((ref) => !settledSince(ref)).map((ref) => [ref.sha256, ref]));
