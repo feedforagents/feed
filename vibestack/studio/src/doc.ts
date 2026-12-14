@@ -180,7 +180,11 @@ export function promptFor(m: Manifest | undefined, { skill, check }: { skill: st
     m ? "I published these changes from Vibestack Studio; the full manifest, with what each asks of you, is in .studio/manifest.json." : "",
     `Run \`${check}\` until the only failures left are obligations you could not prove and the review items that wait on them or on a sign-off, then stop and report as the skill says. Do not run accept, and do not edit .studio/.`,
   ].filter(Boolean).join("\n");
-  if (!m) return head;
+  const within = (text: string) => {
+    const cut = text.slice(0, limit);
+    return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+  };
+  if (!m) return head.length <= limit ? head : within(head);
   const lines = [
     ...m.changes.map((c) => `${SIGN[c.action]} ${c.kind} ${c.kind === "spec" ? c.key : `${c.spec}: ${c.key}`}${c.what.length ? ` (${c.what.join("; ")})` : ""}`),
     ...(m.regenerate.length ? [`Regenerate: ${m.regenerate.map((r) => r.gen).join(", ")}`] : []),
@@ -194,5 +198,5 @@ export function promptFor(m: Manifest | undefined, { skill, check }: { skill: st
     text = `${head}\n\n${lines.slice(0, n).join("\n")}${more(lines.length - n)}`;
     if (text.length <= limit) return text;
   }
-  return head.slice(0, limit);
+  return within(head);
 }
