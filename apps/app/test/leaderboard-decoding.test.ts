@@ -10,3 +10,12 @@ it("reads leaderboard page scope and metric with trailing punctuation as the bar
   expect(fallback.scope).toBe("players");
   expect(fallback.metric).toBe("net_profit");
 });
+
+it("reads leaderboard page scope and metric with trailing punctuation as the bare values (trailing underscore)", () => {
+  const page = decodeLeaderboardPage({ scope: "characters_", metric: "volume_", entries: [] });
+  expect(page.scope).toBe("characters");
+  expect(page.metric).toBe("volume");
+  const fallback = decodeLeaderboardPage({ scope: "characters2", metric: "volume2", entries: [] });
+  expect(fallback.scope).toBe("players");
+  expect(fallback.metric).toBe("net_profit");
+});
