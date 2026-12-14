@@ -332,7 +332,10 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
       const cacheUnit = usedImports.length ? { ...u, text: undefined } : { ...u, text: undefined, imports: undefined };
       let recalled!: (hit: boolean) => void;
       remembering.set(u.unit, new Promise((settle) => { recalled = settle; }));
-      const proving = (axioms: Offered[], discarded?: () => boolean, signal: AbortSignal = stopped) => remembered<Proof | typeof abandonedProof>({ ...proofMemory, actionSignal: signal }, entry(root, "prove", u.unit, { unit: JSON.stringify(cacheUnit), proof: proofText ?? "", library: proofText === undefined ? "" : libraryFor(lib, proofText) ?? "", axioms: JSON.stringify(axioms) }),
+      // No proof file is not an empty one: only a proof file, even an empty one, is offered the laws of the unit's
+      // opaque functions (prove.ts), so the two final Dafnys differ and must not share an entry. A NUL can never
+      // be proof text (scan.ts plainText refuses it), so it names the absence without colliding with any file.
+      const proving = (axioms: Offered[], discarded?: () => boolean, signal: AbortSignal = stopped) => remembered<Proof | typeof abandonedProof>({ ...proofMemory, actionSignal: signal }, entry(root, "prove", u.unit, { unit: JSON.stringify(cacheUnit), proof: proofText ?? "\0no proof file", library: proofText === undefined ? "" : libraryFor(lib, proofText) ?? "", axioms: JSON.stringify(axioms) }),
         (memory) => {
           recalled(false);
           if (signal.aborted) return abandonedProof;
@@ -419,7 +422,7 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
         fs.rmSync(absScaffold, { force: true });
       }
       // What was accepted is tied to the Quint and the proof file it was accepted for, as the proof's cache entry is.
-      const meaning = sha(u.meaning, proofText ?? "").slice(0, 12);
+      const meaning = sha(u.meaning, proofText ?? "\0no proof file").slice(0, 12);
       const was = accepted[u.unit];
       const valid = !u.src && was?.text === meaning ? was.unproved : [];
       const outdated = was && was.text !== meaning ? `; the ${was.unproved.length} accepted earlier were accepted for another text of this unit or its proof file, and no longer count` : "";
