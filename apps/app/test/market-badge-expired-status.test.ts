@@ -32,10 +32,10 @@ it("keeps open and settled server statuses as they are in the post market badge"
 });
 
 it("reads badge status, outcome, and kind spelled with trailing punctuation as the bare values", () => {
-  expect(postWithBadgeStatus("expired!")?.card.marketBadge?.status).toBe("expired");
+  expect(postWithBadgeStatus("expired_")?.card.marketBadge?.status).toBe("expired");
   expect(postWithBadgeStatus("resolved!")?.card.marketBadge?.status).toBe("resolved");
   expect(postWithBadgeStatus("cancelled!")?.card.marketBadge?.status).toBe("cancelled");
-  expect(postWithBadgeStatus("awaiting_proof!")?.card.marketBadge?.status).toBe("expired");
+  expect(postWithBadgeStatus("awaiting_proof_")?.card.marketBadge?.status).toBe("expired");
   const resolved = decodePost({
     id: "post-2",
     authorId: "author-1",
@@ -43,7 +43,7 @@ it("reads badge status, outcome, and kind spelled with trailing punctuation as t
     content: "Rain market",
     marketId: "mkt-1",
     marketBadge: {
-      kind: "prediction!",
+      kind: "prediction_",
       marketId: "mkt-1",
       question: "Will it rain tomorrow?",
       yesPct: 62,
