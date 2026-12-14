@@ -263,6 +263,7 @@ function TurnstileWidgetSlot({
     <div
       key={`${siteKey}:${resetKey}`}
       ref={containerRef}
+      role="group"
       aria-label="Security verification"
       className="min-h-16"
     />
