@@ -310,6 +310,16 @@ describe("wire", () => {
     expect(() => decodeToBox(JSON.stringify({ t: "hello", seen: 0 }))).toThrow();
     expect(() => decodeFromBox(JSON.stringify({ t: "gone" }))).toThrow();
     expect(() => decodeFromBox(encode({ t: "phase", phase: "bogus" as "setup", detail: "" }, 1))).toThrow();
+    const record: RunRecord = {
+      runId: "r1", box: "b", worktree: "/w", script: null, argv: ["pnpm", "check"], outcome: "oom", exitCode: 137,
+      waitedMs: 0, setupMs: 1, durationMs: 2, requestedBytes: 3, limitBytes: 4, peakBytes: 5, cgroupPeakBytes: 6,
+      boxMemoryBytes: 7, endedAt: "2026-12-15T00:00:00Z",
+    };
+    expect(decodeFromBox(encode({ t: "exit", record }, 1))).toEqual({ n: 1, frame: { t: "exit", record } });
+    const exit = (changed: Record<string, unknown>) => JSON.stringify({ n: 1, t: "exit", record: { ...record, ...changed } });
+    expect(() => decodeFromBox(JSON.stringify({ n: 1, t: "exit", record: { exitCode: 137, outcome: "oom", script: null } }))).toThrow();
+    expect(() => decodeFromBox(exit({ argv: ["pnpm", 42] }))).toThrow();
+    expect(() => decodeFromBox(exit({ outcome: "vanished" }))).toThrow();
   });
 });
 

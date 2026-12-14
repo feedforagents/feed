@@ -206,6 +206,16 @@ function toBox(frame: Record<string, unknown>): ToBox {
 }
 
 const PHASES = new Set<string>(["seeding", "worktree", "setup", "provision", "start", "waiting"]);
+const OUTCOMES = new Set<unknown>(["exited", "oom", "cancelled", "failed"]);
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+function isRunRecord(value: unknown): value is RunRecord {
+  return isRecord(value) && typeof value.runId === "string" && typeof value.box === "string" && typeof value.worktree === "string"
+    && (value.script === null || typeof value.script === "string")
+    && Array.isArray(value.argv) && value.argv.every((arg) => typeof arg === "string")
+    && OUTCOMES.has(value.outcome) && Number.isInteger(value.exitCode)
+    && [value.waitedMs, value.setupMs, value.durationMs, value.requestedBytes, value.limitBytes, value.peakBytes, value.cgroupPeakBytes, value.boxMemoryBytes].every(isCount)
+    && typeof value.endedAt === "string";
+}
 
 function fromBox(frame: Record<string, unknown>): FromBox {
   switch (frame.t) {
@@ -216,7 +226,7 @@ function fromBox(frame: Record<string, unknown>): FromBox {
     case "synced": if (isSha(frame.state)) return { t: "synced", state: frame.state }; break;
     case "stay-on": if ((frame.by === "self" || frame.by === "laptop") && typeof frame.why === "string") return { t: "stay-on", by: frame.by, why: frame.why }; break;
     case "result": if (isSha(frame.base) && isSha(frame.result) && typeof frame.ref === "string") return { t: "result", base: frame.base, result: frame.result, ref: frame.ref }; break;
-    case "exit": if (isRecord(frame.record) && Number.isInteger(frame.record.exitCode)) return frame as unknown as FromBox; break;
+    case "exit": if (isRunRecord(frame.record)) return frame as unknown as FromBox; break;
     case "fatal": if (typeof frame.message === "string") return { t: "fatal", message: frame.message }; break;
   }
   throw new Error(`unexpected frame from box: ${String(frame.t)}`);
