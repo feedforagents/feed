@@ -91,11 +91,20 @@ export function isPidAlive(pid: number): boolean {
 export function tryLock(file: string): (() => void) | number {
   const holderOf = (lock: string) => { try { return parseInt(fs.readFileSync(lock, "utf8"), 10); } catch { return NaN; /* removed in the meantime */ } };
   for (let attempt = 0; ; attempt++) {
-    const tmp = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    const token = Math.random().toString(36).slice(2);
+    const tmp = `${file}.${process.pid}.${token}.tmp`;
     try {
-      fs.writeFileSync(tmp, `${process.pid}\n`);
+      const contents = `${process.pid}\n${token}\n`;
+      fs.writeFileSync(tmp, contents);
       fs.linkSync(tmp, file);
-      return () => fs.rmSync(file, { force: true });
+      // Release only the lock this process took: if it was deleted and another process has since taken
+      // the lock (the project lock's error message invites deleting it by hand), the file now there is
+      // that process's, and removing it would let a third process in beside it.
+      return () => {
+        try {
+          if (fs.readFileSync(file, "utf8") === contents) fs.rmSync(file, { force: true });
+        } catch { /* already gone */ }
+      };
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
     } finally {
