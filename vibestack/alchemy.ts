@@ -550,15 +550,24 @@ function canonicalQueryString(params: readonly [string, string][]): string {
     .join("&");
 }
 
+const xmlNamedEntities: Readonly<Record<string, string>> = {
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  amp: "&",
+};
+
 function decodeXmlEntities(raw: string): string {
-  return raw
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec: string) => String.fromCodePoint(Number.parseInt(dec, 10)))
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&apos;", "'")
-    .replaceAll("&amp;", "&");
+  // Single pass: a decoded "&" (e.g. from &#38;) must not start a second decode,
+  // so "&#38;lt;" stays the literal text "&lt;" instead of becoming "<".
+  // Out-of-range numeric references are left as-is rather than throwing
+  // RangeError out of list/delete response parsing.
+  return raw.replace(/&(#x[0-9a-fA-F]+|#\d+|lt|gt|quot|apos|amp);/g, (reference: string, body: string) => {
+    if (!body.startsWith("#")) return xmlNamedEntities[body] ?? reference;
+    const codePoint = body[1] === "x" ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
+    return codePoint > 0 && codePoint <= 0x10ffff && !(codePoint >= 0xd800 && codePoint <= 0xdfff) ? String.fromCodePoint(codePoint) : reference;
+  });
 }
 
 const xmlTagPatternCache = new Map<string, RegExp>();

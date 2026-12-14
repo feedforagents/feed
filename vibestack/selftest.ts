@@ -7111,6 +7111,23 @@ assert.equal((await other).status, 0);
     assert.equal(await s3Client.write("stack/prod/__lease__.json", '{"token":"b"}', { ifAbsent: true }), undefined);
     assert.deepEqual(await s3Client.listChildren("stack/"), ["prod"]);
     assert.deepEqual(await s3Client.listKeys("stack/prod/"), ["stack/prod/__lease__.json"]);
+    const entityClient = (body: string) =>
+      createR2BucketClient({
+        kind: "s3",
+        accountId: "acct123",
+        bucket: "state-bucket",
+        accessKeyId: "AKIAEXAMPLE",
+        secretAccessKey: "SECRETEXAMPLE",
+        fetch: () => Promise.resolve(new Response(body, { status: 200 })),
+      });
+    const numericAmp = entityClient(
+      "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>notes/&#38;lt;draft&#38;amp;.txt</Key></Contents><Contents><Key>a&#x26;lt;b</Key></Contents></ListBucketResult>",
+    );
+    assert.deepEqual(await numericAmp.listKeys(""), ["notes/&lt;draft&amp;.txt", "a&lt;b"]);
+    const outOfRange = entityClient(
+      "<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>bad&#x110000;key</Key></Contents><Contents><Key>sur&#xD800;key</Key></Contents></ListBucketResult>",
+  );
+    assert.deepEqual(await outOfRange.listKeys(""), ["bad&#x110000;key", "sur&#xD800;key"]);
     assert.equal((await s3Client.read("stack/prod/__lease__.json"))?.version, leaseEtag);
     await s3Client.delete("stack/prod/__lease__.json", leaseEtag);
     assert.equal(await s3Client.read("stack/prod/__lease__.json"), undefined);
