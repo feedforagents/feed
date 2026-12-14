@@ -1084,6 +1084,7 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
 
 export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.trades ?? raw.items) : [];
+  const seen = new Set<string>();
   return list
     .map((entry, idx): AssetTradeEntry | null => {
       if (!isRecord(entry)) return null;
@@ -1118,7 +1119,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
         timeAgoLabel: createdAt > 0 ? formatTimeLabel(createdAt) : "just now",
       };
     })
-    .filter((entry): entry is AssetTradeEntry => entry !== null);
+    .filter((entry): entry is AssetTradeEntry => entry !== null && !seen.has(entry.id) && (seen.add(entry.id), true));
 }
 
 export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
