@@ -218,6 +218,26 @@ it("leaves a story to the hand-written file that has one of its name", () => {
   expect(read("kit-chip.stories.tsx")).not.toContain("export const Default");
 });
 
+it("leaves a story to the hand-written file that exports it in an export list", () => {
+  const workspace = join(root, "manual-export-list");
+  writeFiles(workspace, {
+    "package.json": '{"name":"@fixture/kit"}',
+    "tsconfig.json": readFileSync(join(root, "tsconfig.json"), "utf8"),
+    "src/Badge.tsx": "export function Badge({ label, on }: { label?: string; on?: boolean }) { return <span>{label}</span>; }\n",
+    "src/Badge.stories.tsx": [
+      'import { Badge } from "./Badge.tsx";',
+      'const Default = { args: { label: "By hand" } };',
+      'const Custom = { args: { label: "Renamed", on: true } };',
+      "export { Custom as Renamed, Default };",
+      'export default { title: "Kit/Badge", component: Badge };',
+      "",
+    ].join("\n"),
+  });
+  const result = generator({ root: workspace })();
+  expect(stories("Badge", result)).toEqual(["prop kit-badge--on", "example kit-badge--renamed", "example kit-badge--default"]);
+  expect(readFileSync(join(workspace, "generated/stories/kit-badge.stories.tsx"), "utf8")).not.toContain("export const Default");
+});
+
 it("writes the catalog Studio reads, and tests that run every generated and manual story in a simulated DOM and in a browser", () => {
   const catalog = JSON.parse(read("catalog.json"));
   expect(catalog).toEqual(JSON.parse(JSON.stringify(first.index)));

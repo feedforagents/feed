@@ -348,7 +348,11 @@ function readMeta(ts: typeof TS, checker: TS.TypeChecker, file: TS.SourceFile): 
 function readManual(ts: typeof TS, file: string): Manual {
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
   const main = record(literal(ts, source.statements.find(ts.isExportAssignment)?.expression));
-  const names = source.statements.flatMap((s) => (!exported(ts, s) ? [] : ts.isVariableStatement(s) ? s.declarationList.declarations.map((d) => d.name.getText()) : ts.isFunctionDeclaration(s) && s.name ? [s.name.text] : []));
+  const names = source.statements.flatMap((s) => ts.isExportDeclaration(s) && s.exportClause && ts.isNamedExports(s.exportClause)
+    ? s.exportClause.elements.filter((e) => !e.isTypeOnly).map((e) => e.name.text)
+    : !exported(ts, s) ? [] : ts.isVariableStatement(s)
+      ? s.declarationList.declarations.flatMap((d) => ts.isIdentifier(d.name) ? [d.name.text] : d.name.elements.flatMap((e) => ts.isIdentifier(e.name) ? [e.name.text] : []))
+      : ts.isFunctionDeclaration(s) && s.name ? [s.name.text] : []);
   return { file, id: typeof main.id === "string" ? main.id : undefined, title: typeof main.title === "string" ? main.title : undefined, exports: names };
 }
 
