@@ -221,8 +221,8 @@ function schemaLines(name: string, types: Declared[], foreignTypes: Map<string, 
     const shape = local.get(type)?.shape;
     return shape?.kind === "literals" ? shape.values : shape?.kind === "alias" ? variantsOf(shape.type) : undefined;
   };
-  const keyed = (pattern: string, value: string) =>
-    `${CODEC}.Record(${CODEC}.String, ${value}).check(${CODEC}.makeFilter((held) => Object.keys(held).every((k) => ${pattern}.test(k)))).pipe(${CODEC}.decodeTo(${CODEC}.Record(${CODEC}.String.check(${CODEC}.isPattern(${pattern})), ${value})))`;
+  const keyed = (pattern: string, value: string, safeInteger = false) =>
+    `${CODEC}.Record(${CODEC}.String, ${value}).check(${CODEC}.makeFilter((held) => Object.keys(held).every((k) => ${pattern}.test(k)${safeInteger ? " && Number.isSafeInteger(Number(k))" : ""}))).pipe(${CODEC}.decodeTo(${CODEC}.Record(${CODEC}.String.check(${CODEC}.isPattern(${pattern})${safeInteger ? `, ${CODEC}.makeFilter((k) => Number.isSafeInteger(Number(k)))` : ""}), ${value})))`;
   const of = (type: string): string => {
     const t = type.trim();
     if (t === "number") return INT;
@@ -238,9 +238,9 @@ function schemaLines(name: string, types: Declared[], foreignTypes: Map<string, 
     if (!map) return named(t);
     const [key, held] = splitTopLevel(map[1], ",");
     const value = of(held);
-    // A string key is stored with "$" in front, and an integer key as its digits: fifteen of them are always exact.
+    // A string key is stored with "$" in front, and an integer key as its digits, held exactly as the generated parsers hold it.
     if (key === "string") return keyed("/^\\$/", value);
-    if (key === "number") return keyed("/^(?:0|-?[1-9][0-9]{0,14})$/", value);
+    if (key === "number") return keyed("/^(?:0|-?[1-9][0-9]{0,15})$/", value, true);
     // A map need not hold every variant, though its generated type lists them all, so its Schema is typed by its use.
     const variants = variantsOf(key);
     if (variants) return `(${keyed(`/^(?:${variants.join("|")})$/`, value)} as ${CODEC}.Codec<any>)`;
