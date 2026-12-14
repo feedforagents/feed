@@ -13,13 +13,27 @@ export type AlertProps = ComponentProps<"div"> &
     action?: ReactNode;
   };
 
+/** Blank text (or an array of nothing but blank nodes) carries no message; elements and numbers count as content. */
+function isBlankNode(node: ReactNode): boolean {
+  return (
+    node === null ||
+    node === undefined ||
+    typeof node === "boolean" ||
+    (typeof node === "string" && node.trim() === "") ||
+    (Array.isArray(node) && node.every(isBlankNode))
+  );
+}
+
 /** A message about what just happened. `warn` and `destructive` interrupt a screen reader; the others wait their turn. */
 export function Alert({ variant, action, className, children, ...props }: AlertProps) {
+  const hasChildren = !isBlankNode(children);
+  const hasAction = !isBlankNode(action);
+  if (!hasChildren && !hasAction) return null;
   const urgent = variant === "warn" || variant === "destructive";
   return (
     <div role={urgent ? "alert" : "status"} className={cn(alertVariants({ variant }), className)} {...props}>
-      <div className="min-w-0 flex-1">{children}</div>
-      {action}
+      {hasChildren ? <div className="min-w-0 flex-1">{children}</div> : null}
+      {hasAction ? action : null}
     </div>
   );
 }
