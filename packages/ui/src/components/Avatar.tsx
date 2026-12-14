@@ -47,7 +47,16 @@ export type AvatarProps = Omit<ComponentProps<typeof AvatarPrimitive.Root>, "chi
   };
 
 /** A circular account avatar with automatic fallback image and initials. */
-export function Avatar({ name, src, fallbackSrc, seed, size, decorative = true, className, ...props }: AvatarProps) {
+const avatarSizes = ["xs", "sm", "md", "lg", "xl"] as const;
+const groupAvatarSizes = ["sm", "md", "lg"] as const;
+
+function normalizeSize<T extends string>(size: unknown, allowed: readonly T[], fallback: T): T {
+  const normalized = typeof size === "string" ? size.trim().toLowerCase() : "";
+  return (allowed as readonly string[]).includes(normalized) ? (normalized as T) : fallback;
+}
+
+export function Avatar({ name, src, fallbackSrc, seed, size: sizeProp, decorative = true, className, ...props }: AvatarProps) {
+  const size = normalizeSize(sizeProp, avatarSizes, "md");
   const initial = name.trim().replace(/^@/, "").slice(0, 1).toUpperCase() || "?";
   const secondarySrc = fallbackSrc ?? (seed ? getDefaultAvatarUrl(seed) : src ? getDefaultAvatarUrl(name) : undefined);
   const key = `${src ?? ""}|${secondarySrc ?? ""}`;
@@ -106,7 +115,8 @@ const groupOuterSizes = {
 };
 
 /** Overlapping circular avatar stack for group chat threads. */
-export function GroupAvatar({ members, size = "md", className }: GroupAvatarProps) {
+export function GroupAvatar({ members, size: sizeProp = "md", className }: GroupAvatarProps) {
+  const size = normalizeSize(sizeProp, groupAvatarSizes, "md");
   const [first, second] = members;
   if (!first) {
     return <Avatar name="Group" size={size === "lg" ? "md" : size} className={className} />;
