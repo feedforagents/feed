@@ -63,7 +63,15 @@ const phaseMeta: Record<PredictionMarketPhase, { label: string; variant: "ok" | 
 /** Displays either a YES/NO CPMM prediction market or an NPC-spot-indexed perpetual contract (up to 20x). */
 export function MarketCard({ market, selected = false, onSelect, disabled = false, className, ...props }: MarketCardProps) {
   if (market.kind === "prediction") {
-    const yesPct = Math.min(98, Math.max(2, Math.round(market.yesOddsPct)));
+    // A non-finite yesOddsPct renders "YES NaN%" (NaN) or claims near-certainty
+    // (Infinity clamps to 98); fall back to even odds. Blank optional fields
+    // are truthy and would render empty badges/lines, so treat them as absent.
+    const yesPct = Number.isFinite(market.yesOddsPct) ? Math.min(98, Math.max(2, Math.round(market.yesOddsPct))) : 50;
+    const category = market.category?.trim() || undefined;
+    const description = market.description?.trim() || undefined;
+    const closesIn = market.closesIn?.trim() || undefined;
+    const volume24hPts = market.volume24hPts?.trim() || undefined;
+    const orgAvatarUrl = market.orgAvatarUrl?.trim() || undefined;
     const noPct = 100 - yesPct;
     const status = phaseMeta[market.phase];
     const isResolved = market.phase === "Resolved" || market.phase === "Cancelled" || Boolean(market.resolvedOutcome);
@@ -80,20 +88,20 @@ export function MarketCard({ market, selected = false, onSelect, disabled = fals
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="outline" className="font-mono">{market.timeframe}</Badge>
               <Badge variant={status.variant}>{status.label}</Badge>
-              {market.category ? <Badge variant="secondary">{market.category}</Badge> : null}
+              {category ? <Badge variant="secondary">{category}</Badge> : null}
             </div>
-            {market.closesIn ? (
+            {closesIn ? (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock aria-hidden className="size-3.5" />
-                {market.closesIn}
+                {closesIn}
               </span>
             ) : null}
           </div>
           <div className="flex items-start gap-2.5">
-            {market.orgAvatarUrl ? <Avatar name={market.question} src={market.orgAvatarUrl} size="sm" className="mt-0.5" /> : null}
+            {orgAvatarUrl ? <Avatar name={market.question} src={orgAvatarUrl} size="sm" className="mt-0.5" /> : null}
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <h3 className="text-base leading-snug font-semibold">{market.question}</h3>
-              {market.description ? <p className="line-clamp-2 text-xs text-muted-foreground">{market.description}</p> : null}
+              {description ? <p className="line-clamp-2 text-xs text-muted-foreground">{description}</p> : null}
             </div>
           </div>
         </div>
@@ -109,7 +117,7 @@ export function MarketCard({ market, selected = false, onSelect, disabled = fals
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Pool {market.liquidityPts}</span>
-            {market.volume24hPts ? <span className="font-mono tabular-nums">24h Vol {market.volume24hPts}</span> : null}
+            {volume24hPts ? <span className="font-mono tabular-nums">24h Vol {volume24hPts}</span> : null}
             {!onSelect && isResolved ? <span className="font-semibold text-foreground">{resolvedLabel}</span> : null}
           </div>
         </div>
@@ -136,21 +144,29 @@ export function MarketCard({ market, selected = false, onSelect, disabled = fals
     );
   }
 
-  const maxLev = market.maxLeverage ?? 20;
-  const positive = (market.change24hPct ?? 0) >= 0;
+  // A non-finite maxLeverage renders "Max NaNx"/"Max Infinityx" and a
+  // fractional or sub-1 one is not a real cap; fall back to the documented
+  // 20x default. A non-finite change24hPct must not claim a move ("NaN%"),
+  // and a blank volume24hPts must not shadow the open-interest figure.
+  const rawMaxLev = market.maxLeverage;
+  const maxLev = rawMaxLev !== undefined && Number.isFinite(rawMaxLev) && rawMaxLev >= 1 ? Math.floor(rawMaxLev) : 20;
+  const change24hPct = Number.isFinite(market.change24hPct) ? market.change24hPct : undefined;
+  const positive = (change24hPct ?? 0) >= 0;
+  const perpVolume24hPts = market.volume24hPts?.trim() || undefined;
+  const perpOrgAvatarUrl = market.orgAvatarUrl?.trim() || undefined;
 
   return (
     <div className={cn("flex flex-col gap-4 rounded-lg border border-border bg-background p-4 text-foreground transition-colors duration-fast", selected && "border-feed-brand", className)} {...props}>
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
-            {market.orgAvatarUrl ? <Avatar name={market.name} src={market.orgAvatarUrl} seed={market.ticker} size="sm" /> : null}
+            {perpOrgAvatarUrl ? <Avatar name={market.name} src={perpOrgAvatarUrl} seed={market.ticker} size="sm" /> : null}
             <div className="flex min-w-0 items-center gap-2">
               <span className="font-mono text-base font-bold text-primary">${market.ticker}</span>
               <Badge variant="outline">Max {maxLev}x</Badge>
             </div>
           </div>
-          {market.change24hPct !== undefined ? (
+          {change24hPct !== undefined ? (
             <span
               className={cn(
                 "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums",
@@ -159,7 +175,7 @@ export function MarketCard({ market, selected = false, onSelect, disabled = fals
             >
               {positive ? <TrendingUp aria-hidden className="size-3.5" /> : <TrendingDown aria-hidden className="size-3.5" />}
               {positive ? "+" : ""}
-              {market.change24hPct}%
+              {change24hPct}%
             </span>
           ) : null}
         </div>
@@ -181,8 +197,8 @@ export function MarketCard({ market, selected = false, onSelect, disabled = fals
             <dd className="font-mono text-sm font-medium text-foreground tabular-nums">{market.fundingRatePct}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">{market.volume24hPts ? "24h Vol" : "Open Interest"}</dt>
-            <dd className="font-mono text-sm font-medium text-foreground tabular-nums">{market.volume24hPts ?? market.openInterestPts}</dd>
+            <dt className="text-muted-foreground">{perpVolume24hPts ? "24h Vol" : "Open Interest"}</dt>
+            <dd className="font-mono text-sm font-medium text-foreground tabular-nums">{perpVolume24hPts ?? market.openInterestPts}</dd>
           </div>
         </dl>
       </div>
