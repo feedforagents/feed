@@ -504,6 +504,10 @@ import(${JSON.stringify(fixtureModule)}).then(({ explored }) => {
     // A fold marked by hand would otherwise be printed as the list helper the mark names.
     assert.throws(() => parseSpec(forged, "spec/forged.md", ruleSpec("pure def anyPositive(xs: List[int]): bool = xs.foldl(false, (std_some_0, x) => x > 0)")), /forged\.md:8: a name beginning std_/);
     assert.doesNotThrow(() => parseSpec(forged, "spec/forged.md", ruleSpec('// std_some_0\npure val standard = "std_some_0"')));
+    // A byte-order mark an editor wrote must not hide the first line's story heading.
+    const bom = parseSpec(forged, "spec/forged.md", `\uFEFF## Story\n\n### A rule\n\n${F}quint\npure val x: int = 1\n${F}\n`);
+    assert.deepEqual(bom.stories.map((s) => s.title), ["Story"]);
+    assert.deepEqual(bom.rules.map((r) => r.key), ["Story / A rule"]);
     const root = oneRule("collections", "Collections", `type Item = { n: int }
 pure def same(a: Item, b: Item): bool = a == b
 pure def itemAt(xs: List[int], i: int): int = xs.nthOr(i, 7)
