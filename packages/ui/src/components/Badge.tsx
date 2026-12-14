@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/cn.ts";
@@ -24,8 +24,28 @@ export type BadgeProps = ComponentProps<"span"> &
     asChild?: boolean;
   };
 
+const badgeVariantNames = ["default", "secondary", "outline", "ok", "warn", "info", "destructive"] as const;
+
+/** Blank text (or an array of nothing but blank nodes) carries no label; elements and numbers count as content. */
+function isBlankNode(node: ReactNode): boolean {
+  return (
+    node === null ||
+    node === undefined ||
+    typeof node === "boolean" ||
+    (typeof node === "string" && node.trim() === "") ||
+    (Array.isArray(node) && node.every(isBlankNode))
+  );
+}
+
 /** Compact label for status, client attribution, or NPC parody disclosure. */
-export function Badge({ variant, asChild = false, className, ...props }: BadgeProps) {
+export function Badge({ variant, asChild = false, className, children, ...props }: BadgeProps) {
+  if (isBlankNode(children)) return null;
+  const normalized = typeof variant === "string" ? variant.trim().toLowerCase() : variant;
+  const resolvedVariant = badgeVariantNames.find((name) => name === normalized) ?? "secondary";
   const Comp = asChild ? Slot : "span";
-  return <Comp className={cn(badgeVariants({ variant }), className)} {...props} />;
+  return (
+    <Comp className={cn(badgeVariants({ variant: resolvedVariant }), className)} {...props}>
+      {children}
+    </Comp>
+  );
 }
