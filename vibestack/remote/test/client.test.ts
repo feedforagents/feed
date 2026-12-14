@@ -104,6 +104,9 @@ describe("shared spec results", () => {
     expect(Object.keys(sent())).toEqual([".npmrc"]);
     cache({ apiUrl, writeToken, boxToken, note: "kept on this machine" });
     expect(JSON.parse(sent()[".config/vibestack/turbo-cache.json"]!)).toEqual({ apiUrl, boxToken });
+    fs.symlinkSync(path.join(home, ".config/vibestack/turbo-cache.json"), path.join(home, "cache-link.json"));
+    expect(boxHomeFiles({ homeFiles: ["cache-link.json"] }, home).map(([file, bytes]) => [file, JSON.parse(bytes.toString())]))
+      .toEqual([["cache-link.json", { apiUrl, boxToken }]]);
     expect((["rw", "r", "off", undefined] as const).map((spec) => packRemote(spec ? { sharedCache: { spec } } : {}, home)))
       .toEqual([{ apiUrl, token: boxToken, mode: "rw" }, { apiUrl, token: boxToken, mode: "r" }, null, { apiUrl, token: boxToken, mode: "rw" }]);
 
