@@ -26,10 +26,10 @@ export const SelectGroup = SelectPrimitive.Group;
 export const SelectValue = SelectPrimitive.Value;
 
 /** Button that opens the select listbox. */
-export function SelectTrigger({ invalid = false, className, children, ...props }: SelectTriggerProps) {
+export function SelectTrigger({ invalid = false, className, children, "aria-invalid": ariaInvalid, ...props }: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
-      aria-invalid={invalid || undefined}
+      aria-invalid={invalid ? true : ariaInvalid}
       className={cn(
         focusRing,
         inactive,
@@ -47,7 +47,9 @@ export function SelectTrigger({ invalid = false, className, children, ...props }
 }
 
 /** Portal popover containing the selectable options. */
-export function SelectContent({ position = "popper", className, children, ...props }: SelectContentProps) {
+export function SelectContent({ position: rawPosition = "popper", className, children, ...props }: SelectContentProps) {
+  const normalized = typeof rawPosition === "string" ? rawPosition.trim().toLowerCase() : rawPosition;
+  const position = normalized === "item-aligned" ? "item-aligned" : "popper";
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
