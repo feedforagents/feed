@@ -65,10 +65,12 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
 })
 
 test("a palette color, radius, size, blur, drop shadow and gradient each become a utility; a palette color without a dark value keeps its light one", () => {
-  const next = parseTokens({ ...tokens, color: { light: { ...tokens.color.light, brand: "oklch(0.5 0.1 200)" }, dark: tokens.color.dark }, rounded: { pill: "999px" }, text: { hero: "3rem" }, blur: { frost: "20px" }, dropShadow: { lift: "0 8px 18px rgb(0 0 0 / 0.14)" }, keyframes: { blink: "50%{opacity:0}" }, animate: { blink: "blink 1s step-end infinite" }, gradient: { sky: "linear-gradient(var(--brand), var(--primary))" } })
+  const next = parseTokens({ ...tokens, color: { light: { ...tokens.color.light, brand: "oklch(0.5 0.1 200)", constructor: "oklch(0.6 0.1 200)" }, dark: tokens.color.dark }, rounded: { pill: "999px" }, text: { hero: "3rem" }, blur: { frost: "20px" }, dropShadow: { lift: "0 8px 18px rgb(0 0 0 / 0.14)" }, keyframes: { blink: "50%{opacity:0}" }, animate: { blink: "blink 1s step-end infinite" }, gradient: { sky: "linear-gradient(var(--brand), var(--primary))" } })
   const [css, theme] = [tokensCss(next), themeCss(next)]
   // Set in :root and .light; .dark and a dark system inherit it.
   expect(css.match(/--brand: [^;]+;/g)).toEqual(["--brand: oklch(0.5 0.1 200);", "--brand: oklch(0.5 0.1 200);"])
+  expect(css.match(/--constructor: [^;]+;/g)).toEqual(["--constructor: oklch(0.6 0.1 200);", "--constructor: oklch(0.6 0.1 200);"])
+  expect(syncDoc("<!-- tokens:start -->\n<!-- tokens:end -->", next)).toContain("| `constructor` | oklch(0.6 0.1 200) | — |")
   for (const line of ["--color-brand: var(--brand);", "--radius-pill: 999px;", "--text-hero: 3rem;", "--blur-frost: 20px;", "--drop-shadow-lift: 0 8px 18px rgb(0 0 0 / 0.14);", "--animate-blink: blink 1s step-end infinite;", "@keyframes blink { 50%{opacity:0} }", "@utility bg-gradient-sky {"]) expect(theme).toContain(line)
   expect(css).toContain("--gradient-sky: linear-gradient(var(--brand), var(--primary));")
   expect(contrast("oklch(1 0 0)", "oklch(0 0 0)")).toBeCloseTo(21, 5)
