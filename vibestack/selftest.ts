@@ -22,7 +22,7 @@ import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
-import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
+import { fileCitations, filesUnder, missingCitations, packageManager, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
 import { generateTests } from "./testing/generate.ts";
 import { installChromium } from "./chromium.ts";
@@ -2711,6 +2711,9 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     // The package keeps its own vitest.config.ts.
     assert.ok(said("tests", /^test\/ had nothing to run it: added "test": "vitest run" to package\.json, as `spec init` does\n$/), text);
     assert.deepEqual(packageScripts(root), { test: "vitest run" });
+    assert.deepEqual(packageScripts(scratch({ "package.json": "null" })), {});
+    assert.deepEqual(packageScripts(scratch({ "package.json": JSON.stringify({ scripts: { test: 1, dev: "vite" } }) })), { dev: "vite" });
+    assert.equal(packageManager(scratch({ "package.json": JSON.stringify({ packageManager: 123 }), "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" })).name, "pnpm");
     assert.ok(said("tests", /^pass\n$/), text);
   });
 
