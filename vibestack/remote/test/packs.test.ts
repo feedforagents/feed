@@ -7,6 +7,7 @@ import { Readable } from "node:stream";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { fetch as worker, type CacheBucket, type CacheEnvironment } from "../../remote-cache.ts";
+import { turboCache } from "../depot.ts";
 import { admit, emptyLedger, exchange, pack, platformClass, poolPath, refused, slotKey, slotOf, unpack, type Ledger, type PackRef, type PackRemote } from "../packs.ts";
 
 const TOKENS = { read: "reader-".padEnd(48, "r"), write: "writer-".padEnd(48, "w"), box: "boxer-".padEnd(48, "b") };
@@ -456,5 +457,21 @@ describe("packs", () => {
     cache.intercept = () => 503;
     expect(await refused({ apiUrl: cache.url, token: TOKENS.box })).toBe(false);
     expect(await refused({ apiUrl: "http://127.0.0.1:9", token: TOKENS.box })).toBe(false);
+  });
+});
+
+describe("the box's turbo cache", () => {
+  it("is named by a turbo.json that spells the endpoint with host case, its default port, or a trailing slash", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-home-"));
+    const worktree = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-work-"));
+    dirs.push(home, worktree);
+    fs.mkdirSync(path.join(home, ".config", "vibestack"), { recursive: true });
+    fs.writeFileSync(path.join(home, ".config", "vibestack", "turbo-cache.json"), JSON.stringify({ apiUrl: "https://cache.example", boxToken: TOKENS.box }));
+    for (const apiUrl of ["https://cache.example", "https://Cache.Example:443/", "https://cache.example/"]) {
+      fs.writeFileSync(path.join(worktree, "turbo.json"), JSON.stringify({ remoteCache: { apiUrl } }));
+      expect(turboCache(worktree, home)).toEqual({ apiUrl: "https://cache.example", token: TOKENS.box, role: "box" });
+    }
+    fs.writeFileSync(path.join(worktree, "turbo.json"), JSON.stringify({ remoteCache: { apiUrl: "https://other.example/" } }));
+    expect(turboCache(worktree, home)).toBeNull();
   });
 });
