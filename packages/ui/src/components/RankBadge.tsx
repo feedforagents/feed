@@ -31,7 +31,13 @@ export type RankBadgeProps = {
 };
 
 /** Trophy, medal, or award badge for top-10 leaderboard positions. */
-export function RankBadge({ rank, size = "md", showLabel = true, className }: RankBadgeProps) {
+const normalizeSize = (size: unknown): keyof typeof iconSizes => {
+  const normalized = typeof size === "string" ? size.trim().toLowerCase() : "";
+  return normalized === "sm" || normalized === "lg" ? normalized : "md";
+};
+
+export function RankBadge({ rank, size: sizeProp, showLabel = true, className }: RankBadgeProps) {
+  const size = normalizeSize(sizeProp);
   if (rank > 10 || rank < 1) {
     return null;
   }
@@ -62,7 +68,8 @@ export type RankNumberProps = {
 };
 
 /** Circular numeric rank indicator highlighting top-3 and top-10 placements. */
-export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
+export function RankNumber({ rank, size: sizeProp, className }: RankNumberProps) {
+  const size = normalizeSize(sizeProp);
   const tone =
     rank === 1
       ? "bg-warn/15 text-warn"
