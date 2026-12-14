@@ -1791,6 +1791,7 @@ function eachCheckB() {
     assert.ok(failure instanceof ConformanceError && failure.trace.length === 1 && /should be 0, but the application has 1/.test(failure.message), String(failure));
     await assert.rejects(replayTrace(domain, found, leaky, failure.trace), ConformanceError);
     await replayTrace(domain, found, counting, failure.trace);
+    await assert.rejects(replayTrace(domain, found, counting, [["c", { type: "inc" }]]), /not one of the entities checked \(a, b\)/);
     assert.equal(departure(domain, found, [{ state: 0 }, { event: { type: "inc" }, state: 1 }]), undefined);
     assert.match(departure(domain, found, [{ event: { type: "inc" } }])?.why ?? "", /no observed state/);
     fs.mkdirSync(path.join(root, "test/traces"), { recursive: true });
