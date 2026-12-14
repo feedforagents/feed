@@ -11,3 +11,11 @@ it("server statuses that close a market map out of the active list", () => {
   expect(toPredictionStatus("cancelled")).toBe("cancelled");
   expect(toPredictionStatus("open")).toBe("active");
 });
+
+it("reads server statuses spelled with trailing punctuation as the bare statuses", () => {
+  expect(toPredictionStatus("expired_")).toBe("expired");
+  expect(toPredictionStatus("resolved!")).toBe("resolved");
+  expect(toPredictionStatus("cancelled!")).toBe("cancelled");
+  expect(toPredictionStatus("manual_hold_")).toBe("expired");
+  expect(toPredictionStatus("expired2")).toBe("active");
+});
