@@ -19,6 +19,7 @@ import {
   Tabs,
   TabsList,
   TabsTrigger,
+  canonicalDeviceUserCode,
   formatPts,
 } from "@repo/ui";
 import { storeActions, useAppStore } from "../store.ts";
@@ -305,8 +306,8 @@ export function LinkScreen() {
     : "";
   const [userCode, setUserCode] = useState(initialCode.toUpperCase());
 
-  const normalizedCode = userCode.trim().toUpperCase();
-  const lookup = s.deviceLookup && s.deviceLookup.userCode.toUpperCase() === normalizedCode
+  const normalizedCode = canonicalDeviceUserCode(userCode);
+  const lookup = s.deviceLookup && canonicalDeviceUserCode(s.deviceLookup.userCode) === normalizedCode
     ? s.deviceLookup
     : null;
 
