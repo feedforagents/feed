@@ -108,6 +108,7 @@ export function ToastViewport({ children, className }: ToastViewportProps) {
   if (!children) return null;
   return (
     <div
+      role="region"
       aria-label="Notifications"
       className={cn(
         "pointer-events-none fixed right-4 bottom-20 left-4 z-50 mx-auto flex max-w-sm flex-col gap-2 sm:bottom-6 sm:left-auto",
