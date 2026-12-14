@@ -10,7 +10,7 @@ import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../bo
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
-import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
+import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin, originOf } from "../machine.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
@@ -1126,6 +1126,21 @@ describe("providers", () => {
     expect(normalizeOrigin("git@github.com:lalalune/vibestack.git")).toEqual({ key: "github.com/lalalune/vibestack", https: "https://github.com/lalalune/vibestack" });
     expect(normalizeOrigin("https://x-access-token:abc@github.com/a/b.git")).toEqual({ key: "github.com/a/b", https: "https://github.com/a/b" });
     expect(normalizeOrigin("ssh://git@github.com/a/b")).toEqual({ key: "github.com/a/b", https: "https://github.com/a/b" });
+  });
+
+  it("reads origin from config spellings git itself accepts", () => {
+    const cases: [string, string][] = [
+      ['[Remote "origin"]\n\tURL = git@github.com:a/b.git ; mirror\n', "git@github.com:a/b.git"],
+      ['[remote.origin]\n\turl = "git@github.com:a/b.git" # mirror\n', "git@github.com:a/b.git"],
+      ['[remote "origin"]\n\turl = "https://example.com/a#b.git" ; mirror\n', "https://example.com/a#b.git"],
+      ['[remote "origin"]\n\turl = git@github.com:a/b.git\n', "git@github.com:a/b.git"],
+    ];
+    for (const [config, expected] of cases) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-origin-"));
+      dirs.push(dir);
+      write(dir, "config", config);
+      expect(originOf(dir)).toBe(expected);
+    }
   });
 });
 
