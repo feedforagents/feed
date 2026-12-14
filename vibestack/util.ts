@@ -418,7 +418,8 @@ export function manifest(dir: string) {
   const cached = manifestCache.get(file);
   if (cached && cached.stamp === at) return cached.value;
   try {
-    const value = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, any>;
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+    const value = (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {}) as Record<string, any>;
     if (!manifestCache.has(file) && manifestCache.size >= MANIFEST_CACHE_LIMIT) {
       const oldest = manifestCache.keys().next().value;
       if (oldest !== undefined) manifestCache.delete(oldest);
@@ -430,7 +431,12 @@ export function manifest(dir: string) {
   }
 }
 /** A package's scripts. */
-export const packageScripts = (root: string): Record<string, string> => manifest(root).scripts ?? {};
+export const packageScripts = (root: string): Record<string, string> => {
+  const scripts: unknown = manifest(root).scripts;
+  return typeof scripts === "object" && scripts !== null && !Array.isArray(scripts)
+    ? Object.fromEntries(Object.entries(scripts).filter(([, script]) => typeof script === "string")) as Record<string, string>
+    : {};
+};
 
 /** The script that runs the package's app, for Studio's preview and the explore stage: `start`, or `dev` when that neither is nor starts the studio. */
 export function appScript(root: string): "start" | "dev" | undefined {
@@ -1034,7 +1040,7 @@ export function packageManager(root: string): { name: string; lock?: string } {
   let result: { name: string; lock?: string };
   for (let dir = resolved; ; dir = path.dirname(dir)) {
     const pkg = manifest(dir);
-    declared ??= pkg.packageManager?.split("@")[0];
+    declared ??= typeof pkg.packageManager === "string" ? pkg.packageManager.trim().split("@")[0] || undefined : undefined;
     const lock = Object.keys(locks).find((f) => fs.existsSync(path.join(dir, f)));
     if (lock) { result = { name: declared ?? locks[lock], lock: path.join(dir, lock) }; break; }
     if (pkg.workspaces || fs.existsSync(path.join(dir, ".git")) || path.dirname(dir) === dir) { result = { name: declared ?? "npm" }; break; }
