@@ -97,7 +97,7 @@ export function formatPhoneToE164(country: string, rawPhone: string): string {
   const cleaned = rawPhone.trim().replace(/[\s\-().]/g, "");
   if (cleaned.startsWith("+")) return cleaned;
   if (cleaned.startsWith("00")) return `+${cleaned.slice(2)}`;
-  const prefix = COUNTRY_PREFIX[country] ?? "+1";
+  const prefix = Object.hasOwn(COUNTRY_PREFIX, country) ? COUNTRY_PREFIX[country]! : "+1";
   const digits = cleaned.replace(/\D/g, "");
   const national = TRUNK_ZERO_COUNTRIES.has(country) && digits.startsWith("0") ? digits.slice(1) : digits;
   return `${prefix}${national}`;
