@@ -1878,13 +1878,13 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
   return list
     .map((entry): AppFollowListEntry | null => {
       if (!isRecord(entry)) return null;
-      const handle = optStr(entry.handle);
+      const handle = optStr(entry.handle)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
       if (!handle) return null;
       return {
         id: str(entry.id, handle),
         kind: str(entry.kind, "user"),
         handle,
-        displayName: str(entry.displayName, handle),
+        displayName: str(entry.displayName, handle).trim().replace(/[.!?,;:]+$/u, "") || handle,
         bio: str(entry.bio, ""),
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
         viewerFollows: bool(entry.viewerFollows, false),
