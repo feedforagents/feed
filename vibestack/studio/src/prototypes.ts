@@ -790,17 +790,14 @@ function injectBridge(html: string, file: string, studioOrigin: string): string 
     .replace(/\u2028/g, "\\u2028")
     .replace(/\u2029/g, "\\u2029");
   const script = `<script data-vs-proto-bridge>${BRIDGE_SOURCE}(${payload});</script>`;
-  const bodyMatches = [...html.matchAll(/<\/body\s*>/gi)];
-  if (bodyMatches.length > 0) {
-    const idx = bodyMatches[bodyMatches.length - 1].index!;
-    return `${html.slice(0, idx)}${script}${html.slice(idx)}`;
+  let body = -1;
+  let page = -1;
+  for (const match of html.matchAll(/<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)|<\/(body|html)\s*>/gi)) {
+    if (match[2]?.toLowerCase() === "body") body = match.index;
+    else if (match[2]) page = match.index;
   }
-  const htmlMatches = [...html.matchAll(/<\/html\s*>/gi)];
-  if (htmlMatches.length > 0) {
-    const idx = htmlMatches[htmlMatches.length - 1].index!;
-    return `${html.slice(0, idx)}${script}${html.slice(idx)}`;
-  }
-  return `${html}${script}`;
+  const idx = body >= 0 ? body : page;
+  return idx >= 0 ? `${html.slice(0, idx)}${script}${html.slice(idx)}` : `${html}${script}`;
 }
 
 export function resolvePrototypeAsset(root: string, rawRelPath: string, studioOrigin: string): PrototypeAsset {
