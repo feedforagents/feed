@@ -391,6 +391,17 @@ describe("packs", () => {
     expect(a.lines.join("")).not.toContain("failed");
   }, 120_000);
 
+  it("does not import a pack listed from the future, which would never age out", async () => {
+    const a = box(idFor(6));
+    const items = computed(a.pool, ".spec-cache", 1);
+    await a.exchange(items);
+    const ref = a.ledger.published[0]!;
+    cache.objects.set(slotObject(a.repo, 6), Buffer.from(JSON.stringify({ v: 1, packs: [{ ...ref, at: new Date(Date.now() + 40 * DAY_MS).toISOString() }] })));
+    const reader = box(idFor(7), a.repo);
+    expect(await reader.exchange()).toMatchObject({ pulled: 0 });
+    expect(held(reader.pool, items)).toEqual([]);
+  });
+
   it("republishes the results still in use when their pack ages out, so they stay shared past 30 days", async () => {
     const a = box(idFor(2));
     const items = computed(a.pool, ".spec-cache", 3);
