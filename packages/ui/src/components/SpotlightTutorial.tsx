@@ -67,7 +67,8 @@ export function SpotlightTutorial({
   onComplete,
 }: SpotlightTutorialProps) {
   const safeSteps = steps.length > 0 ? steps : DEFAULT_MARKETS_TUTORIAL_STEPS;
-  const clampedInitial = Math.min(Math.max(initialStep, 0), safeSteps.length - 1);
+  const normalizedInitial = Number.isNaN(initialStep) ? 0 : Math.trunc(initialStep);
+  const clampedInitial = Math.min(Math.max(normalizedInitial, 0), safeSteps.length - 1);
   const [stepIndex, setStepIndex] = useState(clampedInitial);
 
   const boundedIndex = Math.min(Math.max(stepIndex, 0), safeSteps.length - 1);
