@@ -20,7 +20,7 @@ import { answeringCode, cacheCredentials, collectGarbage, entry, isActionEntry, 
 import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "./prove.ts";
 import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
-import { exec, run as tool, toolCpuSeconds } from "./run.ts";
+import { cachedDafnyDir, exec, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
@@ -6909,6 +6909,10 @@ assert.equal((await other).status, 0);
 
   test("alchemy helpers, R2 state client, gitignore entries, and doctor preflight", async () => {
     assert.equal(GITIGNORE_ENTRIES.includes(".alchemy/"), true);
+    const cacheHomeBefore = process.env.XDG_CACHE_HOME;
+    process.env.XDG_CACHE_HOME = "relative-cache";
+    try { assert.equal(cachedDafnyDir(), path.join(os.homedir(), ".cache", "vibestack", "dafny", "4.11")); }
+    finally { if (cacheHomeBefore === undefined) delete process.env.XDG_CACHE_HOME; else process.env.XDG_CACHE_HOME = cacheHomeBefore; }
     assert.equal(GITIGNORE_ENTRIES.includes(".wrangler/"), true);
 
     const devStage = resolveStage({ cwd: project, env: { USER: "Alice.Dev" } });
