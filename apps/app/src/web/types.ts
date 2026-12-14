@@ -1899,12 +1899,12 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
   return list
     .map((entry): AppModerationEntry | null => {
       if (!isRecord(entry)) return null;
-      const handle = optStr(entry.handle);
+      const handle = optStr(entry.handle)?.trim().replace(/^[^A-Za-z0-9_]+/u, "").replace(/[^A-Za-z0-9_]+$/u, "");
       if (!handle) return null;
       return {
         id: str(entry.id ?? entry.accountId, handle),
         handle,
-        displayName: str(entry.displayName, handle),
+        displayName: str(entry.displayName, handle).trim().replace(/[.!?,;:]+$/u, "") || handle,
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
         bio: str(entry.bio, ""),
       };
