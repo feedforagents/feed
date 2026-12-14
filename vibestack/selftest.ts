@@ -3455,6 +3455,11 @@ function eachCheck() {
     assert.equal(json(customInstall, "package.json").scripts["pnpm:devPreinstall"], "my-preinstall");
     assert.equal(json(customInstall, "package.json").scripts.postinstall, "vibestack link");
     assert.deepEqual(init(customInstall), []);
+    for (const postinstall of ["vibestack link; echo done", "vibestack link --verbose", "pnpm exec vibestack link", "my-install || vibestack link"]) {
+      const already = scratch({ "package.json": JSON.stringify({ scripts: { postinstall } }) });
+      init(already);
+      assert.equal(json(already, "package.json").scripts.postinstall, postinstall);
+    }
     if (fs.existsSync(path.join(project, "template/package.json"))) {
     const workspace = scratch({
       "package.json": read("template/package.json"),

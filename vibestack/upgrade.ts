@@ -187,7 +187,9 @@ function updatePostinstall(scripts: Record<string, string>): { changed: boolean;
     return { changed: false, value: scripts.postinstall ?? "" };
   }
   const current = scripts.postinstall ?? "";
-  if (current === "vibestack link" || /(?:^| && )vibestack link(?:$| && )/.test(current)) {
+  const links = current.split(/&&|\|\||;/).some((segment) =>
+    /^(?:(?:pnpm|yarn) exec |npx |bunx )?(?:\.\/node_modules\/\.bin\/)?vibestack link(?:\s|$)/.test(segment.trim()));
+  if (links) {
     return { changed: false, value: current };
   }
   if (/^spec init(?:$| && )/.test(current)) {
