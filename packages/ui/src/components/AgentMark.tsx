@@ -62,7 +62,7 @@ export function AgentHostGrid({ launchers = defaultAgentLaunchers, onSelectHost,
           className="h-10 justify-start px-3"
         >
           {host.mark ? (
-            <AgentMark agent={host.mark} size="sm" />
+            <AgentMark agent={host.mark} size="sm" aria-hidden />
           ) : host.id === "HostGemini" ? (
             <Sparkles aria-hidden className="size-4 shrink-0" />
           ) : (
