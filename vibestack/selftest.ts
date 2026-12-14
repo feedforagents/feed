@@ -38,6 +38,7 @@ import { harnessFiles, search, simulate, simulation } from "./simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "./pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
 import { checkAlchemy } from "./doctor.ts";
+import { vibelangHmrGuard } from "./vite.ts";
 import { GITIGNORE_ENTRIES } from "./upgrade.ts";
 
 const project = path.join(import.meta.dirname, "..");
@@ -707,6 +708,26 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     const model = await gen(root, parseSpec(root, "spec/mixed.md"));
     assert.equal(canonical({ tag: "A", values: [1, 2] }, model.shape!), canonical({ tag: "A", values: [2, 1] }, model.shape!));
     assert.notEqual(canonical({ tag: "B", values: [1, 2] }, model.shape!), canonical({ tag: "B", values: [2, 1] }, model.shape!));
+  });
+
+  test("the HMR guard follows a vibe module's spaceless imports", () => {
+    const root = scratch({
+      "src/page.vibe": 'import{a}from"./a"\nimport"./b"\nexport{x}from"./c"\nexport const page = a\n',
+      "src/a.ts": "export const a = 1\n",
+      "src/b.ts": "export const b = 2\n",
+      "src/c.ts": "export const c = 3\n",
+      "src/d.ts": "export const d = 4\n",
+    });
+    const seen: string[] = [];
+    const vibe = { name: "vibelang", watchChange(id: string) { seen.push(path.basename(id)); } };
+    const guard = vibelangHmrGuard();
+    const page = path.join(root, "src/page.vibe");
+    (guard.configureServer as unknown as (server: unknown) => void)({
+      moduleGraph: { idToModuleMap: new Map([["page", { file: page, importers: new Set() }]]) },
+    });
+    (guard.configResolved as unknown as (config: unknown) => void)({ plugins: [vibe] });
+    for (const file of ["src/a.ts", "src/b.ts", "src/c.ts", "src/d.ts"]) vibe.watchChange(path.join(root, file));
+    assert.deepEqual(seen, ["a.ts", "b.ts", "c.ts"], "an edit to what the page imports spacelessly reaches the vibe plugin, and nothing else does");
   });
 
   test("a fresh spec with enum and bool parameters and mixed guarded and unguarded transitions passes everything but review", async () => {
