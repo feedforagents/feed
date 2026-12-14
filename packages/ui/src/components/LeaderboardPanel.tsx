@@ -220,8 +220,9 @@ export function LeaderboardPanel({
     viewerPosition ??
     null;
 
-  const safeTotalPages = Math.max(1, totalPages);
-  const safePage = Math.min(Math.max(1, page), safeTotalPages);
+  const safeTotalPages = Number.isFinite(totalPages) ? Math.max(1, Math.trunc(totalPages)) : 1;
+  const normalizedPage = Number.isNaN(page) ? 1 : Math.trunc(page);
+  const safePage = Math.min(Math.max(1, normalizedPage), safeTotalPages);
 
   const tableContent = error ? (
     <div className="p-4">
