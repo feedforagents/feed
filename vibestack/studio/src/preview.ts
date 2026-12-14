@@ -183,8 +183,15 @@ function searchDirs(root: string, studioRoot: string): string[] {
   return [...new Set([root, ...workspaceChildren, studioRoot, repoRoot])];
 }
 
-function esmEntryFromExports(exp: unknown): string | undefined {
+export function esmEntryFromExports(exp: unknown): string | undefined {
   if (typeof exp === "string") return exp;
+  if (Array.isArray(exp)) {
+    for (const entry of exp) {
+      const found = esmEntryFromExports(entry);
+      if (found) return found;
+    }
+    return undefined;
+  }
   if (!exp || typeof exp !== "object") return undefined;
   const record = exp as Record<string, unknown>;
   if ("." in record) return esmEntryFromExports(record["."]);
