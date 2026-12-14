@@ -4,6 +4,7 @@ import { CENT_SHARES_PER_SHARE, yesOddsBps } from "../gen/markets__prediction.ef
 import { getAccountEconomyIn } from "./economy.vibe"
 import {
   type MarketFailure,
+  clampBoundedInt,
   insertPriceHistory,
   marketFail,
   optionalInt,
@@ -129,7 +130,7 @@ function downsampleBucketed<T>(
   maxPoints: number,
   combine: (slice: ReadonlyArray<T>, last: T) => T
 ): ReadonlyArray<T> {
-  const limit = Math.max(2, Math.floor(maxPoints))
+  const limit = Number.isFinite(maxPoints) ? Math.max(2, Math.floor(maxPoints)) : points.length
   if (points.length <= limit) return points
   const result: Array<T> = [points[0]!]
   const middle = points.slice(1, -1)
@@ -173,7 +174,7 @@ function normalizeHistoryParams(
 ): { readonly range: HistoryRange; readonly safeLimit: number } {
   return {
     range: range ?? defaultRange,
-    safeLimit: Math.max(2, Math.min(500, Math.floor(limit ?? 200)))
+    safeLimit: clampBoundedInt(limit, 200, 2, 500)
   }
 }
 
@@ -455,7 +456,7 @@ export effect function listAssetTrades(input: {
   readonly viewerId?: string
   readonly limit?: number
 }): ReadonlyArray<AssetTradeView>!(MarketFailure | StoreFailure)!Store {
-  const safeLimit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 50)))
+  const safeLimit = clampBoundedInt(input.limit, 50, 1, 200)
   const viewerId = input.viewerId ?? null
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
@@ -497,7 +498,7 @@ export effect function listUserTrades(input: {
   readonly handleOrId: string
   readonly limit?: number
 }): ReadonlyArray<AssetTradeView>!(MarketFailure | StoreFailure)!Store {
-  const safeLimit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 50)))
+  const safeLimit = clampBoundedInt(input.limit, 50, 1, 200)
   const raw = input.handleOrId.trim().replace(/^@/, "")
   if (raw === "") {
     throw marketFail("USER_NOT_FOUND", "Trader handle or ID is required")
@@ -553,8 +554,8 @@ export effect function listClosedPositions(input: {
   readonly limit?: number
 }): ClosedPositionsPage!StoreFailure!Store {
   const outcomeFilter = input.outcome ?? "all"
-  const safeLimit = Math.max(1, Math.min(100, Math.floor(input.limit ?? 10)))
-  const requestedPage = Math.max(1, Math.floor(input.page ?? 1))
+  const safeLimit = clampBoundedInt(input.limit, 10, 1, 100)
+  const requestedPage = clampBoundedInt(input.page, 1, 1, Number.MAX_SAFE_INTEGER)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const predRows = try tx.query(
