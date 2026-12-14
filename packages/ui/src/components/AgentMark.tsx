@@ -30,7 +30,9 @@ export type AgentMarkProps = Omit<ComponentProps<"span">, "children"> & {
 };
 
 /** Renders an AI agent client logo via CSS mask over `currentColor`. */
-export function AgentMark({ agent, showName = false, size = "md", className, ...props }: AgentMarkProps) {
+export function AgentMark({ agent, showName = false, size: sizeProp, className, ...props }: AgentMarkProps) {
+  const normalizedSize = typeof sizeProp === "string" ? sizeProp.trim().toLowerCase() : "";
+  const size: keyof typeof sizeMap = normalizedSize === "sm" || normalizedSize === "lg" ? normalizedSize : "md";
   return (
     <span className={cn("inline-flex items-center gap-2", className)} {...props}>
       <span aria-hidden className={cn(sizeMap[size], "shrink-0 bg-current mask-contain mask-center mask-no-repeat")} style={{ maskImage: `url("${marks[agent]}")` }} />
