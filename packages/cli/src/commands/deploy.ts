@@ -59,7 +59,7 @@ export function extractDeployedUrl(output: string): string | undefined {
     } catch {
       continue;
     }
-    const host = parsed.hostname.toLowerCase();
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
     if (host === "alchemy.run" || host.endsWith(".alchemy.run")) continue;
     if (
       (host === "cloudflare.com" || host.endsWith(".cloudflare.com")) &&

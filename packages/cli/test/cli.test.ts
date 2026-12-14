@@ -216,6 +216,12 @@ describe("project CLI", () => {
       ),
     ).toBe("https://preview.feed.fun");
     expect(extractDeployedUrl("only https://alchemy.run/guides")).toBeUndefined();
+    expect(extractDeployedUrl("only https://alchemy.run./guides")).toBeUndefined();
+    expect(
+      extractDeployedUrl(
+        "deployed https://preview.feed.fun api https://api.cloudflare.com./client/v4/zones",
+      ),
+    ).toBe("https://preview.feed.fun");
   });
 
   test("deploy rejects conflicting --dry-run and --destroy flags", async () => {
