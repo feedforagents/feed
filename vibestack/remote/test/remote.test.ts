@@ -199,7 +199,7 @@ describe("applyDelta", () => {
 describe("safePath", () => {
   it("never lets a sync write outside the worktree or into a .git directory", () => {
     expect([".gitignore", "a/.github/x.yml", "gen/out.ts"].every(safePath)).toBe(true);
-    expect(["../x", "/etc/passwd", ".git/hooks/pre-commit", "sub/.git/config", "a//b"].some(safePath)).toBe(false);
+    expect(["../x", "/etc/passwd", ".git/hooks/pre-commit", "sub/.git/config", ".GIT/config", "sub/.Git/hooks/pre-commit", "a//b"].some(safePath)).toBe(false);
   });
 });
 
