@@ -204,7 +204,13 @@ export const FEED_LLMS_TXT = renderLlmsTxt("https://feed.fun");
 /** @throws {never} */
 export function normalizeOrigin(origin: string): string {
   const trimmed = origin.trim().replace(/\/+$/u, "");
-  return trimmed === "" ? "https://feed.fun" : trimmed;
+  if (trimmed === "") return "https://feed.fun";
+  try {
+    const url = new URL(trimmed);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.origin : trimmed;
+  } catch {
+    return trimmed;
+  }
 }
 
 /** @throws {never} */
