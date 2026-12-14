@@ -1806,9 +1806,10 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       };
     })
     .filter((n): n is AppNotification => n !== null);
-  const unreadFallback = items.filter((n) => !n.item.read).length;
+  const unique = [...new Map(items.map((n) => [n.item.id, n])).values()];
+  const unreadFallback = unique.filter((n) => !n.item.read).length;
   const unreadCount = isRecord(raw) && typeof raw.unreadCount === "number" ? raw.unreadCount : unreadFallback;
-  return { items, unreadCount };
+  return { items: unique, unreadCount };
 }
 
 export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null): AppProfileBundle | null {
