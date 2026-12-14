@@ -159,7 +159,7 @@ export function requirementsFor(layers: readonly RemoteProject[], script: string
   return {
     memoryBytes,
     // Most runs peak well below their limit; reserving all of it would admit few at a time.
-    reserveBytes: override.memoryGb === undefined ? Math.min(memoryBytes, 2 * GB) : memoryBytes,
+    reserveBytes: override.memoryGb === undefined && merged.memoryGb === undefined ? Math.min(memoryBytes, 2 * GB) : memoryBytes,
     cpus: override.cpus ?? merged.cpus ?? DEFAULTS.cpus,
     watch,
     local: override.local ?? false,
