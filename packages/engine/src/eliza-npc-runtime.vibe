@@ -580,18 +580,22 @@ function buildNpcActions(actor: DbActorRow, runWithStore: StoreEffectRunner, now
       const minCollateral = Math.max(500, Math.ceil(1_000 / leverage))
       const collateralCents = Math.max(minCollateral, Math.round(Number(p.collateralCents ?? 2500)))
       const opened = try openPerpPosition({ ownerId: actor.id, ownerKind: "npc", ticker, side, collateralCents, leverage, viaClientName: "eliza-npc", nowMs })
+      // openPerpPosition resolves the order against any existing position: an opposite-side order can
+      // reduce, close, or flip instead of opening. Publish and report the action and side that
+      // actually executed, not the requested side, so realtime consumers never see a reduce or close
+      // misattributed as a fresh open on the opposite side.
       try maybePublishFeedEvent({
         type: "market.perp",
-        action: "open",
+        action: opened.action,
         actorId: actor.id,
         ticker,
-        side,
+        side: opened.position.side,
         sizeCents: opened.sizeCents,
         leverage: opened.leverage,
         positionId: opened.positionId,
         markPriceCents: opened.position.markPriceCents,
       })
-      return { success: true, text: `Perp ${side} ${leverage}x ${ticker}`, data: { ticker, side, collateralCents, leverage, positionId: opened.positionId } }
+      return { success: true, text: `Perp ${opened.action} ${opened.position.side} ${opened.leverage}x ${ticker}`, data: { ticker, side: opened.position.side, action: opened.action, collateralCents, leverage, positionId: opened.positionId } }
     }),
     wrap("CLOSE_PERP", "Close or reduce an open NPC perpetual position", effect (p) => {
       const positionId = String(p.positionId ?? "")
