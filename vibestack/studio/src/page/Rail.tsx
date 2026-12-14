@@ -219,7 +219,7 @@ function PrototypeTree() {
     <div className="flex flex-col gap-1 border-t border-border pt-3">
       <TreeHeader title="Prototypes" open={open} onToggle={() => setOpen((v) => !v)} current={S.view === "prototypes"} onOpen={() => openPrototype()}
         count={totalNotes > 0 ? (
-          <span aria-label={`${totalNotes} open notes`} className="font-normal text-muted-foreground tabular-nums">{totalNotes}</span>
+          <span role="img" aria-label={`${totalNotes} open notes`} className="font-normal text-muted-foreground tabular-nums">{totalNotes}</span>
         ) : files.length > 0 ? (
           <span aria-hidden className="font-normal text-muted-foreground tabular-nums">{files.length}</span>
         ) : null} />
@@ -244,7 +244,7 @@ function PrototypeTree() {
                 >
                   <span className="min-w-0 flex-1 truncate">{item.title || item.file}</span>
                   {item.openNotes > 0 && (
-                    <span aria-label={`${item.openNotes} open notes`} className="flex-none text-xs text-muted-foreground tabular-nums">
+                    <span role="img" aria-label={`${item.openNotes} open notes`} className="flex-none text-xs text-muted-foreground tabular-nums">
                       {item.openNotes}
                     </span>
                   )}
