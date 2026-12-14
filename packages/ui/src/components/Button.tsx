@@ -34,6 +34,16 @@ export type ButtonProps = ComponentProps<"button"> &
     asChild?: boolean;
   };
 
+const BUTTON_VARIANTS = ["primary", "secondary", "outline", "ghost", "destructive", "link"] as const;
+const BUTTON_SIZES = ["sm", "md", "lg", "icon"] as const;
+const BUTTON_SHAPES = ["default", "pill"] as const;
+
+/** A miscased or unknown option from the wire matches no cva variant and would render unstyled; normalize it or fall back. */
+function normalizeOption<T extends string>(value: unknown, known: readonly T[], fallback: T): T {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return (known as readonly string[]).includes(normalized) ? (normalized as T) : fallback;
+}
+
 /** An action a person can take. Give one without text, such as an icon, an `aria-label`. */
 export function Button({ variant, size, shape, loading = false, asChild = false, type = "button", disabled, className, children, ...props }: ButtonProps) {
   const Comp = asChild ? Slot : "button";
@@ -49,7 +59,7 @@ export function Button({ variant, size, shape, loading = false, asChild = false,
       }
     : { type, disabled: off };
   return (
-    <Comp aria-busy={loading || undefined} className={cn(buttonVariants({ variant, size, shape }), className)} {...props} {...state}>
+    <Comp aria-busy={loading || undefined} className={cn(buttonVariants({ variant: normalizeOption(variant, BUTTON_VARIANTS, "primary"), size: normalizeOption(size, BUTTON_SIZES, "md"), shape: normalizeOption(shape, BUTTON_SHAPES, "default") }), className)} {...props} {...state}>
       {loading && <Spinner size="sm" aria-hidden />}
       <Slottable>{children}</Slottable>
     </Comp>
