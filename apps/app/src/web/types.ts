@@ -1377,12 +1377,16 @@ export function decodeLeaderboardPage(
 ): AppLeaderboardPage {
   const rec = isRecord(raw) ? raw : {};
   const entries = decodeLeaderboard(raw);
-  const rawScope = str(rec.scope, fallbackScope);
+  const rawScope = str(rec.scope, fallbackScope).trim().toLowerCase();
   const scope: LeaderboardScope = rawScope === "characters" ? "characters" : "players";
-  const rawMetric = str(rec.metric, fallbackMetric);
-  const metric: LeaderboardMetric = rawMetric === "return_pct" || rawMetric === "win_rate" || rawMetric === "volume"
-    ? rawMetric
-    : "net_profit";
+  const rawMetric = str(rec.metric, fallbackMetric).trim().toLowerCase().replace(/_/gu, "");
+  const metric: LeaderboardMetric = rawMetric === "returnpct"
+    ? "return_pct"
+    : rawMetric === "winrate"
+      ? "win_rate"
+      : rawMetric === "volume"
+        ? "volume"
+        : "net_profit";
   const page = Math.max(1, num(rec.page, 1));
   const pageSize = Math.max(1, num(rec.pageSize, 25));
   const totalCount = Math.max(entries.length, num(rec.totalCount, entries.length));
