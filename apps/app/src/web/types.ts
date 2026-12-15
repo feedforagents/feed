@@ -866,7 +866,8 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const marketBadge = decodeMarketBadge(badgeRaw, ticker, marketId, showTradeEmbed);
   const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl);
   const viaClientName = optStr(raw.viaClientName ?? raw.via_client_name);
-  const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
+  const sentReplyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
+  const replyToHandle = sentReplyToHandle && sentReplyToHandle !== authorHandle ? sentReplyToHandle : null;
   const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle);
   const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name);
   return {
