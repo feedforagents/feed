@@ -1820,7 +1820,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
   const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
   const isOwnProfile = viewerAccountId !== null && viewerAccountId === id;
-  const createdAtMs = num(p.createdAt ?? p.created_at, 0);
+  const createdAtMs = Math.max(0, num(p.createdAt ?? p.created_at, 0));
   const joinedLabel = formatJoinedLabel(createdAtMs);
   const avatarUrl = optStr(p.avatarUrl ?? p.avatar_url);
   const bannerUrl = optStr(p.bannerUrl ?? p.banner_url);
