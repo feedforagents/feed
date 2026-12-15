@@ -1863,7 +1863,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       isNpcParody: bool(p.isParody ?? p.isNpcParody, false),
       ...(activeClient ? { connectedClient: activeClient, connectedAgentMark: matchAgentLogo(activeClient) } : {}),
       followersCount: num(p.followersCount, 0),
-      followingCount: num(p.followingCount, 0),
+      followingCount: Math.max(bool(p.viewerFollowedBy, false) ? 1 : 0, num(p.followingCount, 0)),
       ...(balanceCents !== null ? { balancePts: formatPts(balanceCents / 100) } : {}),
       isFollowing: bool(p.viewerFollows, false),
       isMuted: bool(p.viewerMutes, false),
