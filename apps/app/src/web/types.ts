@@ -1436,7 +1436,9 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
       if (!isRecord(entry)) return null;
       const id = optStr(entry.id);
       if (!id) return null;
-      const createdAtMs = num(entry.createdAt ?? entry.created_at, 0);
+      const rawCreatedAtMs = entry.createdAt ?? entry.created_at;
+      const createdAtMs =
+        typeof rawCreatedAtMs === "string" && Number.isNaN(Number(rawCreatedAtMs)) ? Date.parse(rawCreatedAtMs) || 0 : num(rawCreatedAtMs, 0);
       return {
         id,
         kind: str(entry.kind, "entry"),
