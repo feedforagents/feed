@@ -978,7 +978,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const expiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
   return {
     description: str(raw.description, ""),
-    category: str(raw.category, "markets"),
+    category: str(raw.category, "markets").trim(),
     status,
     yesPriceBps,
     noPriceBps,
@@ -993,7 +993,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
       kind: "prediction",
       id,
       question: str(raw.question, id),
-      timeframe: str(raw.timeframe, "1d"),
+      timeframe: str(raw.timeframe, "1d").trim(),
       phase: toPredictionPhase(status),
       yesOddsPct: Math.min(98, Math.max(2, Math.round(yesPriceBps / 100))),
       liquidityPts: formatPts(liquidityCents / 100),
