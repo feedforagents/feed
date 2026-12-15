@@ -14,9 +14,12 @@ export type SelectItemProps = ComponentProps<typeof SelectPrimitive.Item>;
 export type SelectLabelProps = ComponentProps<typeof SelectPrimitive.Label>;
 export type SelectSeparatorProps = ComponentProps<typeof SelectPrimitive.Separator>;
 
+const normalizeOpen = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Accessible dropdown select built on Radix Select primitives. */
-export function Select(props: SelectProps) {
-  return <SelectPrimitive.Root {...props} />;
+export function Select({ open, defaultOpen, disabled, ...props }: SelectProps) {
+  return <SelectPrimitive.Root open={normalizeOpen(open)} defaultOpen={normalizeOpen(defaultOpen)} disabled={normalizeOpen(disabled)} {...props} />;
 }
 
 /** Groups related select options. */
