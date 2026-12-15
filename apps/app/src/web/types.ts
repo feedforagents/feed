@@ -1758,7 +1758,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const actorName = optStr(n.actorName ?? n.actor_name);
       const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
       const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
-      const actorIsVerified = bool(n.actorIsVerified ?? n.isVerified ?? n.actorIsParody ?? n.isParody, false);
+      const actorIsVerified = bool(n.actorIsVerified ?? n.isVerified, false);
       const detail = optStr(n.body ?? n.detail);
       const inviteId = optStr(n.inviteId ?? n.invite_id);
       const chatId = optStr(n.chatId ?? n.chat_id);
