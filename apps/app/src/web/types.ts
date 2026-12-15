@@ -1112,7 +1112,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
         isNpc,
         actionLabel,
         tone: bullish ? "ok" : "destructive",
-        amountPts: notionalCents / 100,
+        amountPts: Math.max(notionalCents, marketKind === "prediction" ? (sharesOrSize / 100) * priceCents : 0) / 100,
         priceLabel,
         ...(marketKind === "prediction" && sharesOrSize > 0 ? { shares: sharesOrSize / 100 } : {}),
         timeAgoLabel: createdAt > 0 ? formatTimeLabel(createdAt) : "just now",
