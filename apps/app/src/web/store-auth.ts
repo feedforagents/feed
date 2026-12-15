@@ -1000,10 +1000,14 @@ export async function deleteAccount(): Promise<void> {
   });
 }
 
+let oauthConsentRequestSeq = 0;
+
 export async function loadOAuthConsent(search: string): Promise<void> {
+  const reqSeq = ++oauthConsentRequestSeq;
   setStoreState({ oauthLoading: true, oauthError: null });
   const query = search.startsWith("?") ? search : search ? `?${search}` : "";
   const res = await requestJson(`/api/oauth/consent${query}`, { parse: decodeOAuthConsent });
+  if (reqSeq !== oauthConsentRequestSeq) return;
   if (!res.ok) {
     setStoreState({ oauthLoading: false, oauthConsent: null, oauthError: res.message });
     return;
