@@ -1156,7 +1156,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const marketId = optStr(entry.marketId ?? entry.market_id);
       const shares = num(entry.shares, 0);
       if (!marketId || shares <= 0) return null;
-      const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "no" : "yes";
+      const rawSide = str(entry.side, "yes").trim().toLowerCase() === "no" ? "no" : "yes";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const estCents = num(entry.estimatedValueCents, costCents);
       const grossCents = num(entry.grossEstimatedValueCents, estCents > 0 ? estCents + Math.ceil(estCents / 999) : estCents);
@@ -1205,7 +1205,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const id = optStr(entry.id);
       const ticker = optStr(entry.ticker);
       if (!id || !ticker) return null;
-      const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "short" : "long";
+      const rawSide = str(entry.side, "long").trim().toLowerCase() === "short" ? "short" : "long";
       const sizeCents = num(entry.sizeCents ?? entry.size_cents, 0);
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const leverage = num(entry.leverage, 1);
