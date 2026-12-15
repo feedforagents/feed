@@ -187,7 +187,16 @@ export function dispatchPreviewAction(
   step: (event: unknown, by?: unknown) => Promise<void>,
   busy = false,
 ): string {
-  const summary = `${prop}(${actionArgs.map((a) => JSON.stringify(a)).join(", ")})`;
+  // An argument postMessage can clone (a circular object, a BigInt) still cannot be JSON-stringified;
+  // naming it keeps the summary, and the onOnline step below, from throwing with it.
+  const shown = (a: unknown): string => {
+    try {
+      return JSON.stringify(a) ?? (a === undefined ? "undefined" : `[${typeof a}]`);
+    } catch {
+      return `[${typeof a}]`;
+    }
+  };
+  const summary = `${prop}(${actionArgs.map(shown).join(", ")})`;
   if (!busy && prop === "onOnline" && typeof actionArgs[0] === "boolean" && sim?.available) {
     const targetName = actionArgs[0] ? "goOnline" : "goOffline";
     const ev = sim.enabledEvents?.find((e) => e.name === targetName && e.allowed);
