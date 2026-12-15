@@ -1020,7 +1020,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   const volume24hCents = num(raw.volume24hCents ?? raw.volume_24h_cents, 0);
   const rawHistory = arr(raw.history ?? raw.priceHistory);
   const history = rawHistory
-    .map((pt) => (isRecord(pt) ? { label: str(pt.label, ""), value: num(pt.value, markCents / 100) } : null))
+    .map((pt) => (isRecord(pt) ? { label: str(pt.label, "").trim(), value: num(pt.value, markCents / 100) } : null))
     .filter((pt): pt is { label: string; value: number } => pt !== null);
   return {
     ticker,
