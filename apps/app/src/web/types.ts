@@ -766,7 +766,7 @@ function decodeMarketBadge(
       const rawClosesAt = badgeRaw.closesAt ?? badgeRaw.closes_at ?? badgeRaw.expiresAt ?? badgeRaw.expires_at;
       const closesAt =
         typeof rawClosesAt === "string" && rawClosesAt.trim() !== ""
-          ? rawClosesAt
+          ? rawClosesAt.trim()
           : typeof rawClosesAt === "number" && rawClosesAt > 0
             ? formatCountdown(rawClosesAt)
             : undefined;
