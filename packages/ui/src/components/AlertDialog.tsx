@@ -33,7 +33,7 @@ export function AlertDialogContent({ className, ...props }: AlertDialogContentPr
   return (
     <AlertDialogPrimitive.Portal>
       <AlertDialogPrimitive.Overlay className={overlay} />
-      <AlertDialogPrimitive.Content className={cn(panel, className)} {...props} />
+      <AlertDialogPrimitive.Content aria-describedby={undefined} className={cn(panel, className)} {...props} />
     </AlertDialogPrimitive.Portal>
   );
 }
