@@ -2140,7 +2140,7 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
   return list
     .map((r): AdminReportRow | null => {
       if (!isRecord(r)) return null;
-      const id = optStr(r.id);
+      const id = optStr(r.id)?.trim() ?? null;
       if (!id) return null;
       const createdAtMs = num(r.createdAt ?? r.created_at, 0);
       return {
