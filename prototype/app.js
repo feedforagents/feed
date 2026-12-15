@@ -908,6 +908,11 @@
         var org2 = state.orgs.find(function (o) { return o.ticker === pos.ticker; });
         var mode = act === "confirm-close-perp" ? "close" : state.perpOrder.rebalanceMode;
         var eq = E.calcPerpEquityCents(pos, org2);
+        var liqCentsFor = function (p) {
+          var maint = Math.max(1, Math.ceil((p.sizeCents * 250) / 10000));
+          var frac = Math.max(0.01, (p.marginCents - maint) / p.sizeCents);
+          return p.side === "LONG" ? Math.max(1, Math.round(p.entryCents * (1 - frac))) : Math.round(p.entryCents * (1 + frac));
+        };
         var closeFee = Math.min(Math.max(0, eq.equityCents), E.calcFeeCents(pos.sizeCents));
         var netReturn = Math.max(0, eq.equityCents - closeFee);
         confirmedTradeFn = function () {
@@ -925,8 +930,12 @@
             var feeA = E.calcFeeCents(addCents * pos.leverage);
             if (addCents + feeA > state.cashCents) { E.addToast(state, "Insufficient points", "", "destructive"); state.modal = null; rerender(); return; }
             state.cashCents -= (addCents + feeA);
+            var addSizeCents = addCents * pos.leverage;
+            pos.entryCents = Math.round((pos.sizeCents * pos.entryCents + addSizeCents * eq.markCents) / (pos.sizeCents + addSizeCents));
             pos.marginCents += addCents;
-            pos.sizeCents += addCents * pos.leverage;
+            pos.sizeCents += addSizeCents;
+            if (pos.side === "LONG") org2.longOI += addSizeCents; else org2.shortOI += addSizeCents;
+            pos.liqCents = liqCentsFor(pos);
             E.addToast(state, "Added to $" + pos.ticker, "New size " + E.formatPts(pos.sizeCents), "ok");
           } else if (mode === "reduce") {
             var redCents = Math.min(pos.sizeCents - 1000, Math.round((parseFloat(state.perpOrder.rebalancePts) || 10) * 100));
@@ -934,11 +943,17 @@
             var marginFreed = Math.round((pos.marginCents * redCents) / pos.sizeCents);
             pos.sizeCents -= redCents;
             pos.marginCents -= marginFreed;
+            if (pos.side === "LONG") org2.longOI = Math.max(0, org2.longOI - redCents); else org2.shortOI = Math.max(0, org2.shortOI - redCents);
+            pos.liqCents = liqCentsFor(pos);
             state.cashCents += marginFreed;
             E.addToast(state, "Reduced $" + pos.ticker, "Freed " + E.formatPts(marginFreed), "ok");
           } else if (mode === "flip") {
+            if (pos.side === "LONG") { org2.longOI = Math.max(0, org2.longOI - pos.sizeCents); org2.shortOI += pos.sizeCents; }
+            else { org2.shortOI = Math.max(0, org2.shortOI - pos.sizeCents); org2.longOI += pos.sizeCents; }
             pos.side = pos.side === "LONG" ? "SHORT" : "LONG";
+            pos.marginCents = Math.max(0, eq.equityCents);
             pos.entryCents = eq.markCents;
+            pos.liqCents = liqCentsFor(pos);
             E.addToast(state, "Flipped $" + pos.ticker + " to " + pos.side, "", "ok");
           }
           state.modal = null;
