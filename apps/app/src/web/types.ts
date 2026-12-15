@@ -1124,7 +1124,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
 export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
   if (!isRecord(raw)) return null;
   const rec = isRecord(raw.preview) ? raw.preview : raw;
-  const ticker = optStr(rec.ticker);
+  const ticker = optStr(rec.ticker)?.trim() ?? null;
   if (!ticker) return null;
   const entryPriceCents = num(rec.executionPriceCents ?? rec.entryPriceCents, 0);
   const liquidationPriceCents = num(rec.estimatedLiquidationPriceCents ?? rec.liquidationPriceCents, 0);
