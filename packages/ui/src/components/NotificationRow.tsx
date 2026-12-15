@@ -4,6 +4,8 @@ import { cn, focusRing, inactive } from "../lib/cn.ts";
 import { Avatar } from "./Avatar.tsx";
 import { Button } from "./Button.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type NotificationKind =
   | "SocialReply"
   | "SocialMention"
@@ -67,13 +69,14 @@ export function NotificationRow({
   onOpen,
   onAcceptInvite,
   onDeclineInvite,
-  loading = false,
-  disabled = false,
+  loading: loadingProp,
+  disabled: disabledProp,
   className,
   ...props
 }: NotificationRowProps) {
   const { Icon, tone } = iconMap[notification.kind];
-  const blocked = disabled || loading;
+  const loading = normalizeBool(loadingProp);
+  const blocked = normalizeBool(disabledProp) || loading;
   const hasActor = Boolean(notification.actorAvatarUrl || notification.actorName);
 
   return (
