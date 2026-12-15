@@ -1176,6 +1176,12 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
   const marketId = normalizeOptionalText(input.marketId ?? undefined)
   const rawTicker = normalizeOptionalText(input.ticker ?? undefined)
   const ticker = rawTicker === null ? null : rawTicker.toUpperCase()
+  if (marketId !== null && marketId.length > 120) {
+    throw new SocialFailure({ code: "InvalidInput", message: "marketId must be at most 120 characters" })
+  }
+  if (ticker !== null && ticker.length > 32) {
+    throw new SocialFailure({ code: "InvalidInput", message: "ticker must be at most 32 characters" })
+  }
   const viaClientName = normalizeOptionalText(input.viaClientName ?? undefined)
   if (input.authorKind !== "user" && viaClientName !== null) {
     throw new SocialFailure({ code: "Forbidden", message: "Non-user authors cannot specify viaClientName" })

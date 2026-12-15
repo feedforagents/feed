@@ -1,0 +1,66 @@
+// spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { SocialFailure, createPost, realtimeBusLayer } from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { localStoreLayer } from "@repo/db/node"
+import { Store, migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { assert, it } from "@effect/vitest"
+
+it.effect(
+  'createPost refuses oversized ticker and marketId link fields instead of storing them (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    try TestClock.setTime(1_761_200_000_000)
+    provide Layer.merge(
+      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+      Layer.fresh(realtimeBusLayer)
+    ) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const db = try Store
+      try orDie(db.transaction((tx) =>
+        tx.query(
+          `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
+           VALUES ('cplf-author', 'cplf_author', 'Link Field Author', '', 'game', 10000, $1, $1)`,
+          [1_761_200_000_000]
+        )
+      ))
+
+      // MCP create_post caps ticker at 32 and marketId at 120 characters
+      // (packages/mcp/src/tool-catalog.ts); the web path reaches createPost
+      // directly, so createPost itself must refuse oversized link fields.
+      const longTicker = try exit(createPost({
+        authorId: "cplf-author",
+        authorKind: "user",
+        content: "linked",
+        ticker: "A".repeat(33)
+      }))
+      assert.strictEqual(Exit.isFailure(longTicker), true)
+      if (Exit.isFailure(longTicker)) {
+        const err = Cause.squash(longTicker.cause)
+        assert.strictEqual(err instanceof SocialFailure ? err.code : "unexpected_err", "InvalidInput")
+      }
+
+      const longMarket = try exit(createPost({
+        authorId: "cplf-author",
+        authorKind: "user",
+        content: "linked",
+        marketId: "m".repeat(121)
+      }))
+      assert.strictEqual(Exit.isFailure(longMarket), true)
+      if (Exit.isFailure(longMarket)) {
+        const err = Cause.squash(longMarket.cause)
+        assert.strictEqual(err instanceof SocialFailure ? err.code : "unexpected_err", "InvalidInput")
+      }
+
+      const atCap = try orDie(createPost({
+        authorId: "cplf-author",
+        authorKind: "user",
+        content: "linked at cap",
+        ticker: "A".repeat(32),
+        marketId: "m".repeat(120)
+      }))
+      assert.strictEqual(atCap.ticker?.length, 32)
+      assert.strictEqual(atCap.marketId?.length, 120)
+    }
+  }
+)
