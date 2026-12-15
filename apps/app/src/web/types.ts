@@ -871,7 +871,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name);
   return {
     authorId,
-    authorKind: str(raw.authorKind ?? raw.author_kind, "user"),
+    authorKind: str(raw.authorKind ?? raw.author_kind, "user").trim(),
     replyToPostId: optStr(raw.replyToPostId ?? raw.reply_to_post_id),
     marketId,
     ticker,
