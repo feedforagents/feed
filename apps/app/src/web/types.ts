@@ -1752,7 +1752,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       if (!isRecord(n)) return null;
       const id = optStr(n.id);
       if (!id) return null;
-      const eventKind = toNotificationEventKind(str(n.kind, "reply"));
+      const eventKind = toNotificationEventKind(str(n.kind, "reply").trim());
       const kind = toUiNotificationKind(eventKind);
       const createdAtMs = num(n.createdAt ?? n.created_at, 0);
       const actorName = optStr(n.actorName ?? n.actor_name);
