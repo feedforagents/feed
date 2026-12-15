@@ -1754,7 +1754,9 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       if (!id) return null;
       const eventKind = toNotificationEventKind(str(n.kind, "reply"));
       const kind = toUiNotificationKind(eventKind);
-      const createdAtMs = num(n.createdAt ?? n.created_at, 0);
+      const rawCreatedAtMs = num(n.createdAt ?? n.created_at, 0);
+      const createdAtMs =
+        rawCreatedAtMs >= 1_000_000_000 && rawCreatedAtMs < 100_000_000_000 ? rawCreatedAtMs * 1000 : rawCreatedAtMs;
       const actorName = optStr(n.actorName ?? n.actor_name);
       const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
       const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
