@@ -2150,7 +2150,7 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
         targetId: str(r.targetId ?? r.target_id, ""),
         reason: str(r.reason, ""),
         status: str(r.status, "open"),
-        createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "just now",
+        createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
     .filter((r): r is AdminReportRow => r !== null);
