@@ -65,6 +65,7 @@ function formatProbability(value: number): string {
 }
 
 const PROBABILITY_SCALE_MARGINS = { top: 0.08, bottom: 0.08 };
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
 
 /** Interactive 0–100% prediction probability chart with dual YES/NO or neutral shading. */
 export function PredictionProbabilityChart({
@@ -74,17 +75,20 @@ export function PredictionProbabilityChart({
   onTimeRangeChange,
   palette = "classic",
   unit = "ratio",
-  showHeader = true,
-  showLegend = false,
+  showHeader: showHeaderProp,
+  showLegend: showLegendProp,
   showPriceScale = true,
   showTimeScale = true,
   fillHeight = false,
   height = 340,
-  loading = false,
+  loading: loadingProp,
   error,
   className,
   ...props
 }: PredictionProbabilityChartProps) {
+  const showHeader = normalizeBool(showHeaderProp, true);
+  const showLegend = normalizeBool(showLegendProp);
+  const loading = normalizeBool(loadingProp);
   const visible = useMemo(() => filterChartPointsByRange(data, timeRange), [data, timeRange]);
 
   const latest = visible[visible.length - 1];
