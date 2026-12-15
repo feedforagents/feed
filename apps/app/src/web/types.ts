@@ -638,7 +638,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
 
 export function decodeAgentGrant(raw: unknown): AgentGrantSummary | null {
   if (!isRecord(raw)) return null;
-  const grantId = optStr(raw.grantId ?? raw.grant_id);
+  const grantId = optStr(raw.grantId ?? raw.grant_id)?.trim() ?? null;
   const clientName = optStr(raw.clientName ?? raw.client_name);
   if (!grantId || !clientName) return null;
   return {
