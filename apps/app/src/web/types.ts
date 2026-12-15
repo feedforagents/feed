@@ -2054,7 +2054,8 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
         expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
       };
     })
-    .filter((h): h is AdminHoldMarket => h !== null);
+    .filter((h): h is AdminHoldMarket => h !== null)
+    .filter((h, i, all) => all.findIndex((o) => o.id === h.id) === i);
   return {
     currentDay: num(world.currentDay ?? world.current_day, 1),
     currentHour: num(world.currentHour ?? world.current_hour, 0),
