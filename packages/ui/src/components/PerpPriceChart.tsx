@@ -16,6 +16,8 @@ export interface PerpPricePoint {
   price: number;
 }
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type PerpPriceChartProps = Omit<ComponentProps<"div">, "children"> & {
   /** Perpetual ticker symbol such as `SAMALT`. */
   ticker: string;
@@ -48,15 +50,17 @@ export function PerpPriceChart({
   currentPrice,
   timeRange,
   onTimeRangeChange,
-  showHeader = true,
+  showHeader: showHeaderProp,
   fillHeight = false,
   height = 340,
-  loading = false,
+  loading: loadingProp,
   error,
   formatPrice = formatPts,
   className,
   ...props
 }: PerpPriceChartProps) {
+  const showHeader = normalizeBool(showHeaderProp, true);
+  const loading = normalizeBool(loadingProp);
   const safeFormatPrice = (value: number): string => {
     const formatted = formatPrice(value);
     return typeof formatted === "string" ? formatted : formatPts(value);
