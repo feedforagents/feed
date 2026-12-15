@@ -14,6 +14,7 @@ import {
 } from "./AlertDialog.tsx";
 import { Badge } from "./Badge.tsx";
 import { buttonVariants } from "./Button.tsx";
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
 
 export type TradeConfirmationDetails =
   | {
@@ -271,12 +272,14 @@ function DetailsSummary({ details }: { details: TradeConfirmationDetails }) {
 
 /** Pre-execution trade confirmation dialog with liquidation, leverage, and CPMM price-impact warnings. */
 export function TradeConfirmationDialog({
-  open,
+  open: openProp,
   onOpenChange,
   onConfirm,
   details,
-  submitting = false,
+  submitting: submittingProp,
 }: TradeConfirmationDialogProps) {
+  const open = normalizeBool(openProp);
+  const submitting = normalizeBool(submittingProp);
   if (!details) return null;
 
   const { title, description, destructive } = renderHeading(details);
