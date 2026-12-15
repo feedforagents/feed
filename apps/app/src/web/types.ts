@@ -1584,7 +1584,8 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       }
       return null;
     })
-    .filter((t): t is SearchTagResult => t !== null);
+    .filter((t): t is SearchTagResult => t !== null)
+    .filter((t, i, all) => all.findIndex((o) => o.kind === t.kind && o.tag.toLowerCase() === t.tag.toLowerCase()) === i);
 
   return { trending, articles, posts, accounts, actors, organizations, tags };
 }
