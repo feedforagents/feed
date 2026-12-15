@@ -245,8 +245,19 @@ export async function gcDepot(root: string, now: number, until = now + GC_MS): P
     fs.writeFileSync(stamp, "");
     return { freedBytes, finished: true };
   } finally {
-    // Release only our own claim: a pass taken over as stale must not
-    // delete its successor's claim.
-    try { if (fs.readFileSync(claim, "utf8") === token) fs.rmSync(claim, { force: true }); } catch { /* gone */ }
+    // Release only our own claim, atomically: renaming the claim aside
+    // succeeds for exactly one releaser, so a pass taken over as stale
+    // cannot delete its successor's claim the way the old read-then-rm
+    // sequence could (a takeover landing between the read and the rm
+    // removed the successor's fresh claim). If the renamed file turns
+    // out to be a successor's, link it back and remove nothing.
+    const aside = `${claim}.release.${token}`;
+    try {
+      fs.renameSync(claim, aside);
+      let ours = false;
+      try { ours = fs.readFileSync(aside, "utf8") === token; } catch { /* gone */ }
+      if (!ours) { try { fs.linkSync(aside, claim); } catch { /* a newer claim already stands */ } }
+      try { fs.rmSync(aside, { force: true }); } catch { /* gone */ }
+    } catch { /* claim already gone */ }
   }
 }
