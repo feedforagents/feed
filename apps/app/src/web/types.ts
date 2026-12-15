@@ -1070,7 +1070,7 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
           ? num(entry.mark_price_cents, priceCents)
           : null;
       return {
-        id: optStr(entry.id) ?? `pt-${recordedAt}-${idx}`,
+        id: optStr(entry.id)?.trim() || `pt-${recordedAt}-${idx}`,
         recordedAt,
         priceCents,
         yesPriceBps,
