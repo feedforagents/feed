@@ -419,6 +419,17 @@ function affiliatedTickersForActor(actorId: string): ReadonlyArray<string> {
   return tickers
 }
 
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+}
+
+function matchesAffiliatedKeyword(text: string, keyword: string): boolean {
+  const normalized = keyword.trim().toLowerCase()
+  if (normalized.length === 0) return false
+  const phrase = escapeRegExp(normalized).replace(/\s+/g, "\\s+")
+  return new RegExp(`(^|[^a-z0-9])${phrase}($|[^a-z0-9])`).test(text)
+}
+
 function affiliatedKeywordsForActor(actorId: string): ReadonlyArray<string> {
   const packActor = packActorById.get(actorId)
   if (!packActor) return []
@@ -448,7 +459,7 @@ effect function findEligibleAlphaTargetTx(
     ? (try tx.query("SELECT id, question, description FROM feed_prediction_markets WHERE status IN ('open', 'expired', 'resolved') ORDER BY created_at DESC LIMIT 40"))
         .filter((row) => {
           const text = `${toText(row.question) ?? ""} ${toText(row.description) ?? ""}`.toLowerCase()
-          return keywords.some((kw) => text.includes(kw))
+          return keywords.some((kw) => matchesAffiliatedKeyword(text, kw))
         })
         .map((row) => toText(row.id) ?? "")
         .filter((id) => id.length > 0)

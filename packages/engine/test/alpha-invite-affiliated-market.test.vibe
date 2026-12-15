@@ -1,0 +1,54 @@
+// spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"; spec/engine/npcLoop.md, "Human social engagement unlocks eligibility for private alpha-group invites"; spec/engine/npcLoop.md, "Only NPC actors execute spot trades (moving the index price) and alpha invites"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import { findEligibleAlphaTarget } from "../src/index.vibe"
+
+it.effect(
+  'Alpha-invite affiliated-market engagement requires a standalone affiliated name or ticker, not a substring of another word (spec/engine/npcLoop.md, "Human social engagement unlocks eligibility for private alpha-group invites")',
+  () => scoped(effect {
+    const fixedNow = 1_762_000_000_000
+    try TestClock.setTime(fixedNow)
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const substringTrader = "alpha-cia-special"
+      const standaloneTrader = "alpha-cia-standalone"
+      const store = try Store
+      try store.transaction(effect (tx: Tx) => {
+        try tx.query(
+          `INSERT INTO feed_accounts (account_id, handle, display_name, balance_cents, starting_grant_cents, created_at, updated_at)
+           VALUES
+             ($1, 'alpha_special', 'Alpha Special Trader', 10000, 10000, $3, $3),
+             ($2, 'alpha_stand', 'Alpha Standalone Trader', 10000, 10000, $3, $3)`,
+          [substringTrader, standaloneTrader, fixedNow],
+        )
+        try tx.query(
+          `INSERT INTO feed_prediction_markets
+             (id, slot_index, question, description, category, timeframe, phase, yes_shares, no_shares, liquidity_cents, secret_outcome, status, expires_at, created_at)
+           VALUES
+             ('alpha-special-market', NULL, 'Will the special counsel publish the financial report?', 'Resolves YES if the report is published.', 'politics', '1d', 'opening', 50000, 50000, 50000, 'YES', 'open', $2, $1),
+             ('alpha-ciai-market', NULL, 'Will CIAI publish the report?', 'Resolves YES if the report is published.', 'politics', '1d', 'opening', 50000, 50000, 50000, 'YES', 'open', $2, $1)`,
+          [fixedNow, fixedNow + 86_400_000],
+        )
+        try tx.query(
+          `INSERT INTO feed_trades (id, trader_id, trader_kind, market_kind, market_ref, side, shares_or_size, price_cents, notional_cents, fee_cents, created_at)
+           VALUES
+             ('alpha-special-trade-1', $1, 'user', 'prediction', 'alpha-special-market', 'buy_yes', 100, 50, 50, 0, $3),
+             ('alpha-special-trade-2', $1, 'user', 'prediction', 'alpha-special-market', 'buy_yes', 100, 50, 50, 0, $3),
+             ('alpha-ciai-trade-1', $2, 'user', 'prediction', 'alpha-ciai-market', 'buy_yes', 100, 50, 50, 0, $3),
+             ('alpha-ciai-trade-2', $2, 'user', 'prediction', 'alpha-ciai-market', 'buy_yes', 100, 50, 50, 0, $3)`,
+          [substringTrader, standaloneTrader, fixedNow],
+        )
+      })
+
+      const target = try findEligibleAlphaTarget("john-ratclaiffe", fixedNow)
+      try Effect.try(() => {
+        assert.strictEqual(target, standaloneTrader)
+      })
+    }
+  }),
+  120_000,
+)
