@@ -11,6 +11,8 @@ import type { UiMode } from "./ModeToggle.tsx";
 import { TaggedText } from "./TaggedText.tsx";
 import { VerifiedBadge } from "./VerifiedBadge.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export interface ProfileSummary {
   /** Account display name. */
   displayName: string;
@@ -94,13 +96,14 @@ export function ProfileHeader({
   onFollowersClick,
   onOpenFollowing,
   onOpenFollowers,
-  loading = false,
-  disabled = false,
+  loading: loadingProp,
+  disabled: disabledProp,
   className,
   ...props
 }: ProfileHeaderProps) {
   const isGame = mode === "GameMode";
-  const blocked = disabled || loading;
+  const loading = normalizeBool(loadingProp);
+  const blocked = normalizeBool(disabledProp) || loading;
   const hasMenu = Boolean(onCopyLink || (!profile.isOwnProfile && (onMuteToggle || onBlockToggle || onReport)));
   const handleFollowing = onOpenFollowing ?? onFollowingClick;
   const handleFollowers = onOpenFollowers ?? onFollowersClick;
