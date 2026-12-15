@@ -22,7 +22,7 @@ import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
-import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
+import { codeDirs, fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
 import { generateTests } from "./testing/generate.ts";
 import { installChromium } from "./chromium.ts";
@@ -1698,6 +1698,10 @@ export effect function probe() {
     const text = ruleSpec("pure val first = 1", "First", "Duplicate") + ruleSpec("pure val second = 2", "Second").replace(/^# T\n/, "");
     const { said, text: result } = await run(scratch({ "spec/duplicate.md": text }));
     assert.equal(said("model", /duplicate story/)?.ok, false, result);
+  });
+
+  test("code directories still read when the spec path is a file", () => {
+    assert.deepEqual(codeDirs(scratch({ spec: "not a directory\n" })), [""]);
   });
 
   test("a story whose title starts another story's title still needs rules of its own", async () => {
