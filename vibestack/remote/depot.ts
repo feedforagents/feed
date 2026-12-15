@@ -196,11 +196,35 @@ export async function gcDepot(root: string, now: number, until = now + GC_MS): P
   // Claim atomically: exactly one process wins the exclusive create; a claim
   // older than GC_CLAIM_MS belongs to a dead pass and may be taken over once.
   const token = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}`;
-  const claimOnce = () => { try { fs.writeFileSync(claim, token, { flag: "wx" }); return true; } catch { return false; } };
-  if (!claimOnce()) {
+  // Only EEXIST is contention; any other failure (permission, disk) must not
+  // fall into the stale-takeover branch and remove a foreign claim.
+  const claimOnce = (): "claimed" | "exists" | "error" => {
+    try { fs.writeFileSync(claim, token, { flag: "wx" }); return "claimed"; }
+    catch (e) { return (e as { code?: string }).code === "EEXIST" ? "exists" : "error"; }
+  };
+  const first = claimOnce();
+  if (first === "error") return null;
+  if (first === "exists") {
     if (younger(claim, now, GC_CLAIM_MS)) return null;
-    fs.rmSync(claim, { force: true });
-    if (!claimOnce()) return null;
+    // Take over atomically: renaming the stale claim aside succeeds for
+    // exactly one contender, where a plain rm could delete a successor's
+    // fresh claim created between the staleness check and the removal.
+    let seen: string, seenMtime: number;
+    try { seen = fs.readFileSync(claim, "utf8"); seenMtime = fs.statSync(claim).mtimeMs; } catch { return null; }
+    if (now - seenMtime < GC_CLAIM_MS) return null;
+    const aside = `${claim}.stale.${token}`;
+    try { fs.renameSync(claim, aside); } catch { return null; }
+    let same = false;
+    try { same = fs.readFileSync(aside, "utf8") === seen && fs.statSync(aside).mtimeMs === seenMtime; } catch { /* gone */ }
+    if (!same) {
+      // The claim changed under us: we renamed a successor's fresh claim.
+      // Link it back and do not proceed.
+      try { fs.linkSync(aside, claim); } catch { /* a newer claim already stands */ }
+      try { fs.rmSync(aside, { force: true }); } catch { /* gone */ }
+      return null;
+    }
+    fs.rmSync(aside, { force: true });
+    if (claimOnce() !== "claimed") return null;
   }
   try {
     const repos = async (kind: string) => { try { return await fs.promises.readdir(path.join(root, kind)); } catch { return []; } };
