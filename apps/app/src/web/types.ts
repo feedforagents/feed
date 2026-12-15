@@ -2194,7 +2194,7 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
       return {
         id,
         factText: str(f.factText ?? f.fact_text, ""),
-        category: str(f.category, "markets"),
+        category: str(f.category, "markets").trim(),
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
