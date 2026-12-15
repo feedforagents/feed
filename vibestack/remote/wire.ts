@@ -189,8 +189,13 @@ const isStayOn = (value: unknown): value is StayOn => isRecord(value) && Array.i
 const isPackRemote = (value: unknown): value is PackRemote =>
   isRecord(value) && typeof value.apiUrl === "string" && typeof value.token === "string" && (value.mode === "rw" || value.mode === "r");
 
+const isNullableSha = (value: unknown): value is Sha | null => value === null || isSha(value);
+const isNullableString = (value: unknown): value is string | null => value === null || typeof value === "string";
+
 function isRunRequest(run: unknown): run is RunRequest {
-  return isRecord(run) && isSha(run.state) && isSha(run.tree) && typeof run.home === "string" && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job)
+  return isRecord(run) && isSha(run.state) && isSha(run.tree) && isNullableSha(run.head) && isNullableSha(run.delivered)
+    && isNullableString(run.origin) && isNullableString(run.originToken) && isNullableString(run.script)
+    && typeof run.home === "string" && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job)
     && (run.stayOn === null || isStayOn(run.stayOn)) && (run.packs === null || isPackRemote(run.packs)) && isRecord(run.needs) && isLifetime(run.needs.lifetime);
 }
 
