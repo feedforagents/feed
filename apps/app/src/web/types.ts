@@ -1436,7 +1436,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
       if (!isRecord(entry)) return null;
       const id = optStr(entry.id);
       if (!id) return null;
-      const createdAtMs = num(entry.createdAt ?? entry.created_at, 0);
+      const createdAtMs = Math.max(0, num(entry.createdAt ?? entry.created_at, 0));
       return {
         id,
         kind: str(entry.kind, "entry"),
