@@ -193,7 +193,15 @@ export async function gcDepot(root: string, now: number, until = now + GC_MS): P
   const claim = path.join(root, "gc-claim");
   if (younger(stamp, now, DAY_MS) || younger(claim, now, GC_CLAIM_MS)) return null;
   fs.mkdirSync(root, { recursive: true });
-  fs.writeFileSync(claim, "");
+  // Claim atomically: exactly one process wins the exclusive create; a claim
+  // older than GC_CLAIM_MS belongs to a dead pass and may be taken over once.
+  const token = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+  const claimOnce = () => { try { fs.writeFileSync(claim, token, { flag: "wx" }); return true; } catch { return false; } };
+  if (!claimOnce()) {
+    if (younger(claim, now, GC_CLAIM_MS)) return null;
+    fs.rmSync(claim, { force: true });
+    if (!claimOnce()) return null;
+  }
   try {
     const repos = async (kind: string) => { try { return await fs.promises.readdir(path.join(root, kind)); } catch { return []; } };
     const shares = [
@@ -213,6 +221,8 @@ export async function gcDepot(root: string, now: number, until = now + GC_MS): P
     fs.writeFileSync(stamp, "");
     return { freedBytes, finished: true };
   } finally {
-    fs.rmSync(claim, { force: true });
+    // Release only our own claim: a pass taken over as stale must not
+    // delete its successor's claim.
+    try { if (fs.readFileSync(claim, "utf8") === token) fs.rmSync(claim, { force: true }); } catch { /* gone */ }
   }
 }

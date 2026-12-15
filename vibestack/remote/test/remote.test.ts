@@ -1216,6 +1216,23 @@ describe("depot", () => {
     expect(await gcDepot(root, Date.now())).toBeNull();
   });
 
+  it("runs depot GC for one caller at a time, leaves a live claim alone, and takes over a stale one", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-depot-claim-"));
+    dirs.push(root);
+    const claim = path.join(root, "gc-claim");
+    const [first, second] = await Promise.all([gcDepot(root, Date.now()), gcDepot(root, Date.now())]);
+    expect([first, second].filter((pass) => pass !== null)).toEqual([{ freedBytes: 0, finished: true }]);
+    expect(fs.existsSync(claim)).toBe(false);
+    fs.rmSync(path.join(root, "gc-at"));
+    fs.writeFileSync(claim, "another-process");
+    expect(await gcDepot(root, Date.now())).toBeNull();
+    expect(fs.readFileSync(claim, "utf8")).toBe("another-process");
+    const stale = new Date(Date.now() - 11 * 60_000);
+    fs.utimesSync(claim, stale, stale);
+    expect(await gcDepot(root, Date.now())).toEqual({ freedBytes: 0, finished: true });
+    expect(fs.existsSync(claim)).toBe(false);
+  });
+
   it("copies spec results where the depot is on another device, whole and with their times, and takes none back that it forgot", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-copied-"));
     dirs.push(root);
