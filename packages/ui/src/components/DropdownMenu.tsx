@@ -60,10 +60,13 @@ export function DropdownMenuCheckboxItem({ children, checked, className, ...prop
   );
 }
 
+const normalizeBool = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Radio option item inside a dropdown menu. */
-export function DropdownMenuRadioItem({ children, className, ...props }: DropdownMenuRadioItemProps) {
+export function DropdownMenuRadioItem({ children, disabled, className, ...props }: DropdownMenuRadioItemProps) {
   return (
-    <DropdownMenuPrimitive.RadioItem className={cn(itemBase, "pl-8", className)} {...props}>
+    <DropdownMenuPrimitive.RadioItem disabled={normalizeBool(disabled)} className={cn(itemBase, "pl-8", className)} {...props}>
       <span className="absolute left-2 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
           <Circle aria-hidden className="size-2 fill-current" />
