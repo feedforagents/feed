@@ -768,7 +768,9 @@ function decodeMarketBadge(
         typeof rawClosesAt === "string" && rawClosesAt.trim() !== ""
           ? rawClosesAt
           : typeof rawClosesAt === "number" && rawClosesAt > 0
-            ? formatCountdown(rawClosesAt)
+            ? formatCountdown(
+                rawClosesAt >= 1_000_000_000 && rawClosesAt < 100_000_000_000 ? rawClosesAt * 1000 : rawClosesAt,
+              )
             : undefined;
       const status = decodeBadgeStatus(badgeRaw.status, bool(badgeRaw.resolved, false));
       const resolvedOutcome = decodeBadgeResolvedOutcome(badgeRaw.resolvedOutcome ?? badgeRaw.resolved_outcome);
