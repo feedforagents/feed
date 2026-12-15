@@ -25,7 +25,9 @@ export type BadgeProps = ComponentProps<"span"> &
   };
 
 /** Compact label for status, client attribution, or NPC parody disclosure. */
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export function Badge({ variant, asChild = false, className, ...props }: BadgeProps) {
-  const Comp = asChild ? Slot : "span";
+  const Comp = normalizeBool(asChild) ? Slot : "span";
   return <Comp className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
