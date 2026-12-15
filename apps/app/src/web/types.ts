@@ -1799,7 +1799,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
           ...(actorName ? { actorName } : {}),
           ...(actorHandle ? { actorHandle } : {}),
           ...(actorAvatarUrl ? { actorAvatarUrl } : {}),
-          timestamp: typeof n.timestamp === "string" ? n.timestamp : formatTimeLabel(createdAtMs),
+          timestamp: typeof n.timestamp === "string" ? n.timestamp : createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
           read,
           invitePending,
         },
