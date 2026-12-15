@@ -527,7 +527,8 @@ export function optStr(value: unknown): string | null {
 function parseFiniteNumber(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim() !== "") {
-    const parsed = Number(value);
+    const text = value.trim();
+    const parsed = Number(/^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u.test(text) ? text.replace(/,/gu, "") : text);
     if (Number.isFinite(parsed)) return parsed;
   }
   return null;
