@@ -21,8 +21,12 @@ export type TabsTriggerProps = ComponentProps<typeof TabsPrimitive.Trigger> & {
 export type TabsContentProps = ComponentProps<typeof TabsPrimitive.Content>;
 
 /** Tabbed view switcher built on Radix Tabs. */
-export function Tabs(props: TabsProps) {
-  return <TabsPrimitive.Root {...props} />;
+export function Tabs({ orientation: orientationProp = "horizontal", activationMode: activationProp = "automatic", ...props }: TabsProps) {
+  const orientation =
+    typeof orientationProp === "string" && orientationProp.trim().toLowerCase() === "vertical" ? "vertical" : "horizontal";
+  const activationMode =
+    typeof activationProp === "string" && activationProp.trim().toLowerCase() === "manual" ? "manual" : "automatic";
+  return <TabsPrimitive.Root orientation={orientation} activationMode={activationMode} {...props} />;
 }
 
 /** Container row of `TabsTrigger` buttons. */
