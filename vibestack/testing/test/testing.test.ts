@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfigFromFile } from "vite";
+import { canonical } from "../../conformance.ts";
 import { deterministic, effectDriver, encodesStably, fuzz, holds, idempotent, invariant, inverse, planModel, roundTrips, runModel } from "../index.ts";
 import { generateTests } from "../generate.ts";
 import { testInputs, testReceipt } from "../../util.ts";
@@ -420,4 +421,17 @@ it.effect("uses the selected profile", () => Effect.gen(function* () {
       expect(fs.existsSync(receipt)).toBe(false);
     }
   }, 120_000);
+});
+
+describe("canonical observations", () => {
+  it("refuses a Map, a Set, and a cycle instead of reading them as an empty record or overflowing", () => {
+    expect(canonical({}, "scalar")).toBe("{}");
+    expect(() => canonical(new Map([["a", 1]]), "scalar")).toThrow("an observation must be a JSON value");
+    expect(() => canonical({ out: new Set([1]) }, "scalar")).toThrow("an observation must be a JSON value");
+    const cyclic: Record<string, unknown> = { a: 1 };
+    cyclic.self = cyclic;
+    expect(() => canonical(cyclic, "scalar")).toThrow("an observation must be a JSON value");
+    const shared = { n: 1 };
+    expect(canonical({ x: shared, y: shared }, "scalar")).toBe('{"x":{"n":1},"y":{"n":1}}');
+  });
 });
