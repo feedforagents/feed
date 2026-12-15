@@ -2188,7 +2188,7 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
   return list
     .map((f): AdminWorldFactRow | null => {
       if (!isRecord(f)) return null;
-      const id = optStr(f.id);
+      const id = optStr(f.id)?.trim() ?? null;
       if (!id) return null;
       const createdAtMs = num(f.createdAt ?? f.created_at, 0);
       return {
