@@ -2193,7 +2193,7 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
       const createdAtMs = num(f.createdAt ?? f.created_at, 0);
       return {
         id,
-        factText: str(f.factText ?? f.fact_text, ""),
+        factText: str(f.factText ?? f.fact_text, "").trim(),
         category: str(f.category, "markets"),
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
