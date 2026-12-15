@@ -1153,7 +1153,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
   const predPositions: AppPosition[] = predRaw
     .map((entry): AppPosition | null => {
       if (!isRecord(entry)) return null;
-      const marketId = optStr(entry.marketId ?? entry.market_id);
+      const marketId = optStr(entry.marketId ?? entry.market_id)?.trim() ?? null;
       const shares = num(entry.shares, 0);
       if (!marketId || shares <= 0) return null;
       const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "no" : "yes";
@@ -1202,8 +1202,8 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
   const perpPositions: AppPosition[] = perpRaw
     .map((entry): AppPosition | null => {
       if (!isRecord(entry)) return null;
-      const id = optStr(entry.id);
-      const ticker = optStr(entry.ticker);
+      const id = optStr(entry.id)?.trim() ?? null;
+      const ticker = optStr(entry.ticker)?.trim() ?? null;
       if (!id || !ticker) return null;
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "short" : "long";
       const sizeCents = num(entry.sizeCents ?? entry.size_cents, 0);
@@ -1262,7 +1262,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
   const closedPreds = predRaw
     .map((entry, idx): { readonly item: WalletClosedPosition; readonly closedAt: number } | null => {
       if (!isRecord(entry)) return null;
-      const marketId = optStr(entry.marketId ?? entry.market_id) ?? `pred-${idx}`;
+      const marketId = optStr(entry.marketId ?? entry.market_id)?.trim() ?? `pred-${idx}`;
       const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "NO" : "YES";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, num(entry.payoutCents, 0) - costCents);
@@ -1285,8 +1285,8 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
   const closedPerps = perpRaw
     .map((entry, idx): { readonly item: WalletClosedPosition; readonly closedAt: number } | null => {
       if (!isRecord(entry)) return null;
-      const id = optStr(entry.id) ?? `closed-perp-${idx}`;
-      const ticker = optStr(entry.ticker) ?? "PERP";
+      const id = optStr(entry.id)?.trim() ?? `closed-perp-${idx}`;
+      const ticker = optStr(entry.ticker)?.trim() ?? "PERP";
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "Short" : "Long";
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, 0);
