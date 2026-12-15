@@ -6,6 +6,8 @@ export type TabsVariant = "pills" | "underline";
 
 const TabsVariantContext = createContext<TabsVariant>("pills");
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type TabsProps = ComponentProps<typeof TabsPrimitive.Root>;
 
 export type TabsListProps = ComponentProps<typeof TabsPrimitive.List> & {
@@ -62,6 +64,6 @@ export function TabsTrigger({ variant, className, ...props }: TabsTriggerProps) 
 }
 
 /** Content panel paired with a `TabsTrigger` value. */
-export function TabsContent({ className, ...props }: TabsContentProps) {
-  return <TabsPrimitive.Content className={cn(focusRing, "mt-3", className)} {...props} />;
+export function TabsContent({ forceMount: forceMountProp, className, ...props }: TabsContentProps) {
+  return <TabsPrimitive.Content forceMount={normalizeBool(forceMountProp) || undefined} className={cn(focusRing, "mt-3", className)} {...props} />;
 }
