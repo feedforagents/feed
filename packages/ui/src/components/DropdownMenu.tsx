@@ -4,6 +4,8 @@ import { Check, Circle } from "lucide-react";
 import { cn } from "../lib/cn.ts";
 import { popover } from "../lib/overlay.ts";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type DropdownMenuProps = ComponentProps<typeof DropdownMenuPrimitive.Root>;
 export type DropdownMenuContentProps = ComponentProps<typeof DropdownMenuPrimitive.Content>;
 export type DropdownMenuItemProps = ComponentProps<typeof DropdownMenuPrimitive.Item> & {
@@ -19,8 +21,8 @@ const itemBase =
   "relative flex cursor-default items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50";
 
 /** Menu of contextual actions anchored to a trigger control. */
-export function DropdownMenu({ modal = false, ...props }: DropdownMenuProps) {
-  return <DropdownMenuPrimitive.Root modal={modal} {...props} />;
+export function DropdownMenu({ modal: modalProp, ...props }: DropdownMenuProps) {
+  return <DropdownMenuPrimitive.Root modal={normalizeBool(modalProp)} {...props} />;
 }
 
 /** Opens the dropdown menu; pass `asChild` to wrap a `Button`. */
