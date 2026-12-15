@@ -23,7 +23,8 @@ export type TableCaptionProps = ComponentProps<"caption"> & {
 const arrows = { ascending: ArrowUp, descending: ArrowDown, none: ArrowUpDown };
 
 /** Data table wrapped in a keyboard-scrollable landmark region. */
-export function Table({ label, className, ...props }: TableProps) {
+export function Table({ label: labelProp, className, ...props }: TableProps) {
+  const label = typeof labelProp === "string" && labelProp.trim() ? labelProp.trim() : "Table";
   return (
     <div role="region" aria-label={label} tabIndex={0} className={cn(focusRing, "w-full overflow-x-auto rounded-md")}>
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
@@ -69,6 +70,8 @@ export function TableCell({ className, ...props }: TableCellProps) {
 }
 
 /** Accessible caption describing the table. */
-export function TableCaption({ visuallyHidden = false, className, ...props }: TableCaptionProps) {
+export function TableCaption({ visuallyHidden: visuallyHiddenProp = false, className, ...props }: TableCaptionProps) {
+  const visuallyHidden =
+    visuallyHiddenProp === true || (typeof visuallyHiddenProp === "string" && visuallyHiddenProp.trim().toLowerCase() === "true");
   return <caption className={cn(visuallyHidden ? "sr-only" : "mt-3 text-sm text-muted-foreground", className)} {...props} />;
 }
