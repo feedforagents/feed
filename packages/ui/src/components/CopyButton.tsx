@@ -23,6 +23,8 @@ export type CopyButtonProps = Omit<ButtonProps, "children" | "onClick" | "onCopy
   tone?: "quiet" | "primary";
 };
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const visibleText = (labels: CopyLabels, status: CopyStatus) => (status === "Copied" ? labels.copied : status === "CopyFailed" ? labels.failed : labels.ready);
 
 const statusMessage = (status: CopyStatus) => (status === "Copied" ? "Copied" : status === "CopyFailed" ? "Copy failed. Select and copy the text." : "");
@@ -47,10 +49,11 @@ export function CopyButton({
   const copied = activeStatus === "Copied";
   const failed = activeStatus === "CopyFailed";
   const copying = activeStatus === "Copying";
+  const isDisabled = normalizeBool(disabled);
   const iconOnly = variant === "icon" && !labels;
 
   const handlePress = async () => {
-    if (disabled || copying) return;
+    if (isDisabled || copying) return;
     setState({ status: "Copying", copiedText: null });
     const written = await Promise.resolve(text).then(onCopy).then(
       () => true,
@@ -71,7 +74,7 @@ export function CopyButton({
         size={tone === "primary" ? "md" : iconOnly ? "icon" : "sm"}
         aria-label={iconOnly || labels ? label : undefined}
         data-copy={activeStatus}
-        disabled={disabled}
+        disabled={isDisabled}
         aria-disabled={copying || ariaDisabled}
         aria-busy={copying || ariaBusy}
         onClick={() => void handlePress()}
