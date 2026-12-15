@@ -660,7 +660,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
   const accountId = optStr(raw.accountId ?? raw.account_id);
   const handle = optStr(raw.handle);
   if (!accountId || !handle) return null;
-  const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game");
+  const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game").trim().toLowerCase().replace(/_/gu, "");
   return {
     accountId,
     handle,
@@ -672,7 +672,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     phoneVerifiedAt: optNum(raw.phoneVerifiedAt ?? raw.phone_verified_at),
     emailMasked: optStr(raw.emailMasked ?? raw.email_masked),
     emailVerifiedAt: optNum(raw.emailVerifiedAt ?? raw.email_verified_at),
-    uiMode: modeRaw === "social" || modeRaw === "SocialMode" ? "social" : "game",
+    uiMode: modeRaw === "social" || modeRaw === "socialmode" ? "social" : "game",
     balanceCents: num(raw.balanceCents ?? raw.balance_cents, 0),
     startingGrantCents: num(raw.startingGrantCents ?? raw.starting_grant_cents, 10000),
     isAdmin: bool(raw.isAdmin ?? raw.is_admin, false),
