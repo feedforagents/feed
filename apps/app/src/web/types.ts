@@ -669,9 +669,13 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url),
     bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url),
     phoneLast2: optStr(raw.phoneLast2 ?? raw.phone_last2),
-    phoneVerifiedAt: optNum(raw.phoneVerifiedAt ?? raw.phone_verified_at),
+    phoneVerifiedAt: (typeof (raw.phoneVerifiedAt ?? raw.phone_verified_at) === "string" && Number.isNaN(Number((raw.phoneVerifiedAt ?? raw.phone_verified_at)))
+        ? Date.parse((raw.phoneVerifiedAt ?? raw.phone_verified_at)) || null
+        : optNum((raw.phoneVerifiedAt ?? raw.phone_verified_at))),
     emailMasked: optStr(raw.emailMasked ?? raw.email_masked),
-    emailVerifiedAt: optNum(raw.emailVerifiedAt ?? raw.email_verified_at),
+    emailVerifiedAt: (typeof (raw.emailVerifiedAt ?? raw.email_verified_at) === "string" && Number.isNaN(Number((raw.emailVerifiedAt ?? raw.email_verified_at)))
+        ? Date.parse((raw.emailVerifiedAt ?? raw.email_verified_at)) || null
+        : optNum((raw.emailVerifiedAt ?? raw.email_verified_at))),
     uiMode: modeRaw === "social" || modeRaw === "SocialMode" ? "social" : "game",
     balanceCents: num(raw.balanceCents ?? raw.balance_cents, 0),
     startingGrantCents: num(raw.startingGrantCents ?? raw.starting_grant_cents, 10000),
