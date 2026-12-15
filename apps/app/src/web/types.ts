@@ -1422,7 +1422,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
   const econRec = isRecord(rec.economy) ? rec.economy : null;
   const economy: AppAccountEconomy | null = econRec
     ? {
-        accountId: str(econRec.accountId ?? econRec.account_id, ""),
+        accountId: str(econRec.accountId ?? econRec.account_id, "").trim(),
         balanceCents: num(econRec.balanceCents ?? econRec.balance_cents, 0),
         positionValueCents: num(econRec.positionValueCents ?? econRec.position_value_cents, 0),
         equityCents: num(econRec.equityCents ?? econRec.equity_cents, 0),
