@@ -1839,6 +1839,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
         orgType: str(orgMetaRaw.orgType, "organization"),
       }
     : null;
+  const positions = decodePositions(raw.positions);
   return {
     id,
     kind: str(p.kind, "user"),
@@ -1849,10 +1850,10 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     viewerFollowedBy: bool(p.viewerFollowedBy, false),
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
     tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
-    openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
+    openPositionCount: typeof p.openPositionCount === "number" ? Math.max(positions.length, p.openPositionCount) : null,
     posts: decodePosts(raw.posts, viewerAccountId),
     postsNextCursor: optStr(raw.nextCursor),
-    positions: decodePositions(raw.positions),
+    positions,
     summary: {
       displayName: str(p.displayName, handle),
       handle,
