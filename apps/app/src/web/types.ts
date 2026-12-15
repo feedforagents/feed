@@ -1593,7 +1593,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
   return arr(raw)
     .map((m): AppChatMember | null => {
       if (!isRecord(m)) return null;
-      const memberId = optStr(m.memberId ?? m.member_id);
+      const memberId = optStr(m.memberId ?? m.member_id)?.trim() ?? null;
       const handle = optStr(m.handle);
       if (!memberId && !handle) return null;
       const rawRole = str(m.role, "member");
@@ -1623,7 +1623,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
         : rawKind === "user_group" || rawKind === "group" || rawKind === "UserGroup"
           ? "UserGroup"
           : "Direct";
-      const createdBy = str(c.createdBy ?? c.created_by, "");
+      const createdBy = str(c.createdBy ?? c.created_by, "").trim();
       const members = decodeChatMembers(c.members);
       const peer = members.find((m) => m.memberId !== viewerId) ?? members[0] ?? null;
       const memberCount = num(c.memberCount, members.length);
