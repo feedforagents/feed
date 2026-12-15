@@ -1839,10 +1839,11 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
         orgType: str(orgMetaRaw.orgType, "organization"),
       }
     : null;
+  const posts = decodePosts(raw.posts, viewerAccountId);
   return {
     id,
     kind: str(p.kind, "user"),
-    postsCount: num(p.postsCount, 0),
+    postsCount: Math.max(num(p.postsCount, 0), posts.length),
     createdAtMs,
     actorMeta,
     orgMeta,
@@ -1850,7 +1851,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
     tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
     openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
-    posts: decodePosts(raw.posts, viewerAccountId),
+    posts,
     postsNextCursor: optStr(raw.nextCursor),
     positions: decodePositions(raw.positions),
     summary: {
