@@ -1594,7 +1594,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
     .map((m): AppChatMember | null => {
       if (!isRecord(m)) return null;
       const memberId = optStr(m.memberId ?? m.member_id);
-      const handle = optStr(m.handle);
+      const handle = optStr(m.handle)?.trim() ?? null;
       if (!memberId && !handle) return null;
       const rawRole = str(m.role, "member");
       const role: AppChatMember["role"] = rawRole === "owner" ? "owner" : rawRole === "admin" ? "admin" : "member";
