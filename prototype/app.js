@@ -1315,7 +1315,8 @@
       }
 
       if (kind === "create-dm") {
-        var handle = String(fd.get("handle") || "").replace(/^@/, "").trim().toLowerCase();
+        var handle = String(fd.get("handle") || "").trim().replace(/^@/, "").trim().toLowerCase();
+        if (!handle) return;
         if (state.blocked.indexOf(handle) !== -1) { E.addToast(state, "Cannot DM blocked user", "", "destructive"); rerender(); return; }
         var existing = state.chats.find(function (c) { return c.kind === "Direct" && c.peerHandle === handle; });
         if (!existing) {
