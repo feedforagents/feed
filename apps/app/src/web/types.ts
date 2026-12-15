@@ -1058,7 +1058,7 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
       if (!isRecord(entry)) return null;
       const recordedAt = num(entry.recordedAt ?? entry.recorded_at ?? entry.time, 0);
       if (recordedAt <= 0) return null;
-      const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
+      const priceCents = Math.max(0, num(entry.priceCents ?? entry.price_cents, 0));
       const yesPriceBps = entry.yesPriceBps !== undefined && entry.yesPriceBps !== null
         ? num(entry.yesPriceBps, 5000)
         : entry.yes_price_bps !== undefined && entry.yes_price_bps !== null
@@ -1073,9 +1073,9 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
         id: optStr(entry.id) ?? `pt-${recordedAt}-${idx}`,
         recordedAt,
         priceCents,
-        yesPriceBps,
-        markPriceCents,
-        volumeCents: num(entry.volumeCents ?? entry.volume_cents, 0),
+        yesPriceBps: yesPriceBps === null ? null : Math.min(10000, Math.max(0, yesPriceBps)),
+        markPriceCents: markPriceCents === null ? null : Math.max(0, markPriceCents),
+        volumeCents: Math.max(0, num(entry.volumeCents ?? entry.volume_cents, 0)),
       };
     })
     .filter((pt): pt is AppMarketHistoryPoint => pt !== null)
