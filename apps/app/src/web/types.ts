@@ -975,7 +975,8 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
     ? (raw.resolvedOutcome ? "YES" : "NO")
     : str(raw.resolvedOutcome ?? raw.resolved_outcome).toUpperCase();
   const resolvedOutcome = outcomeRaw === "YES" || outcomeRaw === "NO" || outcomeRaw === "CANCELLED" ? outcomeRaw : undefined;
-  const expiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
+  const rawExpiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
+  const expiresAt = rawExpiresAt >= 1_000_000_000 && rawExpiresAt < 100_000_000_000 ? rawExpiresAt * 1000 : rawExpiresAt;
   return {
     description: str(raw.description, ""),
     category: str(raw.category, "markets"),
