@@ -18,9 +18,12 @@ export type DropdownMenuRadioItemProps = ComponentProps<typeof DropdownMenuPrimi
 const itemBase =
   "relative flex cursor-default items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50";
 
+const normalizeBool = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Menu of contextual actions anchored to a trigger control. */
-export function DropdownMenu({ modal = false, ...props }: DropdownMenuProps) {
-  return <DropdownMenuPrimitive.Root modal={modal} {...props} />;
+export function DropdownMenu({ open, defaultOpen, modal = false, ...props }: DropdownMenuProps) {
+  return <DropdownMenuPrimitive.Root open={normalizeBool(open)} defaultOpen={normalizeBool(defaultOpen)} modal={normalizeBool(modal)} {...props} />;
 }
 
 /** Opens the dropdown menu; pass `asChild` to wrap a `Button`. */
