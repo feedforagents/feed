@@ -21,10 +21,15 @@ export const PopoverAnchor = PopoverPrimitive.Anchor;
 export const PopoverClose = PopoverPrimitive.Close;
 
 /** Floating card rendered inside a portal. */
-export function PopoverContent({ align = "center", sideOffset = 6, className, ...props }: PopoverContentProps) {
+export function PopoverContent({ align: alignProp, side: sideProp, sideOffset = 6, className, ...props }: PopoverContentProps) {
+  const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+  const na = norm(alignProp);
+  const align = na === "start" || na === "end" ? na : "center";
+  const ns = norm(sideProp);
+  const side = ns === "top" || ns === "right" || ns === "left" ? ns : "bottom";
   return (
     <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content align={align} sideOffset={sideOffset} className={cn(popover, "w-72 p-4 outline-none", className)} {...props} />
+      <PopoverPrimitive.Content align={align} side={side} sideOffset={sideOffset} className={cn(popover, "w-72 p-4 outline-none", className)} {...props} />
     </PopoverPrimitive.Portal>
   );
 }
