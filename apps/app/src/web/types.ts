@@ -1316,10 +1316,10 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const accountId = optStr(entry.accountId ?? entry.account_id);
   const handle = optStr(entry.handle);
   if (!accountId && !handle) return null;
-  const winRatePct = typeof entry.winRatePct === "number"
-    ? Math.round(entry.winRatePct)
-    : typeof entry.winRateBps === "number"
-      ? Math.round(entry.winRateBps / 100)
+  const winRatePct = optNum(entry.winRatePct) !== null
+    ? Math.round(optNum(entry.winRatePct) ?? 0)
+    : optNum(entry.winRateBps) !== null
+      ? Math.round((optNum(entry.winRateBps) ?? 0) / 100)
       : Math.round(num(entry.winRate, 0) * 100);
   const balanceCents = num(entry.balanceCents ?? entry.balance_cents, 0);
   const positionValueCents = num(entry.positionValueCents ?? entry.position_value_cents, 0);
@@ -1329,12 +1329,12 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const tradeCount = num(entry.tradeCount ?? entry.trade_count, 0);
   const wins = num(entry.wins, 0);
   const settledCount = num(entry.settledCount ?? entry.settled_count, 0);
-  const returnPct = typeof entry.returnPct === "number"
-    ? entry.returnPct
-    : typeof entry.returnBps === "number"
-      ? entry.returnBps / 100
-      : typeof entry.roiPct === "number"
-        ? entry.roiPct
+  const returnPct = optNum(entry.returnPct) !== null
+    ? (optNum(entry.returnPct) ?? 0)
+    : optNum(entry.returnBps) !== null
+      ? (optNum(entry.returnBps) ?? 0) / 100
+      : optNum(entry.roiPct) !== null
+        ? (optNum(entry.roiPct) ?? 0)
         : startingGrantCents > 0
           ? (netProfitCents / startingGrantCents) * 100
           : 0;
