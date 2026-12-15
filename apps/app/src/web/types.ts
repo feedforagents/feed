@@ -1015,7 +1015,8 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   const shortOiCents = num(raw.shortOiCents ?? raw.short_oi_cents, 0);
   const openInterestCents = num(raw.openInterestCents, longOiCents + shortOiCents);
   const rawOrderLimitCents = raw.orderLimitCents ?? raw.order_limit_cents;
-  const orderLimitCents = typeof rawOrderLimitCents === "number" && Number.isFinite(rawOrderLimitCents) && rawOrderLimitCents >= 0 ? rawOrderLimitCents : undefined;
+  const parsedOrderLimitCents = optNum(rawOrderLimitCents);
+  const orderLimitCents = parsedOrderLimitCents !== null && parsedOrderLimitCents >= 0 ? parsedOrderLimitCents : undefined;
   const change24hPct = num(raw.change24hPct ?? raw.change_24h_pct, 0);
   const volume24hCents = num(raw.volume24hCents ?? raw.volume_24h_cents, 0);
   const rawHistory = arr(raw.history ?? raw.priceHistory);
