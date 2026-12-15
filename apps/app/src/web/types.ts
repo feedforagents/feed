@@ -1520,9 +1520,9 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       return {
         accountId: str(u.accountId, handle),
         handle,
-        displayName: str(u.displayName, handle),
+        displayName: str(u.displayName, handle).trim() || handle,
         bio: str(u.bio, ""),
-        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
+        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url)?.trim() ?? null,
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
       };
     })
@@ -1535,10 +1535,10 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       return {
         id: str(a.id, username),
         username,
-        name: str(a.name, username),
+        name: str(a.name, username).trim() || username,
         tier: str(a.tier, "NPC"),
         description: str(a.description, ""),
-        avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl),
+        avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl)?.trim() ?? null,
         isParody: bool(a.isParody, true),
         viewerFollows: bool(a.viewerFollows ?? a.isFollowing, false),
       };
