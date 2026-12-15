@@ -1523,7 +1523,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         displayName: str(u.displayName, handle),
         bio: str(u.bio, ""),
         avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
-        viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
+        viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false) && str(u.accountId, handle) !== viewerAccountId,
       };
     })
     .filter((u): u is ExploreAccountHit => u !== null);
