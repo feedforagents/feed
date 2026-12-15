@@ -1,15 +1,19 @@
 import type { ComponentProps } from "react";
 import { cn, focusRing } from "../lib/cn.ts";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type InputProps = Omit<ComponentProps<"input">, "children"> & {
   /** Marks the value as refused, visibly and through `aria-invalid`. */
   invalid?: boolean;
 };
 
 /** A single-line text field. Name it with a `Label` or `aria-label`. */
-export function Input({ invalid = false, className, ...props }: InputProps) {
+export function Input({ invalid = false, readOnly: readOnlyProp, required: requiredProp, className, ...props }: InputProps) {
   return (
     <input
+      readOnly={normalizeBool(readOnlyProp)}
+      required={normalizeBool(requiredProp)}
       aria-invalid={invalid || undefined}
       className={cn(
         focusRing,
