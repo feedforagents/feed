@@ -85,13 +85,14 @@ const taken: [group: string, utilities: string, names: RegExp][] = [
   ["color.light", "bg-, text-, border-, outline-, ring-, shadow-, divide- or decoration-", new RegExp(`^(?:auto|balance|base|center|collapse|contain|cover|current|dashed|dotted|double|ellipsis|end|fixed|from-font|hidden|inherit|initial|inner|inset|justify|left|lg|local|md|no-repeat|none|nowrap|pretty|right|scroll|separate|sm|solid|start|transparent|wavy|wrap|xl|xs|(?:b|be|bs|e|l|r|s|t|x|y|blend|bottom|clip|conic|duration|ease|font|gradient|linear|offset|origin|radial|radius|repeat|shadow|spacing|top)(?:-.*)?)$`)],
   ["text", "text-", new RegExp(`^(?:balance|center|clip|ellipsis|end|justify|left|nowrap|pretty|right|start|wrap|white|black|current|inherit|transparent|(?:${palette})-\\d+|shadow(?:-.*)?)$`)],
   ["shadow", "shadow-", new RegExp(`^(?:initial|none|white|black|current|inherit|transparent|(?:${palette})-\\d+)$`)],
+  ["dropShadow", "drop-shadow-", new RegExp(`^(?:initial|none|white|black|current|inherit|transparent|(?:${palette})-\\d+)$`)],
   ["font", "font-", /^(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black|stretch(?:-.*)?)$/],
   ["weight", "font-", /^(?:sans|serif|mono|stretch(?:-.*)?)$/],
   ["gradient", "bg-gradient-", /^to(?:-.*)?$/],
 ]
 /** Groups whose utilities share a prefix, so one name in both would be ambiguous: `text-<size>` and `text-<color>`. */
 const shared: [group: string, other: string, utility: string, sets: string][] = [
-  ["text", "color.light", "text", "a color"], ["shadow", "color.light", "shadow", "a color"], ["weight", "font", "font", "a font"],
+  ["text", "color.light", "text", "a color"], ["shadow", "color.light", "shadow", "a color"], ["dropShadow", "color.light", "drop-shadow", "a color"], ["weight", "font", "font", "a font"],
 ]
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 export const leaves = (value: unknown, path = ""): [string, unknown][] =>
@@ -118,7 +119,7 @@ export function parseTokens(input: unknown): Tokens {
     .concat(found.filter(([path]) => path.startsWith("color.dark.") && !found.some(([at]) => at === path.replace("dark", "light"))).map(([path]) => `${path}: no light value`))
     // A font size given as an object still needs its size.
     .concat(Object.entries(group("text")).filter(([, size]) => isRecord(size) && !("size" in size)).map(([name]) => `text.${name}.size: missing`))
-    // `text-<name>` is a color when both exist, so the size would silently never apply; so with a shadow or a weight.
+    // `text-<name>` is a color when both exist, so the size would silently never apply; so with a shadow, a drop shadow or a weight.
     .concat(shared.flatMap(([one, other, utility, sets]) => names(one).filter((name) => names(other).includes(name)).map((name) => `${one}.${name}: also ${sets}, so ${utility}-${name} would set the ${sets.slice(2)}; rename one`)))
     .concat(taken.flatMap(([at, utilities, reserved]) => names(at).filter((name) => reserved.test(name))
       .map((name) => `${at}.${name}: Tailwind's ${utilities} already takes ${name}, so the class would be ambiguous; rename it`)))
