@@ -2210,12 +2210,12 @@ export function decodeUsersSearch(raw: unknown): {
   const actors: ExploreActorHit[] = [];
   for (const item of list) {
     if (!isRecord(item)) continue;
-    const handle = optStr(item.handle ?? item.username);
+    const handle = optStr(item.handle ?? item.username)?.trim() ?? null;
     if (!handle) continue;
     const isNpc = bool(item.isNpc, str(item.kind) === "npc");
     if (isNpc) {
       actors.push({
-        id: str(item.id, handle),
+        id: str(item.id, handle).trim() || handle,
         username: handle,
         name: str(item.displayName ?? item.name, handle),
         tier: str(item.tier, "NPC"),
@@ -2226,7 +2226,7 @@ export function decodeUsersSearch(raw: unknown): {
       });
     } else {
       accounts.push({
-        accountId: str(item.id ?? item.accountId, handle),
+        accountId: str(item.id ?? item.accountId, handle).trim() || handle,
         handle,
         displayName: str(item.displayName ?? item.name, handle),
         bio: str(item.bio, ""),
