@@ -1406,10 +1406,11 @@ export function decodeLeaderboardPosition(raw: unknown): AppLeaderboardPosition 
   const entry = decodeLeaderboardEntry(rec.entry ?? rec, num(rec.rank, 1));
   if (!entry) return null;
   const page = Math.max(1, num(rec.page, 1));
-  const totalCount = Math.max(1, num(rec.totalCount, 1));
+  const rank = num(rec.rank, entry.rank);
+  const totalCount = Math.max(rank, num(rec.totalCount, 1));
   const totalPages = Math.max(1, num(rec.totalPages, page));
   return {
-    rank: num(rec.rank, entry.rank),
+    rank,
     page,
     totalCount,
     totalPages,
