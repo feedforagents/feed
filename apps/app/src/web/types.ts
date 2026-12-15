@@ -1188,7 +1188,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
         row: {
           id: `pred:${marketId}:${rawSide}`,
           kind: "prediction",
-          marketLabel: str(entry.question, marketId),
+          marketLabel: str(entry.question, marketId).trim() || marketId,
           side: rawSide === "yes" ? "YES" : "NO",
           quantityLabel: `${wholeShares.toFixed(2)} shares`,
           entryLabel: `${Math.round(avgPricePct)}%`,
@@ -1272,7 +1272,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
         item: {
           id: `closed-pred:${marketId}:${rawSide}:${settledAt}:${idx}`,
           kind: "prediction",
-          marketLabel: str(entry.question, marketId),
+          marketLabel: str(entry.question, marketId).trim() || marketId,
           side: rawSide,
           realizedPnlPts: realizedPnlCents / 100,
           realizedPnlPct: costCents > 0 ? (realizedPnlCents / costCents) * 100 : 0,
