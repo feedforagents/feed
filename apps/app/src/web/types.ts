@@ -2137,6 +2137,7 @@ export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
 
 export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.reports ?? raw.items) : [];
+  const seen = new Set<string>();
   return list
     .map((r): AdminReportRow | null => {
       if (!isRecord(r)) return null;
@@ -2153,7 +2154,7 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "just now",
       };
     })
-    .filter((r): r is AdminReportRow => r !== null);
+    .filter((r): r is AdminReportRow => r !== null && !seen.has(r.id) && (seen.add(r.id), true));
 }
 
 export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
