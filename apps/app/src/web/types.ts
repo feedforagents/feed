@@ -1367,7 +1367,8 @@ export function decodeLeaderboard(raw: unknown): ReadonlyArray<AppLeaderboardEnt
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.entries ?? raw.leaderboard ?? raw.rows) : [];
   return list
     .map((entry, idx) => decodeLeaderboardEntry(entry, idx + 1))
-    .filter((e): e is AppLeaderboardEntry => e !== null);
+    .filter((e): e is AppLeaderboardEntry => e !== null)
+    .filter((e, i, all) => all.findIndex((o) => o.accountId === e.accountId) === i);
 }
 
 export function decodeLeaderboardPage(
