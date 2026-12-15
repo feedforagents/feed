@@ -31,10 +31,10 @@ const statusMessage = (status: CopyStatus) => (status === "Copied" ? "Copied" : 
 export function CopyButton({
   text,
   onCopy = (value) => navigator.clipboard.writeText(value),
-  label = "Copy",
-  variant = "icon",
-  labels,
-  tone = "quiet",
+  label: labelProp = "Copy",
+  variant: variantProp = "icon",
+  labels: labelsProp,
+  tone: toneProp = "quiet",
   disabled = false,
   onBlur,
   "aria-disabled": ariaDisabled,
@@ -42,6 +42,15 @@ export function CopyButton({
   className,
   ...props
 }: CopyButtonProps) {
+  const label = typeof labelProp === "string" && labelProp.trim() ? labelProp.trim() : "Copy";
+  const normalizedVariant = typeof variantProp === "string" ? variantProp.trim().toLowerCase() : variantProp;
+  const variant = normalizedVariant === "labeled" ? "labeled" : "icon";
+  const normalizedTone = typeof toneProp === "string" ? toneProp.trim().toLowerCase() : toneProp;
+  const tone = normalizedTone === "primary" ? "primary" : "quiet";
+  const cleanLabel = (value: unknown, fallback: string) => (typeof value === "string" && value.trim() ? value.trim() : fallback);
+  const labels = labelsProp
+    ? { ready: cleanLabel(labelsProp.ready, label), copied: cleanLabel(labelsProp.copied, "Copied"), failed: cleanLabel(labelsProp.failed, "Copy failed") }
+    : undefined;
   const [state, setState] = useState<{ status: CopyStatus; copiedText: string | null }>({ status: "Ready", copiedText: null });
   const activeStatus: CopyStatus = state.status === "Copied" && state.copiedText !== text ? "Ready" : state.status;
   const copied = activeStatus === "Copied";
