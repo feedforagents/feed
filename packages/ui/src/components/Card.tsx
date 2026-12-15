@@ -23,13 +23,15 @@ export function CardHeader({ className, ...props }: CardHeaderProps) {
 }
 
 /** The name of what a `Card` holds. */
-export function CardTitle({ className, ...props }: CardTitleProps) {
-  return <h3 className={cn("text-base leading-none font-semibold", className)} {...props} />;
+export function CardTitle({ className, children, ...props }: CardTitleProps) {
+  const resolvedChildren = typeof children === "string" && !children.trim() ? "Untitled" : children;
+  return <h3 className={cn("text-base leading-none font-semibold", className)} {...props}>{resolvedChildren}</h3>;
 }
 
 /** Secondary summary text under a `CardTitle`. */
-export function CardDescription({ className, ...props }: CardDescriptionProps) {
-  return <p className={cn("text-sm text-muted-foreground", className)} {...props} />;
+export function CardDescription({ className, children, ...props }: CardDescriptionProps) {
+  if (typeof children === "string" && !children.trim()) return null;
+  return <p className={cn("text-sm text-muted-foreground", className)} {...props}>{children}</p>;
 }
 
 /** The main body of a `Card`. */
