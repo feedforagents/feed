@@ -2131,7 +2131,10 @@ export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
     clientId: clientId ?? "",
     clientName: clientName ?? clientId ?? "AI Agent",
     scopes,
-    expiresAt: num(raw.expiresAt ?? raw.expires_at, 0),
+    expiresAt: (() => {
+      const v = num(raw.expiresAt ?? raw.expires_at, 0);
+      return v >= 1_000_000_000 && v < 100_000_000_000 ? v * 1000 : v;
+    })(),
   };
 }
 
