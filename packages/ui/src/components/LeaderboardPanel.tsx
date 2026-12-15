@@ -16,6 +16,8 @@ import { VerifiedBadge } from "./VerifiedBadge.tsx";
 import { cn, focusRing } from "../lib/cn.ts";
 import { formatPts } from "../lib/hosts.ts";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type LeaderboardAudienceFilter = "all" | "traders" | "npcs";
 export type LeaderboardTimeframe = "24H" | "7D" | "30D" | "ALL";
 
@@ -204,14 +206,15 @@ export function LeaderboardPanel({
   onJumpToMyPosition,
   onFollow,
   onViewProfile,
-  loading = false,
+  loading: loadingProp,
   error,
-  disabled = false,
+  disabled: disabledProp,
   onClick,
   className,
   ...props
 }: LeaderboardPanelProps) {
-  const blocked = disabled || loading;
+  const loading = normalizeBool(loadingProp);
+  const blocked = normalizeBool(disabledProp) || loading;
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const activeTrader =
