@@ -1662,7 +1662,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
           if (!isRecord(r)) return null;
           const emoji = optStr(r.emoji);
           if (!emoji) return null;
-          return { emoji, count: num(r.count, 1), reacted: bool(r.reactedByViewer ?? r.reacted, false) };
+          return { emoji, count: Math.max(num(r.count, 1), bool(r.reactedByViewer ?? r.reacted, false) ? 1 : 0), reacted: bool(r.reactedByViewer ?? r.reacted, false) };
         })
         .filter((r): r is { emoji: string; count: number; reacted: boolean } => r !== null);
       return {
