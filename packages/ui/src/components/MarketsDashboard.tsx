@@ -86,6 +86,7 @@ export type MarketsDashboardProps = Omit<ComponentProps<"div">, "children"> & {
 
 type PerpSortColumn = "ticker" | "price" | "change" | "volume" | "openInterest" | "funding";
 type PredictionSortColumn = "question" | "yesOdds" | "liquidity" | "timeLeft";
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
 
 function formatCompactPts(value: number): string {
   if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M pts`;
@@ -362,13 +363,15 @@ export function MarketsDashboard({
   onTabChange,
   onSelectMarket,
   onToggleFavorite,
-  loading = false,
+  loading: loadingProp,
   error,
-  disabled = false,
+  disabled: disabledProp,
   onClick,
   className,
   ...props
 }: MarketsDashboardProps) {
+  const loading = normalizeBool(loadingProp);
+  const disabled = normalizeBool(disabledProp);
   const blocked = disabled || loading;
   const [internalTab, setInternalTab] = useState<"perps" | "predictions">(defaultTab);
   const tab = controlledTab ?? internalTab;
