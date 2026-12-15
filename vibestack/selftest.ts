@@ -22,7 +22,7 @@ import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
-import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
+import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, tokenize, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
 import { generateTests } from "./testing/generate.ts";
 import { installChromium } from "./chromium.ts";
@@ -588,6 +588,12 @@ pure def finish(entry: Entry): Entry = match entry {
     for (const output of ["Error: browser disconnected", "Test stopped after the browser stalled!", "Error: could not read trace"]) {
       assert.equal(explored(1, "", output, true).kind, "failed");
     }
+  });
+
+  test("a script whose brackets close the wrong kind does not tokenize as balanced", () => {
+    assert.equal(tokenize("([)]"), undefined);
+    assert.equal(tokenize("{]"), undefined);
+    assert.deepEqual(tokenize("const x = `a${[1]}b`;")?.map((t) => t.text), ["const", "x", "=", "`a${", "[", "1", "]", "}b`", ";"]);
   });
 
   test("transitions return effects and step rules inspect their order", async () => {
