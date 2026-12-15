@@ -1695,7 +1695,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         chatId: str(inv.chatId, ""),
         chatKind,
         isAlpha,
-        actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
+        actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user").trim() || "user",
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
         actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
