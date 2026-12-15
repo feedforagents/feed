@@ -378,7 +378,7 @@ export function owner(root: string, spec: string, observe?: (file: string) => vo
 export const codeDirs = (root: string): string[] => {
   const { spec: specConfig } = loadConfig(root);
   const specRoot = path.join(root, specConfig.dir);
-  return ["", ...!fs.existsSync(specRoot) ? []
+  return ["", ...!fs.statSync(specRoot, { throwIfNoEntry: false })?.isDirectory() ? []
     : [...new Set(fs.readdirSync(specRoot)
       .filter((name) => !isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig))
       .flatMap((name) => ownerFrom(root, `${specConfig.dir}/${name}/`, specConfig) ?? []))].sort().map((dir) => `${dir}/`)];
