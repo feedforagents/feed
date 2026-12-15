@@ -1915,7 +1915,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
 function toUiHostId(raw: string): AgentHostId | null {
   const exact = defaultAgentLaunchers.find((l) => l.id === raw)?.id;
   if (exact) return exact;
-  switch (raw.toLowerCase()) {
+  switch (raw.trim().toLowerCase().replace(/[^a-z0-9]/gu, "").replace(/^host/u, "")) {
     case "chatgpt":
       return "HostChatGPT";
     case "claude":
