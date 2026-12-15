@@ -1850,7 +1850,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
     tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
     openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
-    posts: decodePosts(raw.posts, viewerAccountId),
+    posts: decodePosts(raw.posts, viewerAccountId).filter((p) => p.authorId === "" || p.authorId === id || p.card.repostedByHandle === handle),
     postsNextCursor: optStr(raw.nextCursor),
     positions: decodePositions(raw.positions),
     summary: {
