@@ -1596,11 +1596,11 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
       const memberId = optStr(m.memberId ?? m.member_id);
       const handle = optStr(m.handle);
       if (!memberId && !handle) return null;
-      const rawRole = str(m.role, "member");
+      const rawRole = str(m.role, "member").toLowerCase();
       const role: AppChatMember["role"] = rawRole === "owner" ? "owner" : rawRole === "admin" ? "admin" : "member";
       return {
         memberId: memberId ?? handle ?? "",
-        memberKind: str(m.memberKind ?? m.member_kind) === "npc" ? "npc" : "user",
+        memberKind: str(m.memberKind ?? m.member_kind).toLowerCase() === "npc" ? "npc" : "user",
         handle: handle ?? memberId ?? "user",
         displayName: str(m.displayName ?? m.display_name, handle ?? memberId ?? "User"),
         avatarUrl: optStr(m.avatarUrl ?? m.avatar_url),
