@@ -2221,7 +2221,7 @@ export function decodeUsersSearch(raw: unknown): {
         tier: str(item.tier, "NPC"),
         description: str(item.description, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
-        isParody: true,
+        isParody: bool(item.isParody, true),
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
     } else {
