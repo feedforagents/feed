@@ -1491,7 +1491,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     source: str(rec.authorOrgName ?? rec.source, "Feed Wire"),
     ...(orgAvatarUrl ? { orgAvatarUrl } : {}),
     ...(coverImageUrl ? { coverImageUrl } : {}),
-    category: isProof ? "Resolution Proof" : optStr(rec.category) ?? undefined,
+    category: isProof ? "Resolution Proof" : optStr(rec.category) === "Resolution Proof" ? undefined : optStr(rec.category) ?? undefined,
     timestamp: typeof rec.timestamp === "string" ? rec.timestamp : formatTimeLabel(publishedAtMs),
     ...(ticker ? { ticker } : {}),
     relatedMarketId: optStr(rec.relatedMarketId ?? rec.related_market_id),
