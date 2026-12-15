@@ -239,6 +239,18 @@ function asOptionalString(value: unknown): string | undefined {
   return trimmed === "" ? undefined : trimmed
 }
 
+effect function rejectBlankOptionalString(
+  args: Record<string, unknown>,
+  field: string
+): void!InvalidRpcParamsFailure {
+  const raw = args[field]
+  if (typeof raw === "string" && raw.trim() === "") {
+    throw new InvalidRpcParamsFailure({
+      message: `${field} must not be blank; omit it instead of sending a whitespace-only value.`
+    })
+  }
+}
+
 function asOptionalInt(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) return undefined
   return Math.floor(value)
@@ -647,6 +659,8 @@ effect function executePublicWorldTool(
           throw err
         }
       }
+      try rejectBlankOptionalString(args, "clientId")
+      try rejectBlankOptionalString(args, "clientName")
       let clientId = asOptionalString(args.clientId) ?? DEFAULT_DEVICE_CLIENT_ID
       let clientName = asOptionalString(args.clientName) ?? DEFAULT_DEVICE_CLIENT_NAME
       if (/^https?:\/\//i.test(clientId)) {
@@ -681,6 +695,7 @@ effect function executePublicWorldTool(
       if (deviceCode === "") {
         throw new InvalidRpcParamsFailure({ message: "deviceCode is required." })
       }
+      try rejectBlankOptionalString(args, "clientId")
       const providedClientId = asOptionalString(args.clientId)
       const storedClientId = try lookupDeviceClientId(deviceCode)
       if (providedClientId !== undefined && storedClientId !== undefined && providedClientId !== storedClientId) {
