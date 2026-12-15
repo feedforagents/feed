@@ -1477,7 +1477,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   const rec = isRecord(raw.article) ? raw.article : raw;
   const id = optStr(rec.id);
   if (!id) return null;
-  const publishedAtMs = num(rec.publishedAt ?? rec.published_at, 0);
+  const publishedAtMs = Math.max(0, num(rec.publishedAt ?? rec.published_at, 0));
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
   const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
   const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
