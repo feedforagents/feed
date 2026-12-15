@@ -2212,6 +2212,7 @@ export function decodeUsersSearch(raw: unknown): {
     if (!isRecord(item)) continue;
     const handle = optStr(item.handle ?? item.username);
     if (!handle) continue;
+    if ([...accounts, ...actors].some((e) => e.handle.toLowerCase() === handle.toLowerCase())) continue;
     const isNpc = bool(item.isNpc, str(item.kind) === "npc");
     if (isNpc) {
       actors.push({
