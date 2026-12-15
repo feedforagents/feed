@@ -2051,7 +2051,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
         id,
         question: str(h.question, id),
         timeframe: str(h.timeframe, "1h"),
-        expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
+        expiresLabel: num(h.expiresAt ?? h.expires_at, 0) > 0 ? formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)) : "",
       };
     })
     .filter((h): h is AdminHoldMarket => h !== null);
