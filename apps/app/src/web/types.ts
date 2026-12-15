@@ -1750,20 +1750,20 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
   const items = list
     .map((n): AppNotification | null => {
       if (!isRecord(n)) return null;
-      const id = optStr(n.id);
+      const id = optStr(n.id)?.trim() ?? null;
       if (!id) return null;
       const eventKind = toNotificationEventKind(str(n.kind, "reply"));
       const kind = toUiNotificationKind(eventKind);
       const createdAtMs = num(n.createdAt ?? n.created_at, 0);
       const actorName = optStr(n.actorName ?? n.actor_name);
-      const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
+      const actorHandle = optStr(n.actorHandle ?? n.actor_handle)?.trim() ?? null;
       const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
       const actorIsVerified = bool(n.actorIsVerified ?? n.isVerified ?? n.actorIsParody ?? n.isParody, false);
       const detail = optStr(n.body ?? n.detail);
       const inviteId = optStr(n.inviteId ?? n.invite_id);
       const chatId = optStr(n.chatId ?? n.chat_id);
       const marketId = optStr(n.marketId ?? n.market_id);
-      const ticker = optStr(n.ticker);
+      const ticker = optStr(n.ticker)?.trim() ?? null;
       const rawMarketKind = str(n.marketKind ?? n.market_kind, "").toLowerCase();
       const marketKind: "perp" | "prediction" | null =
         rawMarketKind === "perp"
