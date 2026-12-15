@@ -1885,7 +1885,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
         kind: str(entry.kind, "user"),
         handle,
         displayName: str(entry.displayName, handle),
-        bio: str(entry.bio, ""),
+        bio: str(entry.bio, "").trim(),
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
         viewerFollows: bool(entry.viewerFollows, false),
         isParody: bool(entry.isParody, false),
@@ -1906,7 +1906,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
         handle,
         displayName: str(entry.displayName, handle),
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
-        bio: str(entry.bio, ""),
+        bio: str(entry.bio, "").trim(),
       };
     })
     .filter((entry): entry is AppModerationEntry => entry !== null);
