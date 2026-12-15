@@ -1685,14 +1685,14 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
   return list
     .map((inv): AppAlphaInvite | null => {
       if (!isRecord(inv)) return null;
-      const id = optStr(inv.id);
+      const id = optStr(inv.id)?.trim() ?? null;
       if (!id) return null;
       const rawKind = str(inv.chatKind ?? inv.chat_kind, bool(inv.isAlpha, true) ? "npc_alpha" : "user_group");
       const chatKind: "user_group" | "npc_alpha" = rawKind === "user_group" ? "user_group" : "npc_alpha";
       const isAlpha = bool(inv.isAlpha, chatKind === "npc_alpha");
       return {
         id,
-        chatId: str(inv.chatId, ""),
+        chatId: str(inv.chatId, "").trim(),
         chatKind,
         isAlpha,
         actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
