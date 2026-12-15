@@ -2168,15 +2168,15 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
       return {
         accountId,
         handle,
-        displayName: str(u.displayName ?? u.display_name, handle),
-        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
+        displayName: str(u.displayName ?? u.display_name, handle).trim() || handle,
+        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url)?.trim() ?? null,
         uiMode: str(u.uiMode ?? u.ui_mode) === "social" ? "social" : "game",
         balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
         isAdmin: bool(u.isAdmin ?? u.is_admin, false),
         isReviewer: bool(u.isReviewer ?? u.is_reviewer, false),
         phoneVerifiedAt: optNum(u.phoneVerifiedAt ?? u.phone_verified_at),
         emailVerifiedAt: optNum(u.emailVerifiedAt ?? u.email_verified_at),
-        emailMasked: optStr(u.emailMasked ?? u.email_masked),
+        emailMasked: optStr(u.emailMasked ?? u.email_masked)?.trim() ?? null,
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
