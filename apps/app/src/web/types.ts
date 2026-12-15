@@ -1040,7 +1040,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
       kind: "perp",
       id: ticker,
       ticker,
-      name: str(raw.name, ticker),
+      name: str(raw.name, ticker).trim() || ticker,
       indexPricePts: formatPts(indexCents / 100),
       markPricePts: formatPts(markCents / 100),
       fundingRatePct: `${(fundingRateBps / 100).toFixed(2)}%`,
