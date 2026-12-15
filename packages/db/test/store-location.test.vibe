@@ -1,0 +1,33 @@
+// spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"
+import { assert, it } from "@effect/vitest"
+import { parseStoreLocation, StoreLocationInvalid } from "../src/index.vibe"
+
+it.effect('a store location naming no database host is refused instead of defaulting to a local database (spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet")', () => effect {
+  const pg = try parseStoreLocation("postgresql://feed:secret@localhost:5433/feed")
+  try Effect.try(() => assert.deepStrictEqual(pg, { kind: "pg", url: "postgresql://feed:secret@localhost:5433/feed" }))
+
+  const socket = try parseStoreLocation("postgres:///feed?host=/var/run/postgresql")
+  try Effect.try(() => assert.deepStrictEqual(socket, { kind: "pg", url: "postgres:///feed?host=/var/run/postgresql" }))
+
+  const memory = try parseStoreLocation("pglite")
+  try Effect.try(() => assert.deepStrictEqual(memory, { kind: "pglite", file: undefined }))
+
+  const file = try parseStoreLocation("pglite:.data/feed.db")
+  try Effect.try(() => assert.deepStrictEqual(file, { kind: "pglite", file: ".data/feed.db" }))
+
+  for (const bad of [
+    "postgres://",
+    "postgres:///feed",
+    "postgres://?host=",
+    "postgres://host:99999/feed",
+    "pglite:",
+    "pglite:   ",
+    "mysql://localhost/feed"
+  ]) {
+    const outcome = effect {
+      try parseStoreLocation(bad)
+      return "allowed"
+    } catch (err) => err instanceof StoreLocationInvalid ? "invalid" : String(err)
+    try Effect.try(() => assert.strictEqual(outcome, "invalid", `expected invalid store location: ${bad}`))
+  }
+})
