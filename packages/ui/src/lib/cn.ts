@@ -10,6 +10,7 @@ export const cnFor = (groups: Record<string, unknown>) => {
         text: names("text"),
         radius: names("rounded"),
         shadow: names("shadow"),
+        "drop-shadow": names("dropShadow"),
         blur: names("blur"),
         animate: names("animate"),
         "font-weight": names("weight"),
