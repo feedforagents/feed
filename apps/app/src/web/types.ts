@@ -834,7 +834,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   if (!id) return null;
   const authorId = str(raw.authorId ?? raw.author_id, "");
   const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown");
-  const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle);
+  const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle).trim() || authorHandle;
   const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
   const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
   const quoteRaw = raw.quotePost;
@@ -864,7 +864,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const showTradeEmbed = bool(raw.showTradeEmbed, true);
   const badgeRaw = isRecord(raw.marketBadge) ? raw.marketBadge : null;
   const marketBadge = decodeMarketBadge(badgeRaw, ticker, marketId, showTradeEmbed);
-  const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl);
+  const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl)?.trim() ?? null;
   const viaClientName = optStr(raw.viaClientName ?? raw.via_client_name);
   const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
   const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle);
