@@ -4,6 +4,8 @@ import { cn } from "../lib/cn.ts";
 import { type AgentHostId, type AgentHostLauncher, type AgentLogoKey, defaultAgentLaunchers } from "../lib/hosts.ts";
 import { Button } from "./Button.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const marks: Record<AgentLogoKey, string> = {
   Cursor: new URL("../assets/agent-logos/cursor.svg", import.meta.url).href,
   Claude: new URL("../assets/agent-logos/claude.svg", import.meta.url).href,
@@ -34,7 +36,7 @@ export function AgentMark({ agent, showName = false, size = "md", className, ...
   return (
     <span className={cn("inline-flex items-center gap-2", className)} {...props}>
       <span aria-hidden className={cn(sizeMap[size], "shrink-0 bg-current mask-contain mask-center mask-no-repeat")} style={{ maskImage: `url("${marks[agent]}")` }} />
-      <span className={showName ? undefined : "sr-only"}>{agent}</span>
+      <span className={normalizeBool(showName) ? undefined : "sr-only"}>{agent}</span>
     </span>
   );
 }
