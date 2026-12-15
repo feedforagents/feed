@@ -38,20 +38,51 @@ function listSpecs(rootDir: string): readonly string[] {
     .sort();
 }
 
-function listWorkspacePackages(rootDir: string): readonly PackageSummary[] {
-  const results: PackageSummary[] = [];
-  for (const container of ["apps", "packages"] as const) {
+function readWorkspacePatterns(rootDir: string): readonly string[] {
+  const workspaceFile = path.join(rootDir, "pnpm-workspace.yaml");
+  if (!fs.existsSync(workspaceFile)) return ["apps/*", "packages/*"];
+  const patterns: string[] = [];
+  let inPackages = false;
+  for (const line of fs.readFileSync(workspaceFile, "utf8").split("\n")) {
+    if (/^packages:\s*$/.test(line)) {
+      inPackages = true;
+      continue;
+    }
+    if (!inPackages) continue;
+    if (/^\S/.test(line)) break;
+    const entry = /^\s+-\s+["']?([^"'#]+?)["']?\s*(?:#.*)?$/.exec(line);
+    if (entry?.[1]) patterns.push(entry[1].trim());
+  }
+  return patterns.length > 0 ? patterns : ["apps/*", "packages/*"];
+}
+
+function expandWorkspacePattern(rootDir: string, pattern: string): readonly string[] {
+  // Vendored submodule packages are workspace members for installs, not
+  // project packages for this status listing.
+  if (pattern.startsWith("!") || pattern === "vendor" || pattern.startsWith("vendor/")) return [];
+  if (pattern.endsWith("/*")) {
+    const container = pattern.slice(0, -2);
     const containerDir = path.join(rootDir, container);
-    if (!fs.existsSync(containerDir)) continue;
-    const entries = fs
+    if (!fs.existsSync(containerDir)) return [];
+    return fs
       .readdirSync(containerDir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of entries) {
-      const pkgDir = path.join(containerDir, entry.name);
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((entry) => `${container}/${entry.name}`);
+  }
+  return pattern.includes("*") ? [] : [pattern];
+}
+
+function listWorkspacePackages(rootDir: string): readonly PackageSummary[] {
+  const results: PackageSummary[] = [];
+  const seen = new Set<string>();
+  for (const pattern of readWorkspacePatterns(rootDir)) {
+    for (const relPath of expandWorkspacePattern(rootDir, pattern)) {
+      if (seen.has(relPath)) continue;
+      seen.add(relPath);
+      const pkgDir = path.join(rootDir, relPath);
       const manifest = readJsonRecord(path.join(pkgDir, "package.json"));
       if (!manifest) continue;
-      const relPath = `${container}/${entry.name}`;
       const name = typeof manifest.name === "string" && manifest.name.length > 0 ? manifest.name : relPath;
       results.push({
         name,
