@@ -12,8 +12,8 @@ function extractApiError(payload: unknown, status: number): { readonly code: str
     const nested = isObj(payload.error) ? payload.error : null;
     const rawCode = nested?.code ?? payload.code ?? payload.error;
     const rawMessage = nested?.message ?? payload.message ?? payload.error_description;
-    const code = typeof rawCode === "string" && rawCode.trim() !== "" ? rawCode : `http_${status}`;
-    const message = typeof rawMessage === "string" && rawMessage.trim() !== "" ? rawMessage : `Request failed (${status})`;
+    const code = typeof rawCode === "string" && rawCode.trim() !== "" ? rawCode.trim() : `http_${status}`;
+    const message = typeof rawMessage === "string" && rawMessage.trim() !== "" ? rawMessage.trim() : `Request failed (${status})`;
     return { code, message };
   }
   return { code: `http_${status}`, message: `Request failed (${status})` };
