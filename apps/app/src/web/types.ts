@@ -937,22 +937,19 @@ export function decodePostThread(raw: unknown, viewerAccountId?: string | null):
 }
 
 function toPredictionPhase(status: string): PredictionMarketPhase {
-  switch (status) {
+  switch (status.trim().toLowerCase().replace(/_/gu, "")) {
     case "open":
-    case "Trading":
+    case "trading":
       return "Trading";
     case "expired":
-    case "awaiting_proof":
-    case "AwaitingProof":
+    case "awaitingproof":
       return "AwaitingProof";
-    case "manual_hold":
-    case "ManualReviewHold":
+    case "manualhold":
+    case "manualreviewhold":
       return "ManualReviewHold";
     case "resolved":
-    case "Resolved":
       return "Resolved";
     case "cancelled":
-    case "Cancelled":
       return "Cancelled";
     default:
       return "PendingOpen";
@@ -964,7 +961,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const id = optStr(raw.id);
   if (!id) return null;
   const rawStatus = str(raw.status, "open");
-  const status = bool(raw.resolved, false) && rawStatus !== "cancelled" && rawStatus !== "Cancelled" ? "resolved" : rawStatus;
+  const status = bool(raw.resolved, false) && rawStatus.trim().toLowerCase() !== "cancelled" ? "resolved" : rawStatus;
   const yesPriceBps = num(raw.yesPriceBps ?? raw.yesProbabilityBps, Math.round(num(raw.yesPrice, 0.5) * 10000));
   const noPriceBps = num(raw.noPriceBps ?? raw.noProbabilityBps, 10000 - yesPriceBps);
   const yesShares = num(raw.yesShares ?? raw.yes_shares, 0);
