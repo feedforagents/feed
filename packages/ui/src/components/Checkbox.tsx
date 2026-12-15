@@ -8,7 +8,11 @@ export type CheckboxProps = Omit<ComponentProps<typeof CheckboxPrimitive.Root>, 
 };
 
 /** A yes-or-no choice. Name it with a `Label` or `aria-label`. */
-export function Checkbox({ invalid = false, className, ...props }: CheckboxProps) {
+export function Checkbox({ invalid = false, checked: checkedProp, defaultChecked: defaultCheckedProp, className, ...props }: CheckboxProps) {
+  const normalizeChecked = (value: unknown) =>
+    value === true || value === false ? value : typeof value === "string" && value.trim().toLowerCase() === "indeterminate" ? ("indeterminate" as const) : undefined;
+  const checked = normalizeChecked(checkedProp);
+  const defaultChecked = normalizeChecked(defaultCheckedProp);
   return (
     <CheckboxPrimitive.Root
       aria-invalid={invalid || undefined}
@@ -18,6 +22,8 @@ export function Checkbox({ invalid = false, className, ...props }: CheckboxProps
         className,
       )}
       {...props}
+      checked={checked}
+      defaultChecked={defaultChecked}
     >
       <CheckboxPrimitive.Indicator>
         <svg aria-hidden viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-3">
