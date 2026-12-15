@@ -41,9 +41,12 @@ export function DropdownMenuContent({ sideOffset = 6, className, ...props }: Dro
   );
 }
 
+const normalizeBool = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Selectable menu action item. */
-export function DropdownMenuItem({ destructive = false, className, ...props }: DropdownMenuItemProps) {
-  return <DropdownMenuPrimitive.Item className={cn(itemBase, destructive && "text-destructive data-highlighted:text-destructive", className)} {...props} />;
+export function DropdownMenuItem({ destructive = false, disabled, className, ...props }: DropdownMenuItemProps) {
+  return <DropdownMenuPrimitive.Item disabled={normalizeBool(disabled)} className={cn(itemBase, destructive && "text-destructive data-highlighted:text-destructive", className)} {...props} />;
 }
 
 /** Toggleable checkbox item inside a dropdown menu. */
