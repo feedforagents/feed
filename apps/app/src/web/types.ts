@@ -1556,7 +1556,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         orgType: str(o.orgType, "org"),
         description: str(o.description, ""),
         avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl),
-        initialPriceCents: typeof o.initialPriceCents === "number" ? o.initialPriceCents : null,
+        initialPriceCents: optNum(o.initialPriceCents ?? o.initial_price_cents),
       };
     })
     .filter((o): o is ExploreOrgHit => o !== null);
