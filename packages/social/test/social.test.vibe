@@ -2337,3 +2337,20 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'world search compact query matches separator handles and display names (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => withSocialWorld(effect {
+    try seedAccount("john-doe-acct", "john-doe", "Johnny Trader")
+    try seedAccount("jane-acct", "janetrader", "Jane_Doe")
+    const byHandle = try searchWorld({ query: "johndoe", mode: "game", limit: 10 })
+    const byDisplay = try searchWorld({ query: "janedoe", mode: "game", limit: 10 })
+    try check(() => assert.deepStrictEqual({
+      handleFound: byHandle.accounts.some((a) => a.handle === "john-doe"),
+      displayFound: byDisplay.accounts.some((a) => a.handle === "janetrader")
+    }, {
+      handleFound: true,
+      displayFound: true
+    }))
+  })
+)
