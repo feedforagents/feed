@@ -410,7 +410,7 @@ export function specFiles(root: string): string[] {
   };
   if (fs.existsSync(dir)) {
     if (fs.lstatSync(dir).isSymbolicLink()) throw new Error(`${specConfig.dir}/: the spec directory cannot be a symbolic link`);
-    walk(dir);
+    if (fs.lstatSync(dir).isDirectory()) walk(dir);
   }
   return files;
 }
