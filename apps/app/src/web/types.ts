@@ -2235,5 +2235,5 @@ export function decodeUsersSearch(raw: unknown): {
       });
     }
   }
-  return { accounts, actors };
+  return { accounts: accounts.filter((a, i, all) => all.findIndex((o) => o.accountId === a.accountId) === i), actors };
 }
