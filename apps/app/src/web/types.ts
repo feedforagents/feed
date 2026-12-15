@@ -1484,7 +1484,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   const ticker = optStr(rec.ticker);
   return {
     id,
-    authorOrgId: optStr(rec.authorOrgId ?? rec.author_org_id),
+    authorOrgId: optStr(rec.authorOrgId ?? rec.author_org_id)?.trim() ?? null,
     title: str(rec.title, "Dispatch"),
     summary: str(rec.summary, ""),
     body: str(rec.body, str(rec.summary, "")),
@@ -1494,7 +1494,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     category: isProof ? "Resolution Proof" : optStr(rec.category) ?? undefined,
     timestamp: typeof rec.timestamp === "string" ? rec.timestamp : formatTimeLabel(publishedAtMs),
     ...(ticker ? { ticker } : {}),
-    relatedMarketId: optStr(rec.relatedMarketId ?? rec.related_market_id),
+    relatedMarketId: optStr(rec.relatedMarketId ?? rec.related_market_id)?.trim() ?? null,
     isResolutionProof: isProof,
     publishedAtMs,
   };
