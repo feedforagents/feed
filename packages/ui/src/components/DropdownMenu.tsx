@@ -46,10 +46,22 @@ export function DropdownMenuItem({ destructive = false, className, ...props }: D
   return <DropdownMenuPrimitive.Item className={cn(itemBase, destructive && "text-destructive data-highlighted:text-destructive", className)} {...props} />;
 }
 
+const normalizeBool = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
+const normalizeChecked = (value: unknown): boolean | "indeterminate" | undefined =>
+  value === undefined
+    ? undefined
+    : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true")
+      ? true
+      : typeof value === "string" && value.trim().toLowerCase() === "indeterminate"
+        ? "indeterminate"
+        : false;
+
 /** Toggleable checkbox item inside a dropdown menu. */
-export function DropdownMenuCheckboxItem({ children, checked, className, ...props }: DropdownMenuCheckboxItemProps) {
+export function DropdownMenuCheckboxItem({ children, checked, disabled, className, ...props }: DropdownMenuCheckboxItemProps) {
   return (
-    <DropdownMenuPrimitive.CheckboxItem checked={checked} className={cn(itemBase, "pl-8", className)} {...props}>
+    <DropdownMenuPrimitive.CheckboxItem checked={normalizeChecked(checked)} disabled={normalizeBool(disabled)} className={cn(itemBase, "pl-8", className)} {...props}>
       <span className="absolute left-2 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
           <Check aria-hidden className="size-3.5" />
