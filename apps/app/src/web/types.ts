@@ -1079,7 +1079,8 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
       };
     })
     .filter((pt): pt is AppMarketHistoryPoint => pt !== null)
-    .sort((a, b) => a.recordedAt - b.recordedAt);
+    .sort((a, b) => a.recordedAt - b.recordedAt)
+    .filter((pt, i, all) => all.findIndex((o) => o.recordedAt === pt.recordedAt) === i);
 }
 
 export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry> {
