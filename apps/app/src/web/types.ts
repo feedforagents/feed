@@ -846,7 +846,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
         authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, ""),
         ...(quoteAvatar ? { authorAvatarUrl: quoteAvatar } : {}),
         isNpcParody: bool(quoteRaw.isParody ?? quoteRaw.isNpcParody, false),
-        content: str(quoteRaw.content),
+        content: str(quoteRaw.content).trim(),
         ...(bool(quoteRaw.deleted, false) ? { deleted: true } : {}),
       }
     : quotePostId
