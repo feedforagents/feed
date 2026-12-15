@@ -657,7 +657,7 @@ function optNum(value: unknown): number | null {
 
 export function decodeViewer(raw: unknown): ViewerSession | null {
   if (!isRecord(raw)) return null;
-  const accountId = optStr(raw.accountId ?? raw.account_id);
+  const accountId = optStr(raw.accountId ?? raw.account_id)?.trim() ?? null;
   const handle = optStr(raw.handle);
   if (!accountId || !handle) return null;
   const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game");
