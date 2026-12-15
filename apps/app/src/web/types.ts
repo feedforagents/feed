@@ -1615,7 +1615,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
   return list
     .map((c): AppChatSummary | null => {
       if (!isRecord(c)) return null;
-      const id = optStr(c.id);
+      const id = optStr(c.id)?.trim() ?? null;
       if (!id) return null;
       const rawKind = str(c.kind, "direct");
       const chatType: ChatKind = rawKind === "npc_alpha" || rawKind === "NpcAlpha"
@@ -1651,7 +1651,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
   return list
     .map((m): ChatMessageItem | null => {
       if (!isRecord(m)) return null;
-      const id = optStr(m.id);
+      const id = optStr(m.id)?.trim() ?? null;
       if (!id) return null;
       const senderId = str(m.senderId ?? m.sender_id, "");
       const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
