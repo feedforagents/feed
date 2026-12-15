@@ -1988,7 +1988,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
   return {
     skillUrl,
     mcpUrl,
-    skillMarkdown: str(rec.skillMarkdown, ""),
+    skillMarkdown: str(rec.skillMarkdown, "").trim(),
     prompt,
     hosts,
   };
