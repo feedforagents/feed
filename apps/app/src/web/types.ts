@@ -1013,7 +1013,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   const fundingRateBps = num(raw.fundingRateBps ?? raw.funding_rate_bps, 0);
   const longOiCents = num(raw.longOiCents ?? raw.long_oi_cents, 0);
   const shortOiCents = num(raw.shortOiCents ?? raw.short_oi_cents, 0);
-  const openInterestCents = num(raw.openInterestCents, longOiCents + shortOiCents);
+  const openInterestCents = Math.max(longOiCents, shortOiCents, num(raw.openInterestCents, longOiCents + shortOiCents));
   const rawOrderLimitCents = raw.orderLimitCents ?? raw.order_limit_cents;
   const orderLimitCents = typeof rawOrderLimitCents === "number" && Number.isFinite(rawOrderLimitCents) && rawOrderLimitCents >= 0 ? rawOrderLimitCents : undefined;
   const change24hPct = num(raw.change24hPct ?? raw.change_24h_pct, 0);
