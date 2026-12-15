@@ -527,22 +527,29 @@
 
   function completeSignIn(state, handle, displayName, isNewAccount, isReviewer) {
     var clean = (handle || "maya").replace(/^@/, "").toLowerCase();
-    if (!state.accounts[clean]) {
-      state.accounts[clean] = {
-        id: "u_" + clean,
-        handle: clean,
-        displayName: displayName || clean,
-        bio: "New player on Feed.",
-        joined: "Joined Dec 2026",
-        isNpc: false,
-        isAdmin: false,
-        isReviewer: Boolean(isReviewer),
-        followers: 0,
-        following: 0,
-        avatarBg: window.FeedData.avatarBg(clean),
-        bannerGrad: "linear-gradient(135deg,#0044CC,#0A1633)",
-        affiliations: [],
-      };
+    // A handle like "constructor" or "__proto__" is inherited from Object.prototype, not an account:
+    // test for an own property, and define it as one (assignment to "__proto__" would set the prototype).
+    if (!Object.prototype.hasOwnProperty.call(state.accounts, clean)) {
+      Object.defineProperty(state.accounts, clean, {
+        value: {
+          id: "u_" + clean,
+          handle: clean,
+          displayName: displayName || clean,
+          bio: "New player on Feed.",
+          joined: "Joined Dec 2026",
+          isNpc: false,
+          isAdmin: false,
+          isReviewer: Boolean(isReviewer),
+          followers: 0,
+          following: 0,
+          avatarBg: window.FeedData.avatarBg(clean),
+          bannerGrad: "linear-gradient(135deg,#0044CC,#0A1633)",
+          affiliations: [],
+        },
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
     state.signedIn = true;
     state.viewerHandle = clean;
