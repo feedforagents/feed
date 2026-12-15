@@ -1625,7 +1625,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
           : "Direct";
       const createdBy = str(c.createdBy ?? c.created_by, "");
       const members = decodeChatMembers(c.members);
-      const peer = members.find((m) => m.memberId !== viewerId) ?? members[0] ?? null;
+      const peer = members.find((m) => m.memberId !== viewerId) ?? null;
       const memberCount = num(c.memberCount, members.length);
       return {
         id,
