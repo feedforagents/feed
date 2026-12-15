@@ -15,6 +15,13 @@ describe("suggestLimit", () => {
     expect(suggestLimit([run("exited", 2), run("oom", 1, 10)], null)).toEqual({ gb: 13, capped: false });
   });
 
+  it("ignores a peak or oom limit that is not a finite number of bytes", () => {
+    expect(suggestLimit([run("exited", Infinity)], null)).toBeNull();
+    expect(suggestLimit([run("exited", Infinity), run("exited", 2)], null)).toEqual({ gb: 3, capped: false });
+    expect(suggestLimit([run("oom", 1, Infinity)], null)).toBeNull();
+    expect(suggestLimit([run("oom", 1, Number.NaN), run("exited", 2)], null)).toEqual({ gb: 3, capped: false });
+  });
+
   it("never suggests more than 90% of the largest box, and says so", () => {
     expect(suggestLimit([run("oom", 15, 16)], 16 * GB)).toEqual({ gb: 14, capped: true });
     expect(suggestLimit([run("exited", 10)], 16 * GB)).toEqual({ gb: 13, capped: false });
