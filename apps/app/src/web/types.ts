@@ -1670,7 +1670,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
         senderName: str(m.senderDisplayName ?? m.senderName, senderHandle),
         senderHandle,
         ...(senderAvatarUrl ? { senderAvatarUrl } : {}),
-        isNpc: str(m.senderKind ?? m.sender_kind) === "npc" || bool(m.isNpc, false),
+        isNpc: str(m.senderKind ?? m.sender_kind).trim().toLowerCase() === "npc" || bool(m.isNpc, false),
         isOwn: senderId !== "" && senderId === viewerId,
         timestamp: typeof m.timestamp === "string" ? m.timestamp : formatTimeLabel(createdAtMs),
         content: str(m.content, ""),
