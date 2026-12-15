@@ -813,7 +813,7 @@ function decodeMarketBadge(
         kind: "perp",
         ticker: badgeTicker,
         label: str(badgeRaw.label, `Trade $${badgeTicker}`),
-        ...(typeof badgeRaw.oddsPct === "number" ? { oddsPct: badgeRaw.oddsPct } : {}),
+
         ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
       };
     }
