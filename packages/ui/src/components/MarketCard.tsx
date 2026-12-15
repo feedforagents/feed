@@ -40,6 +40,8 @@ export type MarketCardData =
       maxLeverage?: number;
     };
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type MarketCardProps = Omit<ComponentProps<"div">, "children" | "onSelect"> & {
   /** Prediction market or NPC-driven perpetual market data. */
   market: MarketCardData;
@@ -61,7 +63,9 @@ const phaseMeta: Record<PredictionMarketPhase, { label: string; variant: "ok" | 
 };
 
 /** Displays either a YES/NO CPMM prediction market or an NPC-spot-indexed perpetual contract (up to 20x). */
-export function MarketCard({ market, selected = false, onSelect, disabled = false, className, ...props }: MarketCardProps) {
+export function MarketCard({ market, selected: selectedProp, onSelect, disabled: disabledProp, className, ...props }: MarketCardProps) {
+  const selected = normalizeBool(selectedProp);
+  const disabled = normalizeBool(disabledProp);
   if (market.kind === "prediction") {
     const yesPct = Math.min(98, Math.max(2, Math.round(market.yesOddsPct)));
     const noPct = 100 - yesPct;
