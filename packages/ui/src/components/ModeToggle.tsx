@@ -24,6 +24,8 @@ export type ModeToggleProps = Omit<ComponentProps<"div">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /**
  * Unified `Game | Social` pill toggle switching between `GameMode` and `SocialMode` and warning when open positions remain at risk.
  * @model spec/app/navigation.md
@@ -41,7 +43,8 @@ export function ModeToggle({
   ...props
 }: ModeToggleProps) {
   const isSocial = mode === "SocialMode";
-  const blocked = disabled || loading;
+  const isLoading = normalizeBool(loading);
+  const blocked = normalizeBool(disabled) || isLoading;
 
   const triggerToggle = () => {
     if (blocked) return;
@@ -56,7 +59,7 @@ export function ModeToggle({
       role="switch"
       aria-checked={isSocial}
       aria-label="Social mode"
-      aria-busy={loading || undefined}
+      aria-busy={isLoading || undefined}
       disabled={blocked}
       onClick={triggerToggle}
       className={cn(
