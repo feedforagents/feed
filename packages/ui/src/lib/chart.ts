@@ -20,6 +20,8 @@ export function filterChartPointsByRange<T extends { readonly time: number }>(
   const cutoff = latestMs - RANGE_MS[timeRange];
   const filtered = points.filter((pt) => toMs(pt.time) >= cutoff);
   if (filtered.length >= 2) return filtered;
-  const prior = points.filter((pt) => toMs(pt.time) < cutoff).at(-1);
+  const prior = points
+    .filter((pt) => toMs(pt.time) < cutoff)
+    .reduce<T | undefined>((latest, pt) => (latest === undefined || toMs(pt.time) > toMs(latest.time) ? pt : latest), undefined);
   return prior === undefined ? filtered : [prior, ...filtered];
 }
