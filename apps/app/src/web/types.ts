@@ -928,11 +928,12 @@ export function decodePostThread(raw: unknown, viewerAccountId?: string | null):
     .map((item) => decodePost(item, viewerAccountId))
     .filter((p): p is AppPost => p !== null);
   const ancestors = decodedAncestors.length > 0 ? decodedAncestors : parentPost ? [parentPost] : [];
+  const replies = arr(raw.replies).map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null);
   return {
-    post,
+    post: { ...post, card: { ...post.card, replyCount: Math.max(post.card.replyCount, replies.length) } },
     parentPost,
     ancestors,
-    replies: arr(raw.replies).map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null),
+    replies,
   };
 }
 
