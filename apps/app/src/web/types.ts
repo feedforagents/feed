@@ -2146,10 +2146,10 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
       return {
         id,
         reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id, "user"),
-        targetKind: str(r.targetKind ?? r.target_kind, "post"),
+        targetKind: str(r.targetKind ?? r.target_kind, "post").trim(),
         targetId: str(r.targetId ?? r.target_id, ""),
         reason: str(r.reason, ""),
-        status: str(r.status, "open"),
+        status: str(r.status, "open").trim(),
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "just now",
       };
     })
