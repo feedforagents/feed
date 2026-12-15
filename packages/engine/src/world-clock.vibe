@@ -219,6 +219,19 @@ effect function withJobLockAndErrorHealth<A, E>(
       try recordTickHealth(jobName, resolvedNow, "skipped", "Job lease held by concurrent worker", 0, null, endWall - startWall)
       return onLockBusy()
     }
+    const heartbeat = fork repeat(
+      effect {
+        const renewNow = try Clock.currentTimeMillis
+        try store.transaction(effect (tx: Tx) =>
+          try tx.query(
+            "UPDATE feed_job_leases SET lease_until = $3, updated_at = $4 WHERE job_name = $1 AND owner_id = $2",
+            [jobName, ownerId, renewNow + JOB_LEASE_TTL_MS, renewNow],
+          ),
+        ) catch effect () => undefined
+      },
+      Schedule.spaced("30 seconds"),
+    )
+    try Effect.addFinalizer(() => Fiber.interrupt(heartbeat))
     return runBody() catch effect (err: E) => {
       const endWall = try Clock.currentTimeMillis
       recordTickHealth(jobName, resolvedNow, "error", formatErrorMessage(err), 0, null, endWall - startWall) catch effect () => undefined
