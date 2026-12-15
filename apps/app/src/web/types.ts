@@ -1313,8 +1313,8 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
 
 export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLeaderboardEntry | null {
   if (!isRecord(entry)) return null;
-  const accountId = optStr(entry.accountId ?? entry.account_id);
-  const handle = optStr(entry.handle);
+  const accountId = optStr(entry.accountId ?? entry.account_id)?.trim() ?? null;
+  const handle = optStr(entry.handle)?.trim() ?? null;
   if (!accountId && !handle) return null;
   const winRatePct = typeof entry.winRatePct === "number"
     ? Math.round(entry.winRatePct)
