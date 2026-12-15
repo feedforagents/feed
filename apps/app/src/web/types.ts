@@ -2002,20 +2002,20 @@ function decodeScopeList(scopeRaw: unknown): ReadonlyArray<string> {
 
 export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
   if (!isRecord(raw)) return null;
-  const clientId = optStr(raw.clientId ?? raw.client_id);
+  const clientId = optStr(raw.clientId ?? raw.client_id)?.trim() ?? null;
   const clientName = optStr(raw.clientName ?? raw.client_name);
   if (!clientId && !clientName) return null;
   const scopes = decodeScopeList(raw.scopes ?? raw.scope);
   return {
     clientId: clientId ?? "",
     clientName: clientName ?? clientId ?? "MCP Client",
-    redirectUri: str(raw.redirectUri ?? raw.redirect_uri, ""),
+    redirectUri: str(raw.redirectUri ?? raw.redirect_uri, "").trim(),
     scopes,
-    state: str(raw.state, ""),
-    resource: str(raw.resource, "https://feed.fun/mcp"),
-    codeChallenge: str(raw.codeChallenge ?? raw.code_challenge, ""),
-    codeChallengeMethod: str(raw.codeChallengeMethod ?? raw.code_challenge_method, "S256"),
-    responseType: str(raw.responseType ?? raw.response_type, "code"),
+    state: str(raw.state, "").trim(),
+    resource: str(raw.resource, "https://feed.fun/mcp").trim() || "https://feed.fun/mcp",
+    codeChallenge: str(raw.codeChallenge ?? raw.code_challenge, "").trim(),
+    codeChallengeMethod: str(raw.codeChallengeMethod ?? raw.code_challenge_method, "S256").trim() || "S256",
+    responseType: str(raw.responseType ?? raw.response_type, "code").trim() || "code",
     priorGrantClientName: optStr(raw.priorGrantClientName ?? raw.activeAgentClientName),
     error: optStr(raw.error),
   };
