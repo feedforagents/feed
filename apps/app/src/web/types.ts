@@ -961,7 +961,7 @@ function toPredictionPhase(status: string): PredictionMarketPhase {
 
 export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null {
   if (!isRecord(raw)) return null;
-  const id = optStr(raw.id);
+  const id = optStr(raw.id)?.trim() ?? null;
   if (!id) return null;
   const rawStatus = str(raw.status, "open");
   const status = bool(raw.resolved, false) && rawStatus !== "cancelled" && rawStatus !== "Cancelled" ? "resolved" : rawStatus;
@@ -988,7 +988,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
     volumeCents,
     expiresAtMs: expiresAt,
     resolutionProof: optStr(raw.resolutionProof ?? raw.resolution_proof),
-    resolutionArticleId: optStr(raw.resolutionArticleId ?? raw.resolution_article_id),
+    resolutionArticleId: optStr(raw.resolutionArticleId ?? raw.resolution_article_id)?.trim() ?? null,
     card: {
       kind: "prediction",
       id,
@@ -1006,7 +1006,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
 
 export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   if (!isRecord(raw)) return null;
-  const ticker = optStr(raw.ticker ?? raw.id);
+  const ticker = optStr(raw.ticker ?? raw.id)?.trim() ?? null;
   if (!ticker) return null;
   const indexCents = num(raw.indexPriceCents ?? raw.index_price_cents, 10000);
   const markCents = num(raw.markPriceCents ?? raw.mark_price_cents, indexCents);
@@ -1024,7 +1024,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
     .filter((pt): pt is { label: string; value: number } => pt !== null);
   return {
     ticker,
-    organizationId: optStr(raw.organizationId ?? raw.organization_id),
+    organizationId: optStr(raw.organizationId ?? raw.organization_id)?.trim() ?? null,
     orgImageUrl: optStr(raw.orgImageUrl ?? raw.org_image_url),
     indexCents,
     markCents,
