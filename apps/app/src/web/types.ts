@@ -923,7 +923,8 @@ export function decodePostThread(raw: unknown, viewerAccountId?: string | null):
   if (!isRecord(raw)) return null;
   const post = decodePost(raw.post, viewerAccountId);
   if (!post) return null;
-  const parentPost = decodePost(raw.parentPost, viewerAccountId);
+  const decodedParentPost = decodePost(raw.parentPost, viewerAccountId);
+  const parentPost = decodedParentPost && decodedParentPost.card.id !== post.card.id ? decodedParentPost : null;
   const decodedAncestors = arr(raw.ancestors)
     .map((item) => decodePost(item, viewerAccountId))
     .filter((p): p is AppPost => p !== null);
