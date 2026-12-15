@@ -4,6 +4,8 @@ import { formatPts } from "../lib/hosts.ts";
 import { Badge } from "./Badge.tsx";
 import { Button } from "./Button.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export interface PositionRowData {
   /** Position identifier. */
   id: string;
@@ -39,7 +41,9 @@ export type PositionRowProps = Omit<ComponentProps<"div">, "children"> & {
 };
 
 /** Displays an open prediction or perpetual position with mark-to-market P&L, liquidation level, and close control. */
-export function PositionRow({ position, onClose, loading = false, disabled = false, className, ...props }: PositionRowProps) {
+export function PositionRow({ position, onClose, loading: loadingProp, disabled: disabledProp, className, ...props }: PositionRowProps) {
+  const loading = normalizeBool(loadingProp);
+  const disabled = normalizeBool(disabledProp);
   const bullish = position.side === "YES" || position.side === "Long";
   const positivePnl = position.pnlPts >= 0;
   const blocked = disabled || loading;
