@@ -33,16 +33,20 @@ export const DropdownMenuGroup = DropdownMenuPrimitive.Group;
 export const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 /** Floating menu surface rendered in a portal. */
-export function DropdownMenuContent({ sideOffset = 6, className, ...props }: DropdownMenuContentProps) {
+export function DropdownMenuContent({ sideOffset: sideProp = 6, alignOffset: alignProp = 0, className, ...props }: DropdownMenuContentProps) {
+  const sideOffset = typeof sideProp === "number" && Number.isFinite(sideProp) ? sideProp : 6;
+  const alignOffset = typeof alignProp === "number" && Number.isFinite(alignProp) ? alignProp : 0;
   return (
     <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.Content sideOffset={sideOffset} className={cn(popover, "min-w-44 p-1", className)} {...props} />
+      <DropdownMenuPrimitive.Content sideOffset={sideOffset} alignOffset={alignOffset} className={cn(popover, "min-w-44 p-1", className)} {...props} />
     </DropdownMenuPrimitive.Portal>
   );
 }
 
 /** Selectable menu action item. */
-export function DropdownMenuItem({ destructive = false, className, ...props }: DropdownMenuItemProps) {
+export function DropdownMenuItem({ destructive: destructiveProp = false, className, ...props }: DropdownMenuItemProps) {
+  const destructive =
+    destructiveProp === true || (typeof destructiveProp === "string" && destructiveProp.trim().toLowerCase() === "true");
   return <DropdownMenuPrimitive.Item className={cn(itemBase, destructive && "text-destructive data-highlighted:text-destructive", className)} {...props} />;
 }
 
