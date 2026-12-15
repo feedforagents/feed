@@ -1316,9 +1316,9 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const accountId = optStr(entry.accountId ?? entry.account_id);
   const handle = optStr(entry.handle);
   if (!accountId && !handle) return null;
-  const winRatePct = typeof entry.winRatePct === "number"
+  const winRatePct = typeof entry.winRatePct === "number" && Number.isFinite(entry.winRatePct)
     ? Math.round(entry.winRatePct)
-    : typeof entry.winRateBps === "number"
+    : typeof entry.winRateBps === "number" && Number.isFinite(entry.winRateBps)
       ? Math.round(entry.winRateBps / 100)
       : Math.round(num(entry.winRate, 0) * 100);
   const balanceCents = num(entry.balanceCents ?? entry.balance_cents, 0);
@@ -1329,11 +1329,11 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const tradeCount = num(entry.tradeCount ?? entry.trade_count, 0);
   const wins = num(entry.wins, 0);
   const settledCount = num(entry.settledCount ?? entry.settled_count, 0);
-  const returnPct = typeof entry.returnPct === "number"
+  const returnPct = typeof entry.returnPct === "number" && Number.isFinite(entry.returnPct)
     ? entry.returnPct
-    : typeof entry.returnBps === "number"
+    : typeof entry.returnBps === "number" && Number.isFinite(entry.returnBps)
       ? entry.returnBps / 100
-      : typeof entry.roiPct === "number"
+      : typeof entry.roiPct === "number" && Number.isFinite(entry.roiPct)
         ? entry.roiPct
         : startingGrantCents > 0
           ? (netProfitCents / startingGrantCents) * 100
