@@ -646,8 +646,8 @@ export function decodeAgentGrant(raw: unknown): AgentGrantSummary | null {
     clientName,
     agentMark: matchAgentLogo(clientName),
     scopes: decodeScopesRecord(raw.scopes ?? raw.scopeSet),
-    connectedAt: typeof raw.connectedAt === "string" ? raw.connectedAt : formatTimeLabel(num(raw.createdAt ?? raw.created_at)),
-    lastUsedAt: typeof raw.lastUsedAt === "string" ? raw.lastUsedAt : formatTimeLabel(num(raw.lastUsedAt ?? raw.last_used_at)),
+    connectedAt: typeof raw.connectedAt === "string" && raw.connectedAt.trim() ? raw.connectedAt.trim() : formatTimeLabel(num(raw.createdAt ?? raw.created_at)),
+    lastUsedAt: typeof raw.lastUsedAt === "string" && raw.lastUsedAt.trim() ? raw.lastUsedAt.trim() : formatTimeLabel(num(raw.last_used_at)),
   };
 }
 
