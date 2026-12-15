@@ -1617,10 +1617,10 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
       if (!isRecord(c)) return null;
       const id = optStr(c.id);
       if (!id) return null;
-      const rawKind = str(c.kind, "direct");
-      const chatType: ChatKind = rawKind === "npc_alpha" || rawKind === "NpcAlpha"
+      const rawKind = str(c.kind, "direct").trim().toLowerCase().replace(/_/gu, "");
+      const chatType: ChatKind = rawKind === "npcalpha"
         ? "NpcAlpha"
-        : rawKind === "user_group" || rawKind === "group" || rawKind === "UserGroup"
+        : rawKind === "usergroup" || rawKind === "group"
           ? "UserGroup"
           : "Direct";
       const createdBy = str(c.createdBy ?? c.created_by, "");
