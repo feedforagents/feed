@@ -2145,10 +2145,10 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
       const createdAtMs = num(r.createdAt ?? r.created_at, 0);
       return {
         id,
-        reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id, "user"),
+        reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id, "user").trim() || "user",
         targetKind: str(r.targetKind ?? r.target_kind, "post"),
-        targetId: str(r.targetId ?? r.target_id, ""),
-        reason: str(r.reason, ""),
+        targetId: str(r.targetId ?? r.target_id, "").trim(),
+        reason: str(r.reason, "").trim(),
         status: str(r.status, "open"),
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "just now",
       };
