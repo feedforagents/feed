@@ -639,7 +639,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
 export function decodeAgentGrant(raw: unknown): AgentGrantSummary | null {
   if (!isRecord(raw)) return null;
   const grantId = optStr(raw.grantId ?? raw.grant_id);
-  const clientName = optStr(raw.clientName ?? raw.client_name);
+  const clientName = optStr(raw.clientName ?? raw.client_name)?.trim() ?? null;
   if (!grantId || !clientName) return null;
   return {
     grantId,
@@ -2123,7 +2123,7 @@ export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
   if (!isRecord(raw)) return null;
   const userCode = optStr(raw.userCode ?? raw.user_code);
   const clientId = optStr(raw.clientId ?? raw.client_id);
-  const clientName = optStr(raw.clientName ?? raw.client_name);
+  const clientName = optStr(raw.clientName ?? raw.client_name)?.trim() ?? null;
   if (!userCode && !clientName) return null;
   const scopes = decodeScopeList(raw.scopes ?? raw.scope);
   return {
