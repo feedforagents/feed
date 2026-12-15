@@ -729,7 +729,7 @@ function decodeBadgeSparkline(raw: unknown): Array<{ time: number; yesProbabilit
 }
 
 function decodeBadgeStatus(raw: unknown, resolvedFlag: boolean): "active" | "expired" | "resolved" | "cancelled" {
-  const lower = str(raw, "").toLowerCase();
+  const lower = str(raw, "").trim().toLowerCase();
   if (lower === "cancelled") return "cancelled";
   if (lower === "resolved" || resolvedFlag) return "resolved";
   if (lower === "expired" || lower === "awaiting_proof" || lower === "manual_hold") return "expired";
@@ -738,7 +738,7 @@ function decodeBadgeStatus(raw: unknown, resolvedFlag: boolean): "active" | "exp
 
 function decodeBadgeResolvedOutcome(raw: unknown): "yes" | "no" | null {
   if (typeof raw === "boolean") return raw ? "yes" : "no";
-  const lower = str(raw, "").toLowerCase();
+  const lower = str(raw, "").trim().toLowerCase();
   if (lower === "yes") return "yes";
   if (lower === "no") return "no";
   return null;
