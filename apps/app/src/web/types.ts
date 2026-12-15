@@ -1815,7 +1815,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   if (!isRecord(raw) || !isRecord(raw.profile)) return null;
   const p = raw.profile;
   const id = optStr(p.id ?? p.accountId);
-  const handle = optStr(p.handle);
+  const handle = optStr(p.handle)?.trim() ?? null;
   if (!id || !handle) return null;
   const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
   const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
@@ -1835,7 +1835,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const orgMetaRaw = isRecord(p.orgMeta) ? p.orgMeta : null;
   const orgMeta: AppProfileOrgMeta | null = orgMetaRaw
     ? {
-        ticker: optStr(orgMetaRaw.ticker),
+        ticker: optStr(orgMetaRaw.ticker)?.trim() ?? null,
         orgType: str(orgMetaRaw.orgType, "organization"),
       }
     : null;
