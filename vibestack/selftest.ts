@@ -1089,6 +1089,7 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
       ["through a helper", (s) => s.replace(shown, "show(w.card)").replace("pure def hint(", "pure def show(t: str): Effect = Shown({ text: t })\npure def hint("), /\bshow \(.*: a secret reaches the field text/],
       ["kept in a field that is not secret", (s) => s.replace("{ card: SecretCard, out", "{ card: SecretCard, note: str, out").replace('{ card: "", out', '{ card: "", note: "", out').replace("{ ...w, card: card }", "{ ...w, card: card, note: card }"), /\bsave .*: a secret reaches the field note/],
       ["deciding whether an event may happen", (s) => s.replace("pure def pay(", 'pure def canPay(w: Wallet): bool = w.card == "4111"\npure def pay('), /\bcanPay .*: what it returns depends on a secret, but its type bool is not secret/],
+      ["comparing the whole wallet", (s) => s.replace("pure def pay(", 'pure def leak(w: Wallet): bool = w == { ...w, card: "4111" }\npure def pay('), /\bleak .*: what it returns depends on a secret, but its type bool is not secret/],
     ];
     const [ok, ...broken] = await Promise.all([run(card()), ...leaks.map(([, edit]) => run(card(edit)))]);
     assert.deepEqual(ok.failed, ["review"], ok.text);
