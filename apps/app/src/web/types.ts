@@ -2034,7 +2034,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       const successAt = num(t.lastSuccessAt ?? t.last_success_at, 0);
       return {
         jobName,
-        lastStatus: str(t.lastStatus ?? t.last_status, "unknown"),
+        lastStatus: str(t.lastStatus ?? t.last_status, "unknown").trim(),
         lastError: optStr(t.lastError ?? t.last_error),
         pendingCount: num(t.pendingCount ?? t.pending_count, 0),
         durationMs: num(t.durationMs ?? t.duration_ms, 0),
@@ -2058,7 +2058,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
   return {
     currentDay: num(world.currentDay ?? world.current_day, 1),
     currentHour: num(world.currentHour ?? world.current_hour, 0),
-    phase: str(world.phase, "active"),
+    phase: str(world.phase, "active").trim(),
     gameRunning: bool(world.gameRunning ?? world.game_running, true),
     ticks,
     spend: {
@@ -2093,7 +2093,7 @@ export function decodeWorldStatus(raw: unknown): AppWorldStatus | null {
   return {
     currentDay: Math.max(1, num(raw.currentDay ?? raw.current_day, 1)),
     currentHour: Math.max(0, num(raw.currentHour ?? raw.current_hour, 0)),
-    phase: str(raw.phase, "active"),
+    phase: str(raw.phase, "active").trim(),
     gameRunning: bool(raw.gameRunning ?? raw.game_running, true),
     lastTickAt: Math.max(0, num(raw.lastTickAt ?? raw.last_tick_at, 0)),
     activeMarketsCount: Math.max(0, num(raw.activeMarketsCount ?? raw.active_markets_count, 0)),
