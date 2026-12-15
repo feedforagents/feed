@@ -2121,8 +2121,8 @@ export function decodePnlHistory(raw: unknown): ReadonlyArray<LightweightChartPo
 
 export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
   if (!isRecord(raw)) return null;
-  const userCode = optStr(raw.userCode ?? raw.user_code);
-  const clientId = optStr(raw.clientId ?? raw.client_id);
+  const userCode = optStr(raw.userCode ?? raw.user_code)?.trim() ?? null;
+  const clientId = optStr(raw.clientId ?? raw.client_id)?.trim() ?? null;
   const clientName = optStr(raw.clientName ?? raw.client_name);
   if (!userCode && !clientName) return null;
   const scopes = decodeScopeList(raw.scopes ?? raw.scope);
