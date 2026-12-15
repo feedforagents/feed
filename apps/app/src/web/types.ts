@@ -977,7 +977,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const resolvedOutcome = outcomeRaw === "YES" || outcomeRaw === "NO" || outcomeRaw === "CANCELLED" ? outcomeRaw : undefined;
   const expiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
   return {
-    description: str(raw.description, ""),
+    description: str(raw.description, "").trim(),
     category: str(raw.category, "markets"),
     status,
     yesPriceBps,
@@ -992,7 +992,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
     card: {
       kind: "prediction",
       id,
-      question: str(raw.question, id),
+      question: str(raw.question, id).trim() || id,
       timeframe: str(raw.timeframe, "1d"),
       phase: toPredictionPhase(status),
       yesOddsPct: Math.min(98, Math.max(2, Math.round(yesPriceBps / 100))),
