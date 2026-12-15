@@ -1844,7 +1844,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     kind: str(p.kind, "user"),
     postsCount: num(p.postsCount, 0),
     createdAtMs,
-    actorMeta,
+    actorMeta: str(p.kind, "user") === "npc" || str(p.kind, "user") === "actor" ? actorMeta : null,
     orgMeta,
     viewerFollowedBy: bool(p.viewerFollowedBy, false),
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
