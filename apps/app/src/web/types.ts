@@ -1875,6 +1875,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
 
 export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.followers ?? raw.following) : [];
+  const seen = new Set<string>();
   return list
     .map((entry): AppFollowListEntry | null => {
       if (!isRecord(entry)) return null;
@@ -1891,7 +1892,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
         isParody: bool(entry.isParody, false),
       };
     })
-    .filter((entry): entry is AppFollowListEntry => entry !== null);
+    .filter((entry): entry is AppFollowListEntry => entry !== null && !seen.has(entry.handle) && (seen.add(entry.handle), true));
 }
 
 export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationEntry> {
