@@ -298,6 +298,10 @@ describe("wire", () => {
     expect(decodeToBox(encode({ t: "start", run }, 1))).toEqual({ n: 1, frame: { t: "start", run } });
     const start = (changed: Record<string, unknown>) => JSON.stringify({ n: 1, t: "start", run: { ...run, ...changed } });
     expect(() => decodeToBox(start({ job: "short" }))).toThrow();
+    expect(() => decodeToBox(start({ key: 123 }))).toThrow();
+    expect(() => decodeToBox(start({ key: "../x" }))).toThrow();
+    expect(() => decodeToBox(start({ repoKey: null }))).toThrow();
+    expect(() => decodeToBox(start({ repoKey: "a/b" }))).toThrow();
     expect(() => decodeToBox(start({ tree: "short" }))).toThrow();
     expect(() => decodeToBox(start({ home: 42 }))).toThrow();
     expect(() => decodeToBox(start({ packs: { apiUrl: "https://x", token: "t", mode: "off" } }))).toThrow();
