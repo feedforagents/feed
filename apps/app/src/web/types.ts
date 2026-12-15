@@ -1480,7 +1480,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   const publishedAtMs = num(rec.publishedAt ?? rec.published_at, 0);
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
   const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
-  const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
+  const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl)?.trim() ?? null;
   const ticker = optStr(rec.ticker);
   return {
     id,
@@ -1488,7 +1488,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     title: str(rec.title, "Dispatch"),
     summary: str(rec.summary, ""),
     body: str(rec.body, str(rec.summary, "")),
-    source: str(rec.authorOrgName ?? rec.source, "Feed Wire"),
+    source: str(rec.authorOrgName ?? rec.source, "Feed Wire").trim(),
     ...(orgAvatarUrl ? { orgAvatarUrl } : {}),
     ...(coverImageUrl ? { coverImageUrl } : {}),
     category: isProof ? "Resolution Proof" : optStr(rec.category) ?? undefined,
