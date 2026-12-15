@@ -47,7 +47,12 @@ export function TableRow({ className, ...props }: TableRowProps) {
 }
 
 /** Table column header with optional sorting button. */
-export function TableHead({ sort, onSort, scope = "col", className, children, ...props }: TableHeadProps) {
+export function TableHead({ sort: sortProp, onSort, scope: scopeProp, className, children, ...props }: TableHeadProps) {
+  const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() : "");
+  const ns = norm(sortProp);
+  const sort = ns === "ascending" || ns === "descending" || ns === "none" ? ns : undefined;
+  const nc = norm(scopeProp);
+  const scope = nc === "row" || nc === "colgroup" || nc === "rowgroup" ? nc : "col";
   const Arrow = arrows[sort ?? "none"];
   return (
     <th scope={scope} aria-sort={sort ?? (onSort && "none")} className={cn("h-10 px-3 text-left font-medium whitespace-nowrap text-muted-foreground", className)} {...props}>
