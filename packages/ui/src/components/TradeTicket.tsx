@@ -9,6 +9,9 @@ import { Input } from "./Input.tsx";
 import { Label } from "./Label.tsx";
 import { SegmentedControl } from "./SegmentedControl.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
+
 export interface TradeTicketSellPreview {
   /** Gross CPMM sell proceeds before fee in integer cents. */
   grossProceedsCents: number;
@@ -466,8 +469,8 @@ export function TradeTicket({
   onPerpParamsChange,
   onPredictionParamsChange,
   onSubmit,
-  loading = false,
-  disabled = false,
+  loading: loadingProp,
+  disabled: disabledProp,
   error,
   className,
   ...props
@@ -482,7 +485,8 @@ export function TradeTicket({
   const [amount, setAmount] = useState(defaultAmount);
   const [leverage, setLeverage] = useState(Math.min(cappedMaxLev, Math.max(1, defaultLeverage)));
 
-  const blocked = disabled || loading;
+  const loading = normalizeBool(loadingProp);
+  const blocked = normalizeBool(disabledProp) || loading;
   const numericAmount = Number(amount);
   const validAmount = Number.isFinite(numericAmount) && numericAmount > 0;
   const {
