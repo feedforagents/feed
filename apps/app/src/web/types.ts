@@ -1456,7 +1456,7 @@ export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
   return list
     .map((t, idx): TrendingItem | null => {
       if (!isRecord(t)) return null;
-      const tag = optStr(t.tag ?? t.title);
+      const tag = optStr(t.tag ?? t.title)?.trim() ?? null;
       if (!tag) return null;
       const kind = str(t.kind, "hashtag");
       const count = num(t.postCount, 0);
@@ -1573,7 +1573,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         };
       }
       if (isRecord(t)) {
-        const rawTag = optStr(t.tag);
+        const rawTag = optStr(t.tag)?.trim() ?? null;
         if (!rawTag) return null;
         const kind: "hashtag" | "ticker" = str(t.kind, "") === "ticker" || rawTag.startsWith("$") ? "ticker" : "hashtag";
         return {
