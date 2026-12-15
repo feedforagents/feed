@@ -1,5 +1,7 @@
 import type { SVGProps } from "react";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export const FEED_MARK_PATH =
   "M27 17H73Q90 17 90 34V64Q90 80 73 80H43L23 93V79Q10 76 10 63V34Q10 17 27 17Z M32 42A5 5 0 0 1 42 42V55A5 5 0 0 1 32 55Z M58 42A5 5 0 0 1 68 42V55A5 5 0 0 1 58 55Z";
 
@@ -40,7 +42,8 @@ export type FeedFullLogoProps = SVGProps<SVGSVGElement> & {
 };
 
 /** Peep mascot paired with the custom Feed wordmark. */
-export function FeedFullLogo({ className, domain = false, ...props }: FeedFullLogoProps) {
+export function FeedFullLogo({ className, domain: domainProp = false, ...props }: FeedFullLogoProps) {
+  const domain = normalizeBool(domainProp);
   const letters = domain ? [...FEED_WORDMARK_PATHS, ...FEED_DOMAIN_PATHS] : FEED_WORDMARK_PATHS;
   return (
     <svg
@@ -75,7 +78,7 @@ export type HouseIconProps = SVGProps<SVGSVGElement> & {
 
 /** Home navigation icon that renders filled when active and stroked when inactive. */
 export function HouseIcon({ className, active, fill = "none", ...props }: HouseIconProps) {
-  const isFilled = active ?? fill !== "none";
+  const isFilled = active === undefined ? fill !== "none" : normalizeBool(active);
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
