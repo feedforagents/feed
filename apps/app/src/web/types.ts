@@ -1635,7 +1635,10 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
         memberCount,
         unreadCount: num(c.unreadCount, 0),
         lastMessagePreview: optStr(c.lastMessagePreview),
-        lastMessageAt: typeof c.lastMessageAt === "number" ? c.lastMessageAt : null,
+        lastMessageAt:
+          typeof c.lastMessageAt === "string" && Number.isNaN(Number(c.lastMessageAt))
+            ? Date.parse(c.lastMessageAt) || null
+            : optNum(c.lastMessageAt ?? c.last_message_at),
         peerAvatarUrl: peer?.avatarUrl ?? null,
         peerHandle: chatType === "Direct" ? peer?.handle ?? null : null,
         members,
