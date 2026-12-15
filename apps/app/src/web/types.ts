@@ -1095,8 +1095,8 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const displayName = optStr(entry.traderDisplayName ?? entry.displayName) ?? handle;
       const avatarUrl = optStr(entry.traderAvatarUrl ?? entry.avatarUrl);
       const isNpc = str(entry.traderKind ?? entry.trader_kind) === "npc" || bool(entry.isNpc, false);
-      const notionalCents = num(entry.notionalCents ?? entry.notional_cents, 0);
-      const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
+      const notionalCents = Math.max(0, num(entry.notionalCents ?? entry.notional_cents, 0));
+      const priceCents = Math.max(0, num(entry.priceCents ?? entry.price_cents, 0));
       const sharesOrSize = num(entry.sharesOrSize ?? entry.shares_or_size, 0);
       const createdAt = num(entry.createdAt ?? entry.created_at, 0);
       const bullish = rawSide.includes("long") || rawSide.includes("yes") || rawSide === "buy";
