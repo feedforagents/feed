@@ -1,0 +1,110 @@
+// spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules"
+import { handleMcpRequest } from "../src/index.vibe"
+import { DEFAULT_ALLOWED_COUNTRIES, type AuthRuntimeConfig } from "@repo/auth"
+import { localStoreLayer } from "@repo/db/node"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { TestClock } from "effect/testing"
+import { assert, it } from "@effect/vitest"
+
+module http {
+  /** @throws {never} */
+  export function jsonPostRequest(url: string, payload: unknown): Request {
+    return new Request(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream"
+      },
+      body: JSON.stringify(payload)
+    })
+  }
+}
+import { jsonPostRequest } from http
+
+const ORIGIN = "https://feed.fun"
+
+const AUTH_CFG: AuthRuntimeConfig = {
+  digestKey: "mcp-sign-in-blank-digest-key-32-bytes",
+  oauthSigningSecret: "mcp-sign-in-blank-oauth-secret-32b",
+  smsMode: "loopback",
+  allowedCountries: DEFAULT_ALLOWED_COUNTRIES,
+  publicAppUrl: ORIGIN
+}
+
+effect function assertSync(fn: () => void) {
+  try Effect.try(fn)
+}
+
+effect function callTool(name: string, args: Record<string, unknown>) {
+  const req = jsonPostRequest(`${ORIGIN}/mcp`, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name, arguments: args }
+  })
+  const res = try handleMcpRequest({ request: req, origin: ORIGIN, authConfig: AUTH_CFG })
+  const body = (try tryPromise(() => res.json() as Promise<unknown>)) as {
+    readonly error?: { readonly code?: number; readonly message?: string }
+    readonly result?: {
+      readonly structuredContent?: Record<string, unknown>
+    }
+  }
+  return { status: res.status, body }
+}
+
+it.effect(
+  'MCP sign-in tools reject a blank client identity instead of silently using the default (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
+  () =>
+    scoped(effect {
+      try TestClock.setTime(Date.now())
+      provide localStoreLayer({ kind: "pglite", file: undefined }) {
+        try migrateFeedSchema()
+        try seedFeedWorld()
+
+        const blankName = try callTool("start_sign_in", { clientName: "   " })
+        const blankId = try callTool("start_sign_in", { clientId: "\t\n" })
+        const omitted = try callTool("start_sign_in", {})
+        const named = try callTool("start_sign_in", { clientName: "Probe Agent" })
+        const zwspId = try callTool("start_sign_in", { clientId: "\u200b" })
+        const brailleName = try callTool("start_sign_in", { clientName: "\u2800" })
+        const zwspCheckId = try callTool("check_sign_in", {
+          deviceCode: "no-such-device-code",
+          clientId: "\u200b"
+        })
+        const blankCheckId = try callTool("check_sign_in", {
+          deviceCode: "no-such-device-code",
+          clientId: "  "
+        })
+        const omittedCheckId = try callTool("check_sign_in", {
+          deviceCode: "no-such-device-code"
+        })
+
+        try assertSync(() => {
+          assert.strictEqual(blankName.status, 400)
+          assert.strictEqual(blankName.body.error?.code, -32602)
+          assert.include(blankName.body.error?.message ?? "", "clientName must not be blank")
+          assert.strictEqual(blankId.status, 400)
+          assert.strictEqual(blankId.body.error?.code, -32602)
+          assert.include(blankId.body.error?.message ?? "", "clientId must not be blank")
+          assert.strictEqual(omitted.status, 200)
+          assert.strictEqual(omitted.body.result?.structuredContent?.clientId, "feed-mcp-device")
+          assert.strictEqual(omitted.body.result?.structuredContent?.clientName, "Feed MCP Agent")
+          assert.strictEqual(named.status, 200)
+          assert.strictEqual(named.body.result?.structuredContent?.clientName, "Probe Agent")
+          assert.strictEqual(zwspId.status, 400)
+          assert.strictEqual(zwspId.body.error?.code, -32602)
+          assert.include(zwspId.body.error?.message ?? "", "clientId must not be blank")
+          assert.strictEqual(brailleName.status, 400)
+          assert.strictEqual(brailleName.body.error?.code, -32602)
+          assert.include(brailleName.body.error?.message ?? "", "clientName must not be blank")
+          assert.strictEqual(zwspCheckId.status, 400)
+          assert.strictEqual(zwspCheckId.body.error?.code, -32602)
+          assert.include(zwspCheckId.body.error?.message ?? "", "clientId must not be blank")
+          assert.strictEqual(blankCheckId.status, 400)
+          assert.strictEqual(blankCheckId.body.error?.code, -32602)
+          assert.include(blankCheckId.body.error?.message ?? "", "clientId must not be blank")
+          assert.strictEqual(omittedCheckId.status, 200)
+        })
+      }
+    })
+)
