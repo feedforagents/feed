@@ -1956,7 +1956,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         : launchRaw === "PastePromptOnly"
           ? "PastePromptOnly"
           : "CopyPromptFallback";
-    const href = optStr(entry.href) ?? undefined;
+    const href = optStr(entry.href)?.trim() ?? undefined;
     parsedHosts.push({
       launcher: {
         id: uiId,
@@ -1966,8 +1966,8 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         ...(href ? { href } : {}),
       },
       prompt: str(entry.prompt, defaultSkillPrompt),
-      cliCommand: optStr(entry.cliCommand),
-      webUrl: optStr(entry.webUrl),
+      cliCommand: optStr(entry.cliCommand)?.trim() ?? null,
+      webUrl: optStr(entry.webUrl)?.trim() ?? null,
       resolvedLaunchKind: launchRaw,
       notes: str(entry.notes, ""),
     });
@@ -1982,8 +1982,8 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         resolvedLaunchKind: launcher.launchKind,
         notes: "",
       }));
-  const skillUrl = str(rec.skillUrl, "https://feed.fun/SKILL.md");
-  const mcpUrl = str(rec.mcpUrl, "https://feed.fun/mcp");
+  const skillUrl = str(rec.skillUrl, "https://feed.fun/SKILL.md").trim() || "https://feed.fun/SKILL.md";
+  const mcpUrl = str(rec.mcpUrl, "https://feed.fun/mcp").trim() || "https://feed.fun/mcp";
   const prompt = hosts[0]?.prompt ?? defaultSkillPrompt;
   return {
     skillUrl,
