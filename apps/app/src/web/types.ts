@@ -1590,6 +1590,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
 }
 
 function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
+  const seen = new Set<string>();
   return arr(raw)
     .map((m): AppChatMember | null => {
       if (!isRecord(m)) return null;
@@ -1607,7 +1608,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
         role,
       };
     })
-    .filter((m): m is AppChatMember => m !== null);
+    .filter((m): m is AppChatMember => m !== null && !seen.has(m.memberId) && (seen.add(m.memberId), true));
 }
 
 export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppChatSummary> {
