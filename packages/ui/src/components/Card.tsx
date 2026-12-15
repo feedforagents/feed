@@ -11,9 +11,11 @@ export type CardTitleProps = ComponentProps<"h3">;
 export type CardDescriptionProps = ComponentProps<"p">;
 export type CardContentProps = ComponentProps<"div">;
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** A surface that groups what belongs to one thing. */
 export function Card({ asChild = false, className, ...props }: CardProps) {
-  const Comp = asChild ? Slot : "div";
+  const Comp = normalizeBool(asChild) ? Slot : "div";
   return <Comp className={cn("flex flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-sm", className)} {...props} />;
 }
 
