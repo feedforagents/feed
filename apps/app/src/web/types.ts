@@ -1995,7 +1995,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
 }
 
 function decodeScopeList(scopeRaw: unknown): ReadonlyArray<string> {
-  if (Array.isArray(scopeRaw)) return scopeRaw.filter((s): s is string => typeof s === "string");
+  if (Array.isArray(scopeRaw)) return scopeRaw.filter((s): s is string => typeof s === "string" && s.trim() !== "");
   if (typeof scopeRaw === "string") return scopeRaw.trim().split(/\s+/u).filter(Boolean);
   return ["read", "social:write", "messages", "trade"];
 }
