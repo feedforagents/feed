@@ -1460,7 +1460,7 @@ export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
       if (!tag) return null;
       const kind = str(t.kind, "hashtag");
       const count = num(t.postCount, 0);
-      const rawSubtitle = optStr(t.subtitle)?.replace(/\b1 posts\b/giu, "1 post");
+      const rawSubtitle = optStr(t.subtitle)?.replace(/\b1 posts\b/giu, "1 post").trim();
       return {
         id: optStr(t.id) ?? `${kind}:${tag}:${idx}`,
         title: tag,
