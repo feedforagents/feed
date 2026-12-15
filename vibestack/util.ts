@@ -969,12 +969,21 @@ function hasLineBreak(text: string, from: number, to: number): boolean {
   return false;
 }
 
+/** The opening bracket a closing token must match, or nothing for a token that closes no bracket. */
+function matchingOpen(kind: TS.SyntaxKind, K: typeof TS.SyntaxKind): TS.SyntaxKind | undefined {
+  if (kind === K.CloseParenToken) return K.OpenParenToken;
+  if (kind === K.CloseBracketToken) return K.OpenBracketToken;
+  if (kind === K.CloseBraceToken) return K.OpenBraceToken;
+  if (kind === K.TemplateTail) return K.TemplateHead;
+  return undefined;
+}
+
 function tokenizeJsx(text: string): Token[] | undefined {
   const ts = tsApi();
   const K = ts.SyntaxKind;
   const source = ts.createSourceFile("file.tsx", text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
   const out: Token[] = [];
-  const open: boolean[] = [];
+  const open: TS.SyntaxKind[] = [];
   let balanced = true;
   const walk = (node: TS.Node) => {
     if (!balanced) return;
@@ -989,12 +998,12 @@ function tokenizeJsx(text: string): Token[] | undefined {
     const start = node.getStart(source);
     const tokenText = text.slice(start, node.end);
     if (!tokenText) return;
-    if (kind === K.CloseParenToken || kind === K.CloseBracketToken || kind === K.CloseBraceToken || kind === K.TemplateTail) {
-      if (!open.length) { balanced = false; return; }
-      open.pop();
+    const closes = matchingOpen(kind, K);
+    if (closes !== undefined) {
+      if (open.pop() !== closes) { balanced = false; return; }
     }
     out.push({ text: tokenText, pos, start, depth: open.length, fresh: hasLineBreak(text, pos, start) });
-    if (kind === K.OpenParenToken || kind === K.OpenBracketToken || kind === K.OpenBraceToken || kind === K.TemplateHead) open.push(kind === K.TemplateHead);
+    if (kind === K.OpenParenToken || kind === K.OpenBracketToken || kind === K.OpenBraceToken || kind === K.TemplateHead) open.push(kind);
   };
   walk(source);
   return balanced && !open.length ? out : undefined;
@@ -1006,19 +1015,19 @@ export function tokenize(text: string, file?: string): Token[] | undefined {
   const K = tsApi().SyntaxKind;
   const scanner = tsApi().createScanner(tsApi().ScriptTarget.Latest, true, tsApi().LanguageVariant.Standard, text);
   const out: Token[] = [];
-  const open: boolean[] = []; // each bracket that is open: true for a template's `${`
+  const open: TS.SyntaxKind[] = []; // each bracket that is open, a template's `${` among them
   for (let kind = scanner.scan(); kind !== K.EndOfFileToken; kind = scanner.scan()) {
     // A slash after a value divides; anywhere else it starts a regular expression.
     const last = out.at(-1)?.text ?? "";
     if ((kind === K.SlashToken || kind === K.SlashEqualsToken) && !(/[\w$)\]}'"`]$/.test(last) && !/^(?:return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/.test(last)))
       kind = scanner.reScanSlashToken();
-    if (kind === K.CloseBraceToken && open.at(-1)) kind = scanner.reScanTemplateToken(false);
-    if (kind === K.CloseParenToken || kind === K.CloseBracketToken || kind === K.CloseBraceToken || kind === K.TemplateTail) {
-      if (!open.length) return undefined;
-      open.pop();
+    if (kind === K.CloseBraceToken && open.at(-1) === K.TemplateHead) kind = scanner.reScanTemplateToken(false);
+    const closes = matchingOpen(kind, K);
+    if (closes !== undefined) {
+      if (open.pop() !== closes) return undefined;
     }
     out.push({ text: scanner.getTokenText(), pos: scanner.getTokenFullStart(), start: scanner.getTokenStart(), depth: open.length, fresh: scanner.hasPrecedingLineBreak() });
-    if (kind === K.OpenParenToken || kind === K.OpenBracketToken || kind === K.OpenBraceToken || kind === K.TemplateHead) open.push(kind === K.TemplateHead);
+    if (kind === K.OpenParenToken || kind === K.OpenBracketToken || kind === K.OpenBraceToken || kind === K.TemplateHead) open.push(kind);
   }
   return open.length ? undefined : out;
 }
