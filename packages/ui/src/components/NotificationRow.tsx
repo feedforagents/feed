@@ -51,6 +51,8 @@ export type NotificationRowProps = Omit<ComponentProps<"div">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const iconMap: Record<NotificationKind, { Icon: typeof Heart; tone: string }> = {
   SocialReply: { Icon: MessageCircle, tone: "text-primary" },
   SocialMention: { Icon: AtSign, tone: "text-primary" },
@@ -73,6 +75,8 @@ export function NotificationRow({
   ...props
 }: NotificationRowProps) {
   const { Icon, tone } = iconMap[notification.kind];
+  const read = normalizeBool(notification.read);
+  const invitePending = normalizeBool(notification.invitePending);
   const blocked = disabled || loading;
   const hasActor = Boolean(notification.actorAvatarUrl || notification.actorName);
 
@@ -80,7 +84,7 @@ export function NotificationRow({
     <div
       className={cn(
         "flex items-start gap-3 border-b border-border bg-background px-4 py-3.5 text-foreground transition-colors duration-fast hover:bg-muted/30",
-        !notification.read && "bg-feed-brand/5",
+        !read && "bg-feed-brand/5",
         className,
       )}
       {...props}
@@ -115,7 +119,7 @@ export function NotificationRow({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <span className="text-xs text-muted-foreground">{notification.timestamp}</span>
-            {!notification.read ? (
+            {!read ? (
               <>
                 <span aria-hidden className="size-2 rounded-full bg-feed-brand" />
                 <span className="sr-only">Unread</span>
@@ -126,7 +130,7 @@ export function NotificationRow({
 
         {notification.detail ? <p className="text-sm text-muted-foreground">{notification.detail}</p> : null}
 
-        {notification.kind === "GroupInvite" && notification.invitePending ? (
+        {notification.kind === "GroupInvite" && invitePending ? (
           <div className="flex items-center gap-2 pt-1">
             <Button size="sm" loading={loading} disabled={blocked} onClick={() => !blocked && onAcceptInvite?.(notification.id)}>
               Accept
