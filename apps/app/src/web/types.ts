@@ -2164,7 +2164,9 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
       const accountId = optStr(u.accountId ?? u.account_id);
       const handle = optStr(u.handle);
       if (!accountId || !handle) return null;
-      const createdAtMs = num(u.createdAt ?? u.created_at, 0);
+      const rawCreatedAtMs = num(u.createdAt ?? u.created_at, 0);
+      const createdAtMs =
+        rawCreatedAtMs >= 1_000_000_000 && rawCreatedAtMs < 100_000_000_000 ? rawCreatedAtMs * 1000 : rawCreatedAtMs;
       return {
         accountId,
         handle,
