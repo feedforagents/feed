@@ -1576,7 +1576,7 @@ export const MCP_PROMPTS: ReadonlyArray<McpPromptDefinition> = [
   }
 ]
 
-const FORBIDDEN_SECRET_KEY = /(?:^|[-_])(?:phone(?:[-_]?number)?|tel(?:ephone)?(?:[-_]?number)?|mobile(?:[-_]?number)?|cell[-_]?phone|sms[-_]?code|otp(?:[-_]?code)?|verification[-_]?code|passcode)$/i
+const FORBIDDEN_SECRET_KEY = /(?:^|[-_.])(?:phone(?:[-_.]?number)?|tel(?:ephone)?(?:[-_.]?number)?|mobile(?:[-_.]?number)?|cell[-_.]?phone|sms[-_.]?code|otp(?:[-_.]?code)?|verification[-_.]?code|pass[-_.]?code|(?:user|contact|customer|client|account|personal|home|work|primary)phone(?:[-_.]?number)?)$/i
 
 /** @throws {never} */
 export function getToolDefinition(name: string): McpToolDefinition | undefined {

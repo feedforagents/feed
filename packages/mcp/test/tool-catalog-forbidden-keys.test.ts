@@ -9,10 +9,18 @@ describe("findForbiddenSecretKey", () => {
     expect(findForbiddenSecretKey({ mobileNumber: "x" })).toBe("mobileNumber");
     expect(findForbiddenSecretKey({ "verification-code": "123456" })).toBe("verification-code");
     expect(findForbiddenSecretKey({ contact_telephone_number: "x" })).toBe("contact_telephone_number");
+    expect(findForbiddenSecretKey({ passCode: "123456" })).toBe("passCode");
+    expect(findForbiddenSecretKey({ pass_code: "123456" })).toBe("pass_code");
+    expect(findForbiddenSecretKey({ "pass-code": "123456" })).toBe("pass-code");
+    expect(findForbiddenSecretKey({ userphone: "x" })).toBe("userphone");
+    expect(findForbiddenSecretKey({ "phone.number": "x" })).toBe("phone.number");
+    expect(findForbiddenSecretKey({ "contact.phone": "x" })).toBe("contact.phone");
+    expect(findForbiddenSecretKey({ userphoneNumber: "x" })).toBe("userphoneNumber");
   });
 
   test("does not flag unrelated keys that merely contain a secret word", () => {
     expect(findForbiddenSecretKey({ smartphone: "x", microphone: "y", telco: "z" })).toBeUndefined();
     expect(findForbiddenSecretKey({ phoneCase: "x", mobileApp: "y" })).toBeUndefined();
+    expect(findForbiddenSecretKey({ headphone: "x", phonebook: "y", passcodeHint: "z" })).toBeUndefined();
   });
 });
