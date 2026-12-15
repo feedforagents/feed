@@ -1540,7 +1540,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         description: str(a.description, ""),
         avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl),
         isParody: bool(a.isParody, true),
-        viewerFollows: bool(a.viewerFollows ?? a.isFollowing, false),
+        viewerFollows: str(a.id, username) !== viewerAccountId && bool(a.viewerFollows ?? a.isFollowing, false),
       };
     })
     .filter((a): a is ExploreActorHit => a !== null);
