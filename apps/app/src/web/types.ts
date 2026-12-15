@@ -712,7 +712,11 @@ function decodeBadgeSparkline(raw: unknown): Array<{ time: number; yesProbabilit
         yesProbability: Math.min(1, Math.max(0, ratio)),
       });
     } else if (isRecord(item)) {
-      const time = num(item.time ?? item.recordedAt ?? item.timestamp, now - (list.length - 1 - i) * 60_000);
+      const rawTime = item.time ?? item.recordedAt ?? item.timestamp;
+      const time =
+        typeof rawTime === "string" && Number.isNaN(Number(rawTime))
+          ? Date.parse(rawTime) || now - (list.length - 1 - i) * 60_000
+          : num(rawTime, now - (list.length - 1 - i) * 60_000);
       const rawProb =
         item.yesProbability !== undefined
           ? num(item.yesProbability, 0.5)
