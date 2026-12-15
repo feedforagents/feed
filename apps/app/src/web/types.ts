@@ -2190,7 +2190,9 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
       if (!isRecord(f)) return null;
       const id = optStr(f.id);
       if (!id) return null;
-      const createdAtMs = num(f.createdAt ?? f.created_at, 0);
+      const rawCreatedAtMs = num(f.createdAt ?? f.created_at, 0);
+      const createdAtMs =
+        rawCreatedAtMs >= 1_000_000_000 && rawCreatedAtMs < 100_000_000_000 ? rawCreatedAtMs * 1000 : rawCreatedAtMs;
       return {
         id,
         factText: str(f.factText ?? f.fact_text, ""),
