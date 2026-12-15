@@ -1602,8 +1602,8 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
         memberId: memberId ?? handle ?? "",
         memberKind: str(m.memberKind ?? m.member_kind) === "npc" ? "npc" : "user",
         handle: handle ?? memberId ?? "user",
-        displayName: str(m.displayName ?? m.display_name, handle ?? memberId ?? "User"),
-        avatarUrl: optStr(m.avatarUrl ?? m.avatar_url),
+        displayName: str(m.displayName ?? m.display_name, handle ?? memberId ?? "User").trim() || handle || memberId || "User",
+        avatarUrl: optStr(m.avatarUrl ?? m.avatar_url)?.trim() ?? null,
         role,
       };
     })
