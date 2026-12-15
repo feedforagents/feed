@@ -1,0 +1,86 @@
+// spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules"
+import { handleMcpRequest } from "../src/index.vibe"
+import { DEFAULT_ALLOWED_COUNTRIES, type AuthRuntimeConfig } from "@repo/auth"
+import { localStoreLayer } from "@repo/db/node"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { TestClock } from "effect/testing"
+import { assert, it } from "@effect/vitest"
+
+module http {
+  /** @throws {never} */
+  export function jsonPostRequest(url: string, payload: unknown): Request {
+    return new Request(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream"
+      },
+      body: JSON.stringify(payload)
+    })
+  }
+}
+import { jsonPostRequest } from http
+
+const ORIGIN = "https://feed.fun"
+
+const AUTH_CFG: AuthRuntimeConfig = {
+  digestKey: "mcp-leaderboard-alias-digest-key-32b",
+  oauthSigningSecret: "mcp-leaderboard-alias-oauth-secret-32b",
+  smsMode: "loopback",
+  allowedCountries: DEFAULT_ALLOWED_COUNTRIES,
+  publicAppUrl: ORIGIN
+}
+
+effect function assertSync(fn: () => void) {
+  try Effect.try(fn)
+}
+
+effect function callLeaderboard(args: Record<string, unknown>) {
+  const req = jsonPostRequest(`${ORIGIN}/mcp`, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: "get_leaderboard", arguments: args }
+  })
+  const res = try handleMcpRequest({ request: req, origin: ORIGIN, authConfig: AUTH_CFG })
+  const body = (try tryPromise(() => res.json() as Promise<unknown>)) as {
+    readonly error?: { readonly code?: number; readonly message?: string }
+    readonly result?: {
+      readonly isError?: boolean
+      readonly structuredContent?: { readonly pageSize?: number }
+    }
+  }
+  return { status: res.status, body }
+}
+
+it.effect(
+  'MCP get_leaderboard rejects disagreeing pageSize/limit aliases instead of silently ignoring limit (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
+  () =>
+    scoped(effect {
+      try TestClock.setTime(Date.now())
+      provide localStoreLayer({ kind: "pglite", file: undefined }) {
+        try migrateFeedSchema()
+        try seedFeedWorld()
+
+        const disagreeing = try callLeaderboard({ pageSize: 10, limit: 50 })
+        const matching = try callLeaderboard({ pageSize: 10, limit: 10 })
+        const aliasOnly = try callLeaderboard({ limit: 50 })
+        const pageSizeOnly = try callLeaderboard({ pageSize: 10 })
+
+        try assertSync(() => {
+          assert.strictEqual(disagreeing.status, 400)
+          assert.strictEqual(disagreeing.body.error?.code, -32602)
+          assert.strictEqual(
+            disagreeing.body.error?.message,
+            "pageSize and limit disagree; provide only one or matching values."
+          )
+          assert.strictEqual(matching.status, 200)
+          assert.strictEqual(matching.body.result?.structuredContent?.pageSize, 10)
+          assert.strictEqual(aliasOnly.status, 200)
+          assert.strictEqual(aliasOnly.body.result?.structuredContent?.pageSize, 50)
+          assert.strictEqual(pageSizeOnly.status, 200)
+          assert.strictEqual(pageSizeOnly.body.result?.structuredContent?.pageSize, 10)
+        })
+      }
+    })
+)

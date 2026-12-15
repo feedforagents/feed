@@ -862,7 +862,7 @@ effect function executePublicMarketTool(
   toolName: "list_markets" | "get_market" | "get_leaderboard",
   args: Record<string, unknown>,
   viewer: { readonly viewerId: string | undefined; readonly playMode: PlayMode }
-): object!(SocialFailure | MarketFailure | StoreFailure)!Store {
+): object!(InvalidRpcParamsFailure | SocialFailure | MarketFailure | StoreFailure)!Store {
   switch (toolName) {
     case "list_markets": {
       if (viewer.playMode === "social") {
@@ -970,7 +970,12 @@ effect function executePublicMarketTool(
         ? rawMetric
         : "net_profit"
       const page = clampCount(asOptionalInt(args.page), 1, 1000)
-      const pageSize = clampCount(asOptionalInt(args.pageSize) ?? asOptionalInt(args.limit), 25, 100)
+      const explicitPageSize = asOptionalInt(args.pageSize)
+      const aliasLimit = asOptionalInt(args.limit)
+      if (explicitPageSize !== undefined && aliasLimit !== undefined && explicitPageSize !== aliasLimit) {
+        throw new InvalidRpcParamsFailure({ message: "pageSize and limit disagree; provide only one or matching values." })
+      }
+      const pageSize = clampCount(explicitPageSize ?? aliasLimit, 25, 100)
       if (viewer.playMode === "social") {
         return {
           playMode: "social",
