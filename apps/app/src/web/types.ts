@@ -1465,7 +1465,7 @@ export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
         id: optStr(t.id) ?? `${kind}:${tag}:${idx}`,
         title: tag,
         subtitle: count > 0 ? `${count} ${count === 1 ? "post" : "posts"}` : rawSubtitle ?? undefined,
-        ...(optStr(t.metric) ? { metric: optStr(t.metric) ?? undefined } : {}),
+        ...(optStr(t.metric)?.trim() ? { metric: optStr(t.metric)?.trim() } : {}),
         financial: kind === "ticker" || bool(t.financial, false),
       };
     })
