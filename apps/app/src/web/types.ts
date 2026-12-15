@@ -1126,8 +1126,8 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
   const rec = isRecord(raw.preview) ? raw.preview : raw;
   const ticker = optStr(rec.ticker);
   if (!ticker) return null;
-  const entryPriceCents = num(rec.executionPriceCents ?? rec.entryPriceCents, 0);
-  const liquidationPriceCents = num(rec.estimatedLiquidationPriceCents ?? rec.liquidationPriceCents, 0);
+  const entryPriceCents = Math.max(0, num(rec.executionPriceCents ?? rec.entryPriceCents, 0));
+  const liquidationPriceCents = Math.max(0, num(rec.estimatedLiquidationPriceCents ?? rec.liquidationPriceCents, 0));
   return {
     ticker,
     side: str(rec.side, "long").toLowerCase() === "short" ? "short" : "long",
@@ -1137,8 +1137,8 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
     leverage: num(rec.leverage, 1),
     feeCents: num(rec.feeCents, 0),
     totalDebitCents: num(rec.totalDebitCents, 0),
-    indexPriceCents: num(rec.indexPriceCents, 0),
-    preMarkPriceCents: num(rec.preMarkPriceCents, entryPriceCents),
+    indexPriceCents: Math.max(0, num(rec.indexPriceCents, 0)),
+    preMarkPriceCents: Math.max(0, num(rec.preMarkPriceCents, entryPriceCents)),
     entryPriceCents,
     liquidationPriceCents,
     priceImpactBps: num(rec.priceImpactBps, 0),
