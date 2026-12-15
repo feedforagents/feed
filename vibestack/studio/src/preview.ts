@@ -360,19 +360,42 @@ class PreviewBoundary extends Component {
   }
 }
 
+// An action argument as the parent can receive and print it: a DOM event, a function or a BigInt cannot be
+// structured-cloned by postMessage, and a circular object cannot be JSON-stringified there, so each becomes
+// a bracketed name instead of throwing inside the component's own event handler.
+function actionArg(value, seen) {
+  if (value === undefined || value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : String(value);
+  if (typeof value !== "object") return "[" + typeof value + "]";
+  if (value instanceof Date) return value.toISOString();
+  if (value instanceof Error) return value.message;
+  if (seen.has(value)) return "[circular]";
+  const proto = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) {
+    return "[" + ((value.constructor && value.constructor.name) || "object") + "]";
+  }
+  seen.add(value);
+  const out = Array.isArray(value)
+    ? value.map((item) => actionArg(item, seen))
+    : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, actionArg(item, seen)]));
+  seen.delete(value);
+  return out;
+}
+const actionArgs = (args) => args.map((arg) => actionArg(arg, new Set()));
+
 function bindArgs(raw, propNames, postToParent) {
   const out = {};
   const src = raw && typeof raw === "object" ? raw : {};
   for (const [k, v] of Object.entries(src)) {
     if (v === "__fn__" || (typeof k === "string" && /^on[A-Z]/.test(k) && typeof v !== "function")) {
-      out[k] = (...a) => postToParent({ type: "studio:action", prop: k, args: a });
+      out[k] = (...a) => postToParent({ type: "studio:action", prop: k, args: actionArgs(a) });
     } else {
       out[k] = v;
     }
   }
   for (const name of propNames || []) {
     if (/^on[A-Z]/.test(name) && typeof out[name] !== "function") {
-      out[name] = (...a) => postToParent({ type: "studio:action", prop: name, args: a });
+      out[name] = (...a) => postToParent({ type: "studio:action", prop: name, args: actionArgs(a) });
     }
   }
   return out;
