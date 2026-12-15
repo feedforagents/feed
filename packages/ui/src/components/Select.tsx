@@ -47,11 +47,15 @@ export function SelectTrigger({ invalid = false, className, children, ...props }
 }
 
 /** Portal popover containing the selectable options. */
-export function SelectContent({ position = "popper", className, children, ...props }: SelectContentProps) {
+export function SelectContent({ position = "popper", sideOffset: sideProp = 0, alignOffset: alignProp = 0, className, children, ...props }: SelectContentProps) {
+  const sideOffset = typeof sideProp === "number" && Number.isFinite(sideProp) ? sideProp : 0;
+  const alignOffset = typeof alignProp === "number" && Number.isFinite(alignProp) ? alignProp : 0;
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
         position={position}
+        sideOffset={sideOffset}
+        alignOffset={alignOffset}
         className={cn(popover, "max-h-72 min-w-36 overflow-hidden", position === "popper" && "translate-y-1", className)}
         {...props}
       >
