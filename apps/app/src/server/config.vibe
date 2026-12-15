@@ -58,6 +58,18 @@ function stripTrailingSlashes(url: string): string {
   return url.replace(/\/+$/, "")
 }
 
+function canonicalizePublicUrl(url: string): string {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return `${parsed.origin}${stripTrailingSlashes(parsed.pathname)}`
+    }
+  } catch {
+    return stripTrailingSlashes(url)
+  }
+  return stripTrailingSlashes(url)
+}
+
 function parsePort(raw: string | undefined): number {
   const value = trimmed(raw)
   if (value === undefined || !/^\d{1,5}$/.test(value)) return 8787
@@ -126,8 +138,8 @@ export function parseAppServerConfig(
   const port = parsePort(env.PORT)
   const host = trimmed(env.HOST) ?? "127.0.0.1"
   const rawAppUrl = trimmed(env.PUBLIC_APP_URL) ?? fallbackOrigin ?? `http://${host}:${port}`
-  const publicAppUrl = stripTrailingSlashes(rawAppUrl)
-  const publicApiUrl = stripTrailingSlashes(trimmed(env.PUBLIC_API_URL) ?? publicAppUrl)
+  const publicAppUrl = canonicalizePublicUrl(rawAppUrl)
+  const publicApiUrl = canonicalizePublicUrl(trimmed(env.PUBLIC_API_URL) ?? publicAppUrl)
   const deploymentEnv = parseDeploymentEnv(env.DEPLOYMENT_ENV, publicAppUrl)
   const rawSmsMode = trimmed(env.SMS_MODE)?.toLowerCase()
   const smsMode: "loopback" | "twilio" = rawSmsMode === "twilio"
@@ -149,7 +161,8 @@ export function parseAppServerConfig(
           ? "cloudflare"
           : "disabled"
   const emailFrom = trimmed(env.EMAIL_FROM) ?? "Feed <login@feed.fun>"
-  const emailPublicOrigin = trimmed(env.EMAIL_PUBLIC_ORIGIN)
+  const rawEmailPublicOrigin = trimmed(env.EMAIL_PUBLIC_ORIGIN)
+  const emailPublicOrigin = rawEmailPublicOrigin === undefined ? undefined : canonicalizePublicUrl(rawEmailPublicOrigin)
   const digestKey = trimmed(env.AUTH_DIGEST_KEY)
     ?? (deploymentEnv === "localnet" ? LOCAL_DEV_DIGEST_KEY : "")
   const oauthSigningSecret = trimmed(env.OAUTH_SIGNING_SECRET)

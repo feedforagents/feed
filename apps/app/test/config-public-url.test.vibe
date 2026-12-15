@@ -1,0 +1,20 @@
+// spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"
+import { assert, it } from "@effect/vitest"
+import { missingRequiredSecrets, parseAppServerConfig } from "../src/server/config.vibe"
+
+it.effect('A public app URL spelled with an uppercase scheme or host still reads as production, not localnet (spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet")', () => effect {
+  const upperScheme = parseAppServerConfig({ PUBLIC_APP_URL: "HTTPS://feed.fun/" })
+  assert.strictEqual(upperScheme.publicAppUrl, "https://feed.fun")
+  assert.strictEqual(upperScheme.deploymentEnv, "production")
+  assert.deepStrictEqual(missingRequiredSecrets(upperScheme), ["AUTH_DIGEST_KEY", "OAUTH_SIGNING_SECRET"])
+  assert.strictEqual(upperScheme.auth.smsMode, "twilio")
+
+  const upperHost = parseAppServerConfig({ PUBLIC_APP_URL: "https://FEED.FUN", PUBLIC_API_URL: "HTTPS://WWW.FEED.FUN/" })
+  assert.strictEqual(upperHost.publicAppUrl, "https://feed.fun")
+  assert.strictEqual(upperHost.publicApiUrl, "https://www.feed.fun")
+  assert.strictEqual(upperHost.deploymentEnv, "production")
+
+  const local = parseAppServerConfig({ PUBLIC_APP_URL: "http://127.0.0.1:8787/" })
+  assert.strictEqual(local.publicAppUrl, "http://127.0.0.1:8787")
+  assert.strictEqual(local.deploymentEnv, "localnet")
+})
