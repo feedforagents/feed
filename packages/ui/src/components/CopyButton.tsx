@@ -23,6 +23,8 @@ export type CopyButtonProps = Omit<ButtonProps, "children" | "onClick" | "onCopy
   tone?: "quiet" | "primary";
 };
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const visibleText = (labels: CopyLabels, status: CopyStatus) => (status === "Copied" ? labels.copied : status === "CopyFailed" ? labels.failed : labels.ready);
 
 const statusMessage = (status: CopyStatus) => (status === "Copied" ? "Copied" : status === "CopyFailed" ? "Copy failed. Select and copy the text." : "");
@@ -72,8 +74,8 @@ export function CopyButton({
         aria-label={iconOnly || labels ? label : undefined}
         data-copy={activeStatus}
         disabled={disabled}
-        aria-disabled={copying || ariaDisabled}
-        aria-busy={copying || ariaBusy}
+        aria-disabled={copying || normalizeBool(ariaDisabled) || undefined}
+        aria-busy={copying || normalizeBool(ariaBusy) || undefined}
         onClick={() => void handlePress()}
         onBlur={handleBlur}
         className={cn(tone === "primary" && copied && "bg-ok-solid text-ok-solid-foreground hover:bg-ok-solid", className)}
