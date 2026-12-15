@@ -1338,11 +1338,11 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
         : startingGrantCents > 0
           ? (netProfitCents / startingGrantCents) * 100
           : 0;
-  const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url);
+  const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url)?.trim() ?? null;
   return {
     rank: num(entry.rank, fallbackRank),
     accountId: accountId ?? handle ?? String(fallbackRank),
-    displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader"),
+    displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader").trim() || handle || accountId || "Trader",
     handle: handle ?? accountId ?? "trader",
     ...(avatarUrl ? { avatarUrl } : {}),
     isNpc: bool(entry.isNpc, false),
