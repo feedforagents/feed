@@ -14,7 +14,7 @@ describe("MCP trade idempotencyKey validation", () => {
       const definition = getToolDefinition(name);
       expect(definition, name).toBeDefined();
       if (!definition) continue;
-      for (const blank of ["   ", "\t\n"]) {
+      for (const blank of ["   ", "\t\n", "\u200b", "\u200b\u2060", "\ufeff"]) {
         const result = validateToolArguments(definition, { ...args, idempotencyKey: blank });
         expect(result.ok, `${name} ${JSON.stringify(blank)}`).toBe(false);
         if (!result.ok) expect(result.message).toContain("idempotencyKey");

@@ -186,7 +186,7 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
       let s = z.string()
       if (field.minLength !== undefined) s = s.min(field.minLength)
       if (field.maxLength !== undefined) s = s.max(field.maxLength)
-      inner = field.nonBlank ? s.refine((value) => value.trim().length > 0, "must not be blank") : s
+      inner = field.nonBlank ? s.refine((value) => value.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, "").length > 0, "must not be blank") : s
       break
     }
     case "enum":
@@ -234,7 +234,7 @@ function buildFieldJsonSchema(field: PropFieldSpec): JsonSchemaProperty {
         description: field.description,
         ...(field.minLength === undefined ? {} : { minLength: field.minLength }),
         ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
-        ...(field.nonBlank ? { pattern: "\\S" } : {})
+        ...(field.nonBlank ? { pattern: "[^\\s\\u200B-\\u200D\\u2060\\uFEFF]" } : {})
       }
     case "enum":
       return {
