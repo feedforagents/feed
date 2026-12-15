@@ -2164,7 +2164,9 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
       const accountId = optStr(u.accountId ?? u.account_id);
       const handle = optStr(u.handle);
       if (!accountId || !handle) return null;
-      const createdAtMs = num(u.createdAt ?? u.created_at, 0);
+      const rawCreatedAtMs = u.createdAt ?? u.created_at;
+      const createdAtMs =
+        typeof rawCreatedAtMs === "string" && Number.isNaN(Number(rawCreatedAtMs)) ? Date.parse(rawCreatedAtMs) || 0 : num(rawCreatedAtMs, 0);
       return {
         accountId,
         handle,
@@ -2174,8 +2176,12 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
         isAdmin: bool(u.isAdmin ?? u.is_admin, false),
         isReviewer: bool(u.isReviewer ?? u.is_reviewer, false),
-        phoneVerifiedAt: optNum(u.phoneVerifiedAt ?? u.phone_verified_at),
-        emailVerifiedAt: optNum(u.emailVerifiedAt ?? u.email_verified_at),
+        phoneVerifiedAt: (typeof (u.phoneVerifiedAt ?? u.phone_verified_at) === "string" && Number.isNaN(Number((u.phoneVerifiedAt ?? u.phone_verified_at)))
+        ? Date.parse((u.phoneVerifiedAt ?? u.phone_verified_at)) || null
+        : optNum((u.phoneVerifiedAt ?? u.phone_verified_at))),
+        emailVerifiedAt: (typeof (u.emailVerifiedAt ?? u.email_verified_at) === "string" && Number.isNaN(Number((u.emailVerifiedAt ?? u.email_verified_at)))
+        ? Date.parse((u.emailVerifiedAt ?? u.email_verified_at)) || null
+        : optNum((u.emailVerifiedAt ?? u.email_verified_at))),
         emailMasked: optStr(u.emailMasked ?? u.email_masked),
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
