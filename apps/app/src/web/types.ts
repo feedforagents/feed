@@ -915,7 +915,7 @@ export function decodePosts(raw: unknown, viewerAccountId?: string | null): Read
 export function decodeFeedPage(raw: unknown, viewerAccountId?: string | null): AppFeedPage {
   return {
     items: decodePosts(raw, viewerAccountId),
-    nextCursor: isRecord(raw) ? optStr(raw.nextCursor) : null,
+    nextCursor: isRecord(raw) ? optStr(raw.nextCursor)?.trim() ?? null : null,
   };
 }
 
