@@ -12,9 +12,12 @@ export type AlertDialogDescriptionProps = ComponentProps<typeof AlertDialogPrimi
 export type AlertDialogActionProps = ComponentProps<typeof AlertDialogPrimitive.Action>;
 export type AlertDialogCancelProps = ComponentProps<typeof AlertDialogPrimitive.Cancel>;
 
+const normalizeOpen = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** A confirmation modal that demands an explicit decision before continuing. */
-export function AlertDialog(props: AlertDialogProps) {
-  return <AlertDialogPrimitive.Root {...props} />;
+export function AlertDialog({ open, defaultOpen, ...props }: AlertDialogProps) {
+  return <AlertDialogPrimitive.Root open={normalizeOpen(open)} defaultOpen={normalizeOpen(defaultOpen)} {...props} />;
 }
 
 /** Opens the alert dialog; pass `asChild` to wrap a `Button`. */
