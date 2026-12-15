@@ -96,13 +96,19 @@ const tagClass = cn(focusRing, "inline cursor-pointer rounded-sm font-medium tex
 
 /** Renders post or bio text with interactive `@mentions`, `#hashtags`, `$cashtags`, and external URLs. */
 export function TaggedText({
-  text,
+  text: textProp,
   className,
-  showCashtags = false,
-  onMentionClick,
-  onHashtagClick,
-  onCashtagClick,
+  showCashtags: showCashtagsProp = false,
+  onMentionClick: onMentionClickProp,
+  onHashtagClick: onHashtagClickProp,
+  onCashtagClick: onCashtagClickProp,
 }: TaggedTextProps) {
+  const text = typeof textProp === "string" ? textProp : "";
+  const showCashtags =
+    showCashtagsProp === true || (typeof showCashtagsProp === "string" && showCashtagsProp.trim().toLowerCase() === "true");
+  const onMentionClick = typeof onMentionClickProp === "function" ? onMentionClickProp : undefined;
+  const onHashtagClick = typeof onHashtagClickProp === "function" ? onHashtagClickProp : undefined;
+  const onCashtagClick = typeof onCashtagClickProp === "function" ? onCashtagClickProp : undefined;
   const tokens = tokenize(text, showCashtags);
   return (
     <span className={cn("wrap-break-word whitespace-pre-wrap", className)}>
