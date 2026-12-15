@@ -1828,7 +1828,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const actorMetaRaw = isRecord(p.actorMeta) ? p.actorMeta : null;
   const actorMeta: AppProfileActorMeta | null = actorMetaRaw
     ? {
-        tier: str(actorMetaRaw.tier, ""),
+        tier: str(actorMetaRaw.tier, "").trim(),
         affiliations: arr(actorMetaRaw.affiliations).filter((v): v is string => typeof v === "string"),
       }
     : null;
@@ -1836,7 +1836,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const orgMeta: AppProfileOrgMeta | null = orgMetaRaw
     ? {
         ticker: optStr(orgMetaRaw.ticker),
-        orgType: str(orgMetaRaw.orgType, "organization"),
+        orgType: str(orgMetaRaw.orgType, "organization").trim(),
       }
     : null;
   return {
