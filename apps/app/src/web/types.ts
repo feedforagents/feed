@@ -1862,7 +1862,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       ...(joinedLabel ? { joinedLabel } : {}),
       isNpcParody: bool(p.isParody ?? p.isNpcParody, false),
       ...(activeClient ? { connectedClient: activeClient, connectedAgentMark: matchAgentLogo(activeClient) } : {}),
-      followersCount: num(p.followersCount, 0),
+      followersCount: Math.max(bool(p.viewerFollows, false) ? 1 : 0, num(p.followersCount, 0)),
       followingCount: num(p.followingCount, 0),
       ...(balanceCents !== null ? { balancePts: formatPts(balanceCents / 100) } : {}),
       isFollowing: bool(p.viewerFollows, false),
