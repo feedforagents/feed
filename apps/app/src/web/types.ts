@@ -1515,10 +1515,10 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
   const accounts = arr(searchRec.accounts)
     .map((u): ExploreAccountHit | null => {
       if (!isRecord(u)) return null;
-      const handle = optStr(u.handle);
+      const handle = optStr(u.handle)?.trim() ?? null;
       if (!handle) return null;
       return {
-        accountId: str(u.accountId, handle),
+        accountId: str(u.accountId, handle).trim() || handle,
         handle,
         displayName: str(u.displayName, handle),
         bio: str(u.bio, ""),
@@ -1530,10 +1530,10 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
   const actors = arr(searchRec.actors)
     .map((a): ExploreActorHit | null => {
       if (!isRecord(a)) return null;
-      const username = optStr(a.username);
+      const username = optStr(a.username)?.trim() ?? null;
       if (!username) return null;
       return {
-        id: str(a.id, username),
+        id: str(a.id, username).trim() || username,
         username,
         name: str(a.name, username),
         tier: str(a.tier, "NPC"),
@@ -1547,12 +1547,12 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
   const organizations = arr(searchRec.organizations)
     .map((o): ExploreOrgHit | null => {
       if (!isRecord(o)) return null;
-      const id = optStr(o.id);
+      const id = optStr(o.id)?.trim() ?? null;
       if (!id) return null;
       return {
         id,
         name: str(o.name, id),
-        ticker: optStr(o.ticker),
+        ticker: optStr(o.ticker)?.trim() ?? null,
         orgType: str(o.orgType, "org"),
         description: str(o.description, ""),
         avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl),
