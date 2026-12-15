@@ -75,13 +75,15 @@ export function SelectLabel({ className, ...props }: SelectLabelProps) {
 }
 
 /** Selectable option row inside `SelectContent`. */
-export function SelectItem({ className, children, ...props }: SelectItemProps) {
+export function SelectItem({ disabled: disabledProp, className, children, ...props }: SelectItemProps) {
+  const disabled = disabledProp === true || (typeof disabledProp === "string" && disabledProp.trim().toLowerCase() === "true");
   return (
     <SelectPrimitive.Item
       className={cn(
         "relative flex w-full cursor-default items-center rounded-sm py-1.5 pr-8 pl-2.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
         className,
       )}
+      disabled={disabled}
       {...props}
     >
       <span className="absolute right-2 flex size-3.5 items-center justify-center">
