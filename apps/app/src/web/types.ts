@@ -1579,7 +1579,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         return {
           tag: rawTag.replace(/^[#$]+/u, ""),
           kind,
-          postCount: num(t.postCount ?? t.post_count, 0),
+          postCount: Math.max(0, Math.floor(num(t.postCount ?? t.post_count, 0))),
         };
       }
       return null;
