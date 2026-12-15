@@ -1290,7 +1290,8 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "Short" : "Long";
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, 0);
-      const closedAt = num(entry.closedAt ?? entry.closed_at, 0);
+      const rawClosedAt = num(entry.closedAt ?? entry.closed_at, 0);
+      const closedAt = rawClosedAt >= 1_000_000_000 && rawClosedAt < 100_000_000_000 ? rawClosedAt * 1000 : rawClosedAt;
       return {
         closedAt,
         item: {
