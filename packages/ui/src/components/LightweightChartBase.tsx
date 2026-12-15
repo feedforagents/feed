@@ -288,6 +288,8 @@ export function TimeRangeSelector({ value, onChange, disabled = false, className
   );
 }
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const DEFAULT_SCALE_MARGINS = { top: 0.1, bottom: 0.1 };
 
 /** TradingView Lightweight Charts v5 wrapper using React 19 ref cleanups and live semantic CSS token colors. */
@@ -295,18 +297,18 @@ export function LightweightChartBase({
   series,
   ariaLabel = "Interactive market chart",
   height = 320,
-  fillHeight = false,
+  fillHeight: fillHeightProp,
   timeRange,
   onTimeRangeChange,
-  showPriceScale = true,
-  showTimeScale = true,
+  showPriceScale: showPriceScaleProp,
+  showTimeScale: showTimeScaleProp,
   minValue,
   maxValue,
   scaleMargins = DEFAULT_SCALE_MARGINS,
   formatPrice,
   headerLeft,
   footer,
-  loading = false,
+  loading: loadingProp,
   emptyMessage = "No chart data available.",
   error,
   onCrosshairPoint,
@@ -314,6 +316,10 @@ export function LightweightChartBase({
   className,
   ...props
 }: LightweightChartBaseProps) {
+  const fillHeight = normalizeBool(fillHeightProp);
+  const showPriceScale = normalizeBool(showPriceScaleProp, true);
+  const showTimeScale = normalizeBool(showTimeScaleProp, true);
+  const loading = normalizeBool(loadingProp);
   const hasAnyPoints = series.some((item) => item.data.length > 0);
 
   const mountChart = useCallback(
