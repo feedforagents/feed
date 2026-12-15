@@ -869,10 +869,11 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
   const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle);
   const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name);
+  const replyToPostId = optStr(raw.replyToPostId ?? raw.reply_to_post_id);
   return {
     authorId,
     authorKind: str(raw.authorKind ?? raw.author_kind, "user"),
-    replyToPostId: optStr(raw.replyToPostId ?? raw.reply_to_post_id),
+    replyToPostId: replyToPostId === id ? null : replyToPostId,
     marketId,
     ticker,
     createdAtMs,
