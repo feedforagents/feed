@@ -1631,7 +1631,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
         id,
         chatType,
         title: str(c.title, peer?.displayName ?? "Chat"),
-        subtitle: optStr(c.tier) ? `Tier ${str(c.tier)}` : chatType === "Direct" && peer ? `@${peer.handle}` : chatType === "Direct" ? "Direct message" : "Group chat",
+        subtitle: optStr(c.tier)?.trim() ? `Tier ${str(c.tier).trim()}` : chatType === "Direct" && peer ? `@${peer.handle}` : chatType === "Direct" ? "Direct message" : "Group chat",
         memberCount,
         unreadCount: num(c.unreadCount, 0),
         lastMessagePreview: optStr(c.lastMessagePreview),
@@ -1699,7 +1699,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
         actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
-        tier: optStr(inv.tier),
+        tier: optStr(inv.tier)?.trim() ?? null,
         status: str(inv.status, "pending"),
       };
     })
