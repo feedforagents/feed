@@ -1051,6 +1051,16 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       [],
       ["MKT-ABC123:yes"],
     )
+    const heldSellLowerDecision = validateNpcTradingDecision(
+      { actions: [{ kind: "SELL_PREDICTION", marketId: "mkt-abc123", side: "yes", shares: 500 }] },
+      4,
+      ["NVDAI"],
+      ["MKT-ABC123"],
+      [],
+      [],
+      [],
+      ["MKT-ABC123:yes"],
+    )
     const postAuthorCountsBefore = try queryRows(
       `SELECT author_id, COUNT(*)::int AS cnt FROM feed_posts WHERE author_kind = 'npc' AND reply_to_post_id IS NULL AND created_at >= $1 GROUP BY author_id`,
       [liveNow - 600_000],
@@ -1093,6 +1103,8 @@ it.effect('NPCs execute full trading and social actions, alpha invites honor blo
       assert.strictEqual(multiPostDecisions.filter((d) => d.kind === "CREATE_POST").length, 1)
       assert.strictEqual(heldSellDecision.length, 1)
       assert.strictEqual(heldSellDecision[0]?.kind, "SELL_PREDICTION")
+      assert.strictEqual(heldSellLowerDecision.length, 1)
+      assert.isTrue(heldSellLowerDecision[0]?.kind === "SELL_PREDICTION" && heldSellLowerDecision[0].marketId === "MKT-ABC123")
       assert.isTrue(PromptCatalog.ambientPost.system.includes("FIRST PERSON"))
       assert.isTrue(PromptCatalog.commentary.system.includes("FIRST PERSON"))
       assert.isTrue(PromptCatalog.replyPost.system.includes("FIRST PERSON"))

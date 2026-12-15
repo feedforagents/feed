@@ -553,7 +553,7 @@ function parseTradeDecision(
   item: Record<string, unknown>,
   kind: string,
   tickers: Set<string>,
-  marketIds: Set<string>,
+  marketIds: Map<string, string>,
   openPerpPositionIds: Set<string>,
   heldPredictionKeys: Set<string>,
 ): NpcDecisionAction | null {
@@ -584,16 +584,16 @@ function parseTradeDecision(
     return closePct === undefined ? { kind: "CLOSE_PERP", positionId } : { kind: "CLOSE_PERP", positionId, closePct }
   }
   if (kind === "PREDICTION_TRADE") {
-    const marketId = asNonEmptyString(item.marketId) ?? ""
+    const marketId = marketIds.get((asNonEmptyString(item.marketId) ?? "").toLowerCase())
     const side = item.side === "no" ? "no" : "yes"
-    if (!marketIds.has(marketId)) return null
+    if (!marketId) return null
     return { kind: "PREDICTION_TRADE", marketId, side, amountCents: asPositiveInt(item.amountCents, 2_000, 100, 25_000) }
   }
   if (kind === "SELL_PREDICTION") {
-    const marketId = asNonEmptyString(item.marketId) ?? ""
+    const marketId = marketIds.get((asNonEmptyString(item.marketId) ?? "").toLowerCase())
     const side = item.side === "no" ? "no" : "yes"
-    const key = `${marketId}:${side}`.toLowerCase()
-    if (!marketId || !marketIds.has(marketId) || !heldPredictionKeys.has(key)) return null
+    const key = `${marketId ?? ""}:${side}`.toLowerCase()
+    if (!marketId || !heldPredictionKeys.has(key)) return null
     return { kind: "SELL_PREDICTION", marketId, side, shares: asPositiveInt(item.shares, 100, 100, 1_000_000) }
   }
   return null
@@ -603,7 +603,7 @@ function parseSocialDecision(
   item: Record<string, unknown>,
   kind: string,
   tickers: Set<string>,
-  marketIds: Set<string>,
+  marketIds: Map<string, string>,
   replyIds: Set<string>,
   chatIds: Set<string>,
   followTargetIds: Set<string>,
@@ -628,12 +628,12 @@ function parseSocialDecision(
   if (rawContent === null) return null
   const content = sanitizeNarrativeText(rawContent, 260)
   if (kind === "CREATE_POST") {
-    const marketId = asNonEmptyString(item.marketId)
+    const marketId = marketIds.get((asNonEmptyString(item.marketId) ?? "").toLowerCase())
     const ticker = asNonEmptyString(item.ticker)?.toUpperCase()
     return {
       kind: "CREATE_POST",
       content,
-      ...(marketId && marketIds.has(marketId) ? { marketId } : {}),
+      ...(marketId ? { marketId } : {}),
       ...(ticker && tickers.has(ticker) ? { ticker } : {}),
     }
   }
@@ -665,7 +665,9 @@ export function validateNpcTradingDecision(
   const rawActions = root && Array.isArray(root.actions) ? root.actions : Array.isArray(raw) ? raw : []
   const cap = Math.max(0, Math.min(4, Math.floor(maxSteps)))
   const tickerSet = new Set(availableTickers.map((t) => t.toUpperCase()))
-  const marketSet = new Set(availableMarketIds)
+  // Market ids are matched case-insensitively (like tickers and held
+  // keys); the map returns the canonical id for downstream execution.
+  const marketSet = new Map(availableMarketIds.map((id) => [id.toLowerCase(), id]))
   const replySet = new Set(replyTargetIds)
   const chatSet = new Set(chatIds)
   const openPerpSet = new Set(openPerpPositionIds)
