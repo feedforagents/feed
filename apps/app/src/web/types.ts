@@ -1949,11 +1949,12 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
     if (!uiId) continue;
     const base = fallbackById.get(uiId);
     const launchRaw = str(entry.resolvedLaunchKind ?? entry.launchKind, "CopyPromptFallback");
-    const launchKind: AgentHostLauncher["launchKind"] = launchRaw === "PromptDeepLink" || launchRaw === "deep_link"
+    const launchKey = launchRaw.trim().toLowerCase().replace(/_/gu, "");
+    const launchKind: AgentHostLauncher["launchKind"] = launchKey === "promptdeeplink" || launchKey === "deeplink"
       ? "PromptDeepLink"
-      : launchRaw === "CliOrSchemeInstall" || launchRaw === "cli_or_scheme"
+      : launchKey === "cliorschemeinstall" || launchKey === "cliorscheme"
         ? "CliOrSchemeInstall"
-        : launchRaw === "PastePromptOnly"
+        : launchKey === "pastepromptonly"
           ? "PastePromptOnly"
           : "CopyPromptFallback";
     const href = optStr(entry.href) ?? undefined;
