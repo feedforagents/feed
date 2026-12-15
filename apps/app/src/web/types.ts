@@ -660,7 +660,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
   const accountId = optStr(raw.accountId ?? raw.account_id);
   const handle = optStr(raw.handle);
   if (!accountId || !handle) return null;
-  const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game");
+  const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game").trim();
   return {
     accountId,
     handle,
