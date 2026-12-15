@@ -1141,7 +1141,7 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
     preMarkPriceCents: num(rec.preMarkPriceCents, entryPriceCents),
     entryPriceCents,
     liquidationPriceCents,
-    priceImpactBps: num(rec.priceImpactBps, 0),
+    priceImpactBps: entryPriceCents > 0 && num(rec.indexPriceCents, 0) > 0 ? Math.round((Math.abs(entryPriceCents - num(rec.indexPriceCents, 0)) / num(rec.indexPriceCents, 0)) * 10000) : num(rec.priceImpactBps, 0),
     fundingRateBps: num(rec.fundingRateBps, 0),
   };
 }
