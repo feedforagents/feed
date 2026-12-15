@@ -1764,7 +1764,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const chatId = optStr(n.chatId ?? n.chat_id);
       const marketId = optStr(n.marketId ?? n.market_id);
       const ticker = optStr(n.ticker);
-      const rawMarketKind = str(n.marketKind ?? n.market_kind, "").toLowerCase();
+      const rawMarketKind = str(n.marketKind ?? n.market_kind, "").trim().toLowerCase();
       const marketKind: "perp" | "prediction" | null =
         rawMarketKind === "perp"
           ? "perp"
@@ -1776,7 +1776,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
                 ? "prediction"
                 : null;
       const read = bool(n.isRead ?? n.read, false);
-      const inviteStatus = str(n.inviteStatus ?? n.invite_status, "").toLowerCase();
+      const inviteStatus = str(n.inviteStatus ?? n.invite_status, "").trim().toLowerCase();
       const invitePending =
         typeof n.invitePending === "boolean"
           ? n.invitePending
