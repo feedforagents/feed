@@ -835,7 +835,8 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const authorId = str(raw.authorId ?? raw.author_id, "");
   const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown");
   const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle);
-  const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
+  const rawCreatedAtMs = num(raw.createdAt ?? raw.created_at, 0);
+  const createdAtMs = rawCreatedAtMs >= 1_000_000_000 && rawCreatedAtMs < 100_000_000_000 ? rawCreatedAtMs * 1000 : rawCreatedAtMs;
   const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
   const quoteRaw = raw.quotePost;
   const quoteAvatar = isRecord(quoteRaw) ? optStr(quoteRaw.avatarUrl ?? quoteRaw.authorAvatarUrl) : null;
