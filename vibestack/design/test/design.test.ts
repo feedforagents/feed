@@ -158,6 +158,8 @@ test("a token name Tailwind's utilities already give another meaning is refused,
   ] as const) expect(() => parseTokens(add(group, name)), `${group}.${name}`).toThrow(problem)
   expect(() => parseTokens({ ...add("color", "focus"), focus: { width: "3px" } })).toThrow("color.light.focus: also the focus ring width")
   expect(() => parseTokens({ ...add("color", "glow"), shadow: { glow: "0 0 8px oklch(0 0 0)" } })).toThrow("shadow.glow: also a color, so shadow-glow would set the color; rename one")
+  expect(() => parseTokens({ ...add("font", "weight-display"), weight: { display: "500" } })).toThrow("font.weight-display: also the weight display, so --font-weight-display would be written twice; rename one")
+  expect(parseTokens(add("font", "weight-display")).font["weight-display"]).toBe("Inter")
   expect(parseTokens({ ...add("color", "brand"), text: { "2xl": "1.5rem" }, z: { 50: "50" } }).color.light.brand).toBeDefined()
   // Every value Tailwind's own utilities give these groups' classes, outside the group's namespace, is refused.
   const tailwind = project.resolve("tailwindcss/index.css")
