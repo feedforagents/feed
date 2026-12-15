@@ -1097,7 +1097,7 @@ export effect function listPendingGroupInvites(
 }
 
 export effect function listAlphaInvites(accountId: string): ReadonlyArray<AlphaInviteView>!(SocialFailure | StoreFailure)!Store {
-  return try listPendingGroupInvites(accountId, "all")
+  return try listPendingGroupInvites(accountId, "npc_alpha")
 }
 
 export effect function respondGroupInvite(input: RespondGroupInviteInput): GroupInviteView!(SocialFailure | StoreFailure)!Store {
