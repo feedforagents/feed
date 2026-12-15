@@ -5,7 +5,10 @@
 // breaks a stale lock, deciding again once it alone may, so a lock another
 // waiter has just taken over is never broken in its place. A lock is moved
 // aside before it is removed: a rename onto the emptied directory would
-// otherwise take the lock while it is half removed.
+// otherwise take the lock while it is half removed. A holder whose lock was
+// taken over as stale (it was stopped, not gone) must not touch or remove its
+// successor's lock when it resumes, so each holder carries an owner token
+// only its own heartbeat and release act on.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -35,6 +38,8 @@ export async function withLock<T>(lock: string, body: () => T | Promise<T>, stal
   const scratch = unique(lock);
   fs.mkdirSync(scratch);
   fs.writeFileSync(path.join(scratch, "pid"), String(process.pid));
+  const owner = `${process.pid}.${Math.random().toString(36).slice(2, 10)}`;
+  fs.writeFileSync(path.join(scratch, "owner"), owner);
   let acquired = false;
   let waitMs = 25;
   try {
@@ -71,10 +76,11 @@ export async function withLock<T>(lock: string, body: () => T | Promise<T>, stal
   } finally {
     if (!acquired) fs.rmSync(scratch, { recursive: true, force: true });
   }
-  const heartbeat = setInterval(() => touch(lock), Math.max(10, staleMs / 4));
+  const mine = () => { try { return fs.readFileSync(path.join(lock, "owner"), "utf8") === owner; } catch { return false; } };
+  const heartbeat = setInterval(() => { if (mine()) touch(lock); }, Math.max(10, staleMs / 4));
   heartbeat.unref();
   try { return await body(); } finally {
     clearInterval(heartbeat);
-    remove(lock);
+    if (mine()) remove(lock);
   }
 }

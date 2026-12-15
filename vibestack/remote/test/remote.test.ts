@@ -10,6 +10,7 @@ import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../bo
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
+import { withLock } from "../lock.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
@@ -1065,6 +1066,24 @@ describe("lock", () => {
       expect(fs.readdirSync(dir)).toEqual([]);
     }
   }, 60_000);
+
+  it("leaves a successor's lock alone when its own was taken over as stale", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+    dirs.push(dir);
+    const lock = path.join(dir, "lock");
+    // The successor's lock stands where this holder's stood, untouched since it took over:
+    // this holder's heartbeat must not freshen it, and its release must not remove it.
+    await withLock(lock, async () => {
+      fs.rmSync(lock, { recursive: true, force: true });
+      fs.mkdirSync(lock);
+      fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
+      const taken = new Date(Date.now() - 60_000);
+      fs.utimesSync(lock, taken, taken);
+      await sleep(60);
+      expect(fs.statSync(lock).mtimeMs).toBeLessThan(Date.now() - 30_000);
+    }, 40);
+    expect(fs.readFileSync(path.join(lock, "pid"), "utf8")).toBe(String(process.pid));
+  });
 
   it("never takes over a live holder's lock, however long it holds it or its holder waited for it", async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
