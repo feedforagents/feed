@@ -25,9 +25,12 @@ export type SheetContentProps = ComponentProps<typeof DialogPrimitive.Content> &
 export type SheetTitleProps = ComponentProps<typeof DialogPrimitive.Title>;
 export type SheetDescriptionProps = ComponentProps<typeof DialogPrimitive.Description>;
 
+const normalizeOpen = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Slide-over drawer built on Radix Dialog for mobile navigation and trading sheets. */
-export function Sheet(props: SheetProps) {
-  return <DialogPrimitive.Root {...props} />;
+export function Sheet({ open, defaultOpen, modal, ...props }: SheetProps) {
+  return <DialogPrimitive.Root open={normalizeOpen(open)} defaultOpen={normalizeOpen(defaultOpen)} modal={normalizeOpen(modal)} {...props} />;
 }
 
 /** Opens the sheet; pass `asChild` to wrap a button or avatar. */
