@@ -2217,10 +2217,10 @@ export function decodeUsersSearch(raw: unknown): {
       actors.push({
         id: str(item.id, handle),
         username: handle,
-        name: str(item.displayName ?? item.name, handle),
+        name: str(item.displayName ?? item.name, handle).trim() || handle,
         tier: str(item.tier, "NPC"),
         description: str(item.description, ""),
-        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
+        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url)?.trim() ?? null,
         isParody: true,
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
@@ -2228,9 +2228,9 @@ export function decodeUsersSearch(raw: unknown): {
       accounts.push({
         accountId: str(item.id ?? item.accountId, handle),
         handle,
-        displayName: str(item.displayName ?? item.name, handle),
-        bio: str(item.bio, ""),
-        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
+        displayName: str(item.displayName ?? item.name, handle).trim() || handle,
+        bio: str(item.bio, "").trim(),
+        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url)?.trim() ?? null,
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
     }
