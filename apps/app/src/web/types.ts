@@ -1462,7 +1462,7 @@ export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
       const count = num(t.postCount, 0);
       const rawSubtitle = optStr(t.subtitle)?.replace(/\b1 posts\b/giu, "1 post");
       return {
-        id: optStr(t.id) ?? `${kind}:${tag}:${idx}`,
+        id: optStr(t.id)?.trim() || `${kind}:${tag}:${idx}`,
         title: tag,
         subtitle: count > 0 ? `${count} ${count === 1 ? "post" : "posts"}` : rawSubtitle ?? undefined,
         ...(optStr(t.metric) ? { metric: optStr(t.metric) ?? undefined } : {}),
