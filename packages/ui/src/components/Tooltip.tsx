@@ -12,9 +12,12 @@ export function TooltipProvider({ delayDuration = 250, ...props }: TooltipProvid
   return <TooltipPrimitive.Provider delayDuration={delayDuration} {...props} />;
 }
 
+const normalizeBool = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Accessible hover/focus hint built on Radix Tooltip. */
-export function Tooltip(props: TooltipProps) {
-  return <TooltipPrimitive.Root {...props} />;
+export function Tooltip({ open, defaultOpen, ...props }: TooltipProps) {
+  return <TooltipPrimitive.Root open={normalizeBool(open)} defaultOpen={normalizeBool(defaultOpen)} {...props} />;
 }
 
 /** Element that displays the tooltip on hover or keyboard focus. */
