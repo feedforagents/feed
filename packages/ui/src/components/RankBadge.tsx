@@ -1,6 +1,9 @@
 import { Award, Medal, Trophy } from "lucide-react";
 import { cn } from "../lib/cn.ts";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+const normalizeBoolDefaultTrue = (value: unknown) => (value === undefined ? true : normalizeBool(value));
+
 const iconSizes = {
   sm: "size-4",
   md: "size-5",
@@ -31,7 +34,8 @@ export type RankBadgeProps = {
 };
 
 /** Trophy, medal, or award badge for top-10 leaderboard positions. */
-export function RankBadge({ rank, size = "md", showLabel = true, className }: RankBadgeProps) {
+export function RankBadge({ rank, size = "md", showLabel: showLabelProp, className }: RankBadgeProps) {
+  const showLabel = normalizeBoolDefaultTrue(showLabelProp);
   if (rank > 10 || rank < 1) {
     return null;
   }
