@@ -1512,6 +1512,10 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
 
   const searchRec = isRecord(rec.search) ? rec.search : {};
   const posts = decodePosts(searchRec.posts, viewerAccountId);
+  const seenAccounts = new Set<string>();
+  const seenActors = new Set<string>();
+  const seenOrgs = new Set<string>();
+  const seenTags = new Set<string>();
   const accounts = arr(searchRec.accounts)
     .map((u): ExploreAccountHit | null => {
       if (!isRecord(u)) return null;
@@ -1526,7 +1530,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
       };
     })
-    .filter((u): u is ExploreAccountHit => u !== null);
+    .filter((u): u is ExploreAccountHit => u !== null && !seenAccounts.has(u.accountId) && (seenAccounts.add(u.accountId), true));
   const actors = arr(searchRec.actors)
     .map((a): ExploreActorHit | null => {
       if (!isRecord(a)) return null;
@@ -1543,7 +1547,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         viewerFollows: bool(a.viewerFollows ?? a.isFollowing, false),
       };
     })
-    .filter((a): a is ExploreActorHit => a !== null);
+    .filter((a): a is ExploreActorHit => a !== null && !seenActors.has(a.id) && (seenActors.add(a.id), true));
   const organizations = arr(searchRec.organizations)
     .map((o): ExploreOrgHit | null => {
       if (!isRecord(o)) return null;
@@ -1559,7 +1563,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         initialPriceCents: typeof o.initialPriceCents === "number" ? o.initialPriceCents : null,
       };
     })
-    .filter((o): o is ExploreOrgHit => o !== null);
+    .filter((o): o is ExploreOrgHit => o !== null && !seenOrgs.has(o.id) && (seenOrgs.add(o.id), true));
 
   const tags = arr(searchRec.tags)
     .map((t): SearchTagResult | null => {
@@ -1584,7 +1588,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       }
       return null;
     })
-    .filter((t): t is SearchTagResult => t !== null);
+    .filter((t): t is SearchTagResult => t !== null && !seenTags.has(`${t.kind}:${t.tag.toLowerCase()}`) && (seenTags.add(`${t.kind}:${t.tag.toLowerCase()}`), true));
 
   return { trending, articles, posts, accounts, actors, organizations, tags };
 }
