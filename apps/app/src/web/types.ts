@@ -1453,12 +1453,16 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
 
 export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.trending ?? raw.items) : [];
+  const seen = new Set<string>();
   return list
     .map((t, idx): TrendingItem | null => {
       if (!isRecord(t)) return null;
       const tag = optStr(t.tag ?? t.title);
       if (!tag) return null;
       const kind = str(t.kind, "hashtag");
+      const key = `${kind.toLowerCase()}:${tag.replace(/^[#$]+/u, "").toLowerCase()}`;
+      if (seen.has(key)) return null;
+      seen.add(key);
       const count = num(t.postCount, 0);
       const rawSubtitle = optStr(t.subtitle)?.replace(/\b1 posts\b/giu, "1 post");
       return {
