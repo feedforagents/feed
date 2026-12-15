@@ -2005,6 +2005,20 @@ export effect function handleMcpRequest(input: {
       const promptArgs = typeof params.arguments === "object" && params.arguments !== null && !Array.isArray(params.arguments)
         ? (params.arguments as Record<string, unknown>)
         : {}
+      const promptDefinition = MCP_PROMPTS.find((definition) => definition.name === promptName)
+      if (promptDefinition === undefined) {
+        return jsonRpcErrorResponse({ id, status: 404, code: -32602, message: `Unknown prompt: ${promptName}` })
+      }
+      for (const argument of promptDefinition.arguments) {
+        if (argument.required && asOptionalString(promptArgs[argument.name]) === undefined) {
+          return jsonRpcErrorResponse({
+            id,
+            status: 400,
+            code: -32602,
+            message: `prompts/get ${promptName} requires arguments.${argument.name}.`
+          })
+        }
+      }
       const prompt = renderPromptMessages(promptName, promptArgs)
       if (prompt === undefined) {
         return jsonRpcErrorResponse({ id, status: 404, code: -32602, message: `Unknown prompt: ${promptName}` })

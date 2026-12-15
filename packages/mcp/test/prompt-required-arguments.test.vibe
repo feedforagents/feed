@@ -1,0 +1,95 @@
+// spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules"
+import { handleMcpRequest } from "../src/index.vibe"
+import { DEFAULT_ALLOWED_COUNTRIES, type AuthRuntimeConfig } from "@repo/auth"
+import { localStoreLayer } from "@repo/db/node"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { TestClock } from "effect/testing"
+import { assert, it } from "@effect/vitest"
+
+module http {
+  /** @throws {never} */
+  export function jsonPostRequest(url: string, payload: unknown): Request {
+    return new Request(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream"
+      },
+      body: JSON.stringify(payload)
+    })
+  }
+}
+import { jsonPostRequest } from http
+
+const ORIGIN = "https://feed.fun"
+
+const AUTH_CFG: AuthRuntimeConfig = {
+  digestKey: "mcp-prompt-required-digest-key-32b",
+  oauthSigningSecret: "mcp-prompt-required-oauth-secret-32b",
+  smsMode: "loopback",
+  allowedCountries: DEFAULT_ALLOWED_COUNTRIES,
+  publicAppUrl: ORIGIN
+}
+
+effect function assertSync(fn: () => void) {
+  try Effect.try(fn)
+}
+
+effect function callPrompt(name: string, args: Record<string, unknown>) {
+  const req = jsonPostRequest(`${ORIGIN}/mcp`, {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "prompts/get",
+    params: { name, arguments: args }
+  })
+  const res = try handleMcpRequest({ request: req, origin: ORIGIN, authConfig: AUTH_CFG })
+  const body = (try tryPromise(() => res.json() as Promise<unknown>)) as {
+    readonly error?: { readonly code?: number; readonly message?: string }
+    readonly result?: {
+      readonly messages?: ReadonlyArray<{
+        readonly content?: { readonly text?: string }
+      }>
+    }
+  }
+  return { status: res.status, body }
+}
+
+it.effect(
+  'MCP prompts/get rejects a missing required prompt argument instead of rendering it empty (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
+  () =>
+    scoped(effect {
+      try TestClock.setTime(Date.now())
+      provide localStoreLayer({ kind: "pglite", file: undefined }) {
+        try migrateFeedSchema()
+        try seedFeedWorld()
+
+        const missing = try callPrompt("analyze_market", {})
+        const whitespace = try callPrompt("analyze_market", { marketId: "   " })
+        const nonString = try callPrompt("analyze_market", { marketId: 123 })
+        const valid = try callPrompt("analyze_market", { marketId: "seed-market-1" })
+        const optionalOmitted = try callPrompt("explore_feed", {})
+        const unknown = try callPrompt("no_such_prompt", {})
+
+        try assertSync(() => {
+          assert.strictEqual(missing.status, 400)
+          assert.strictEqual(missing.body.error?.code, -32602)
+          assert.strictEqual(
+            missing.body.error?.message,
+            "prompts/get analyze_market requires arguments.marketId."
+          )
+          assert.strictEqual(whitespace.status, 400)
+          assert.strictEqual(whitespace.body.error?.code, -32602)
+          assert.strictEqual(nonString.status, 400)
+          assert.strictEqual(nonString.body.error?.code, -32602)
+          assert.strictEqual(valid.status, 200)
+          assert.include(
+            valid.body.result?.messages?.[0]?.content?.text ?? "",
+            'marketId="seed-market-1"'
+          )
+          assert.strictEqual(optionalOmitted.status, 200)
+          assert.strictEqual(unknown.status, 404)
+          assert.strictEqual(unknown.body.error?.code, -32602)
+        })
+      }
+    })
+)
