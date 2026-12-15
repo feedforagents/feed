@@ -82,6 +82,7 @@ export interface JsonSchemaProperty {
   readonly enum?: ReadonlyArray<string>
   readonly minLength?: number
   readonly maxLength?: number
+  readonly pattern?: string
   readonly minimum?: number
   readonly maximum?: number
   readonly exclusiveMinimum?: number
@@ -141,6 +142,7 @@ type PropFieldSpec =
       readonly required?: boolean
       readonly minLength?: number
       readonly maxLength?: number
+      readonly nonBlank?: boolean
     }
   | {
       readonly kind: "enum"
@@ -184,7 +186,7 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
       let s = z.string()
       if (field.minLength !== undefined) s = s.min(field.minLength)
       if (field.maxLength !== undefined) s = s.max(field.maxLength)
-      inner = s
+      inner = field.nonBlank ? s.refine((value) => value.replace(/[\s\u200B-\u200D\u2060\uFEFF]/g, "").length > 0, "must not be blank") : s
       break
     }
     case "enum":
@@ -231,7 +233,8 @@ function buildFieldJsonSchema(field: PropFieldSpec): JsonSchemaProperty {
         type: "string",
         description: field.description,
         ...(field.minLength === undefined ? {} : { minLength: field.minLength }),
-        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength })
+        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
+        ...(field.nonBlank ? { pattern: "[^\\s\\u200B-\\u200D\\u2060\\uFEFF]" } : {})
       }
     case "enum":
       return {
@@ -408,6 +411,7 @@ function predictionTradeBaseFields(sideDescription: string): Readonly<Record<str
       kind: "string",
       minLength: 1,
       maxLength: 255,
+      nonBlank: true,
       description: "Optional idempotency key (1-255 characters) to safely deduplicate retried prediction orders."
     }
   }
@@ -1451,6 +1455,7 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
         kind: "string",
         minLength: 1,
         maxLength: 255,
+        nonBlank: true,
         description: "Optional idempotency key (1-255 characters) to safely deduplicate retried perp orders."
       }
     }
@@ -1500,6 +1505,7 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
         kind: "string",
         minLength: 1,
         maxLength: 255,
+        nonBlank: true,
         description: "Optional idempotency key (1-255 characters) to safely deduplicate retried perp closes."
       }
     }
