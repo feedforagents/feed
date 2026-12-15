@@ -18,7 +18,7 @@ import { Miniflare } from "miniflare";
 import { act, ANSWERS, violated } from "./action.ts";
 import { answeringCode, cacheCredentials, collectGarbage, entry, isActionEntry, recall, store, USE_TOUCH_MS, withFormalCache, type installedProgram as lookupTool } from "./cache.ts";
 import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "./prove.ts";
-import { heading, modules } from "./parse.ts";
+import { heading, modules, specFiles } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
@@ -1692,6 +1692,11 @@ export effect function probe() {
     // A fence with an info string does not close a quint block, so what follows is still Quint (and here not valid Quint).
     const fence = await failedStages("spec/index.md", (s) => s.replace("pure val unitPrice = 5", "pure val unitPrice = 5\n```text\nnot quint"));
     assert.ok(fence.includes("model"), fence.join());
+  });
+
+  test("a spec directory that is a file holds no specs, not a raw ENOTDIR", () => {
+    assert.deepEqual(specFiles(scratch({ spec: "not a directory\n" })), []);
+    assert.deepEqual(specFiles(scratch({ "spec/index.md": "# T\n" })), ["spec/index.md"]);
   });
 
   test("duplicate story headings are rejected instead of sharing review state", async () => {
