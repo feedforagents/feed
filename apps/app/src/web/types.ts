@@ -2045,7 +2045,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
   const manualHolds = arr(rec.manualHolds ?? rec.holds)
     .map((h): AdminHoldMarket | null => {
       if (!isRecord(h)) return null;
-      const id = optStr(h.id);
+      const id = optStr(h.id)?.trim() ?? null;
       if (!id) return null;
       return {
         id,
