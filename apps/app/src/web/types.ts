@@ -1266,7 +1266,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "NO" : "YES";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, num(entry.payoutCents, 0) - costCents);
-      const settledAt = num(entry.settledAt ?? entry.settled_at, 0);
+      const settledAt = Math.max(0, num(entry.settledAt ?? entry.settled_at, 0));
       return {
         closedAt: settledAt,
         item: {
