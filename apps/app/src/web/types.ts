@@ -1761,7 +1761,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const actorIsVerified = bool(n.actorIsVerified ?? n.isVerified ?? n.actorIsParody ?? n.isParody, false);
       const detail = optStr(n.body ?? n.detail);
       const inviteId = optStr(n.inviteId ?? n.invite_id);
-      const chatId = optStr(n.chatId ?? n.chat_id);
+      const chatId = eventKind === "ChatMessage" || eventKind === "GroupInvite" ? optStr(n.chatId ?? n.chat_id) : null;
       const marketId = optStr(n.marketId ?? n.market_id);
       const ticker = optStr(n.ticker);
       const rawMarketKind = str(n.marketKind ?? n.market_kind, "").toLowerCase();
