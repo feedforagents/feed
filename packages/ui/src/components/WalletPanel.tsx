@@ -14,6 +14,8 @@ import {
 import { Skeleton } from "./Skeleton.tsx";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./Table.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export interface WalletSummary {
   /** Total account equity (`cash + open positions value`) in `pts`. */
   equityPts: number;
@@ -379,13 +381,15 @@ export function WalletPanel({
   onClosePosition,
   onSelectPosition,
   closedPageSize = 6,
-  loading = false,
+  loading: loadingProp,
   error,
-  submitting = false,
+  submitting: submittingProp,
   onClick,
   className,
   ...props
 }: WalletPanelProps) {
+  const loading = normalizeBool(loadingProp);
+  const submitting = normalizeBool(submittingProp);
   const pnlSeries = useMemo<readonly LightweightChartSeriesSpec[]>(() => {
     if (pnlHistory.length === 0) return [];
     return [
