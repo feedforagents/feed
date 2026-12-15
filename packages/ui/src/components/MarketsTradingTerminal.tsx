@@ -338,6 +338,8 @@ export type MarketsTradingTerminalProps = Omit<ComponentProps<"div">, "children"
   confirmBeforeSubmit?: boolean;
 };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const MIN_PERP_NOTIONAL_PTS = 10;
 
 function perpOrderLimitCents(market: TerminalPerpMarket): number | undefined {
@@ -640,10 +642,11 @@ function estimateCpmmSell(
 /** Live trade tape list for a perpetual or prediction market. */
 export function AssetTradesFeed({
   trades,
-  loading = false,
+  loading: loadingProp,
   emptyMessage = "No recent trades on this market yet.",
   className,
 }: AssetTradesFeedProps) {
+  const loading = normalizeBool(loadingProp);
   if (loading) {
     return (
       <div className={cn("flex flex-col gap-2.5 p-4", className)}>
