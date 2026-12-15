@@ -1323,7 +1323,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
       : Math.round(num(entry.winRate, 0) * 100);
   const balanceCents = num(entry.balanceCents ?? entry.balance_cents, 0);
   const positionValueCents = num(entry.positionValueCents ?? entry.position_value_cents, 0);
-  const equityCents = num(entry.equityCents ?? entry.equity_cents, balanceCents + positionValueCents);
+  const equityCents = Math.max(balanceCents + positionValueCents, num(entry.equityCents ?? entry.equity_cents, balanceCents + positionValueCents));
   const startingGrantCents = num(entry.startingGrantCents ?? entry.starting_grant_cents, 10000);
   const netProfitCents = num(entry.netProfitCents ?? entry.net_profit_cents, Math.round(num(entry.netProfitPts, 0) * 100));
   const tradeCount = num(entry.tradeCount ?? entry.trade_count, 0);
