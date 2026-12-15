@@ -1607,7 +1607,8 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
         role,
       };
     })
-    .filter((m): m is AppChatMember => m !== null);
+    .filter((m): m is AppChatMember => m !== null)
+    .map((m, i, all) => m.role === "owner" && all.findIndex((o) => o.role === "owner") !== i ? { ...m, role: "admin" as const } : m);
 }
 
 export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppChatSummary> {
