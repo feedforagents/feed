@@ -757,7 +757,9 @@ function decodeMarketBadge(
       const marketId = optStr(badgeRaw.marketId ?? badgeRaw.market_id) ?? postMarketId ?? undefined;
       const question = str(badgeRaw.question ?? badgeRaw.label, "Prediction market");
       const rawOdds =
-        typeof badgeRaw.yesPct === "number"
+        typeof badgeRaw.yesPriceBps === "number"
+          ? badgeRaw.yesPriceBps / 100
+          : typeof badgeRaw.yesPct === "number"
           ? badgeRaw.yesPct
           : typeof badgeRaw.oddsPct === "number"
             ? badgeRaw.oddsPct
