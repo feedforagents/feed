@@ -2158,6 +2158,7 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
 
 export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.users ?? raw.items) : [];
+  const seen = new Set<string>();
   return list
     .map((u): AdminUserRow | null => {
       if (!isRecord(u)) return null;
@@ -2180,7 +2181,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
-    .filter((u): u is AdminUserRow => u !== null);
+    .filter((u): u is AdminUserRow => u !== null && !seen.has(u.accountId) && (seen.add(u.accountId), true));
 }
 
 export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFactRow> {
