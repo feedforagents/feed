@@ -2035,7 +2035,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       return {
         jobName,
         lastStatus: str(t.lastStatus ?? t.last_status, "unknown"),
-        lastError: optStr(t.lastError ?? t.last_error),
+        lastError: optStr(t.lastError ?? t.last_error)?.trim() || null,
         pendingCount: num(t.pendingCount ?? t.pending_count, 0),
         durationMs: num(t.durationMs ?? t.duration_ms, 0),
         lastSuccessLabel: successAt > 0 ? formatTimeLabel(successAt) : "never",
