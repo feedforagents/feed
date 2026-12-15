@@ -2017,7 +2017,7 @@ export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
     codeChallengeMethod: str(raw.codeChallengeMethod ?? raw.code_challenge_method, "S256"),
     responseType: str(raw.responseType ?? raw.response_type, "code"),
     priorGrantClientName: optStr(raw.priorGrantClientName ?? raw.activeAgentClientName),
-    error: optStr(raw.error),
+    error: optStr(raw.error)?.trim() ?? null,
   };
 }
 
