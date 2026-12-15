@@ -1576,7 +1576,7 @@ export const MCP_PROMPTS: ReadonlyArray<McpPromptDefinition> = [
   }
 ]
 
-const FORBIDDEN_SECRET_KEY = /^(?:phone|phone_?number|tel|telephone|mobile|sms_?code|otp|otp_?code|verification_?code|passcode)$/i
+const FORBIDDEN_SECRET_KEY = /(?:^|[-_])(?:phone(?:[-_]?number)?|tel(?:ephone)?(?:[-_]?number)?|mobile(?:[-_]?number)?|cell[-_]?phone|sms[-_]?code|otp(?:[-_]?code)?|verification[-_]?code|passcode)$/i
 
 /** @throws {never} */
 export function getToolDefinition(name: string): McpToolDefinition | undefined {
@@ -1595,7 +1595,8 @@ export function findForbiddenSecretKey(value: unknown, path = ""): string | unde
   if (typeof value !== "object" || value === null) return undefined
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
     const nextPath = path === "" ? key : `${path}.${key}`
-    if (FORBIDDEN_SECRET_KEY.test(key)) return nextPath
+    const normalizedKey = key.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase()
+    if (FORBIDDEN_SECRET_KEY.test(normalizedKey)) return nextPath
     const hit = findForbiddenSecretKey(entry, nextPath)
     if (hit !== undefined) return hit
   }
