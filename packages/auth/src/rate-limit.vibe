@@ -71,11 +71,19 @@ export effect function consumeRateLimitWindowInTx(
          END
      WHERE feed_rate_limits.window_start < EXCLUDED.window_start
         OR feed_rate_limits.count < $3
-     RETURNING count`,
+     RETURNING count, window_start`,
     [input.scopeKey, windowStart, input.limit]
   )
   if (rows.length === 0) {
-    const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - input.now) / 1000))
+    // A recorded window ahead of the current one (clock skew or a clock
+    // step back) stays in force until that window ends, so the retry
+    // delay must run to its end, not to the current window's reset.
+    const existing = try tx.query(
+      "SELECT window_start FROM feed_rate_limits WHERE scope_key = $1",
+      [input.scopeKey]
+    )
+    const effectiveResetAt = Math.max(resetAt, toInt(existing[0]?.window_start) + input.windowMs)
+    const retryAfterSeconds = Math.max(1, Math.ceil((effectiveResetAt - input.now) / 1000))
     throw new RateLimited({
       message: input.message,
       retryAfterSeconds,
@@ -83,11 +91,12 @@ export effect function consumeRateLimitWindowInTx(
     })
   }
   const used = toInt(rows[0]?.count)
+  const effectiveResetAt = Math.max(resetAt, toInt(rows[0]?.window_start) + input.windowMs)
   return {
     used,
     limit: input.limit,
     remaining: Math.max(0, input.limit - used),
-    resetAt
+    resetAt: effectiveResetAt
   }
 }
 

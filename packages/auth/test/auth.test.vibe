@@ -1917,3 +1917,28 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('Consuming against a future rate-limit window reports retry and reset at that window end (spec/shared/limits.md, "Web and MCP always see identical capacity, and consuming via one reduces the other")', () => effect {
+  const nowMs = Math.floor(Date.now() / 60_000) * 60_000
+  const futureWindow = (Math.floor(nowMs / 3_600_000) + 1) * 3_600_000
+  const expectedRetryAfterSeconds = Math.ceil((futureWindow + 3_600_000 - nowMs) / 1000)
+  try TestClock.setTime(nowMs)
+  try withFeedStore(effect {
+    const onboarded = try onboardViaPhone("+447700900097", "future_retry")
+    const accountId = onboarded.account.accountId
+    try sqlQuery(
+      "INSERT INTO feed_rate_limits (scope_key, window_start, count) VALUES ($1, $2, $3), ($4, $2, 1)",
+      [rateLimitScopeKey(accountId, "post"), futureWindow, ACTION_HOURLY_LIMITS.post, rateLimitScopeKey(accountId, "dm")]
+    )
+    const failure = try Effect.flip(checkAndConsumeRateLimit({ accountId, action: "post", surface: "web" }))
+    const consumed = try checkAndConsumeRateLimit({ accountId, action: "dm", surface: "web" })
+    try check(() => {
+      assert.isTrue(failure instanceof RateLimited)
+      if (failure instanceof RateLimited) {
+        assert.strictEqual(failure.retryAfterSeconds, expectedRetryAfterSeconds)
+      }
+      assert.strictEqual(consumed.used, 2)
+      assert.strictEqual(consumed.resetAt, futureWindow + 3_600_000)
+    })
+  })
+})
