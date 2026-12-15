@@ -1075,7 +1075,7 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
         priceCents,
         yesPriceBps,
         markPriceCents,
-        volumeCents: num(entry.volumeCents ?? entry.volume_cents, 0),
+        volumeCents: Math.max(0, num(entry.volumeCents ?? entry.volume_cents, 0)),
       };
     })
     .filter((pt): pt is AppMarketHistoryPoint => pt !== null)
