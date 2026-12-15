@@ -1098,7 +1098,9 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const notionalCents = num(entry.notionalCents ?? entry.notional_cents, 0);
       const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
       const sharesOrSize = num(entry.sharesOrSize ?? entry.shares_or_size, 0);
-      const createdAt = num(entry.createdAt ?? entry.created_at, 0);
+      const rawCreatedAt = entry.createdAt ?? entry.created_at;
+      const createdAt =
+        typeof rawCreatedAt === "string" && Number.isNaN(Number(rawCreatedAt)) ? Date.parse(rawCreatedAt) || 0 : num(rawCreatedAt, 0);
       const bullish = rawSide.includes("long") || rawSide.includes("yes") || rawSide === "buy";
       const actionLabel = rawSide.replace(/_/gu, " ").toUpperCase();
       const priceLabel = marketKind === "prediction"
