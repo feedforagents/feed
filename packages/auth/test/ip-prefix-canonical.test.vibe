@@ -1,0 +1,10 @@
+// spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping"
+import { assert, it } from "@effect/vitest"
+import { normalizeIpPrefix } from "../src/phone-auth.vibe"
+
+it.effect('normalizeIpPrefix reads a leading-zero or trailing-dot IPv4 spelling as the canonical address, so per-IP rate limits share one bucket (spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping")', () => effect {
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("203.000.113.007"), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("203.0.113.7."), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("203.0.113.7"), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("999.0.113.7"), "999.0.113.7"))
+})
