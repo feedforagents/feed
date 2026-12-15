@@ -2185,6 +2185,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
 
 export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFactRow> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.facts ?? raw.items) : [];
+  const seen = new Set<string>();
   return list
     .map((f): AdminWorldFactRow | null => {
       if (!isRecord(f)) return null;
@@ -2198,7 +2199,7 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
-    .filter((f): f is AdminWorldFactRow => f !== null);
+    .filter((f): f is AdminWorldFactRow => f !== null && !seen.has(f.id) && (seen.add(f.id), true));
 }
 
 export function decodeUsersSearch(raw: unknown): {
