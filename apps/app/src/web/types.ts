@@ -1707,32 +1707,28 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
 }
 
 function toNotificationEventKind(rawKind: string): AppNotificationEventKind {
-  switch (rawKind) {
+  switch (rawKind.trim().toLowerCase().replace(/_/gu, "")) {
     case "mention":
-    case "SocialMention":
+    case "socialmention":
       return "SocialMention";
     case "like":
-    case "SocialLike":
+    case "sociallike":
       return "SocialLike";
     case "repost":
-    case "SocialRepost":
+    case "socialrepost":
       return "SocialRepost";
     case "follow":
-    case "SocialFollow":
+    case "socialfollow":
       return "SocialFollow";
-    case "group_invite":
-    case "alpha_invite":
-    case "GroupInvite":
+    case "groupinvite":
+    case "alphainvite":
       return "GroupInvite";
-    case "chat_message":
-    case "ChatMessage":
+    case "chatmessage":
       return "ChatMessage";
-    case "market_resolved":
-    case "MarketResolved":
-    case "perp_liquidated":
+    case "marketresolved":
+    case "perpliquidated":
       return "MarketResolved";
-    case "pnl_digest":
-    case "PnLDigest":
+    case "pnldigest":
       return "PnLDigest";
     default:
       return "SocialReply";
