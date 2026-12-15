@@ -2029,7 +2029,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
   const ticks = arr(rec.ticks ?? rec.tickHealth)
     .map((t): AdminTickRow | null => {
       if (!isRecord(t)) return null;
-      const jobName = optStr(t.jobName ?? t.job_name);
+      const jobName = optStr(t.jobName ?? t.job_name)?.trim() ?? null;
       if (!jobName) return null;
       const successAt = num(t.lastSuccessAt ?? t.last_success_at, 0);
       return {
@@ -2062,7 +2062,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
     gameRunning: bool(world.gameRunning ?? world.game_running, true),
     ticks,
     spend: {
-      utcDay: str(spendRec.utcDay ?? spendRec.utc_day, new Date().toISOString().slice(0, 10)),
+      utcDay: str(spendRec.utcDay ?? spendRec.utc_day, new Date().toISOString().slice(0, 10)).trim(),
       dailyBudgetCents: num(spendRec.dailyBudgetCents, 10000),
       confirmedCents: num(spendRec.confirmedCents, 0),
       reservedCents: num(spendRec.reservedCents, 0),
