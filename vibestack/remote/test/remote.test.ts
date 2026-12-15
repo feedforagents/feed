@@ -1216,6 +1216,48 @@ describe("depot", () => {
     expect(await gcDepot(root, Date.now())).toBeNull();
   });
 
+  it("runs depot GC for one caller at a time, leaves a live claim alone, and takes over a stale one", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-depot-claim-"));
+    dirs.push(root);
+    const claim = path.join(root, "gc-claim");
+    const [first, second] = await Promise.all([gcDepot(root, Date.now()), gcDepot(root, Date.now())]);
+    expect([first, second].filter((pass) => pass !== null)).toEqual([{ freedBytes: 0, finished: true }]);
+    expect(fs.existsSync(claim)).toBe(false);
+    fs.rmSync(path.join(root, "gc-at"));
+    fs.writeFileSync(claim, "another-process");
+    expect(await gcDepot(root, Date.now())).toBeNull();
+    expect(fs.readFileSync(claim, "utf8")).toBe("another-process");
+    const stale = new Date(Date.now() - 11 * 60_000);
+    fs.utimesSync(claim, stale, stale);
+    expect(await gcDepot(root, Date.now())).toEqual({ freedBytes: 0, finished: true });
+    expect(fs.existsSync(claim)).toBe(false);
+  });
+
+  it("never releases a successor's depot GC claim after a stale takeover", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-depot-release-"));
+    dirs.push(root);
+    const claim = path.join(root, "gc-claim");
+    // Interleave a stale takeover at the release rename: by the time this
+    // pass releases, the claim on disk is a successor's fresh claim, and
+    // the release must leave it standing for the successor's pass.
+    const rename = fs.renameSync.bind(fs);
+    const spy = vi.spyOn(fs, "renameSync").mockImplementation(((from: string, to: string) => {
+      if (String(to).includes(".release.")) {
+        fs.rmSync(claim, { force: true });
+        fs.writeFileSync(claim, "successor");
+      }
+      return rename(from, to);
+    }) as typeof fs.renameSync);
+    try {
+      expect(await gcDepot(root, Date.now())).toEqual({ freedBytes: 0, finished: true });
+    } finally { spy.mockRestore(); }
+    expect(fs.readFileSync(claim, "utf8")).toBe("successor");
+    expect(fs.readdirSync(root).filter((name) => name.includes(".release."))).toEqual([]);
+    fs.rmSync(path.join(root, "gc-at"));
+    expect(await gcDepot(root, Date.now())).toBeNull();
+    expect(fs.readFileSync(claim, "utf8")).toBe("successor");
+  });
+
   it("copies spec results where the depot is on another device, whole and with their times, and takes none back that it forgot", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-copied-"));
     dirs.push(root);

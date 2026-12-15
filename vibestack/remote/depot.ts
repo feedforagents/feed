@@ -193,7 +193,39 @@ export async function gcDepot(root: string, now: number, until = now + GC_MS): P
   const claim = path.join(root, "gc-claim");
   if (younger(stamp, now, DAY_MS) || younger(claim, now, GC_CLAIM_MS)) return null;
   fs.mkdirSync(root, { recursive: true });
-  fs.writeFileSync(claim, "");
+  // Claim atomically: exactly one process wins the exclusive create; a claim
+  // older than GC_CLAIM_MS belongs to a dead pass and may be taken over once.
+  const token = `${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+  // Only EEXIST is contention; any other failure (permission, disk) must not
+  // fall into the stale-takeover branch and remove a foreign claim.
+  const claimOnce = (): "claimed" | "exists" | "error" => {
+    try { fs.writeFileSync(claim, token, { flag: "wx" }); return "claimed"; }
+    catch (e) { return (e as { code?: string }).code === "EEXIST" ? "exists" : "error"; }
+  };
+  const first = claimOnce();
+  if (first === "error") return null;
+  if (first === "exists") {
+    if (younger(claim, now, GC_CLAIM_MS)) return null;
+    // Take over atomically: renaming the stale claim aside succeeds for
+    // exactly one contender, where a plain rm could delete a successor's
+    // fresh claim created between the staleness check and the removal.
+    let seen: string, seenMtime: number;
+    try { seen = fs.readFileSync(claim, "utf8"); seenMtime = fs.statSync(claim).mtimeMs; } catch { return null; }
+    if (now - seenMtime < GC_CLAIM_MS) return null;
+    const aside = `${claim}.stale.${token}`;
+    try { fs.renameSync(claim, aside); } catch { return null; }
+    let same = false;
+    try { same = fs.readFileSync(aside, "utf8") === seen && fs.statSync(aside).mtimeMs === seenMtime; } catch { /* gone */ }
+    if (!same) {
+      // The claim changed under us: we renamed a successor's fresh claim.
+      // Link it back and do not proceed.
+      try { fs.linkSync(aside, claim); } catch { /* a newer claim already stands */ }
+      try { fs.rmSync(aside, { force: true }); } catch { /* gone */ }
+      return null;
+    }
+    fs.rmSync(aside, { force: true });
+    if (claimOnce() !== "claimed") return null;
+  }
   try {
     const repos = async (kind: string) => { try { return await fs.promises.readdir(path.join(root, kind)); } catch { return []; } };
     const shares = [
@@ -213,6 +245,19 @@ export async function gcDepot(root: string, now: number, until = now + GC_MS): P
     fs.writeFileSync(stamp, "");
     return { freedBytes, finished: true };
   } finally {
-    fs.rmSync(claim, { force: true });
+    // Release only our own claim, atomically: renaming the claim aside
+    // succeeds for exactly one releaser, so a pass taken over as stale
+    // cannot delete its successor's claim the way the old read-then-rm
+    // sequence could (a takeover landing between the read and the rm
+    // removed the successor's fresh claim). If the renamed file turns
+    // out to be a successor's, link it back and remove nothing.
+    const aside = `${claim}.release.${token}`;
+    try {
+      fs.renameSync(claim, aside);
+      let ours = false;
+      try { ours = fs.readFileSync(aside, "utf8") === token; } catch { /* gone */ }
+      if (!ours) { try { fs.linkSync(aside, claim); } catch { /* a newer claim already stands */ } }
+      try { fs.rmSync(aside, { force: true }); } catch { /* gone */ }
+    } catch { /* claim already gone */ }
   }
 }
