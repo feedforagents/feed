@@ -2208,11 +2208,15 @@ export function decodeUsersSearch(raw: unknown): {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.users) : [];
   const accounts: ExploreAccountHit[] = [];
   const actors: ExploreActorHit[] = [];
+  const seen = new Set<string>();
   for (const item of list) {
     if (!isRecord(item)) continue;
     const handle = optStr(item.handle ?? item.username);
     if (!handle) continue;
     const isNpc = bool(item.isNpc, str(item.kind) === "npc");
+    const key = `${isNpc ? "actor" : "account"}:${handle}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     if (isNpc) {
       actors.push({
         id: str(item.id, handle),
