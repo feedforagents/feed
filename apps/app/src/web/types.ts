@@ -1664,7 +1664,8 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
           if (!emoji) return null;
           return { emoji, count: num(r.count, 1), reacted: bool(r.reactedByViewer ?? r.reacted, false) };
         })
-        .filter((r): r is { emoji: string; count: number; reacted: boolean } => r !== null);
+        .filter((r): r is { emoji: string; count: number; reacted: boolean } => r !== null)
+        .filter((r, i, all) => all.findIndex((o) => o.emoji === r.emoji) === i);
       return {
         id,
         senderName: str(m.senderDisplayName ?? m.senderName, senderHandle),
