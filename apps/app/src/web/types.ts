@@ -932,7 +932,7 @@ export function decodePostThread(raw: unknown, viewerAccountId?: string | null):
     post,
     parentPost,
     ancestors,
-    replies: arr(raw.replies).map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null),
+    replies: arr(raw.replies).map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null && p.card.id !== parentPost?.card.id && !ancestors.some((a) => a.card.id === p.card.id)),
   };
 }
 
