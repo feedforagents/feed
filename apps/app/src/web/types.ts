@@ -1817,7 +1817,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const id = optStr(p.id ?? p.accountId);
   const handle = optStr(p.handle);
   if (!id || !handle) return null;
-  const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
+  const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient)?.trim() ?? null;
   const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
   const isOwnProfile = viewerAccountId !== null && viewerAccountId === id;
   const createdAtMs = num(p.createdAt ?? p.created_at, 0);
@@ -1854,7 +1854,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     postsNextCursor: optStr(raw.nextCursor),
     positions: decodePositions(raw.positions),
     summary: {
-      displayName: str(p.displayName, handle),
+      displayName: str(p.displayName, handle).trim() || handle,
       handle,
       ...(avatarUrl ? { avatarUrl } : {}),
       ...(bannerUrl ? { bannerUrl } : {}),
