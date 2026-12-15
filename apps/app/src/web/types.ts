@@ -652,7 +652,8 @@ export function decodeAgentGrant(raw: unknown): AgentGrantSummary | null {
 }
 
 function optNum(value: unknown): number | null {
-  return value === null || value === undefined ? null : parseFiniteNumber(value);
+  const parsed = value === null || value === undefined ? null : parseFiniteNumber(value);
+  return parsed !== null && parsed < 0 ? null : parsed;
 }
 
 export function decodeViewer(raw: unknown): ViewerSession | null {
