@@ -5,13 +5,13 @@ export type SkeletonProps = Omit<ComponentProps<"div">, "children">;
 
 /** A placeholder in the shape of content still loading; size it with `className`. */
 export function Skeleton({ className, ...props }: SkeletonProps) {
-  return <div aria-hidden className={cn("h-4 w-full animate-pulse rounded-md bg-muted", className)} {...props} />;
+  return <div className={cn("h-4 w-full animate-pulse rounded-md bg-muted", className)} {...props} aria-hidden />;
 }
 
 /** Loading skeleton mimicking an X-style feed post row. */
 export function PostCardSkeleton({ className, ...props }: SkeletonProps) {
   return (
-    <div aria-hidden className={cn("flex gap-3 border-b border-border bg-background px-4 py-3.5", className)} {...props}>
+    <div className={cn("flex gap-3 border-b border-border bg-background px-4 py-3.5", className)} {...props} aria-hidden>
       <Skeleton className="size-10 shrink-0 rounded-full" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-center gap-2">
@@ -33,7 +33,7 @@ export function PostCardSkeleton({ className, ...props }: SkeletonProps) {
 /** Loading skeleton mimicking a right-rail widget card. */
 export function WidgetPanelSkeleton({ className, ...props }: SkeletonProps) {
   return (
-    <div aria-hidden className={cn("flex flex-col gap-3 border-b border-border bg-background py-3", className)} {...props}>
+    <div className={cn("flex flex-col gap-3 border-b border-border bg-background py-3", className)} {...props} aria-hidden>
       <Skeleton className="h-4 w-24" />
       <div className="flex flex-col gap-2.5">
         <Skeleton className="h-3.5 w-full" />
