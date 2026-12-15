@@ -765,11 +765,13 @@ function decodeMarketBadge(
       const oddsPct = Math.min(99, Math.max(1, Math.round(rawOdds)));
       const rawClosesAt = badgeRaw.closesAt ?? badgeRaw.closes_at ?? badgeRaw.expiresAt ?? badgeRaw.expires_at;
       const closesAt =
-        typeof rawClosesAt === "string" && rawClosesAt.trim() !== ""
+        typeof rawClosesAt === "string" && rawClosesAt.trim() !== "" && Number.isNaN(Date.parse(rawClosesAt)) && Number.isNaN(Number(rawClosesAt))
           ? rawClosesAt
-          : typeof rawClosesAt === "number" && rawClosesAt > 0
-            ? formatCountdown(rawClosesAt)
-            : undefined;
+          : typeof rawClosesAt === "string" && rawClosesAt.trim() !== ""
+            ? formatCountdown(Number.isNaN(Number(rawClosesAt)) ? Date.parse(rawClosesAt) : Number(rawClosesAt))
+            : typeof rawClosesAt === "number" && rawClosesAt > 0
+              ? formatCountdown(rawClosesAt)
+              : undefined;
       const status = decodeBadgeStatus(badgeRaw.status, bool(badgeRaw.resolved, false));
       const resolvedOutcome = decodeBadgeResolvedOutcome(badgeRaw.resolvedOutcome ?? badgeRaw.resolved_outcome);
       const yesShares = optNum(badgeRaw.yesShares ?? badgeRaw.yes_shares);
