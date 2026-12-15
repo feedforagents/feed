@@ -994,7 +994,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
       id,
       question: str(raw.question, id),
       timeframe: str(raw.timeframe, "1d"),
-      phase: toPredictionPhase(status),
+      phase: (status === "open" || status === "Trading") && expiresAt > 0 && expiresAt <= Date.now() ? "AwaitingProof" : toPredictionPhase(status),
       yesOddsPct: Math.min(98, Math.max(2, Math.round(yesPriceBps / 100))),
       liquidityPts: formatPts(liquidityCents / 100),
       ...(yesShares > 0 && noShares > 0 ? { yesShares, noShares } : {}),
