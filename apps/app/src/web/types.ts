@@ -1960,7 +1960,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
     parsedHosts.push({
       launcher: {
         id: uiId,
-        label: str(entry.label, base?.label ?? uiId),
+        label: str(entry.label, base?.label ?? uiId).trim() || base?.label || uiId,
         ...(base?.mark ? { mark: base.mark } : {}),
         launchKind,
         ...(href ? { href } : {}),
@@ -1969,7 +1969,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
       cliCommand: optStr(entry.cliCommand),
       webUrl: optStr(entry.webUrl),
       resolvedLaunchKind: launchRaw,
-      notes: str(entry.notes, ""),
+      notes: str(entry.notes, "").trim(),
     });
   }
   const hosts = parsedHosts.length > 0
