@@ -2142,7 +2142,9 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
       if (!isRecord(r)) return null;
       const id = optStr(r.id);
       if (!id) return null;
-      const createdAtMs = num(r.createdAt ?? r.created_at, 0);
+      const rawCreatedAtMs = num(r.createdAt ?? r.created_at, 0);
+      const createdAtMs =
+        rawCreatedAtMs >= 1_000_000_000 && rawCreatedAtMs < 100_000_000_000 ? rawCreatedAtMs * 1000 : rawCreatedAtMs;
       return {
         id,
         reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id, "user"),
