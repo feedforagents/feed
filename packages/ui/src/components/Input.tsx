@@ -7,7 +7,8 @@ export type InputProps = Omit<ComponentProps<"input">, "children"> & {
 };
 
 /** A single-line text field. Name it with a `Label` or `aria-label`. */
-export function Input({ invalid = false, className, ...props }: InputProps) {
+export function Input({ invalid: invalidProp = false, className, ...props }: InputProps) {
+  const invalid = invalidProp === true || (typeof invalidProp === "string" && invalidProp.trim().toLowerCase() === "true");
   return (
     <input
       aria-invalid={invalid || undefined}
