@@ -684,7 +684,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
 export function decodeAuthMe(raw: unknown): AuthMePayload {
   const rec = isRecord(raw) ? raw : {};
   const viewer = decodeViewer(rec.viewer ?? rec.account);
-  const authenticated = bool(rec.authenticated, viewer !== null) && viewer !== null;
+  const authenticated = viewer !== null;
   const acceptedCountries = arr(rec.acceptedCountries).filter((c): c is string => typeof c === "string");
   return {
     authenticated,
