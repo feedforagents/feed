@@ -1056,7 +1056,9 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
   return list
     .map((entry, idx): AppMarketHistoryPoint | null => {
       if (!isRecord(entry)) return null;
-      const recordedAt = num(entry.recordedAt ?? entry.recorded_at ?? entry.time, 0);
+      const rawRecordedAt = entry.recordedAt ?? entry.recorded_at ?? entry.time;
+      const recordedAt =
+        typeof rawRecordedAt === "string" && Number.isNaN(Number(rawRecordedAt)) ? Date.parse(rawRecordedAt) || 0 : num(rawRecordedAt, 0);
       if (recordedAt <= 0) return null;
       const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
       const yesPriceBps = entry.yesPriceBps !== undefined && entry.yesPriceBps !== null
