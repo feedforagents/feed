@@ -1316,11 +1316,11 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const accountId = optStr(entry.accountId ?? entry.account_id);
   const handle = optStr(entry.handle);
   if (!accountId && !handle) return null;
-  const winRatePct = typeof entry.winRatePct === "number"
+  const winRatePct = Math.min(100, Math.max(0, typeof entry.winRatePct === "number"
     ? Math.round(entry.winRatePct)
     : typeof entry.winRateBps === "number"
       ? Math.round(entry.winRateBps / 100)
-      : Math.round(num(entry.winRate, 0) * 100);
+      : Math.round(num(entry.winRate, 0) * 100)));
   const balanceCents = num(entry.balanceCents ?? entry.balance_cents, 0);
   const positionValueCents = num(entry.positionValueCents ?? entry.position_value_cents, 0);
   const equityCents = num(entry.equityCents ?? entry.equity_cents, balanceCents + positionValueCents);
