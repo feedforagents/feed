@@ -1332,8 +1332,8 @@
 
       if (kind === "create-group") {
         var title = String(fd.get("title") || "").trim();
-        var mems = String(fd.get("members") || "").split(",").map(function (s) { return s.replace(/^@/, "").trim().toLowerCase(); }).filter(Boolean);
-        var fullMems = [state.viewerHandle].concat(mems.filter(function (m) { return m !== state.viewerHandle; }));
+        var mems = String(fd.get("members") || "").split(",").map(function (s) { return s.trim().replace(/^@/, "").trim().toLowerCase(); }).filter(Boolean);
+        var fullMems = [state.viewerHandle].concat(mems.filter(function (m, i) { return m !== state.viewerHandle && mems.indexOf(m) === i; }));
         var grp = { id: "chat_grp_" + (++state.nextId), kind: "UserGroup", title: title, ownerHandle: state.viewerHandle, members: fullMems, unread: 0, messages: [] };
         state.chats.unshift(grp);
         state.activeChatId = grp.id;
