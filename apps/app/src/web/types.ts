@@ -865,10 +865,10 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const badgeRaw = isRecord(raw.marketBadge) ? raw.marketBadge : null;
   const marketBadge = decodeMarketBadge(badgeRaw, ticker, marketId, showTradeEmbed);
   const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl);
-  const viaClientName = optStr(raw.viaClientName ?? raw.via_client_name);
-  const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
-  const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle);
-  const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name);
+  const viaClientName = optStr(raw.viaClientName ?? raw.via_client_name)?.trim() ?? null;
+  const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle)?.trim() ?? null;
+  const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle)?.trim() ?? null;
+  const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name)?.trim() ?? null;
   return {
     authorId,
     authorKind: str(raw.authorKind ?? raw.author_kind, "user"),
