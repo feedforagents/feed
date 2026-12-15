@@ -752,7 +752,7 @@ function decodeMarketBadge(
 ): PostCardData["marketBadge"] {
   if (!showTradeEmbed) return undefined;
   if (badgeRaw) {
-    const kind = optStr(badgeRaw.kind);
+    const kind = optStr(badgeRaw.kind)?.trim().toLowerCase();
     if (kind === "prediction") {
       const marketId = optStr(badgeRaw.marketId ?? badgeRaw.market_id) ?? postMarketId ?? undefined;
       const question = str(badgeRaw.question ?? badgeRaw.label, "Prediction market");
