@@ -1640,7 +1640,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
         peerHandle: chatType === "Direct" ? peer?.handle ?? null : null,
         members,
         isOwner: createdBy !== "" && createdBy === viewerId,
-        isBlocked: bool(c.isBlocked, false),
+        isBlocked: chatType === "Direct" ? bool(c.isBlocked, false) : false,
       };
     })
     .filter((c): c is AppChatSummary => c !== null);
