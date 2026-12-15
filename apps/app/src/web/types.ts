@@ -674,7 +674,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     emailVerifiedAt: optNum(raw.emailVerifiedAt ?? raw.email_verified_at),
     uiMode: modeRaw === "social" || modeRaw === "SocialMode" ? "social" : "game",
     balanceCents: num(raw.balanceCents ?? raw.balance_cents, 0),
-    startingGrantCents: num(raw.startingGrantCents ?? raw.starting_grant_cents, 10000),
+    startingGrantCents: num(raw.startingGrantCents ?? raw.starting_grant_cents, 10000) > 0 ? num(raw.startingGrantCents ?? raw.starting_grant_cents, 10000) : 10000,
     isAdmin: bool(raw.isAdmin ?? raw.is_admin, false),
     isReviewer: bool(raw.isReviewer ?? raw.is_reviewer, false),
     agentGrant: decodeAgentGrant(raw.agentGrant ?? raw.activeGrant ?? raw.activeAgentGrant),
