@@ -4,10 +4,28 @@ import { writeWhole } from "../util.ts";
 
 const manifest = (page: string) => page + ".files.json";
 
-function publicFiles(root: string): string[] {
+function publicFiles(root: string, ancestors: ReadonlySet<string> = new Set()): string[] {
+  let real: string;
+  try {
+    real = fs.realpathSync(root);
+  } catch {
+    return [];
+  }
+  // A symlink back to an ancestor (or to itself) would otherwise recurse until
+  // the OS refuses with ELOOP, crashing the build over a public directory the
+  // bundler copies only the readable files from. A dangling symlink likewise
+  // names no copied file, so it is skipped rather than throwing ENOENT.
+  if (ancestors.has(real)) return [];
+  const seen = new Set(ancestors).add(real);
   return fs.readdirSync(root).flatMap((name) => {
     const file = path.join(root, name);
-    return fs.statSync(file).isDirectory() ? publicFiles(file).map((child) => name + "/" + child) : [name];
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(file);
+    } catch {
+      return [];
+    }
+    return stat.isDirectory() ? publicFiles(file, seen).map((child) => name + "/" + child) : [name];
   });
 }
 
