@@ -1115,7 +1115,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
         amountPts: notionalCents / 100,
         priceLabel,
         ...(marketKind === "prediction" && sharesOrSize > 0 ? { shares: sharesOrSize / 100 } : {}),
-        timeAgoLabel: createdAt > 0 ? formatTimeLabel(createdAt) : "just now",
+        timeAgoLabel: createdAt > 0 ? formatTimeLabel(createdAt) : "",
       };
     })
     .filter((entry): entry is AssetTradeEntry => entry !== null);
