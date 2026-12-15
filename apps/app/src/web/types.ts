@@ -1766,15 +1766,19 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const ticker = optStr(n.ticker);
       const rawMarketKind = str(n.marketKind ?? n.market_kind, "").toLowerCase();
       const marketKind: "perp" | "prediction" | null =
-        rawMarketKind === "perp"
+        ticker && !marketId
           ? "perp"
-          : rawMarketKind === "prediction"
+          : marketId && !ticker
             ? "prediction"
-            : ticker
+            : rawMarketKind === "perp"
               ? "perp"
-              : marketId
+              : rawMarketKind === "prediction"
                 ? "prediction"
-                : null;
+                : ticker
+                  ? "perp"
+                  : marketId
+                    ? "prediction"
+                    : null;
       const read = bool(n.isRead ?? n.read, false);
       const inviteStatus = str(n.inviteStatus ?? n.invite_status, "").toLowerCase();
       const invitePending =
