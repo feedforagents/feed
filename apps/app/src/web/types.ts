@@ -1492,7 +1492,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     ...(orgAvatarUrl ? { orgAvatarUrl } : {}),
     ...(coverImageUrl ? { coverImageUrl } : {}),
     category: isProof ? "Resolution Proof" : optStr(rec.category) ?? undefined,
-    timestamp: typeof rec.timestamp === "string" ? rec.timestamp : formatTimeLabel(publishedAtMs),
+    timestamp: typeof rec.timestamp === "string" && rec.timestamp.trim() ? rec.timestamp.trim() : formatTimeLabel(publishedAtMs),
     ...(ticker ? { ticker } : {}),
     relatedMarketId: optStr(rec.relatedMarketId ?? rec.related_market_id),
     isResolutionProof: isProof,
