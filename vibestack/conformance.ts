@@ -797,7 +797,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
 
 export type ComparisonShape = "scalar" | { set: ComparisonShape } | { list: ComparisonShape } | { map: ComparisonShape } | { fields: Record<string, ComparisonShape> } | { variants: Record<string, ComparisonShape> };
 
-function serializeCanonical(raw: unknown, shape: ComparisonShape): string | undefined {
+function serializeCanonical(raw: unknown, shape: ComparisonShape, ancestors: Set<object> = new Set()): string | undefined {
   let value: any = raw;
   if (value !== null && typeof value === "object" && typeof value.toJSON === "function") {
     value = value.toJSON();
@@ -809,6 +809,12 @@ function serializeCanonical(raw: unknown, shape: ComparisonShape): string | unde
   if (t === "boolean") return value ? "true" : "false";
   if (t === "undefined" || t === "function" || t === "symbol") return undefined;
   if (t === "bigint") throw new TypeError("Do not know how to serialize a BigInt");
+  // A Map or Set has no JSON keys, so reading it as a record would call every one of them "{}":
+  // an observation holding one could pass as the empty record the spec expects. A cycle is not
+  // JSON either, and recursing into it overflows the stack instead of saying so.
+  if (value instanceof Map || value instanceof Set || ancestors.has(value))
+    throw new Error("an observation must be a JSON value");
+  ancestors.add(value);
   const current: ComparisonShape = shape !== "scalar" && "variants" in shape
     ? (typeof value.tag === "string" && Object.hasOwn(shape.variants, value.tag) ? shape.variants[value.tag] : "scalar")
     : shape;
@@ -816,16 +822,17 @@ function serializeCanonical(raw: unknown, shape: ComparisonShape): string | unde
     const setElement = current !== "scalar" && "set" in current ? current.set : undefined;
     const element: ComparisonShape = setElement ?? (current !== "scalar" && "list" in current ? current.list : "scalar");
     const len = value.length;
-    if (len === 0) return "[]";
+    if (len === 0) { ancestors.delete(value); return "[]"; }
     const items = new Array<string>(len);
     for (let i = 0; i < len; i++) {
-      items[i] = serializeCanonical(value[i], element) ?? "null";
+      items[i] = serializeCanonical(value[i], element, ancestors) ?? "null";
     }
     if (setElement !== undefined && len > 1) items.sort(compareText);
+    ancestors.delete(value);
     return `[${items.join(",")}]`;
   }
   const keys = Object.keys(value);
-  if (keys.length === 0) return "{}";
+  if (keys.length === 0) { ancestors.delete(value); return "{}"; }
   if (keys.length > 1) keys.sort();
   const fields = current !== "scalar" && "fields" in current ? current.fields : undefined;
   const mapShape = fields === undefined && current !== "scalar" && "map" in current ? current.map : undefined;
@@ -834,12 +841,13 @@ function serializeCanonical(raw: unknown, shape: ComparisonShape): string | unde
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i];
     const childShape = fields ? (Object.hasOwn(fields, key) ? fields[key] : "scalar") : (mapShape ?? "scalar");
-    const serialized = serializeCanonical(value[key], childShape);
+    const serialized = serializeCanonical(value[key], childShape, ancestors);
     if (serialized === undefined) continue;
     if (!first) out += ",";
     else first = false;
     out += `${JSON.stringify(key)}:${serialized}`;
   }
+  ancestors.delete(value);
   return `${out}}`;
 }
 
