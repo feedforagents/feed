@@ -757,9 +757,9 @@ function decodeMarketBadge(
       const marketId = optStr(badgeRaw.marketId ?? badgeRaw.market_id) ?? postMarketId ?? undefined;
       const question = str(badgeRaw.question ?? badgeRaw.label, "Prediction market");
       const rawOdds =
-        typeof badgeRaw.yesPct === "number"
+        typeof badgeRaw.yesPct === "number" && Number.isFinite(badgeRaw.yesPct)
           ? badgeRaw.yesPct
-          : typeof badgeRaw.oddsPct === "number"
+          : typeof badgeRaw.oddsPct === "number" && Number.isFinite(badgeRaw.oddsPct)
             ? badgeRaw.oddsPct
             : num(badgeRaw.yesPriceBps, 5000) / 100;
       const oddsPct = Math.min(99, Math.max(1, Math.round(rawOdds)));
@@ -804,7 +804,7 @@ function decodeMarketBadge(
         kind: "perp",
         ticker: perpTicker,
         label,
-        ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
+        ...(typeof badgeRaw.changePct === "number" && Number.isFinite(badgeRaw.changePct) ? { changePct: badgeRaw.changePct } : {}),
       };
     }
     const badgeTicker = str(badgeRaw.ticker, ticker ?? "");
@@ -813,8 +813,8 @@ function decodeMarketBadge(
         kind: "perp",
         ticker: badgeTicker,
         label: str(badgeRaw.label, `Trade $${badgeTicker}`),
-        ...(typeof badgeRaw.oddsPct === "number" ? { oddsPct: badgeRaw.oddsPct } : {}),
-        ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
+        ...(typeof badgeRaw.oddsPct === "number" && Number.isFinite(badgeRaw.oddsPct) ? { oddsPct: badgeRaw.oddsPct } : {}),
+        ...(typeof badgeRaw.changePct === "number" && Number.isFinite(badgeRaw.changePct) ? { changePct: badgeRaw.changePct } : {}),
       };
     }
   }
