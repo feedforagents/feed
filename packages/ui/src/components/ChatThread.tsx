@@ -101,6 +101,8 @@ export type ChatThreadProps = Omit<ComponentProps<"section">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const QUICK_REACTIONS = ["👍", "🔥", "👀", "🎯", "😂", "💀"] as const;
 
 const chatTypeBadge: Record<ChatKind, { label: string; variant: "outline" | "secondary" | "info" }> = {
@@ -313,8 +315,8 @@ export function ChatThread({
   onBack,
   onPeerClick,
   maxMessageChars = 500,
-  loading = false,
-  disabled = false,
+  loading: loadingProp,
+  disabled: disabledProp,
   className,
   ...props
 }: ChatThreadProps) {
@@ -324,6 +326,8 @@ export function ChatThread({
   const [renameDraft, setRenameDraft] = useState(title);
   const [removeHandleDraft, setRemoveHandleDraft] = useState("");
 
+  const loading = normalizeBool(loadingProp);
+  const disabled = normalizeBool(disabledProp);
   const blocked = disabled || loading || sending;
   const trimmed = draft.trim();
   const overLimit = draft.length > maxMessageChars;
