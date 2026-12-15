@@ -1586,7 +1586,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
     })
     .filter((t): t is SearchTagResult => t !== null);
 
-  return { trending, articles, posts, accounts, actors, organizations, tags };
+  return { trending, articles, posts, accounts, actors: actors.filter((a) => !accounts.some((u) => u.handle === a.username)), organizations, tags };
 }
 
 function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
