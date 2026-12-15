@@ -1692,6 +1692,9 @@ export effect function probe() {
     // A fence with an info string does not close a quint block, so what follows is still Quint (and here not valid Quint).
     const fence = await failedStages("spec/index.md", (s) => s.replace("pure val unitPrice = 5", "pure val unitPrice = 5\n```text\nnot quint"));
     assert.ok(fence.includes("model"), fence.join());
+    // A story, rule and quint block inside an HTML comment are hidden from a viewer, so the tools do not read them.
+    const commented = parseSpec(project, "spec/commented.md", `# T\n\n<!--\n## Story: Hidden\n\n### Hidden rule\n\n${F}quint\npure val hidden = 1\n${F}\n-->\n\n## Story: Shown\n\n### Shown rule\n\n${F}quint\npure val shown = 1\n${F}\n`);
+    assert.deepEqual([commented.stories.map((s) => s.title), commented.rules.map((r) => r.key)], [["Story: Shown"], ["Story: Shown / Shown rule"]]);
   });
 
   test("duplicate story headings are rejected instead of sharing review state", async () => {
