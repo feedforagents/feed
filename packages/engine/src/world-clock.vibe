@@ -219,7 +219,34 @@ effect function withJobLockAndErrorHealth<A, E>(
       try recordTickHealth(jobName, resolvedNow, "skipped", "Job lease held by concurrent worker", 0, null, endWall - startWall)
       return onLockBusy()
     }
-    return runBody() catch effect (err: E) => {
+    const leaseLost = try Deferred.make<void>()
+    const heartbeat = fork repeat(
+      effect {
+        const renewNow = try Clock.currentTimeMillis
+        let renewalMatched = true
+        try store.transaction(effect (tx: Tx) => {
+          const rows = try tx.query(
+            "UPDATE feed_job_leases SET lease_until = $3, updated_at = $4 WHERE job_name = $1 AND owner_id = $2 RETURNING job_name",
+            [jobName, ownerId, renewNow + JOB_LEASE_TTL_MS, renewNow],
+          )
+          if (rows.length === 0) renewalMatched = false
+        }) catch effect () => undefined
+        if (!renewalMatched) {
+          try Deferred.succeed(leaseLost, undefined)
+        }
+      },
+      Schedule.spaced("30 seconds"),
+    )
+    try Effect.addFinalizer(() => Fiber.interrupt(heartbeat))
+    return try Effect.race(
+      runBody(),
+      effect {
+        try Deferred.await(leaseLost)
+        const endWall = try Clock.currentTimeMillis
+        recordTickHealth(jobName, resolvedNow, "skipped", "Job lease lost to concurrent worker", 0, null, endWall - startWall) catch effect () => undefined
+        return onLockBusy()
+      },
+    ) catch effect (err: E) => {
       const endWall = try Clock.currentTimeMillis
       recordTickHealth(jobName, resolvedNow, "error", formatErrorMessage(err), 0, null, endWall - startWall) catch effect () => undefined
       throw err
