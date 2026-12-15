@@ -612,6 +612,17 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
     }
     if (s.viewer) {
       void runDomainRefresh("auth", () => hydrateAuth());
+      // Prediction resolution and perp liquidation insert a
+      // market_resolved/perp_liquidated notification row server-side, but
+      // only publish market.resolved/market.perp -- never
+      // notification.created. Reload notifications here so the unread
+      // badge/list do not stay stale until navigation or manual refresh.
+      if (
+        eventType === "market.resolved" ||
+        (eventType === "market.perp" && data && optStr(data.action) === "liquidate")
+      ) {
+        void runDomainRefresh("notifications", () => loadNotifications());
+      }
     }
     return;
   }
