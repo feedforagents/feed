@@ -1559,7 +1559,8 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         initialPriceCents: typeof o.initialPriceCents === "number" ? o.initialPriceCents : null,
       };
     })
-    .filter((o): o is ExploreOrgHit => o !== null);
+    .filter((o): o is ExploreOrgHit => o !== null)
+    .filter((o, i, all) => all.findIndex((x) => x.id === o.id) === i);
 
   const tags = arr(searchRec.tags)
     .map((t): SearchTagResult | null => {
