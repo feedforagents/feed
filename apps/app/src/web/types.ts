@@ -833,7 +833,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const id = optStr(raw.id);
   if (!id) return null;
   const authorId = str(raw.authorId ?? raw.author_id, "");
-  const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown");
+  const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown").trim() || "unknown";
   const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle);
   const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
   const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
@@ -843,7 +843,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
     ? {
         id: str(quoteRaw.id, quotePostId ?? "deleted"),
         authorDisplayName: str(quoteRaw.authorDisplayName ?? quoteRaw.author_display_name, str(quoteRaw.authorHandle, "")),
-        authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, ""),
+        authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, "").trim(),
         ...(quoteAvatar ? { authorAvatarUrl: quoteAvatar } : {}),
         isNpcParody: bool(quoteRaw.isParody ?? quoteRaw.isNpcParody, false),
         content: str(quoteRaw.content),
@@ -866,8 +866,8 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const marketBadge = decodeMarketBadge(badgeRaw, ticker, marketId, showTradeEmbed);
   const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl);
   const viaClientName = optStr(raw.viaClientName ?? raw.via_client_name);
-  const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
-  const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle);
+  const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle)?.trim() ?? null;
+  const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle)?.trim() ?? null;
   const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name);
   return {
     authorId,
