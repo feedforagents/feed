@@ -48,9 +48,11 @@ const Stages = ({ running }: { running: boolean }) => (
     {stagesOf(S.snap?.check?.results ?? [], running).map(({ stage, mark, simulated }) => {
       const label = `${stage}: ${mark || "not run"}${simulated ? `, ${simulated} obligations simulated only` : ""}`;
       return (
-        <li key={stage} title={label} aria-label={label} className="flex items-center gap-1">
-          {mark === "running" ? <Spinner size="sm" label={`${stage}: running`} className="size-3 text-primary" /> : <span aria-hidden className={cn("font-mono font-semibold", MARK[mark][1])}>{MARK[mark][0]}</span>}
-          {stage}{simulated > 0 && <span className="text-warn tabular-nums">{simulated}</span>}
+        <li key={stage} title={label}>
+          <span role="img" aria-label={label} className="flex items-center gap-1">
+            {mark === "running" ? <Spinner size="sm" label={`${stage}: running`} className="size-3 text-primary" /> : <span aria-hidden className={cn("font-mono font-semibold", MARK[mark][1])}>{MARK[mark][0]}</span>}
+            {stage}{simulated > 0 && <span className="text-warn tabular-nums">{simulated}</span>}
+          </span>
         </li>
       );
     })}
