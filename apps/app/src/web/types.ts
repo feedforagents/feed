@@ -1904,8 +1904,8 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
       return {
         id: str(entry.id ?? entry.accountId, handle),
         handle,
-        displayName: str(entry.displayName, handle),
-        avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
+        displayName: str(entry.displayName, handle).trim() || handle,
+        avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url)?.trim() ?? null,
         bio: str(entry.bio, ""),
       };
     })
