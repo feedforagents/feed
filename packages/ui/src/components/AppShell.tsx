@@ -260,9 +260,9 @@ export function AppShell({
   ...props
 }: AppShellProps) {
   const isSocial = mode === "SocialMode";
-  const isWide = layout === "wide";
+  const isWide = typeof layout === "string" && layout.trim().toLowerCase() === "wide";
   const highlightedRoute = activeRoute === undefined ? route : activeRoute;
-  const resolvedTitle = headerTitle ?? navConfig.find((item) => item.id === route)?.label ?? route;
+  const resolvedTitle = typeof headerTitle === "string" && headerTitle.trim() ? headerTitle : (navConfig.find((item) => item.id === route)?.label ?? route);
   const visibleItems = navConfig.filter((item) => (!item.authOnly || signedIn) && (!item.gameOnly || !isSocial));
   const mobileItems = visibleItems.filter((item) => item.mobile).slice(0, 5);
   const visibleTrending = trendingItems.filter((item) => !isSocial || !item.financial);
