@@ -1526,7 +1526,8 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
       };
     })
-    .filter((u): u is ExploreAccountHit => u !== null);
+    .filter((u): u is ExploreAccountHit => u !== null)
+    .filter((u, i, all) => all.findIndex((o) => o.accountId === u.accountId) === i);
   const actors = arr(searchRec.actors)
     .map((a): ExploreActorHit | null => {
       if (!isRecord(a)) return null;
