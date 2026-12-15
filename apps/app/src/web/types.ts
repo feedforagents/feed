@@ -1521,7 +1521,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         accountId: str(u.accountId, handle),
         handle,
         displayName: str(u.displayName, handle),
-        bio: str(u.bio, ""),
+        bio: str(u.bio, "").trim(),
         avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
       };
@@ -1537,7 +1537,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         username,
         name: str(a.name, username),
         tier: str(a.tier, "NPC"),
-        description: str(a.description, ""),
+        description: str(a.description, "").trim(),
         avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl),
         isParody: bool(a.isParody, true),
         viewerFollows: bool(a.viewerFollows ?? a.isFollowing, false),
@@ -1554,7 +1554,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         name: str(o.name, id),
         ticker: optStr(o.ticker),
         orgType: str(o.orgType, "org"),
-        description: str(o.description, ""),
+        description: str(o.description, "").trim(),
         avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl),
         initialPriceCents: typeof o.initialPriceCents === "number" ? o.initialPriceCents : null,
       };
