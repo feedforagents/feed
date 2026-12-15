@@ -1551,11 +1551,11 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       if (!id) return null;
       return {
         id,
-        name: str(o.name, id),
-        ticker: optStr(o.ticker),
+        name: str(o.name, id).trim() || id,
+        ticker: optStr(o.ticker)?.trim() ?? null,
         orgType: str(o.orgType, "org"),
         description: str(o.description, ""),
-        avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl),
+        avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl)?.trim() ?? null,
         initialPriceCents: typeof o.initialPriceCents === "number" ? o.initialPriceCents : null,
       };
     })
