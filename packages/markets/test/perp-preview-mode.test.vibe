@@ -1,0 +1,91 @@
+// spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"
+import { assert, it } from "@effect/vitest"
+import { Store, StoreFailure, migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { MarketFailure, previewPerpOrder } from "../src/index.vibe"
+
+effect function runWithSeededDb<A, E>(body: A!E!Store) {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    return try body
+  }
+}
+
+effect function marketErrorCode<A, R>(program: A!(MarketFailure | StoreFailure)!R): string!!R {
+  return effect {
+    try program
+    return "NONE"
+  } catch (error) => match (error) {
+    when MarketFailure: error.code;
+    when StoreFailure: `STORE:${error.operation}`;
+  }
+}
+
+it.effect('previewPerpOrder refuses add, reduce, and flip modes when there is no position to act on, signed in or not (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () =>
+  runWithSeededDb(effect {
+    const anonymousAddCode = try marketErrorCode(previewPerpOrder({
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 5,
+      mode: "add"
+    }))
+    const anonymousReduceCode = try marketErrorCode(previewPerpOrder({
+      ticker: "XTRPC",
+      side: "short",
+      collateralCents: 1_000,
+      leverage: 5,
+      mode: "reduce"
+    }))
+    const anonymousFlipCode = try marketErrorCode(previewPerpOrder({
+      ticker: "XTRPC",
+      side: "short",
+      collateralCents: 1_000,
+      leverage: 5,
+      mode: "flip"
+    }))
+    const signedInNoPositionFlipCode = try marketErrorCode(previewPerpOrder({
+      ownerId: "user-without-position",
+      ticker: "XTRPC",
+      side: "short",
+      collateralCents: 1_000,
+      leverage: 5,
+      mode: "flip"
+    }))
+    const anonymousOpenPreview = try previewPerpOrder({
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 5,
+      mode: "open"
+    })
+    const anonymousNoModePreview = try previewPerpOrder({
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 5
+    })
+
+    try Effect.try(() => {
+      assert.deepStrictEqual(
+        {
+          anonymousAddCode,
+          anonymousReduceCode,
+          anonymousFlipCode,
+          signedInNoPositionFlipCode,
+          anonymousOpenAction: anonymousOpenPreview.action,
+          anonymousNoModeAction: anonymousNoModePreview.action
+        },
+        {
+          anonymousAddCode: "ORDER_MODE_MISMATCH",
+          anonymousReduceCode: "ORDER_MODE_MISMATCH",
+          anonymousFlipCode: "ORDER_MODE_MISMATCH",
+          signedInNoPositionFlipCode: "ORDER_MODE_MISMATCH",
+          anonymousOpenAction: "open",
+          anonymousNoModeAction: "open"
+        }
+      )
+    })
+  })
+)
