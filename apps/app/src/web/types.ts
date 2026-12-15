@@ -2161,8 +2161,8 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
   return list
     .map((u): AdminUserRow | null => {
       if (!isRecord(u)) return null;
-      const accountId = optStr(u.accountId ?? u.account_id);
-      const handle = optStr(u.handle);
+      const accountId = optStr(u.accountId ?? u.account_id)?.trim() ?? null;
+      const handle = optStr(u.handle)?.trim() ?? null;
       if (!accountId || !handle) return null;
       const createdAtMs = num(u.createdAt ?? u.created_at, 0);
       return {
