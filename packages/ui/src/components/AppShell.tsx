@@ -6,6 +6,8 @@ import { BrandMark, HouseIcon } from "./BrandMark.tsx";
 import { Button } from "./Button.tsx";
 import type { UiMode } from "./ModeToggle.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type AppNavRoute = "Home" | "Explore" | "Markets" | "Wallet" | "Leaderboard" | "Chats" | "Notifications" | "Profile" | "Settings" | "HowToPlay";
 
 export type AppShellLayout = "social" | "wide";
@@ -248,18 +250,20 @@ export function AppShell({
   modeControl,
   accountMenu,
   headerActions,
-  hideDesktopHeader = false,
+  hideDesktopHeader: hideDesktopHeaderProp = false,
   rightRail,
   rightRailSlot,
   mobileDrawer,
   mobileFab,
   bottomBanner,
   children,
-  disabled = false,
+  disabled: disabledProp = false,
   className,
   ...props
 }: AppShellProps) {
   const isSocial = mode === "SocialMode";
+  const hideDesktopHeader = normalizeBool(hideDesktopHeaderProp);
+  const disabled = normalizeBool(disabledProp);
   const isWide = layout === "wide";
   const highlightedRoute = activeRoute === undefined ? route : activeRoute;
   const resolvedTitle = headerTitle ?? navConfig.find((item) => item.id === route)?.label ?? route;
