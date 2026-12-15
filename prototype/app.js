@@ -983,7 +983,7 @@
             if (isBuy) {
               state.cashCents -= pq.grossCents;
               pred.volumePts += Math.round(pq.grossCents / 100);
-              if (held) { held.sharesCentUnits += pq.sharesOut; held.costCents += pq.grossCents; }
+              if (held) { held.sharesCentUnits += pq.sharesOut; held.costCents += pq.grossCents; held.avgPriceCents = Math.round((held.costCents * 100) / held.sharesCentUnits); }
               else state.predPositions.push({ id: "pp_" + (++state.nextId), marketId: pred.id, side: side, sharesCentUnits: pq.sharesOut, costCents: pq.grossCents, avgPriceCents: pq.avgPriceCents });
               state.ledger.unshift({ id: "l_" + (++state.nextId), time: "Just now", event: "Buy " + side + " · " + pred.question.slice(0, 34) + "…", deltaCents: -pq.grossCents, balanceCents: state.cashCents });
               E.addToast(state, "Bought " + (pq.sharesOut / 100).toFixed(2) + " " + side + " shares", "New YES odds: " + (pq.newYesBps / 100).toFixed(1) + "%", "ok");
