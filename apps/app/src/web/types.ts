@@ -1088,7 +1088,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
     .map((entry, idx): AssetTradeEntry | null => {
       if (!isRecord(entry)) return null;
       const id = optStr(entry.id) ?? `trade-${idx}`;
-      const marketKind = str(entry.marketKind ?? entry.market_kind, "perp");
+      const marketKind = str(entry.marketKind ?? entry.market_kind, "perp").trim().toLowerCase();
       const rawSide = str(entry.side, "buy").toLowerCase();
       const traderId = str(entry.traderId ?? entry.trader_id, "trader");
       const handle = optStr(entry.traderHandle ?? entry.handle) ?? traderId;
