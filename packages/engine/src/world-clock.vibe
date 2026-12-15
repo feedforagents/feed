@@ -680,6 +680,7 @@ export effect function runOrganizationTick(nowMs?: number): { readonly skipped: 
       }
       const spend = try getDailySpendStatus(resolvedNow)
       const targetOrgs = spend.batchFraction < 1 ? 2 : 3
+      const cooldownCutoff = resolvedNow - ORG_POST_COOLDOWN_MS
       const store = try Store
       const context = try store.transaction(effect (tx: Tx) => {
         const orgRows = try tx.query(
@@ -696,23 +697,30 @@ export effect function runOrganizationTick(nowMs?: number): { readonly skipped: 
            LIMIT 120`,
           [resolvedNow - 6 * 3_600_000],
         )
+        const cooldownOrgRows = try tx.query(
+          `SELECT DISTINCT author_id
+           FROM feed_posts
+           WHERE author_kind = 'org' AND deleted_at IS NULL AND created_at >= $1`,
+          [cooldownCutoff],
+        )
         const snapshot = try loadPublicWorldSnapshot(tx, resolvedNow)
-        return { orgRows, recentOrgPostRows, worldContext: snapshot.worldContext }
+        return { orgRows, recentOrgPostRows, cooldownOrgRows, worldContext: snapshot.worldContext }
       })
       if (context.orgRows.length === 0) {
         const endWall = try Clock.currentTimeMillis
         try recordTickHealth("organization-tick", resolvedNow, "skipped", null, 0, null, endWall - startWall)
         return { skipped: true, postsCreated: 0 }
       }
-      const cooldownCutoff = resolvedNow - ORG_POST_COOLDOWN_MS
       const recentlyPostedOrgIds = new Set<string>()
+      for (const row of context.cooldownOrgRows) {
+        const authorId = toText(row.author_id) ?? ""
+        if (authorId) recentlyPostedOrgIds.add(authorId)
+      }
       const recentPostsByOrgId = new Map<string, Array<string>>()
       for (const row of context.recentOrgPostRows) {
         const authorId = toText(row.author_id) ?? ""
-        const createdAt = safeNonNegInt(row.created_at, 0)
         const content = sanitizeNarrativeText(toText(row.content) ?? "", 140)
         if (!authorId) continue
-        if (createdAt >= cooldownCutoff) recentlyPostedOrgIds.add(authorId)
         if (content.length > 0) {
           const list = recentPostsByOrgId.get(authorId) ?? []
           if (list.length < 4) {
@@ -722,7 +730,10 @@ export effect function runOrganizationTick(nowMs?: number): { readonly skipped: 
         }
       }
       const cooledRows = context.orgRows.filter((row) => !recentlyPostedOrgIds.has(toText(row.id) ?? ""))
-      const candidateRows = cooledRows.length >= targetOrgs ? cooledRows : context.orgRows
+      const recentRows = cooledRows.length > 0
+        ? context.orgRows.filter((row) => recentlyPostedOrgIds.has(toText(row.id) ?? ""))
+        : []
+      const candidateRows = cooledRows.length > 0 ? cooledRows : context.orgRows
       const bucket = Math.floor(resolvedNow / (routeCadenceMinutes("RouteOrganizationTick") * 60_000))
       const byType = new Map<string, Array<Readonly<Record<string, unknown>>>>()
       for (const row of candidateRows) {
@@ -750,11 +761,12 @@ export effect function runOrganizationTick(nowMs?: number): { readonly skipped: 
           }
         }
       }
-      const targetCount = Math.min(targetOrgs, candidateRows.length)
-      if (selected.length < targetCount) {
-        const startIdx = hashString(`org-fill:${bucket}:${selected.length}`) % candidateRows.length
-        for (let offset = 0; offset < candidateRows.length && selected.length < targetCount; offset += 1) {
-          const fallback = candidateRows[(startIdx + offset) % candidateRows.length]!
+      const targetCount = Math.min(targetOrgs, context.orgRows.length)
+      for (const fillPool of [candidateRows, recentRows]) {
+        if (selected.length >= targetCount || fillPool.length === 0) continue
+        const startIdx = hashString(`org-fill:${bucket}:${selected.length}`) % fillPool.length
+        for (let offset = 0; offset < fillPool.length && selected.length < targetCount; offset += 1) {
+          const fallback = fillPool[(startIdx + offset) % fillPool.length]!
           const id = toText(fallback.id) ?? ""
           if (id && !chosenIds.has(id)) {
             selected.push(fallback)

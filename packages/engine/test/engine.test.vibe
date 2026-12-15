@@ -1281,3 +1281,38 @@ it.effect('Failed live LLM calls the provider answers stay uncertain until recon
     }, { location: "http://127.0.0.1:1/v1/chat/completions" })
   })
 }))
+
+it.effect('Organization tick selects cooled orgs before orgs still in the 30 minute post cooldown (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', () => scoped(effect {
+  const startMs = Date.UTC(2026, 10, 24, 12, 0, 0)
+  try withSeededEngine(startMs, effect {
+    const orgRows = try queryRows("SELECT id FROM feed_organizations WHERE can_be_involved = true ORDER BY id ASC")
+    const orgIds = orgRows.map((r) => toText(r.id) ?? "").filter((id) => id.length > 0)
+    const recentRows = try queryRows(
+      "SELECT DISTINCT author_id FROM feed_posts WHERE author_kind = 'org' AND deleted_at IS NULL AND created_at >= $1",
+      [startMs - 30 * 60_000],
+    )
+    const alreadyRecent = new Set(recentRows.map((r) => toText(r.author_id) ?? ""))
+    const cooledIds = orgIds.filter((id) => !alreadyRecent.has(id)).slice(0, 2)
+    for (const orgId of orgIds) {
+      if (cooledIds.includes(orgId)) continue
+      try queryRows(
+        "INSERT INTO feed_posts (id, author_id, author_kind, content, created_at) VALUES ($1, $2, 'org', $3, $4)",
+        [`cooldown-seed-${orgId}`, orgId, "Recent org update", startMs - 10 * 60_000],
+      )
+    }
+    const beforeRows = try queryRows("SELECT id FROM feed_posts WHERE author_kind = 'org'")
+    const beforeIds = new Set(beforeRows.map((r) => toText(r.id) ?? ""))
+    const tick = try runOrganizationTick(startMs)
+    const afterRows = try queryRows("SELECT id, author_id FROM feed_posts WHERE author_kind = 'org' AND deleted_at IS NULL")
+    const newAuthorIds = afterRows
+      .filter((r) => !beforeIds.has(toText(r.id) ?? ""))
+      .map((r) => toText(r.author_id) ?? "")
+    try check(() => {
+      assert.strictEqual(cooledIds.length, 2)
+      assert.strictEqual(tick.skipped, false)
+      assert.strictEqual(newAuthorIds.length, tick.postsCreated)
+      for (const cooledId of cooledIds) assert.isTrue(newAuthorIds.includes(cooledId))
+      assert.isTrue(newAuthorIds.filter((id) => !cooledIds.includes(id)).length <= 1)
+    })
+  })
+}))
