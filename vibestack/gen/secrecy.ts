@@ -24,6 +24,18 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
   /** A type that is secret itself, directly or as an alias of one, or a list, set or map of such: what is read from it is secret. */
   const secret = (t: Json | undefined): boolean => (t?.kind === "const" ? SECRET.test(t.name.split("::").pop()) || SECRET.test(typedef(t.name).base ?? "") || secret(typedef(t.name).type)
     : t?.kind === "list" || t?.kind === "set" ? secret(t.elem) : t?.kind === "fun" && secret(t.res));
+  /** Whether a secret sits anywhere inside a type: a field, a variant's payload, an element, a map's key or value. */
+  const contains = (t: Json | undefined, seen = new Set<Json>()): boolean => {
+    if (!t || seen.has(t)) return false;
+    seen.add(t);
+    if (secret(t)) return true;
+    const r = resolve(t);
+    return r.kind === "rec" || r.kind === "sum" || r.kind === "tup" ? fields(r).some((f: Json) => contains(f.fieldType, seen))
+      : r.kind === "list" || r.kind === "set" ? contains(r.elem, seen)
+      : r.kind === "fun" ? contains(r.arg, seen) || contains(r.res, seen)
+      : r.kind === "oper" ? r.args.some((a: Json) => contains(a, seen)) || contains(r.res, seen)
+      : false;
+  };
   const name = (t: Json) => (t.kind === "const" ? t.name : t.kind);
   const byName = new Map(funs.map((d) => [d.name as string, d]));
   const valsByName = new Map(vals.map((d) => [d.name as string, d]));
@@ -85,6 +97,9 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
     if (op === "append") return [into(a[1], elem(slot ?? inferred(e.id)), "an element of a list"), carries(a[0], env, at, slot)].some(Boolean);
     if (op === "put" || op === "set") return [into(a[2], elem(slot ?? inferred(e.id)), "a value in a map"), carries(a[0], env, at, slot), carries(a[1], env, at)].some(Boolean);
     if (op === "field") return own || secret(field(inferred(a[0].id), a[1].value)) || carries(a[0], env, at);
+    // Comparing a whole value reads every secret inside it, though no secret field is named: `w == { ...w, card: guess }`
+    // answers whether the secret card is the guess, as surely as `w.card == guess` does.
+    if (op === "eq" || op === "neq") return own || all(a) || a.some((x) => contains(inferred(x.id)));
     return own || all(a);
   };
 
