@@ -1428,7 +1428,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         equityCents: num(econRec.equityCents ?? econRec.equity_cents, 0),
         startingGrantCents: num(econRec.startingGrantCents ?? econRec.starting_grant_cents, 10000),
         totalFeesPaidCents: num(econRec.totalFeesPaidCents ?? econRec.total_fees_paid_cents, 0),
-        netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents, 0),
+        netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents, num(econRec.equityCents ?? econRec.equity_cents, 0) - num(econRec.startingGrantCents ?? econRec.starting_grant_cents, 10000)),
       }
     : null;
   const ledger = arr(rec.ledger)
