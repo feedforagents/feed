@@ -2026,6 +2026,8 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
   const world = isRecord(rec.worldState) ? rec.worldState : rec;
   const rawSpend = rec.spend ?? rec.spendStatus;
   const spendRec = isRecord(rawSpend) ? rawSpend : {};
+  const seenTicks = new Set<string>();
+  const seenHolds = new Set<string>();
   const ticks = arr(rec.ticks ?? rec.tickHealth)
     .map((t): AdminTickRow | null => {
       if (!isRecord(t)) return null;
@@ -2041,7 +2043,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
         lastSuccessLabel: successAt > 0 ? formatTimeLabel(successAt) : "never",
       };
     })
-    .filter((t): t is AdminTickRow => t !== null);
+    .filter((t): t is AdminTickRow => t !== null && !seenTicks.has(t.jobName) && (seenTicks.add(t.jobName), true));
   const manualHolds = arr(rec.manualHolds ?? rec.holds)
     .map((h): AdminHoldMarket | null => {
       if (!isRecord(h)) return null;
@@ -2054,7 +2056,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
         expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
       };
     })
-    .filter((h): h is AdminHoldMarket => h !== null);
+    .filter((h): h is AdminHoldMarket => h !== null && !seenHolds.has(h.id) && (seenHolds.add(h.id), true));
   return {
     currentDay: num(world.currentDay ?? world.current_day, 1),
     currentHour: num(world.currentHour ?? world.current_hour, 0),
