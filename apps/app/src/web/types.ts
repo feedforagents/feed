@@ -1655,7 +1655,9 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       if (!id) return null;
       const senderId = str(m.senderId ?? m.sender_id, "");
       const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
-      const createdAtMs = num(m.createdAt ?? m.created_at, 0);
+      const rawCreatedAtMs = m.createdAt ?? m.created_at;
+      const createdAtMs =
+        typeof rawCreatedAtMs === "string" && Number.isNaN(Number(rawCreatedAtMs)) ? Date.parse(rawCreatedAtMs) || 0 : num(rawCreatedAtMs, 0);
       const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
       const reactions = arr(m.reactions)
         .map((r) => {
@@ -1672,7 +1674,10 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
         ...(senderAvatarUrl ? { senderAvatarUrl } : {}),
         isNpc: str(m.senderKind ?? m.sender_kind) === "npc" || bool(m.isNpc, false),
         isOwn: senderId !== "" && senderId === viewerId,
-        timestamp: typeof m.timestamp === "string" ? m.timestamp : formatTimeLabel(createdAtMs),
+        timestamp:
+          typeof m.timestamp === "string" && Number.isNaN(Date.parse(m.timestamp))
+            ? m.timestamp
+            : formatTimeLabel(createdAtMs > 0 ? createdAtMs : Date.parse(str(m.timestamp))),
         content: str(m.content, ""),
         reactions,
       };
