@@ -581,11 +581,11 @@ export function formatCountdown(expiresAtMs: number): string {
   const diffMs = expiresAtMs - Date.now();
   if (!Number.isFinite(expiresAtMs) || expiresAtMs <= 0) return "";
   if (diffMs <= 0) return "Expired";
-  const mins = Math.floor(diffMs / 60_000);
+  const mins = Math.ceil(diffMs / 60_000);
   if (mins < 60) return `${Math.max(1, mins)}m`;
-  const hours = Math.floor(mins / 60);
+  const hours = Math.ceil(mins / 60);
   if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
+  return `${Math.ceil(hours / 24)}d`;
 }
 
 export function matchAgentLogo(clientName: string | null): AgentLogoKey | undefined {
