@@ -1394,7 +1394,7 @@ export function decodeLeaderboardPage(
     entries,
     totalCount,
     totalPages,
-    page,
+    page: Math.min(page, totalPages),
     pageSize,
     currentUser,
   };
