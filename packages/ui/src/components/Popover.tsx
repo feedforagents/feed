@@ -6,9 +6,12 @@ import { popover } from "../lib/overlay.ts";
 export type PopoverProps = ComponentProps<typeof PopoverPrimitive.Root>;
 export type PopoverContentProps = ComponentProps<typeof PopoverPrimitive.Content>;
 
+const normalizeOpen = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Floating content panel anchored to a trigger element. */
-export function Popover(props: PopoverProps) {
-  return <PopoverPrimitive.Root {...props} />;
+export function Popover({ open, defaultOpen, modal, ...props }: PopoverProps) {
+  return <PopoverPrimitive.Root open={normalizeOpen(open)} defaultOpen={normalizeOpen(defaultOpen)} modal={normalizeOpen(modal)} {...props} />;
 }
 
 /** Trigger that toggles the popover. */
