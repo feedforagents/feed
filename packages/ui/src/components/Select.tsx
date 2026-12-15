@@ -4,6 +4,8 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react";
 import { cn, focusRing, inactive } from "../lib/cn.ts";
 import { popover } from "../lib/overlay.ts";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type SelectProps = ComponentProps<typeof SelectPrimitive.Root>;
 export type SelectTriggerProps = ComponentProps<typeof SelectPrimitive.Trigger> & {
   /** Marks the selection invalid via `aria-invalid` and destructive border. */
@@ -26,9 +28,10 @@ export const SelectGroup = SelectPrimitive.Group;
 export const SelectValue = SelectPrimitive.Value;
 
 /** Button that opens the select listbox. */
-export function SelectTrigger({ invalid = false, className, children, ...props }: SelectTriggerProps) {
+export function SelectTrigger({ invalid = false, disabled: disabledProp, className, children, ...props }: SelectTriggerProps) {
   return (
     <SelectPrimitive.Trigger
+      disabled={normalizeBool(disabledProp)}
       aria-invalid={invalid || undefined}
       className={cn(
         focusRing,
