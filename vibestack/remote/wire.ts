@@ -190,7 +190,7 @@ const isPackRemote = (value: unknown): value is PackRemote =>
   isRecord(value) && typeof value.apiUrl === "string" && typeof value.token === "string" && (value.mode === "rw" || value.mode === "r");
 
 function isRunRequest(run: unknown): run is RunRequest {
-  return isRecord(run) && isSha(run.state) && isSha(run.tree) && typeof run.home === "string" && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job)
+  return isRecord(run) && isName(run.repoKey) && isName(run.key) && isSha(run.state) && isSha(run.tree) && typeof run.home === "string" && typeof run.cwd === "string" && Array.isArray(run.argv) && isJobKey(run.job)
     && (run.stayOn === null || isStayOn(run.stayOn)) && (run.packs === null || isPackRemote(run.packs)) && isRecord(run.needs) && isLifetime(run.needs.lifetime);
 }
 
