@@ -31,10 +31,12 @@ export type RankBadgeProps = {
 };
 
 /** Trophy, medal, or award badge for top-10 leaderboard positions. */
-export function RankBadge({ rank, size = "md", showLabel = true, className }: RankBadgeProps) {
-  if (rank > 10 || rank < 1) {
+export function RankBadge({ rank, size: sizeProp = "md", showLabel = true, className }: RankBadgeProps) {
+  if (!Number.isInteger(rank) || rank > 10 || rank < 1) {
     return null;
   }
+  const normalizedSize = typeof sizeProp === "string" ? sizeProp.trim().toLowerCase() : sizeProp;
+  const size = normalizedSize === "sm" || normalizedSize === "lg" ? normalizedSize : "md";
 
   const BadgeIcon = rank === 1 ? Trophy : rank <= 3 ? Medal : Award;
   const badgeColor = rank === 1 ? "text-warn" : rank <= 3 ? "text-foreground" : "text-muted-foreground";
@@ -62,7 +64,12 @@ export type RankNumberProps = {
 };
 
 /** Circular numeric rank indicator highlighting top-3 and top-10 placements. */
-export function RankNumber({ rank, size = "md", className }: RankNumberProps) {
+export function RankNumber({ rank, size: sizeProp = "md", className }: RankNumberProps) {
+  if (!Number.isInteger(rank) || rank < 1) {
+    return null;
+  }
+  const normalizedSize = typeof sizeProp === "string" ? sizeProp.trim().toLowerCase() : sizeProp;
+  const size = normalizedSize === "sm" || normalizedSize === "lg" ? normalizedSize : "md";
   const tone =
     rank === 1
       ? "bg-warn/15 text-warn"
