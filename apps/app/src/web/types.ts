@@ -1700,7 +1700,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
         tier: optStr(inv.tier),
-        status: str(inv.status, "pending"),
+        status: str(inv.status, "pending").trim(),
       };
     })
     .filter((inv): inv is AppAlphaInvite => inv !== null && inv.status === "pending");
