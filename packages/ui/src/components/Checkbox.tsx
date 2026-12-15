@@ -8,10 +8,12 @@ export type CheckboxProps = Omit<ComponentProps<typeof CheckboxPrimitive.Root>, 
 };
 
 /** A yes-or-no choice. Name it with a `Label` or `aria-label`. */
-export function Checkbox({ invalid = false, className, ...props }: CheckboxProps) {
+export function Checkbox({ invalid = false, disabled: disabledProp, className, ...props }: CheckboxProps) {
+  const disabled = disabledProp === true || (typeof disabledProp === "string" && disabledProp.trim().toLowerCase() === "true");
   return (
     <CheckboxPrimitive.Root
       aria-invalid={invalid || undefined}
+      disabled={disabled}
       className={cn(
         focusRing,
         "peer inline-flex size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-background disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
