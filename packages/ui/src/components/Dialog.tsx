@@ -13,9 +13,12 @@ export type DialogContentProps = ComponentProps<typeof DialogPrimitive.Content> 
 export type DialogTitleProps = ComponentProps<typeof DialogPrimitive.Title>;
 export type DialogDescriptionProps = ComponentProps<typeof DialogPrimitive.Description>;
 
+const normalizeOpen = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** A modal task: holds a `DialogTrigger` and a `DialogContent`. */
-export function Dialog(props: DialogProps) {
-  return <DialogPrimitive.Root {...props} />;
+export function Dialog({ open, defaultOpen, modal, ...props }: DialogProps) {
+  return <DialogPrimitive.Root open={normalizeOpen(open)} defaultOpen={normalizeOpen(defaultOpen)} modal={normalizeOpen(modal)} {...props} />;
 }
 
 /** Opens the dialog; pass `asChild` to use a `Button`. */
