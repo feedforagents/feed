@@ -2212,13 +2212,13 @@ export function decodeUsersSearch(raw: unknown): {
     if (!isRecord(item)) continue;
     const handle = optStr(item.handle ?? item.username);
     if (!handle) continue;
-    const isNpc = bool(item.isNpc, str(item.kind) === "npc");
+    const isNpc = bool(item.isNpc, str(item.kind).trim() === "npc");
     if (isNpc) {
       actors.push({
         id: str(item.id, handle),
         username: handle,
         name: str(item.displayName ?? item.name, handle),
-        tier: str(item.tier, "NPC"),
+        tier: str(item.tier, "NPC").trim(),
         description: str(item.description, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
         isParody: true,
