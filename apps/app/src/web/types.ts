@@ -641,13 +641,19 @@ export function decodeAgentGrant(raw: unknown): AgentGrantSummary | null {
   const grantId = optStr(raw.grantId ?? raw.grant_id);
   const clientName = optStr(raw.clientName ?? raw.client_name);
   if (!grantId || !clientName) return null;
+  const rawConnectedAtMs = num(raw.createdAt ?? raw.created_at);
+  const connectedAtMs =
+    rawConnectedAtMs >= 1_000_000_000 && rawConnectedAtMs < 100_000_000_000 ? rawConnectedAtMs * 1000 : rawConnectedAtMs;
+  const rawLastUsedAtMs = num(raw.lastUsedAt ?? raw.last_used_at);
+  const lastUsedAtMs =
+    rawLastUsedAtMs >= 1_000_000_000 && rawLastUsedAtMs < 100_000_000_000 ? rawLastUsedAtMs * 1000 : rawLastUsedAtMs;
   return {
     grantId,
     clientName,
     agentMark: matchAgentLogo(clientName),
     scopes: decodeScopesRecord(raw.scopes ?? raw.scopeSet),
-    connectedAt: typeof raw.connectedAt === "string" ? raw.connectedAt : formatTimeLabel(num(raw.createdAt ?? raw.created_at)),
-    lastUsedAt: typeof raw.lastUsedAt === "string" ? raw.lastUsedAt : formatTimeLabel(num(raw.lastUsedAt ?? raw.last_used_at)),
+    connectedAt: typeof raw.connectedAt === "string" ? raw.connectedAt : formatTimeLabel(connectedAtMs),
+    lastUsedAt: typeof raw.lastUsedAt === "string" ? raw.lastUsedAt : formatTimeLabel(lastUsedAtMs),
   };
 }
 
