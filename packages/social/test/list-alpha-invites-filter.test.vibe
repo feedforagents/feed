@@ -1,0 +1,46 @@
+// spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
+import { assert, it } from "@effect/vitest"
+import {
+  createNpcAlphaInvite,
+  createUserGroupChat,
+  listAlphaInvites,
+  listPendingGroupInvites
+} from "../src/index.vibe"
+import { TestClock } from "effect/testing"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'listAlphaInvites returns only NPC alpha invites, not user-group invites (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
+  () => effect {
+    try TestClock.setTime(1_760_002_000_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["lai-alice", "Alpha Filter Alice"],
+        ["lai-bob", "Alpha Filter Bob"]
+      ])
+
+      const group = try createUserGroupChat("lai-alice", "Alpha Filter Desk", ["lai-bob"])
+      const alphaInvite = try createNpcAlphaInvite({
+        actorId: "ailon-musk",
+        targetAccountId: "lai-bob"
+      })
+      const allPending = try listPendingGroupInvites("lai-bob", "all")
+      const alphaPending = try listAlphaInvites("lai-bob")
+
+      assert.deepStrictEqual(
+        {
+          allChatIds: allPending.map((item) => item.chatId).sort(),
+          alphaIds: alphaPending.map((item) => item.id),
+          alphaChatKinds: alphaPending.map((item) => item.chatKind),
+          alphaIsAlpha: alphaPending.map((item) => item.isAlpha)
+        },
+        {
+          allChatIds: [alphaInvite.chatId, group.id].sort(),
+          alphaIds: [alphaInvite.id],
+          alphaChatKinds: ["npc_alpha"],
+          alphaIsAlpha: [true]
+        }
+      )
+    }
+  }
+)
