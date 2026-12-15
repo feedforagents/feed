@@ -317,8 +317,9 @@ const quantile = (values: number[], q: number) => {
  * largest box, since a larger limit could never be admitted.
  */
 export function suggestLimit(runs: readonly Pick<RunRecord, "outcome" | "peakBytes" | "limitBytes">[], largestBoxBytes: number | null): { gb: number; capped: boolean } | null {
-  const completed = runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled" && r.peakBytes > 0).map((r) => r.peakBytes);
-  const oomLimit = Math.max(0, ...runs.filter((r) => r.outcome === "oom").map((r) => r.limitBytes));
+  const usable = (bytes: number) => Number.isFinite(bytes) && bytes > 0;
+  const completed = runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled" && usable(r.peakBytes)).map((r) => r.peakBytes);
+  const oomLimit = Math.max(0, ...runs.filter((r) => r.outcome === "oom" && usable(r.limitBytes)).map((r) => r.limitBytes));
   if (!completed.length && !oomLimit) return null;
   const wanted = Math.max(1, Math.ceil((Math.max(quantile(completed, 0.95), oomLimit) * 1.3) / GB));
   const cap = largestBoxBytes ? Math.max(1, Math.floor((largestBoxBytes * FIT) / GB)) : Infinity;
