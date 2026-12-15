@@ -1131,7 +1131,7 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
   return {
     ticker,
     side: str(rec.side, "long").toLowerCase() === "short" ? "short" : "long",
-    action: str(rec.action, "open"),
+    action: str(rec.action, "open").trim(),
     collateralCents: num(rec.collateralCents, 0),
     sizeCents: num(rec.sizeCents, 0),
     leverage: num(rec.leverage, 1),
