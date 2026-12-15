@@ -1434,7 +1434,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
   const ledger = arr(rec.ledger)
     .map((entry): AppLedgerEntry | null => {
       if (!isRecord(entry)) return null;
-      const id = optStr(entry.id);
+      const id = optStr(entry.id)?.trim();
       if (!id) return null;
       const createdAtMs = num(entry.createdAt ?? entry.created_at, 0);
       return {
@@ -1442,7 +1442,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         kind: str(entry.kind, "entry"),
         deltaCents: num(entry.deltaCents ?? entry.delta_cents, 0),
         balanceAfterCents: num(entry.balanceAfterCents ?? entry.balance_after_cents, 0),
-        refId: optStr(entry.refId ?? entry.ref_id),
+        refId: optStr(entry.refId ?? entry.ref_id)?.trim() ?? null,
         createdAtMs,
         timestamp: formatTimeLabel(createdAtMs),
       };
