@@ -1383,10 +1383,10 @@ export function decodeLeaderboardPage(
   const metric: LeaderboardMetric = rawMetric === "return_pct" || rawMetric === "win_rate" || rawMetric === "volume"
     ? rawMetric
     : "net_profit";
-  const page = Math.max(1, num(rec.page, 1));
-  const pageSize = Math.max(1, num(rec.pageSize, 25));
-  const totalCount = Math.max(entries.length, num(rec.totalCount, entries.length));
-  const totalPages = Math.max(1, num(rec.totalPages, Math.ceil(totalCount / pageSize)));
+  const page = Math.max(1, Math.floor(num(rec.page, 1)));
+  const pageSize = Math.max(1, Math.floor(num(rec.pageSize, 25)));
+  const totalCount = Math.max(entries.length, Math.floor(num(rec.totalCount, entries.length)));
+  const totalPages = Math.max(1, Math.floor(num(rec.totalPages, Math.ceil(totalCount / pageSize))));
   const currentUser = decodeLeaderboardEntry(rec.currentUser, 1);
   return {
     scope,
@@ -1405,9 +1405,9 @@ export function decodeLeaderboardPosition(raw: unknown): AppLeaderboardPosition 
   const rec = isRecord(raw.position) ? raw.position : raw;
   const entry = decodeLeaderboardEntry(rec.entry ?? rec, num(rec.rank, 1));
   if (!entry) return null;
-  const page = Math.max(1, num(rec.page, 1));
-  const totalCount = Math.max(1, num(rec.totalCount, 1));
-  const totalPages = Math.max(1, num(rec.totalPages, page));
+  const page = Math.max(1, Math.floor(num(rec.page, 1)));
+  const totalCount = Math.max(1, Math.floor(num(rec.totalCount, 1)));
+  const totalPages = Math.max(1, Math.floor(num(rec.totalPages, page)));
   return {
     rank: num(rec.rank, entry.rank),
     page,
