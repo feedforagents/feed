@@ -1206,9 +1206,9 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const ticker = optStr(entry.ticker);
       if (!id || !ticker) return null;
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "short" : "long";
-      const sizeCents = num(entry.sizeCents ?? entry.size_cents, 0);
-      const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
-      const leverage = num(entry.leverage, 1);
+      const sizeCents = Math.max(0, num(entry.sizeCents ?? entry.size_cents, 0));
+      const marginCents = Math.max(0, num(entry.marginCents ?? entry.margin_cents, 0));
+      const leverage = num(entry.leverage, 1) > 0 ? num(entry.leverage, 1) : 1;
       const entryCents = num(entry.entryPriceCents ?? entry.entry_price_cents, 0);
       const markCents = num(entry.markPriceCents ?? entry.mark_price_cents, entryCents);
       const liqCents = num(entry.liquidationPriceCents, 0);
