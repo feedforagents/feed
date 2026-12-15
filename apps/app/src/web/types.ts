@@ -2057,7 +2057,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
     .filter((h): h is AdminHoldMarket => h !== null);
   return {
     currentDay: num(world.currentDay ?? world.current_day, 1),
-    currentHour: num(world.currentHour ?? world.current_hour, 0),
+    currentHour: Math.min(23, Math.max(0, num(world.currentHour ?? world.current_hour, 0))),
     phase: str(world.phase, "active"),
     gameRunning: bool(world.gameRunning ?? world.game_running, true),
     ticks,
