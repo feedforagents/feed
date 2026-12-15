@@ -35,7 +35,7 @@ export async function allDone(promises: readonly unknown[]): Promise<unknown[]> 
 }
 
 /** Files and symbolic links below a project directory, excluding directory entries. */
-export const filesUnder = (root: string, dir: string) => !fs.existsSync(path.join(root, dir)) ? []
+export const filesUnder = (root: string, dir: string) => !fs.statSync(path.join(root, dir), { throwIfNoEntry: false })?.isDirectory() ? []
   : fs.readdirSync(path.join(root, dir), { recursive: true, withFileTypes: true }).filter((e) => e.isFile() || e.isSymbolicLink())
     .map((e) => path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join("/")).sort();
 

@@ -354,6 +354,11 @@ import(${JSON.stringify(fixtureModule)}).then(({ explored }) => {
     assert.ok(!fs.existsSync(path.join(root, "test")), "an exploration leaves no test/ behind for the next check to give Vitest");
   });
 
+  test("a directory that is a file holds no files, not a raw ENOTDIR", () => {
+    assert.deepEqual(filesUnder(scratch({ src: "not a directory\n" }), "src"), []);
+    assert.deepEqual(filesUnder(scratch({ "src/index.ts": "export {};\n" }), "src"), ["src/index.ts"]);
+  });
+
   test("a deep witness is found in the short sweep before the full search", async () => {
     const quint = "pure val initial: int = 0\npure def up(n: int): int = n + 1\npure def sometimesLate(n: int): bool = n == 38";
     const root = oneRule("t", "Counting", quint);
