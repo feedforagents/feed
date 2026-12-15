@@ -1878,10 +1878,10 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
   return list
     .map((entry): AppFollowListEntry | null => {
       if (!isRecord(entry)) return null;
-      const handle = optStr(entry.handle);
+      const handle = optStr(entry.handle)?.trim() ?? null;
       if (!handle) return null;
       return {
-        id: str(entry.id, handle),
+        id: str(entry.id, handle).trim() || handle,
         kind: str(entry.kind, "user"),
         handle,
         displayName: str(entry.displayName, handle),
