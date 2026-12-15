@@ -1184,7 +1184,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
         avgPricePct,
         currentPricePct,
         isClosed: entry.settledAt !== null && entry.settledAt !== undefined,
-        marketStatus: str(entry.marketStatus ?? entry.market_status, "open"),
+        marketStatus: entry.settledAt !== null && entry.settledAt !== undefined ? "resolved" : str(entry.marketStatus ?? entry.market_status, "open"),
         row: {
           id: `pred:${marketId}:${rawSide}`,
           kind: "prediction",
