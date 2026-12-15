@@ -776,7 +776,7 @@ function decodeMarketBadge(
       const noShares = optNum(badgeRaw.noShares ?? badgeRaw.no_shares);
       const rawVolPts = optNum(badgeRaw.volumePts ?? badgeRaw.volume_pts);
       const rawVolCents = optNum(badgeRaw.volumeCents ?? badgeRaw.volume_cents);
-      const volumePts = rawVolPts ?? (rawVolCents !== null ? rawVolCents / 100 : null);
+      const volumePts = rawVolCents !== null ? rawVolCents / 100 : rawVolPts;
       const sparkline = decodeBadgeSparkline(badgeRaw.sparkline ?? badgeRaw.history);
       return {
         kind: "prediction",
