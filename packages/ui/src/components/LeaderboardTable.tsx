@@ -10,6 +10,8 @@ import { SegmentedControl } from "./SegmentedControl.tsx";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./Table.tsx";
 import { VerifiedBadge } from "./VerifiedBadge.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type LeaderboardScope = "players" | "characters";
 
 export type LeaderboardMetric = "net_profit" | "return_pct" | "win_rate" | "volume";
@@ -164,10 +166,11 @@ export function LeaderboardTable({
   onSelectTrader,
   onFollow,
   onClick,
-  disabled = false,
+  disabled: disabledProp,
   className,
   ...props
 }: LeaderboardTableProps) {
+  const disabled = normalizeBool(disabledProp);
   const activeSortBy = sortBy ?? (metric ? metricToColumn[metric] : undefined);
   const canSortColumn = (col: LeaderboardSortColumn) => Boolean(onSort || (onMetricChange && columnToMetric[col]));
   const dirFor = (col: LeaderboardSortColumn) => (canSortColumn(col) ? (activeSortBy === col ? sortDir : "none") : undefined);
