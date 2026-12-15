@@ -1377,9 +1377,9 @@ export function decodeLeaderboardPage(
 ): AppLeaderboardPage {
   const rec = isRecord(raw) ? raw : {};
   const entries = decodeLeaderboard(raw);
-  const rawScope = str(rec.scope, fallbackScope);
+  const rawScope = str(rec.scope, fallbackScope).trim();
   const scope: LeaderboardScope = rawScope === "characters" ? "characters" : "players";
-  const rawMetric = str(rec.metric, fallbackMetric);
+  const rawMetric = str(rec.metric, fallbackMetric).trim();
   const metric: LeaderboardMetric = rawMetric === "return_pct" || rawMetric === "win_rate" || rawMetric === "volume"
     ? rawMetric
     : "net_profit";
