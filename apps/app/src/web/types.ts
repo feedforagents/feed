@@ -1487,7 +1487,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     authorOrgId: optStr(rec.authorOrgId ?? rec.author_org_id),
     title: str(rec.title, "Dispatch"),
     summary: str(rec.summary, ""),
-    body: str(rec.body, str(rec.summary, "")),
+    body: str(rec.body, str(rec.summary, "").trim()).trim(),
     source: str(rec.authorOrgName ?? rec.source, "Feed Wire"),
     ...(orgAvatarUrl ? { orgAvatarUrl } : {}),
     ...(coverImageUrl ? { coverImageUrl } : {}),
