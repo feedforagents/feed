@@ -6,6 +6,8 @@ import { BrandMark, HouseIcon } from "./BrandMark.tsx";
 import { Button } from "./Button.tsx";
 import type { UiMode } from "./ModeToggle.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type AppNavRoute = "Home" | "Explore" | "Markets" | "Wallet" | "Leaderboard" | "Chats" | "Notifications" | "Profile" | "Settings" | "HowToPlay";
 
 export type AppShellLayout = "social" | "wide";
@@ -234,7 +236,7 @@ export function AppShell({
   activeRoute,
   headerTitle,
   mode,
-  signedIn,
+  signedIn: signedInProp,
   layout = "social",
   unreadNotifications = 0,
   unreadChats = 0,
@@ -260,12 +262,13 @@ export function AppShell({
   ...props
 }: AppShellProps) {
   const isSocial = mode === "SocialMode";
+  const signedIn = normalizeBool(signedInProp);
   const isWide = layout === "wide";
   const highlightedRoute = activeRoute === undefined ? route : activeRoute;
   const resolvedTitle = headerTitle ?? navConfig.find((item) => item.id === route)?.label ?? route;
   const visibleItems = navConfig.filter((item) => (!item.authOnly || signedIn) && (!item.gameOnly || !isSocial));
   const mobileItems = visibleItems.filter((item) => item.mobile).slice(0, 5);
-  const visibleTrending = trendingItems.filter((item) => !isSocial || !item.financial);
+  const visibleTrending = trendingItems.filter((item) => !isSocial || !normalizeBool(item.financial));
   const resolvedRightRail = rightRailSlot ?? rightRail;
   const badgeCount = (id: AppNavRoute) => (id === "Notifications" ? unreadNotifications : id === "Chats" ? unreadChats : 0);
 
