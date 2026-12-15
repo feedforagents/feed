@@ -33,7 +33,18 @@ export async function requestJson<T>(
   let encodedBody: string | undefined;
   if (options.body !== undefined) {
     headers["content-type"] = "application/json";
-    encodedBody = JSON.stringify(options.body);
+    try {
+      encodedBody = JSON.stringify(options.body);
+    } catch (err) {
+      // A body JSON cannot hold (a cycle, a BigInt) never reaches the network;
+      // report it as a result like every other failure instead of rejecting.
+      return {
+        ok: false,
+        status: 0,
+        code: "invalid_request",
+        message: err instanceof Error ? err.message : "Request body could not be encoded as JSON",
+      };
+    }
   }
   try {
     const response = await fetch(url, {
