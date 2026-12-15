@@ -975,7 +975,9 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
     ? (raw.resolvedOutcome ? "YES" : "NO")
     : str(raw.resolvedOutcome ?? raw.resolved_outcome).toUpperCase();
   const resolvedOutcome = outcomeRaw === "YES" || outcomeRaw === "NO" || outcomeRaw === "CANCELLED" ? outcomeRaw : undefined;
-  const expiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
+  const rawExpiresAt = raw.expiresAt ?? raw.expires_at;
+  const expiresAt =
+    typeof rawExpiresAt === "string" && Number.isNaN(Number(rawExpiresAt)) ? Date.parse(rawExpiresAt) || 0 : num(rawExpiresAt, 0);
   return {
     description: str(raw.description, ""),
     category: str(raw.category, "markets"),
