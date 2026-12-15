@@ -221,7 +221,10 @@
       ? Math.round((pos.sizeCents * (mark - pos.entryCents)) / pos.entryCents)
       : Math.round((pos.sizeCents * (pos.entryCents - mark)) / pos.entryCents);
     var equity = pos.marginCents + pnl;
-    var liqDistPct = Math.abs(mark - pos.liqCents) / mark * 100;
+    // Signed distance: negative once the mark has crossed liquidation, so the
+    // near-liquidation warning stays on past the liquidation price instead of
+    // clearing as the absolute distance grows again.
+    var liqDistPct = (pos.side === "LONG" ? mark - pos.liqCents : pos.liqCents - mark) / mark * 100;
     return {
       markCents: mark,
       pnlCents: pnl,
