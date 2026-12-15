@@ -1848,7 +1848,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     orgMeta,
     viewerFollowedBy: bool(p.viewerFollowedBy, false),
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
-    tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
+    tradeCount: typeof p.tradeCount === "number" ? Math.max(p.tradeCount, typeof p.openPositionCount === "number" ? p.openPositionCount : 0) : null,
     openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
     posts: decodePosts(raw.posts, viewerAccountId),
     postsNextCursor: optStr(raw.nextCursor),
