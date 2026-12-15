@@ -14,6 +14,9 @@ import { Label } from "./Label.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./Select.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
+
 export type JoinTab = "email" | "phone" | "agent" | "reviewer";
 export type JoinEmailStep = "entry" | "sent" | "profile";
 export type JoinPhoneStep = "entry" | "verify" | "profile";
@@ -641,8 +644,8 @@ function JoinReviewerForm({
  * @model spec/app/onboarding.md
  */
 export function JoinSheet({
-  open,
-  defaultOpen,
+  open: openProp,
+  defaultOpen: defaultOpenProp,
   onOpenChange,
   trigger,
   emailAuthEnabled = true,
@@ -716,6 +719,9 @@ export function JoinSheet({
     }
     onOpenChange?.(nextOpen);
   };
+
+  const open = openProp === undefined ? undefined : normalizeBool(openProp);
+  const defaultOpen = defaultOpenProp === undefined ? undefined : normalizeBool(defaultOpenProp);
 
   return (
     <Dialog open={open} defaultOpen={defaultOpen} onOpenChange={handleOpenChange}>
