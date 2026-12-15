@@ -128,11 +128,12 @@ export effect function validateProfileImageUrl(
     }
     return trimmed
   }
-  if (trimmed.startsWith("https://")) {
-    if (!isValidHttpsUrl(trimmed)) {
+  if (trimmed.toLowerCase().startsWith("https://")) {
+    const normalized = `https://${trimmed.slice("https://".length)}`
+    if (!isValidHttpsUrl(normalized)) {
       throw new SocialFailure({ code: "InvalidInput", message: `${fieldLabel} must be a valid https:// URL or /assets/ path` })
     }
-    return trimmed
+    return normalized
   }
   throw new SocialFailure({
     code: "InvalidInput",
