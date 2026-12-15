@@ -8,6 +8,9 @@ import type { UiMode } from "./ModeToggle.tsx";
 import { TaggedText } from "./TaggedText.tsx";
 import { VerifiedBadge } from "./VerifiedBadge.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
+
 export interface PostQuotePreview {
   /** Quoted post identifier. */
   id: string;
@@ -321,6 +324,8 @@ function PostActionBar({
   readonly onShare?: (postId: string) => void;
   readonly onDelete?: (postId: string) => void;
 }) {
+  const liked = normalizeBool(post.liked);
+  const reposted = normalizeBool(post.reposted);
   return (
     <div className={cn("flex items-center justify-between pt-1 text-xs text-muted-foreground", isDetail && "mt-2 border-t border-border pt-2.5")}>
       <button
@@ -340,7 +345,7 @@ function PostActionBar({
       <button
         type="button"
         disabled={disabled}
-        aria-pressed={Boolean(post.reposted)}
+        aria-pressed={reposted}
         onClick={(e) => {
           e.stopPropagation();
           if (!disabled) onRepost?.(post.id);
@@ -349,7 +354,7 @@ function PostActionBar({
           focusRing,
           inactive,
           "inline-flex items-center gap-1.5 rounded-full px-1.5 py-1 transition-colors duration-fast hover:bg-ok/10 hover:text-ok",
-          post.reposted && "text-ok",
+          reposted && "text-ok",
         )}
       >
         <Repeat2 aria-hidden className="size-4" />
@@ -360,7 +365,7 @@ function PostActionBar({
       <button
         type="button"
         disabled={disabled}
-        aria-pressed={Boolean(post.liked)}
+        aria-pressed={liked}
         onClick={(e) => {
           e.stopPropagation();
           if (!disabled) onLike?.(post.id);
@@ -369,10 +374,10 @@ function PostActionBar({
           focusRing,
           inactive,
           "inline-flex items-center gap-1.5 rounded-full px-1.5 py-1 transition-colors duration-fast hover:bg-destructive/10 hover:text-destructive",
-          post.liked && "text-destructive",
+          liked && "text-destructive",
         )}
       >
-        <Heart aria-hidden className="size-4" fill={post.liked ? "currentColor" : "none"} />
+        <Heart aria-hidden className="size-4" fill={liked ? "currentColor" : "none"} />
         <span className="sr-only">Like</span>
         {post.likeCount > 0 ? <span className="tabular-nums">{post.likeCount}</span> : null}
       </button>
