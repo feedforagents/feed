@@ -1477,7 +1477,9 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   const rec = isRecord(raw.article) ? raw.article : raw;
   const id = optStr(rec.id);
   if (!id) return null;
-  const publishedAtMs = num(rec.publishedAt ?? rec.published_at, 0);
+  const rawPublishedAtMs = rec.publishedAt ?? rec.published_at;
+  const publishedAtMs =
+    typeof rawPublishedAtMs === "string" && Number.isNaN(Number(rawPublishedAtMs)) ? Date.parse(rawPublishedAtMs) || 0 : num(rawPublishedAtMs, 0);
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
   const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
   const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
@@ -1492,7 +1494,10 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     ...(orgAvatarUrl ? { orgAvatarUrl } : {}),
     ...(coverImageUrl ? { coverImageUrl } : {}),
     category: isProof ? "Resolution Proof" : optStr(rec.category) ?? undefined,
-    timestamp: typeof rec.timestamp === "string" ? rec.timestamp : formatTimeLabel(publishedAtMs),
+    timestamp:
+      typeof rec.timestamp === "string" && Number.isNaN(Date.parse(rec.timestamp))
+        ? rec.timestamp
+        : formatTimeLabel(publishedAtMs > 0 ? publishedAtMs : Date.parse(str(rec.timestamp))),
     ...(ticker ? { ticker } : {}),
     relatedMarketId: optStr(rec.relatedMarketId ?? rec.related_market_id),
     isResolutionProof: isProof,
