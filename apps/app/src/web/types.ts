@@ -2092,7 +2092,7 @@ export function decodeWorldStatus(raw: unknown): AppWorldStatus | null {
   if (!isRecord(raw)) return null;
   return {
     currentDay: Math.max(1, num(raw.currentDay ?? raw.current_day, 1)),
-    currentHour: Math.max(0, num(raw.currentHour ?? raw.current_hour, 0)),
+    currentHour: Math.min(23, Math.max(0, num(raw.currentHour ?? raw.current_hour, 0))),
     phase: str(raw.phase, "active"),
     gameRunning: bool(raw.gameRunning ?? raw.game_running, true),
     lastTickAt: Math.max(0, num(raw.lastTickAt ?? raw.last_tick_at, 0)),
