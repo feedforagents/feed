@@ -49,6 +49,8 @@ export type PostComposerProps = Omit<ComponentProps<"form">, "onSubmit" | "child
   textareaId?: string;
 };
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const RING_RADIUS = 9;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
@@ -100,8 +102,8 @@ export function PostComposer({
   quotePost,
   onCancelContext,
   submitLabel = "Post",
-  loading = false,
-  disabled = false,
+  loading: loadingProp = false,
+  disabled: disabledProp = false,
   error,
   textareaId,
   className,
@@ -109,6 +111,8 @@ export function PostComposer({
 }: PostComposerProps) {
   const [internal, setInternal] = useState(defaultValue);
   const text = value ?? internal;
+  const loading = normalizeBool(loadingProp);
+  const disabled = normalizeBool(disabledProp);
   const blocked = disabled || loading;
   const trimmed = text.trim();
   const length = trimmed.length;
