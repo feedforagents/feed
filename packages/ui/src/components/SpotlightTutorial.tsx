@@ -57,15 +57,17 @@ export interface SpotlightTutorialProps {
 }
 
 const STEP_ICONS = [Compass, BarChart3, ShieldAlert, Trophy] as const;
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
 
 /** Interactive 4-step guided tour modal for the Markets Trading Terminal. */
 export function SpotlightTutorial({
-  open,
+  open: openProp,
   onOpenChange,
   steps = DEFAULT_MARKETS_TUTORIAL_STEPS,
   initialStep = 0,
   onComplete,
 }: SpotlightTutorialProps) {
+  const open = normalizeBool(openProp);
   const safeSteps = steps.length > 0 ? steps : DEFAULT_MARKETS_TUTORIAL_STEPS;
   const clampedInitial = Math.min(Math.max(initialStep, 0), safeSteps.length - 1);
   const [stepIndex, setStepIndex] = useState(clampedInitial);
