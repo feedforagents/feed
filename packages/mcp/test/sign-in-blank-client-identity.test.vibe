@@ -65,6 +65,12 @@ it.effect(
         const blankId = try callTool("start_sign_in", { clientId: "\t\n" })
         const omitted = try callTool("start_sign_in", {})
         const named = try callTool("start_sign_in", { clientName: "Probe Agent" })
+        const zwspId = try callTool("start_sign_in", { clientId: "\u200b" })
+        const brailleName = try callTool("start_sign_in", { clientName: "\u2800" })
+        const zwspCheckId = try callTool("check_sign_in", {
+          deviceCode: "no-such-device-code",
+          clientId: "\u200b"
+        })
         const blankCheckId = try callTool("check_sign_in", {
           deviceCode: "no-such-device-code",
           clientId: "  "
@@ -85,6 +91,15 @@ it.effect(
           assert.strictEqual(omitted.body.result?.structuredContent?.clientName, "Feed MCP Agent")
           assert.strictEqual(named.status, 200)
           assert.strictEqual(named.body.result?.structuredContent?.clientName, "Probe Agent")
+          assert.strictEqual(zwspId.status, 400)
+          assert.strictEqual(zwspId.body.error?.code, -32602)
+          assert.include(zwspId.body.error?.message ?? "", "clientId must not be blank")
+          assert.strictEqual(brailleName.status, 400)
+          assert.strictEqual(brailleName.body.error?.code, -32602)
+          assert.include(brailleName.body.error?.message ?? "", "clientName must not be blank")
+          assert.strictEqual(zwspCheckId.status, 400)
+          assert.strictEqual(zwspCheckId.body.error?.code, -32602)
+          assert.include(zwspCheckId.body.error?.message ?? "", "clientId must not be blank")
           assert.strictEqual(blankCheckId.status, 400)
           assert.strictEqual(blankCheckId.body.error?.code, -32602)
           assert.include(blankCheckId.body.error?.message ?? "", "clientId must not be blank")

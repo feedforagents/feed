@@ -233,10 +233,19 @@ function specScopeToMcpScope(scope: string): McpScope {
   return "read"
 }
 
+// Blank-rendering code points that are not White_Space, so trim() cannot
+// see them: zero-width/format controls, Braille blank, Hangul fillers, etc.
+const BLANK_RENDERING_RE =
+  /[\s\u00ad\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u2800\u3164\ufeff\uffa0\ufffc]/g
+
+function isBlankRendering(value: string): boolean {
+  return value.replace(BLANK_RENDERING_RE, "") === ""
+}
+
 function asOptionalString(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined
   const trimmed = value.trim()
-  return trimmed === "" ? undefined : trimmed
+  return trimmed === "" || isBlankRendering(trimmed) ? undefined : trimmed
 }
 
 effect function rejectBlankOptionalString(
@@ -244,9 +253,9 @@ effect function rejectBlankOptionalString(
   field: string
 ): void!InvalidRpcParamsFailure {
   const raw = args[field]
-  if (typeof raw === "string" && raw.trim() === "") {
+  if (typeof raw === "string" && isBlankRendering(raw)) {
     throw new InvalidRpcParamsFailure({
-      message: `${field} must not be blank; omit it instead of sending a whitespace-only value.`
+      message: `${field} must not be blank; omit it instead of sending a blank or blank-rendering value.`
     })
   }
 }
