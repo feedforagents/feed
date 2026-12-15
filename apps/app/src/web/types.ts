@@ -1699,7 +1699,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
         actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
-        tier: optStr(inv.tier),
+        tier: isAlpha ? optStr(inv.tier) : null,
         status: str(inv.status, "pending"),
       };
     })
