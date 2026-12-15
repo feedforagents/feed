@@ -2050,7 +2050,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       return {
         id,
         question: str(h.question, id),
-        timeframe: str(h.timeframe, "1h"),
+        timeframe: str(h.timeframe, "1h").trim(),
         expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
       };
     })
@@ -2069,7 +2069,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       carryoverReservedCents: num(spendRec.carryoverReservedCents, 0),
       committedCents: num(spendRec.committedCents, 0),
       remainingCents: num(spendRec.remainingCents, 10000),
-      throttleLevel: str(spendRec.throttleLevel, "ThrottleNormal"),
+      throttleLevel: str(spendRec.throttleLevel, "ThrottleNormal").trim(),
       maxStepsAllowed: num(spendRec.maxStepsAllowed, 4),
       effectiveBatchSize: num(spendRec.effectiveBatchSize, 6),
     },
