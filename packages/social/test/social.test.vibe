@@ -2337,3 +2337,29 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'profile image URLs accept a case-insensitive https scheme and store it normalized (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")',
+  () => withSocialWorld(effect {
+    try seedAccount("alice", "alice", "Alice Player")
+    const updated = try updateProfile("alice", {
+      avatarUrl: "HTTPS://cdn.example.com/avatar.png",
+      bannerUrl: "Https://cdn.example.com/banner.png"
+    })
+    const httpCode = try expectSocialCode(updateProfile("alice", {
+      avatarUrl: "http://cdn.example.com/avatar.png"
+    }))
+    try check(() => assert.deepStrictEqual(
+      {
+        avatarUrl: updated?.avatarUrl,
+        bannerUrl: updated?.bannerUrl,
+        httpCode
+      },
+      {
+        avatarUrl: "https://cdn.example.com/avatar.png",
+        bannerUrl: "https://cdn.example.com/banner.png",
+        httpCode: "InvalidInput"
+      }
+    ))
+  })
+)
