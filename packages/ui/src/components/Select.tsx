@@ -15,8 +15,9 @@ export type SelectLabelProps = ComponentProps<typeof SelectPrimitive.Label>;
 export type SelectSeparatorProps = ComponentProps<typeof SelectPrimitive.Separator>;
 
 /** Accessible dropdown select built on Radix Select primitives. */
-export function Select(props: SelectProps) {
-  return <SelectPrimitive.Root {...props} />;
+export function Select({ name: nameProp, ...props }: SelectProps) {
+  const name = typeof nameProp === "string" && nameProp.trim() ? nameProp.trim() : undefined;
+  return <SelectPrimitive.Root name={name} {...props} />;
 }
 
 /** Groups related select options. */
