@@ -1021,7 +1021,8 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   const rawHistory = arr(raw.history ?? raw.priceHistory);
   const history = rawHistory
     .map((pt) => (isRecord(pt) ? { label: str(pt.label, ""), value: num(pt.value, markCents / 100) } : null))
-    .filter((pt): pt is { label: string; value: number } => pt !== null);
+    .filter((pt): pt is { label: string; value: number } => pt !== null)
+    .filter((pt, i, all) => pt.label === "" || all.findIndex((o) => o.label === pt.label) === i);
   return {
     ticker,
     organizationId: optStr(raw.organizationId ?? raw.organization_id),
