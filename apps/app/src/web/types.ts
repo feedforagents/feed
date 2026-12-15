@@ -882,7 +882,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       authorHandle,
       ...(avatarUrl ? { authorAvatarUrl: avatarUrl } : {}),
       isNpcParody: bool(raw.isParody ?? raw.isNpcParody, false),
-      createdAt: typeof raw.createdAt === "string" ? raw.createdAt : formatTimeLabel(createdAtMs),
+      createdAt: typeof raw.createdAt === "string" && raw.createdAt.trim() ? raw.createdAt.trim() : formatTimeLabel(createdAtMs),
       content: str(raw.content),
       ...(viaClientName ? { viaClientName } : {}),
       ...(replyToHandle ? { replyToHandle } : {}),
