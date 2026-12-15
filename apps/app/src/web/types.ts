@@ -830,18 +830,18 @@ function decodeMarketBadge(
 
 export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPost | null {
   if (!isRecord(raw)) return null;
-  const id = optStr(raw.id);
+  const id = optStr(raw.id)?.trim() ?? null;
   if (!id) return null;
   const authorId = str(raw.authorId ?? raw.author_id, "");
   const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown");
   const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle);
   const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
-  const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
+  const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id)?.trim() ?? null;
   const quoteRaw = raw.quotePost;
   const quoteAvatar = isRecord(quoteRaw) ? optStr(quoteRaw.avatarUrl ?? quoteRaw.authorAvatarUrl) : null;
   const quotePost = isRecord(quoteRaw) && (optStr(quoteRaw.id) || bool(quoteRaw.deleted, false))
     ? {
-        id: str(quoteRaw.id, quotePostId ?? "deleted"),
+        id: str(quoteRaw.id, quotePostId ?? "deleted").trim(),
         authorDisplayName: str(quoteRaw.authorDisplayName ?? quoteRaw.author_display_name, str(quoteRaw.authorHandle, "")),
         authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, ""),
         ...(quoteAvatar ? { authorAvatarUrl: quoteAvatar } : {}),
@@ -859,8 +859,8 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
           deleted: true,
         }
       : undefined;
-  const marketId = optStr(raw.marketId ?? raw.market_id);
-  const ticker = optStr(raw.ticker);
+  const marketId = optStr(raw.marketId ?? raw.market_id)?.trim() ?? null;
+  const ticker = optStr(raw.ticker)?.trim() ?? null;
   const showTradeEmbed = bool(raw.showTradeEmbed, true);
   const badgeRaw = isRecord(raw.marketBadge) ? raw.marketBadge : null;
   const marketBadge = decodeMarketBadge(badgeRaw, ticker, marketId, showTradeEmbed);
@@ -872,7 +872,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   return {
     authorId,
     authorKind: str(raw.authorKind ?? raw.author_kind, "user"),
-    replyToPostId: optStr(raw.replyToPostId ?? raw.reply_to_post_id),
+    replyToPostId: optStr(raw.replyToPostId ?? raw.reply_to_post_id)?.trim() ?? null,
     marketId,
     ticker,
     createdAtMs,
