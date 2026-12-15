@@ -755,7 +755,7 @@ function decodeMarketBadge(
     const kind = optStr(badgeRaw.kind);
     if (kind === "prediction") {
       const marketId = optStr(badgeRaw.marketId ?? badgeRaw.market_id) ?? postMarketId ?? undefined;
-      const question = str(badgeRaw.question ?? badgeRaw.label, "Prediction market");
+      const question = str(badgeRaw.question ?? badgeRaw.label, "Prediction market").trim() || "Prediction market";
       const rawOdds =
         typeof badgeRaw.yesPct === "number"
           ? badgeRaw.yesPct
@@ -812,7 +812,7 @@ function decodeMarketBadge(
       return {
         kind: "perp",
         ticker: badgeTicker,
-        label: str(badgeRaw.label, `Trade $${badgeTicker}`),
+        label: str(badgeRaw.label, `Trade $${badgeTicker}`).trim() || `Trade $${badgeTicker}`,
         ...(typeof badgeRaw.oddsPct === "number" ? { oddsPct: badgeRaw.oddsPct } : {}),
         ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
       };
