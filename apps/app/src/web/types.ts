@@ -2041,7 +2041,8 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
         lastSuccessLabel: successAt > 0 ? formatTimeLabel(successAt) : "never",
       };
     })
-    .filter((t): t is AdminTickRow => t !== null);
+    .filter((t): t is AdminTickRow => t !== null)
+    .filter((t, i, all) => all.findIndex((o) => o.jobName === t.jobName) === i);
   const manualHolds = arr(rec.manualHolds ?? rec.holds)
     .map((h): AdminHoldMarket | null => {
       if (!isRecord(h)) return null;
