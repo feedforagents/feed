@@ -894,7 +894,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
         : {}),
       ...(quotePost ? { quotePost } : {}),
       ...(marketBadge ? { marketBadge } : {}),
-      likeCount: num(raw.likeCount ?? raw.like_count, 0),
+      likeCount: Math.max(bool(raw.likedByViewer ?? raw.liked, false) ? 1 : 0, num(raw.likeCount ?? raw.like_count, 0)),
       repostCount: num(raw.repostCount ?? raw.repost_count, 0),
       replyCount: num(raw.replyCount ?? raw.reply_count, 0),
       liked: bool(raw.likedByViewer ?? raw.liked, false),
