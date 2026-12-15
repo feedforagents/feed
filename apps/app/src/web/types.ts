@@ -1617,7 +1617,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
       if (!isRecord(c)) return null;
       const id = optStr(c.id);
       if (!id) return null;
-      const rawKind = str(c.kind, "direct");
+      const rawKind = str(c.kind, "direct").trim();
       const chatType: ChatKind = rawKind === "npc_alpha" || rawKind === "NpcAlpha"
         ? "NpcAlpha"
         : rawKind === "user_group" || rawKind === "group" || rawKind === "UserGroup"
