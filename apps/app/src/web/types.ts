@@ -1687,7 +1687,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
       if (!isRecord(inv)) return null;
       const id = optStr(inv.id);
       if (!id) return null;
-      const rawKind = str(inv.chatKind ?? inv.chat_kind, bool(inv.isAlpha, true) ? "npc_alpha" : "user_group");
+      const rawKind = str(inv.chatKind ?? inv.chat_kind, bool(inv.isAlpha, true) ? "npc_alpha" : "user_group").trim().toLowerCase();
       const chatKind: "user_group" | "npc_alpha" = rawKind === "user_group" ? "user_group" : "npc_alpha";
       const isAlpha = bool(inv.isAlpha, chatKind === "npc_alpha");
       return {
