@@ -26,6 +26,8 @@ export interface ArticleItem {
   ticker?: string;
 }
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type ArticleCardProps = Omit<ComponentProps<"article">, "children"> & {
   /** Article or resolution proof summary. */
   article: ArticleItem;
@@ -38,7 +40,8 @@ export type ArticleCardProps = Omit<ComponentProps<"article">, "children"> & {
 };
 
 /** Flat hairline editorial news or resolution proof row with optional cover media and `SocialMode` ticker filtering. */
-export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = false, className, ...props }: ArticleCardProps) {
+export function ArticleCard({ article, mode = "GameMode", onSelect, disabled: disabledProp, className, ...props }: ArticleCardProps) {
+  const disabled = normalizeBool(disabledProp);
   const isGame = mode === "GameMode";
   const clickable = Boolean(onSelect && !disabled);
 
