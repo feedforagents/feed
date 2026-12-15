@@ -2095,7 +2095,12 @@ export function decodeWorldStatus(raw: unknown): AppWorldStatus | null {
     currentHour: Math.max(0, num(raw.currentHour ?? raw.current_hour, 0)),
     phase: str(raw.phase, "active"),
     gameRunning: bool(raw.gameRunning ?? raw.game_running, true),
-    lastTickAt: Math.max(0, num(raw.lastTickAt ?? raw.last_tick_at, 0)),
+    lastTickAt: Math.max(
+      0,
+      num(raw.lastTickAt ?? raw.last_tick_at, 0) >= 1_000_000_000 && num(raw.lastTickAt ?? raw.last_tick_at, 0) < 100_000_000_000
+        ? num(raw.lastTickAt ?? raw.last_tick_at, 0) * 1000
+        : num(raw.lastTickAt ?? raw.last_tick_at, 0),
+    ),
     activeMarketsCount: Math.max(0, num(raw.activeMarketsCount ?? raw.active_markets_count, 0)),
     totalPostsCount: Math.max(0, num(raw.totalPostsCount ?? raw.total_posts_count, 0)),
     activeActorsCount: Math.max(0, num(raw.activeActorsCount ?? raw.active_actors_count, 0)),
