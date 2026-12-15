@@ -1754,7 +1754,9 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       if (!id) return null;
       const eventKind = toNotificationEventKind(str(n.kind, "reply"));
       const kind = toUiNotificationKind(eventKind);
-      const createdAtMs = num(n.createdAt ?? n.created_at, 0);
+      const rawCreatedAtMs = n.createdAt ?? n.created_at;
+      const createdAtMs =
+        typeof rawCreatedAtMs === "string" && Number.isNaN(Number(rawCreatedAtMs)) ? Date.parse(rawCreatedAtMs) || 0 : num(rawCreatedAtMs, 0);
       const actorName = optStr(n.actorName ?? n.actor_name);
       const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
       const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
@@ -1799,7 +1801,10 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
           ...(actorName ? { actorName } : {}),
           ...(actorHandle ? { actorHandle } : {}),
           ...(actorAvatarUrl ? { actorAvatarUrl } : {}),
-          timestamp: typeof n.timestamp === "string" ? n.timestamp : formatTimeLabel(createdAtMs),
+          timestamp:
+            typeof n.timestamp === "string" && Number.isNaN(Date.parse(n.timestamp))
+              ? n.timestamp
+              : formatTimeLabel(createdAtMs > 0 ? createdAtMs : Date.parse(str(n.timestamp))),
           read,
           invitePending,
         },
