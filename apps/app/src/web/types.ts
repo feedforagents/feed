@@ -1263,7 +1263,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
     .map((entry, idx): { readonly item: WalletClosedPosition; readonly closedAt: number } | null => {
       if (!isRecord(entry)) return null;
       const marketId = optStr(entry.marketId ?? entry.market_id) ?? `pred-${idx}`;
-      const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "NO" : "YES";
+      const rawSide = str(entry.side, "yes").trim().toLowerCase() === "no" ? "NO" : "YES";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, num(entry.payoutCents, 0) - costCents);
       const settledAt = num(entry.settledAt ?? entry.settled_at, 0);
@@ -1287,7 +1287,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       if (!isRecord(entry)) return null;
       const id = optStr(entry.id) ?? `closed-perp-${idx}`;
       const ticker = optStr(entry.ticker) ?? "PERP";
-      const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "Short" : "Long";
+      const rawSide = str(entry.side, "long").trim().toLowerCase() === "short" ? "Short" : "Long";
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, 0);
       const closedAt = num(entry.closedAt ?? entry.closed_at, 0);
