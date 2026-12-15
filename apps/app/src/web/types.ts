@@ -2142,7 +2142,9 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
       if (!isRecord(r)) return null;
       const id = optStr(r.id);
       if (!id) return null;
-      const createdAtMs = num(r.createdAt ?? r.created_at, 0);
+      const rawCreatedAtMs = r.createdAt ?? r.created_at;
+      const createdAtMs =
+        typeof rawCreatedAtMs === "string" && Number.isNaN(Number(rawCreatedAtMs)) ? Date.parse(rawCreatedAtMs) || 0 : num(rawCreatedAtMs, 0);
       return {
         id,
         reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id, "user"),
