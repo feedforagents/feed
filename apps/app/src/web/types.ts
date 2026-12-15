@@ -2068,7 +2068,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       reservedCents: num(spendRec.reservedCents, 0),
       carryoverReservedCents: num(spendRec.carryoverReservedCents, 0),
       committedCents: num(spendRec.committedCents, 0),
-      remainingCents: num(spendRec.remainingCents, 10000),
+      remainingCents: Math.min(Math.max(0, num(spendRec.dailyBudgetCents, 10000) - num(spendRec.committedCents, 0)), num(spendRec.remainingCents, 10000)),
       throttleLevel: str(spendRec.throttleLevel, "ThrottleNormal"),
       maxStepsAllowed: num(spendRec.maxStepsAllowed, 4),
       effectiveBatchSize: num(spendRec.effectiveBatchSize, 6),
