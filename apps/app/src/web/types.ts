@@ -1703,7 +1703,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         status: str(inv.status, "pending"),
       };
     })
-    .filter((inv): inv is AppAlphaInvite => inv !== null && inv.status === "pending");
+    .filter((inv): inv is AppAlphaInvite => inv !== null && inv.status === "pending" && inv.chatId !== "");
 }
 
 function toNotificationEventKind(rawKind: string): AppNotificationEventKind {
