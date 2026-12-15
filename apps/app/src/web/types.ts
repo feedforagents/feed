@@ -1423,9 +1423,9 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
   const economy: AppAccountEconomy | null = econRec
     ? {
         accountId: str(econRec.accountId ?? econRec.account_id, ""),
-        balanceCents: num(econRec.balanceCents ?? econRec.balance_cents, 0),
+        balanceCents: Math.max(0, num(econRec.balanceCents ?? econRec.balance_cents, 0)),
         positionValueCents: num(econRec.positionValueCents ?? econRec.position_value_cents, 0),
-        equityCents: num(econRec.equityCents ?? econRec.equity_cents, 0),
+        equityCents: Math.max(0, num(econRec.equityCents ?? econRec.equity_cents, 0)),
         startingGrantCents: num(econRec.startingGrantCents ?? econRec.starting_grant_cents, 10000),
         totalFeesPaidCents: num(econRec.totalFeesPaidCents ?? econRec.total_fees_paid_cents, 0),
         netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents, 0),
