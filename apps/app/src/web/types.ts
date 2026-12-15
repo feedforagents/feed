@@ -538,7 +538,13 @@ export function num(value: unknown, fallback = 0): number {
 }
 
 export function bool(value: unknown, fallback = false): boolean {
-  return typeof value === "boolean" ? value : fallback;
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const lower = value.trim().toLowerCase();
+    if (lower === "true") return true;
+    if (lower === "false") return false;
+  }
+  return fallback;
 }
 
 export function arr(value: unknown): ReadonlyArray<unknown> {
