@@ -2049,7 +2049,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       if (!id) return null;
       return {
         id,
-        question: str(h.question, id),
+        question: str(h.question, id).trim() || id,
         timeframe: str(h.timeframe, "1h"),
         expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
       };
