@@ -80,11 +80,20 @@ export function toText(value: unknown): string | undefined {
 
 export effect function parseStoreLocation(input: string): StoreLocation!StoreLocationInvalid {
   if (input === "pglite") return { kind: "pglite", file: undefined }
-  if (input.startsWith("pglite:") && input.length > "pglite:".length) {
-    return { kind: "pglite", file: input.slice("pglite:".length) }
+  if (input.startsWith("pglite:")) {
+    const file = input.slice("pglite:".length)
+    if (file.trim() !== "") return { kind: "pglite", file }
+    throw new StoreLocationInvalid({ input })
   }
-  if (input.startsWith("postgres://") || input.startsWith("postgresql://")) {
-    return { kind: "pg", url: input }
+  if (/^postgres(?:ql)?:\/\//i.test(input)) {
+    const url = try Effect.try({
+      try: () => new URL(input),
+      catch: () => new StoreLocationInvalid({ input })
+    })
+    const socketHost = url.searchParams.get("host")?.trim()
+    if (url.hostname !== "" || (socketHost !== undefined && socketHost !== "")) {
+      return { kind: "pg", url: input }
+    }
   }
   throw new StoreLocationInvalid({ input })
 }
