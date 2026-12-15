@@ -2190,7 +2190,9 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
       if (!isRecord(f)) return null;
       const id = optStr(f.id);
       if (!id) return null;
-      const createdAtMs = num(f.createdAt ?? f.created_at, 0);
+      const rawCreatedAtMs = f.createdAt ?? f.created_at;
+      const createdAtMs =
+        typeof rawCreatedAtMs === "string" && Number.isNaN(Number(rawCreatedAtMs)) ? Date.parse(rawCreatedAtMs) || 0 : num(rawCreatedAtMs, 0);
       return {
         id,
         factText: str(f.factText ?? f.fact_text, ""),
