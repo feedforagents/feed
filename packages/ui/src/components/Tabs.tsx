@@ -42,12 +42,16 @@ export function TabsList({ variant = "pills", className, ...props }: TabsListPro
   );
 }
 
+const normalizeBool = (value: unknown) =>
+  value === undefined ? undefined : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Individual tab button selecting a `TabsContent` panel. */
-export function TabsTrigger({ variant, className, ...props }: TabsTriggerProps) {
+export function TabsTrigger({ variant, disabled, className, ...props }: TabsTriggerProps) {
   const inheritedVariant = use(TabsVariantContext);
   const resolvedVariant = variant ?? inheritedVariant;
   return (
     <TabsPrimitive.Trigger
+      disabled={normalizeBool(disabled)}
       className={cn(
         focusRing,
         inactive,
