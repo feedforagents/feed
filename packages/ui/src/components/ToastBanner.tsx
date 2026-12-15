@@ -48,15 +48,21 @@ function ToastIcon({ tone }: { tone: ToastTone }) {
 
 /** Floating status banner styled with design tokens to report results without layout shift. */
 export function ToastBanner({
-  message,
-  description,
-  tone = "default",
-  actionLabel,
+  message: messageProp,
+  description: descriptionProp,
+  tone: toneProp = "default",
+  actionLabel: actionLabelProp,
   onAction,
   onDismiss,
   className,
   ...props
 }: ToastBannerProps) {
+  const message = typeof messageProp === "string" && messageProp.trim() ? messageProp.trim() : "Notification";
+  const description = typeof descriptionProp === "string" && descriptionProp.trim() ? descriptionProp.trim() : undefined;
+  const actionLabel = typeof actionLabelProp === "string" && actionLabelProp.trim() ? actionLabelProp.trim() : undefined;
+  const normalizedTone = typeof toneProp === "string" ? toneProp.trim().toLowerCase() : toneProp;
+  const tone: ToastTone =
+    normalizedTone === "ok" || normalizedTone === "warn" || normalizedTone === "destructive" || normalizedTone === "info" ? normalizedTone : "default";
   return (
     <div
       role={tone === "destructive" ? "alert" : "status"}
