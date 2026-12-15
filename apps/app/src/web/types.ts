@@ -900,9 +900,9 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       liked: bool(raw.likedByViewer ?? raw.liked, false),
       reposted: bool(raw.repostedByViewer ?? raw.reposted, false),
       isOwn: Boolean(viewerAccountId && authorId && viewerAccountId === authorId),
-      isFollowingAuthor: bool(raw.isFollowingAuthor ?? raw.viewerFollows ?? raw.viewerFollowsAuthor, false),
-      isMutedAuthor: bool(raw.isMutedAuthor ?? raw.viewerMutes, false),
-      isBlockedAuthor: bool(raw.isBlockedAuthor ?? raw.viewerBlocks, false),
+      isFollowingAuthor: !(viewerAccountId && authorId && viewerAccountId === authorId) && bool(raw.isFollowingAuthor ?? raw.viewerFollows ?? raw.viewerFollowsAuthor, false),
+      isMutedAuthor: !(viewerAccountId && authorId && viewerAccountId === authorId) && bool(raw.isMutedAuthor ?? raw.viewerMutes, false),
+      isBlockedAuthor: !(viewerAccountId && authorId && viewerAccountId === authorId) && bool(raw.isBlockedAuthor ?? raw.viewerBlocks, false),
     },
   };
 }
