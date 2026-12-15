@@ -82,6 +82,7 @@ export interface JsonSchemaProperty {
   readonly enum?: ReadonlyArray<string>
   readonly minLength?: number
   readonly maxLength?: number
+  readonly pattern?: string
   readonly minimum?: number
   readonly maximum?: number
   readonly exclusiveMinimum?: number
@@ -141,6 +142,7 @@ type PropFieldSpec =
       readonly required?: boolean
       readonly minLength?: number
       readonly maxLength?: number
+      readonly nonBlank?: boolean
     }
   | {
       readonly kind: "enum"
@@ -184,7 +186,7 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
       let s = z.string()
       if (field.minLength !== undefined) s = s.min(field.minLength)
       if (field.maxLength !== undefined) s = s.max(field.maxLength)
-      inner = s
+      inner = field.nonBlank ? s.refine((value) => value.trim().length > 0, "must not be blank") : s
       break
     }
     case "enum":
@@ -231,7 +233,8 @@ function buildFieldJsonSchema(field: PropFieldSpec): JsonSchemaProperty {
         type: "string",
         description: field.description,
         ...(field.minLength === undefined ? {} : { minLength: field.minLength }),
-        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength })
+        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
+        ...(field.nonBlank ? { pattern: "\\S" } : {})
       }
     case "enum":
       return {
@@ -873,24 +876,28 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
       replyToPostId: {
         kind: "string",
         minLength: 1,
+        nonBlank: true,
         maxLength: 120,
         description: "Optional parent post ID when replying."
       },
       quotePostId: {
         kind: "string",
         minLength: 1,
+        nonBlank: true,
         maxLength: 120,
         description: "Optional quoted post ID."
       },
       marketId: {
         kind: "string",
         minLength: 1,
+        nonBlank: true,
         maxLength: 120,
         description: "Optional linked prediction market ID."
       },
       ticker: {
         kind: "string",
         minLength: 1,
+        nonBlank: true,
         maxLength: 32,
         description: "Optional linked ticker symbol."
       }
