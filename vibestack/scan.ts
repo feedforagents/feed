@@ -5,10 +5,12 @@ export type LineKind = "story" | "rule" | "open" | "open quint" | "close" | "qui
 
 /**
  * Every line of a spec with what it is. A fence of any kind (``` or ~~~, of any length) closes only with a fence of
- * the same character at least as long and nothing after it; `##` and `###` inside a fence are not headings.
+ * the same character at least as long and nothing after it; `##` and `###` inside a fence are not headings. A story,
+ * rule or fence inside an HTML comment is not one either: a viewer hides the comment, so the tools do not read it.
  */
 export function scanSpec(text: string): { text: string; kind: LineKind }[] {
   let fence: { mark: string; quint: boolean } | undefined;
+  let comment = false;
   return text.split("\n").map((text) => {
     const marker = text.match(/^\s*(`{3,}|~{3,})(.*)$/);
     if (fence && marker && marker[1][0] === fence.mark[0] && marker[1].length >= fence.mark.length && !marker[2].trim()) {
@@ -16,6 +18,15 @@ export function scanSpec(text: string): { text: string; kind: LineKind }[] {
       return { text, kind: "close" };
     }
     if (fence) return { text, kind: fence.quint ? "quint" : "fenced" };
+    if (comment) {
+      if (text.includes("-->")) comment = false;
+      return { text, kind: "prose" };
+    }
+    const open = text.match(/^ {0,3}<!--/);
+    if (open) {
+      if (!text.slice(open[0].length).includes("-->")) comment = true;
+      return { text, kind: "prose" };
+    }
     if (marker && (marker[1][0] === "~" || !marker[2].includes("`"))) {
       fence = { mark: marker[1], quint: marker[2].trim().split(/\s+/)[0] === "quint" };
       return { text, kind: fence.quint ? "open quint" : "open" };
