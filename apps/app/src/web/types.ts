@@ -1814,7 +1814,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
 export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null): AppProfileBundle | null {
   if (!isRecord(raw) || !isRecord(raw.profile)) return null;
   const p = raw.profile;
-  const id = optStr(p.id ?? p.accountId);
+  const id = optStr(p.id ?? p.accountId)?.trim() ?? null;
   const handle = optStr(p.handle);
   if (!id || !handle) return null;
   const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
