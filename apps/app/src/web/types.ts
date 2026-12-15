@@ -1475,16 +1475,16 @@ export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
 export function decodeArticle(raw: unknown): AppArticle | null {
   if (!isRecord(raw)) return null;
   const rec = isRecord(raw.article) ? raw.article : raw;
-  const id = optStr(rec.id);
+  const id = optStr(rec.id)?.trim() ?? null;
   if (!id) return null;
   const publishedAtMs = num(rec.publishedAt ?? rec.published_at, 0);
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
   const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
   const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
-  const ticker = optStr(rec.ticker);
+  const ticker = optStr(rec.ticker)?.trim() ?? null;
   return {
     id,
-    authorOrgId: optStr(rec.authorOrgId ?? rec.author_org_id),
+    authorOrgId: optStr(rec.authorOrgId ?? rec.author_org_id)?.trim() ?? null,
     title: str(rec.title, "Dispatch"),
     summary: str(rec.summary, ""),
     body: str(rec.body, str(rec.summary, "")),
@@ -1494,7 +1494,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     category: isProof ? "Resolution Proof" : optStr(rec.category) ?? undefined,
     timestamp: typeof rec.timestamp === "string" ? rec.timestamp : formatTimeLabel(publishedAtMs),
     ...(ticker ? { ticker } : {}),
-    relatedMarketId: optStr(rec.relatedMarketId ?? rec.related_market_id),
+    relatedMarketId: optStr(rec.relatedMarketId ?? rec.related_market_id)?.trim() ?? null,
     isResolutionProof: isProof,
     publishedAtMs,
   };
