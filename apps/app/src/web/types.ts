@@ -1441,7 +1441,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         id,
         kind: str(entry.kind, "entry"),
         deltaCents: num(entry.deltaCents ?? entry.delta_cents, 0),
-        balanceAfterCents: num(entry.balanceAfterCents ?? entry.balance_after_cents, 0),
+        balanceAfterCents: Math.max(0, num(entry.balanceAfterCents ?? entry.balance_after_cents, 0)),
         refId: optStr(entry.refId ?? entry.ref_id),
         createdAtMs,
         timestamp: formatTimeLabel(createdAtMs),
