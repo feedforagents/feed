@@ -756,12 +756,7 @@ function decodeMarketBadge(
     if (kind === "prediction") {
       const marketId = optStr(badgeRaw.marketId ?? badgeRaw.market_id) ?? postMarketId ?? undefined;
       const question = str(badgeRaw.question ?? badgeRaw.label, "Prediction market");
-      const rawOdds =
-        typeof badgeRaw.yesPct === "number"
-          ? badgeRaw.yesPct
-          : typeof badgeRaw.oddsPct === "number"
-            ? badgeRaw.oddsPct
-            : num(badgeRaw.yesPriceBps, 5000) / 100;
+      const rawOdds = optNum(badgeRaw.yesPct) ?? optNum(badgeRaw.oddsPct) ?? num(badgeRaw.yesPriceBps, 5000) / 100;
       const oddsPct = Math.min(99, Math.max(1, Math.round(rawOdds)));
       const rawClosesAt = badgeRaw.closesAt ?? badgeRaw.closes_at ?? badgeRaw.expiresAt ?? badgeRaw.expires_at;
       const closesAt =
@@ -804,7 +799,7 @@ function decodeMarketBadge(
         kind: "perp",
         ticker: perpTicker,
         label,
-        ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
+        ...(optNum(badgeRaw.changePct) !== null ? { changePct: optNum(badgeRaw.changePct) ?? 0 } : {}),
       };
     }
     const badgeTicker = str(badgeRaw.ticker, ticker ?? "");
@@ -813,8 +808,8 @@ function decodeMarketBadge(
         kind: "perp",
         ticker: badgeTicker,
         label: str(badgeRaw.label, `Trade $${badgeTicker}`),
-        ...(typeof badgeRaw.oddsPct === "number" ? { oddsPct: badgeRaw.oddsPct } : {}),
-        ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
+        ...(optNum(badgeRaw.oddsPct) !== null ? { oddsPct: optNum(badgeRaw.oddsPct) ?? 0 } : {}),
+        ...(optNum(badgeRaw.changePct) !== null ? { changePct: optNum(badgeRaw.changePct) ?? 0 } : {}),
       };
     }
   }
