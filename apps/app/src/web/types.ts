@@ -1778,9 +1778,10 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const read = bool(n.isRead ?? n.read, false);
       const inviteStatus = str(n.inviteStatus ?? n.invite_status, "").toLowerCase();
       const invitePending =
-        typeof n.invitePending === "boolean"
+        (typeof n.invitePending === "boolean"
           ? n.invitePending
-          : inviteStatus === "pending";
+          : inviteStatus === "pending") &&
+        eventKind === "GroupInvite";
       return {
         eventKind,
         actorIsVerified,
