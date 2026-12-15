@@ -1340,7 +1340,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
           : 0;
   const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url);
   return {
-    rank: num(entry.rank, fallbackRank),
+    rank: num(entry.rank, fallbackRank) > 0 ? Math.floor(num(entry.rank, fallbackRank)) : fallbackRank,
     accountId: accountId ?? handle ?? String(fallbackRank),
     displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader"),
     handle: handle ?? accountId ?? "trader",
