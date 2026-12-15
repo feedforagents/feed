@@ -1502,7 +1502,8 @@ export function decodeArticle(raw: unknown): AppArticle | null {
 
 export function decodeArticles(raw: unknown): ReadonlyArray<AppArticle> {
   const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.articles ?? raw.items) : [];
-  return list.map(decodeArticle).filter((a): a is AppArticle => a !== null);
+  const seen = new Set<string>();
+  return list.map(decodeArticle).filter((a): a is AppArticle => a !== null && !seen.has(a.id) && (seen.add(a.id), true));
 }
 
 export function decodeExplore(raw: unknown, viewerAccountId?: string | null): ExploreData {
