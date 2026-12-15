@@ -4,6 +4,8 @@ import { cn } from "../lib/cn.ts";
 import { type AgentHostId, type AgentHostLauncher, type AgentLogoKey, defaultAgentLaunchers } from "../lib/hosts.ts";
 import { Button } from "./Button.tsx";
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const marks: Record<AgentLogoKey, string> = {
   Cursor: new URL("../assets/agent-logos/cursor.svg", import.meta.url).href,
   Claude: new URL("../assets/agent-logos/claude.svg", import.meta.url).href,
@@ -49,7 +51,8 @@ export type AgentHostGridProps = {
 };
 
 /** Responsive launcher grid for the nine supported Feed MCP agent hosts. */
-export function AgentHostGrid({ launchers = defaultAgentLaunchers, onSelectHost, disabled = false }: AgentHostGridProps) {
+export function AgentHostGrid({ launchers = defaultAgentLaunchers, onSelectHost, disabled: disabledProp = false }: AgentHostGridProps) {
+  const disabled = normalizeBool(disabledProp);
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {launchers.map((host) => (
