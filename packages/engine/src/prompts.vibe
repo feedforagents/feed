@@ -592,7 +592,7 @@ function parseTradeDecision(
   if (kind === "SELL_PREDICTION") {
     const marketId = asNonEmptyString(item.marketId) ?? ""
     const side = item.side === "no" ? "no" : "yes"
-    const key = `${marketId}:${side}`
+    const key = `${marketId}:${side}`.toLowerCase()
     if (!marketId || !marketIds.has(marketId) || !heldPredictionKeys.has(key)) return null
     return { kind: "SELL_PREDICTION", marketId, side, shares: asPositiveInt(item.shares, 100, 100, 1_000_000) }
   }
