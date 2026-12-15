@@ -2180,7 +2180,8 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
-    .filter((u): u is AdminUserRow => u !== null);
+    .filter((u): u is AdminUserRow => u !== null)
+    .filter((u, i, all) => all.findIndex((o) => o.accountId === u.accountId) === i);
 }
 
 export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFactRow> {
