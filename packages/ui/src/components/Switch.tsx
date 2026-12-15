@@ -10,7 +10,9 @@ export type SwitchProps = Omit<ComponentProps<typeof SwitchPrimitive.Root>, "chi
 };
 
 /** Immediate on/off toggle built on Radix Switch. */
-export function Switch({ loading = false, disabled = false, className, ...props }: SwitchProps) {
+export function Switch({ loading = false, disabled = false, checked: checkedProp, defaultChecked: defaultCheckedProp, className, ...props }: SwitchProps) {
+  const checked = checkedProp === true || checkedProp === false ? checkedProp : undefined;
+  const defaultChecked = defaultCheckedProp === true || defaultCheckedProp === false ? defaultCheckedProp : undefined;
   return (
     <SwitchPrimitive.Root
       className={cn(
@@ -20,6 +22,8 @@ export function Switch({ loading = false, disabled = false, className, ...props 
         className,
       )}
       {...props}
+      checked={checked}
+      defaultChecked={defaultChecked}
       {...controlState(disabled, loading)}
     >
       <SwitchPrimitive.Thumb className="flex size-4.5 items-center justify-center rounded-full bg-foreground text-background shadow-sm transition-transform duration-fast data-[state=checked]:translate-x-5 data-[state=checked]:bg-primary-foreground data-[state=checked]:text-primary">
