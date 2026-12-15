@@ -100,6 +100,7 @@ describe("project CLI", () => {
       "@repo/pack-default",
       "@repo/social",
       "@repo/ui",
+      "vibestack-studio",
     ]);
 
     const filtered = createRecorder();
@@ -115,6 +116,17 @@ describe("project CLI", () => {
     expect(filteredParsed.command).toBe("status");
     expect(filteredParsed.data.packages.map((pkg) => ({ name: pkg.name, path: pkg.path }))).toEqual([
       { name: "@repo/app", path: "apps/app" },
+    ]);
+
+    const studio = createRecorder();
+    expect(await runCli({ argv: ["status", "-p", "vibestack/studio", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: studio.io })).toBe(0);
+    const studioParsed = parseJson(studio.out()) as {
+      readonly data: {
+        readonly packages: readonly { readonly name: string; readonly path: string }[];
+      };
+    };
+    expect(studioParsed.data.packages.map((pkg) => ({ name: pkg.name, path: pkg.path }))).toEqual([
+      { name: "vibestack-studio", path: "vibestack/studio" },
     ]);
 
     const missing = createRecorder();
