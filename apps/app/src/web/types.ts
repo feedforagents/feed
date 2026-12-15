@@ -1157,9 +1157,9 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const shares = num(entry.shares, 0);
       if (!marketId || shares <= 0) return null;
       const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "no" : "yes";
-      const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
-      const estCents = num(entry.estimatedValueCents, costCents);
-      const grossCents = num(entry.grossEstimatedValueCents, estCents > 0 ? estCents + Math.ceil(estCents / 999) : estCents);
+      const costCents = Math.max(0, num(entry.costBasisCents ?? entry.cost_basis_cents, 0));
+      const estCents = Math.max(0, num(entry.estimatedValueCents, costCents));
+      const grossCents = Math.max(0, num(entry.grossEstimatedValueCents, estCents > 0 ? estCents + Math.ceil(estCents / 999) : estCents));
       const sidePriceBps = rawSide === "yes" ? num(entry.yesPriceBps, 5000) : num(entry.noPriceBps, 5000);
       const wholeShares = shares / 100;
       const unrealizedPnlCents = estCents - costCents;
