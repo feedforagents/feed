@@ -2031,7 +2031,9 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       if (!isRecord(t)) return null;
       const jobName = optStr(t.jobName ?? t.job_name);
       if (!jobName) return null;
-      const successAt = num(t.lastSuccessAt ?? t.last_success_at, 0);
+      const rawSuccessAt = num(t.lastSuccessAt ?? t.last_success_at, 0);
+      const successAt =
+        rawSuccessAt >= 1_000_000_000 && rawSuccessAt < 100_000_000_000 ? rawSuccessAt * 1000 : rawSuccessAt;
       return {
         jobName,
         lastStatus: str(t.lastStatus ?? t.last_status, "unknown"),
@@ -2051,7 +2053,11 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
         id,
         question: str(h.question, id),
         timeframe: str(h.timeframe, "1h"),
-        expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
+        expiresLabel: formatTimeLabel(
+          num(h.expiresAt ?? h.expires_at, 0) >= 1_000_000_000 && num(h.expiresAt ?? h.expires_at, 0) < 100_000_000_000
+            ? num(h.expiresAt ?? h.expires_at, 0) * 1000
+            : num(h.expiresAt ?? h.expires_at, 0),
+        ),
       };
     })
     .filter((h): h is AdminHoldMarket => h !== null);
