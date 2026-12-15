@@ -1963,7 +1963,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         label: str(entry.label, base?.label ?? uiId),
         ...(base?.mark ? { mark: base.mark } : {}),
         launchKind,
-        ...(href ? { href } : {}),
+        ...(href && launchKind !== "PastePromptOnly" ? { href } : {}),
       },
       prompt: str(entry.prompt, defaultSkillPrompt),
       cliCommand: optStr(entry.cliCommand),
