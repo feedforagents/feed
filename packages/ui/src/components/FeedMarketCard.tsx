@@ -14,6 +14,7 @@ export interface FeedMarketSparklinePoint {
 }
 
 export type FeedMarketStatus = "active" | "expired" | "resolved" | "cancelled";
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
 
 export type FeedMarketCardProps = Omit<ComponentProps<"div">, "children"> & {
   /** Stable prediction market identifier. */
@@ -129,10 +130,11 @@ export function FeedMarketCard({
   variant = "standalone",
   onOpen,
   onQuickTrade,
-  disabled = false,
+  disabled: disabledProp,
   className,
   ...props
 }: FeedMarketCardProps) {
+  const disabled = normalizeBool(disabledProp);
   const derivedOdds =
     Number.isFinite(yesOddsPct)
       ? clampPct(yesOddsPct)
