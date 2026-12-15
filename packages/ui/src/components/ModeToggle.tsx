@@ -24,6 +24,8 @@ export type ModeToggleProps = Omit<ComponentProps<"div">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeBool = (value: unknown) => value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /**
  * Unified `Game | Social` pill toggle switching between `GameMode` and `SocialMode` and warning when open positions remain at risk.
  * @model spec/app/navigation.md
@@ -41,6 +43,8 @@ export function ModeToggle({
   ...props
 }: ModeToggleProps) {
   const isSocial = mode === "SocialMode";
+  const isCompact = normalizeBool(compact);
+  const showAtRiskWarning = normalizeBool(hasAtRiskOpenPositions);
   const blocked = disabled || loading;
 
   const triggerToggle = () => {
@@ -83,7 +87,7 @@ export function ModeToggle({
     </button>
   );
 
-  if (compact) {
+  if (isCompact) {
     return (
       <div className={cn("inline-flex items-center", className)} {...props}>
         {pillControl}
@@ -102,7 +106,7 @@ export function ModeToggle({
         </div>
         {pillControl}
       </div>
-      {isSocial && hasAtRiskOpenPositions ? (
+      {isSocial && showAtRiskWarning ? (
         <Alert
           variant="warn"
           action={
