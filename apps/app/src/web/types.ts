@@ -969,7 +969,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const noPriceBps = num(raw.noPriceBps ?? raw.noProbabilityBps, 10000 - yesPriceBps);
   const yesShares = num(raw.yesShares ?? raw.yes_shares, 0);
   const noShares = num(raw.noShares ?? raw.no_shares, 0);
-  const liquidityCents = num(raw.liquidityCents ?? raw.liquidity_cents, 0);
+  const liquidityCents = status === "cancelled" ? 0 : num(raw.liquidityCents ?? raw.liquidity_cents, 0);
   const volumeCents = num(raw.volumeCents ?? raw.volume_cents, 0);
   const outcomeRaw = typeof raw.resolvedOutcome === "boolean"
     ? (raw.resolvedOutcome ? "YES" : "NO")
