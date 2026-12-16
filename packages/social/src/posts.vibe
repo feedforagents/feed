@@ -451,15 +451,19 @@ effect function loadPostMarketBadgesTx(
       [marketIds]
     )
     const historyRows = try tx.query(
-      `SELECT market_ref, recorded_at, yes_price_bps, volume_cents
+      `SELECT id, market_ref, recorded_at, yes_price_bps, volume_cents
        FROM (
-         SELECT market_ref, recorded_at, yes_price_bps, volume_cents,
+         SELECT id, market_ref, recorded_at, yes_price_bps, volume_cents,
                 ROW_NUMBER() OVER (PARTITION BY market_ref ORDER BY recorded_at DESC, id DESC) AS rn
          FROM feed_market_price_history
          WHERE market_kind = 'prediction' AND market_ref = ANY($1)
        ) ranked
        WHERE rn <= 24
-       ORDER BY market_ref, recorded_at ASC`,
+       ORDER BY market_ref, recorded_at ASC, id ASC`,
+      [marketIds]
+    )
+    const historyVolumeRows = try tx.query(
+      "SELECT market_ref, COALESCE(SUM(volume_cents), 0)::bigint AS history_vol FROM feed_market_price_history WHERE market_kind = 'prediction' AND market_ref = ANY($1) GROUP BY market_ref",
       [marketIds]
     )
     const tradeVolumeRows = try tx.query(
@@ -473,8 +477,6 @@ effect function loadPostMarketBadgesTx(
       if (mref === "") continue
       const bps = hRow.yes_price_bps === null || hRow.yes_price_bps === undefined ? 5_000 : safeInt(hRow.yes_price_bps, 5_000)
       const recordedAt = safeInt(hRow.recorded_at, 0)
-      const vol = safeInt(hRow.volume_cents, 0)
-      historyVolumeByMarket.set(mref, (historyVolumeByMarket.get(mref) ?? 0) + vol)
       const bucket = sparklineByMarket.get(mref)
       const pt: PostMarketSparklinePoint = {
         time: Math.floor(recordedAt / 1000),
@@ -482,6 +484,10 @@ effect function loadPostMarketBadgesTx(
       }
       if (bucket === undefined) sparklineByMarket.set(mref, [pt])
       else bucket.push(pt)
+    }
+    for (const vRow of historyVolumeRows) {
+      const mref = toText(vRow.market_ref) ?? ""
+      if (mref !== "") historyVolumeByMarket.set(mref, safeInt(vRow.history_vol, 0))
     }
     const tradeVolumeByMarket = new Map<string, number>()
     for (const vRow of tradeVolumeRows) {
@@ -523,9 +529,21 @@ effect function loadPostMarketBadgesTx(
         predictionLinkedTickerMap.set(mid, linkedTicker)
       }
       const rawSpark = sparklineByMarket.get(mid) ?? []
-      const sparkline = status === "resolved" && resolvedOutcome !== null && resolvedAt > 0
-        ? [...rawSpark, { time: Math.floor(resolvedAt / 1000), yesProbability: resolvedOutcome === "yes" ? 1 : 0 }]
-        : rawSpark
+      const sparkline: PostMarketSparklinePoint[] = [...rawSpark]
+      if (status === "resolved" && resolvedOutcome !== null && resolvedAt > 0) {
+        const resolutionPoint: PostMarketSparklinePoint = {
+          time: Math.floor(resolvedAt / 1000),
+          yesProbability: resolvedOutcome === "yes" ? 1 : 0
+        }
+        const sameTimeIndex = sparkline.findIndex((pt) => pt.time === resolutionPoint.time)
+        if (sameTimeIndex >= 0) {
+          sparkline[sameTimeIndex] = resolutionPoint
+        } else {
+          const insertIndex = sparkline.findIndex((pt) => pt.time > resolutionPoint.time)
+          if (insertIndex >= 0) sparkline.splice(insertIndex, 0, resolutionPoint)
+          else sparkline.push(resolutionPoint)
+        }
+      }
       const tradeVolCents = tradeVolumeByMarket.get(mid) ?? 0
       const totalVolCents = tradeVolCents > 0 ? tradeVolCents : (historyVolumeByMarket.get(mid) ?? 0)
       predictionBadgeMap.set(mid, {
