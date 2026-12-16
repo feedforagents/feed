@@ -17,16 +17,22 @@ const GENERATED = ".cache/generated/tests";
 const TESTS = ["test/**/*.test.{ts,tsx,vibe}", "generated/stories/stories.test.tsx"];
 const BROWSER = ["test/**/*.browser.test.{ts,tsx,vibe}", "generated/stories/stories.browser.test.tsx"];
 
-function wantsBrowserProject(argv: readonly string[]): boolean {
+export function wantsBrowserProject(argv: readonly string[]): boolean {
   if (!argv.some((arg) => /vitest/i.test(arg))) return true;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === "--browser" || arg.startsWith("--browser=") || arg.startsWith("--browser.")) return true;
+    if (arg === "--") break;
+    if (arg === "--browser" || arg.startsWith("--browser=") || arg.startsWith("--browser.")) {
+      // `--browser=false` and `--browser.enabled=false` switch it off, so only a later
+      // `--project browser` can still ask for the browser project.
+      if (!/^(?:--browser|--browser\.enabled)=false$/u.test(arg)) return true;
+      continue;
+    }
     if (arg === "--project" || arg === "-p") {
       const value = argv[++i];
       if (value && value !== "node" && value !== "!browser") return true;
-    } else if (arg.startsWith("--project=") || arg.startsWith("-p=")) {
-      const value = arg.slice(arg.indexOf("=") + 1);
+    } else if (arg.startsWith("--project=") || arg.startsWith("-p=") || (arg.startsWith("-p") && arg.length > 2)) {
+      const value = arg.startsWith("-p") && !arg.startsWith("-p=") ? arg.slice(2) : arg.slice(arg.indexOf("=") + 1);
       if (value && value !== "node" && value !== "!browser") return true;
     }
   }
