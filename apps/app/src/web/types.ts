@@ -759,7 +759,9 @@ function decodeMarketBadge(
       const rawOdds =
         typeof badgeRaw.yesPct === "number"
           ? badgeRaw.yesPct
-          : typeof badgeRaw.oddsPct === "number"
+          : typeof badgeRaw.yes_pct === "number"
+            ? badgeRaw.yes_pct
+            : typeof badgeRaw.oddsPct === "number"
             ? badgeRaw.oddsPct
             : num(badgeRaw.yesPriceBps, 5000) / 100;
       const oddsPct = Math.min(99, Math.max(1, Math.round(rawOdds)));
