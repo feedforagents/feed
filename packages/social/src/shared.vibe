@@ -170,12 +170,34 @@ export function escapeLikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, (match) => `\\${match}`)
 }
 
+/**
+ * The bodies of `sigil` tokens (`#tag`, `$TICKER`, `@handle`) in order. A token starts
+ * where the character before the sigil is not a word character, or right where the
+ * previous token ended, so adjacent tokens (`#btc#eth`, `$BTC$ETH`, `@alice@bob`)
+ * each count instead of only the first. A sigil inside a word (`a#tag`, `a@alice`)
+ * starts nothing. `blockedBefore` names extra characters that also block a start.
+ */
+function extractSigilTokens(text: string, sigil: string, body: RegExp, blockedBefore: string): string[] {
+  const tokens: string[] = []
+  const sticky = new RegExp(`${body.source}(?![a-zA-Z0-9_])`, "y")
+  let previousEnd = -1
+  for (let at = text.indexOf(sigil); at !== -1; at = text.indexOf(sigil, at + 1)) {
+    const before = at === 0 ? "" : text.charAt(at - 1)
+    if (at !== previousEnd && /[a-zA-Z0-9_]/.test(before)) continue
+    if (at !== previousEnd && before !== "" && blockedBefore.includes(before)) continue
+    sticky.lastIndex = at + 1
+    const match = sticky.exec(text)
+    if (match === null) continue
+    tokens.push(match[0])
+    previousEnd = at + 1 + match[0].length
+  }
+  return tokens
+}
+
 export function extractHashtags(text: string): string[] {
   const seen = new Set<string>()
-  const pattern = /(?:^|[^a-zA-Z0-9_])#([a-zA-Z0-9_]{2,40})\b/g
-  for (const match of text.matchAll(pattern)) {
-    const tag = match[1]
-    if (tag !== undefined) seen.add(tag.toLowerCase())
+  for (const tag of extractSigilTokens(text, "#", /[a-zA-Z0-9_]{2,40}/, "")) {
+    seen.add(tag.toLowerCase())
   }
   return [...seen]
 }
@@ -185,20 +207,16 @@ export function extractCashtags(text: string, explicitTicker?: string | null): s
   if (explicitTicker !== undefined && explicitTicker !== null && explicitTicker.trim() !== "") {
     seen.add(explicitTicker.trim().toUpperCase())
   }
-  const pattern = /(?:^|[^a-zA-Z0-9_$])\$([a-zA-Z][a-zA-Z0-9_]{0,11})\b/g
-  for (const match of text.matchAll(pattern)) {
-    const tag = match[1]
-    if (tag !== undefined) seen.add(tag.toUpperCase())
+  for (const tag of extractSigilTokens(text, "$", /[a-zA-Z][a-zA-Z0-9_]{0,11}/, "$")) {
+    seen.add(tag.toUpperCase())
   }
   return [...seen]
 }
 
 export function extractMentionHandles(text: string): string[] {
   const seen = new Set<string>()
-  const pattern = /(?:^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]{2,32})(?![a-zA-Z0-9_])/g
-  for (const match of text.matchAll(pattern)) {
-    const handle = match[1]
-    if (handle !== undefined) seen.add(handle.toLowerCase())
+  for (const handle of extractSigilTokens(text, "@", /[a-zA-Z0-9_]{2,32}/, "")) {
+    seen.add(handle.toLowerCase())
   }
   return [...seen]
 }
