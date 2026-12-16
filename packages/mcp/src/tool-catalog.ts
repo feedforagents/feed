@@ -85,6 +85,7 @@ export interface JsonSchemaProperty {
   readonly minimum?: number
   readonly maximum?: number
   readonly exclusiveMinimum?: number
+  readonly minItems?: number
   readonly maxItems?: number
   readonly items?: {
     readonly type: "string"
@@ -174,6 +175,7 @@ type PropFieldSpec =
       readonly enumValues?: readonly [string, ...string[]]
       readonly minLength?: number
       readonly maxLength?: number
+      readonly minItems?: number
       readonly maxItems?: number
     }
 
@@ -216,6 +218,7 @@ function buildFieldZod(field: PropFieldSpec): z.ZodType<unknown> {
         item = s
       }
       let arr = z.array(item)
+      if (field.minItems !== undefined) arr = arr.min(field.minItems)
       if (field.maxItems !== undefined) arr = arr.max(field.maxItems)
       inner = arr
       break
@@ -262,6 +265,7 @@ function buildFieldJsonSchema(field: PropFieldSpec): JsonSchemaProperty {
       return {
         type: "array",
         description: field.description,
+        ...(field.minItems === undefined ? {} : { minItems: field.minItems }),
         ...(field.maxItems === undefined ? {} : { maxItems: field.maxItems }),
         items: {
           type: "string",
@@ -850,6 +854,7 @@ export const MCP_TOOL_DEFINITIONS: ReadonlyArray<McpToolDefinition> = [
         kind: "stringArray",
         minLength: 1,
         maxLength: 120,
+        minItems: 1,
         maxItems: 100,
         description: "Optional list of notification IDs; omit to mark all read."
       }
