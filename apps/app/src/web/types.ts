@@ -1466,7 +1466,7 @@ export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
         title: tag,
         subtitle: count > 0 ? `${count} ${count === 1 ? "post" : "posts"}` : rawSubtitle ?? undefined,
         ...(optStr(t.metric) ? { metric: optStr(t.metric) ?? undefined } : {}),
-        financial: kind === "ticker" || bool(t.financial, false),
+        financial: kind === "ticker" || tag.startsWith("$"),
       };
     })
     .filter((t): t is TrendingItem => t !== null);
