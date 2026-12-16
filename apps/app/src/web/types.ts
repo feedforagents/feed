@@ -901,7 +901,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       reposted: bool(raw.repostedByViewer ?? raw.reposted, false),
       isOwn: Boolean(viewerAccountId && authorId && viewerAccountId === authorId),
       isFollowingAuthor: bool(raw.isFollowingAuthor ?? raw.viewerFollows ?? raw.viewerFollowsAuthor, false),
-      isMutedAuthor: bool(raw.isMutedAuthor ?? raw.viewerMutes, false),
+      isMutedAuthor: bool(raw.isMutedAuthor ?? raw.viewerMutes ?? raw.viewer_mutes, false),
       isBlockedAuthor: bool(raw.isBlockedAuthor ?? raw.viewerBlocks, false),
     },
   };
