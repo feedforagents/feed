@@ -73,6 +73,16 @@ describe("project CLI", () => {
     });
   });
 
+  test("a combined short flag starting with -h shows help instead of running the command", async () => {
+    const recorder = createRecorder();
+    expect(
+      await runCli({ argv: ["deploy", "-hs", "production", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: recorder.io }),
+    ).toBe(0);
+    const payload = parseJson(recorder.out()) as { readonly command: string; readonly data: { readonly name: string } };
+    expect(payload.command).toBe("help");
+    expect(payload.data.name).toBe("deploy");
+  });
+
   test("status inspects workspace packages and specs and supports filtering", async () => {
     const all = createRecorder();
     expect(await runCli({ argv: ["status", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: all.io })).toBe(0);
