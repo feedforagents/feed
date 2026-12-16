@@ -974,7 +974,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const outcomeRaw = typeof raw.resolvedOutcome === "boolean"
     ? (raw.resolvedOutcome ? "YES" : "NO")
     : str(raw.resolvedOutcome ?? raw.resolved_outcome).toUpperCase();
-  const resolvedOutcome = outcomeRaw === "YES" || outcomeRaw === "NO" || outcomeRaw === "CANCELLED" ? outcomeRaw : undefined;
+  const resolvedOutcome = (status === "cancelled" || status === "Cancelled") && outcomeRaw !== "CANCELLED" ? undefined : outcomeRaw === "YES" || outcomeRaw === "NO" || outcomeRaw === "CANCELLED" ? outcomeRaw : undefined;
   const expiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
   return {
     description: str(raw.description, ""),
