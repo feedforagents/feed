@@ -326,8 +326,12 @@ export function isDisallowedRemoteHost(hostname: string): boolean {
   return false
 }
 
+function loopbackHostKey(hostname: string): string {
+  return hostname.toLowerCase().replace(/\.+$/, "")
+}
+
 function isLoopbackHostname(hostname: string): boolean {
-  const host = hostname.toLowerCase()
+  const host = loopbackHostKey(hostname)
   return host === "127.0.0.1" || host === "localhost" || host === "[::1]" || host === "::1"
 }
 
@@ -342,7 +346,7 @@ export function redirectUriMatchesRegistered(registeredUris: ReadonlyArray<strin
   if (reqUrl.protocol !== "http:" || !isLoopbackHostname(reqUrl.hostname) || reqUrl.hash !== "") {
     return false
   }
-  const reqHost = reqUrl.hostname.toLowerCase()
+  const reqHost = loopbackHostKey(reqUrl.hostname)
   for (const registered of registeredUris) {
     let regUrl: URL
     try {
@@ -353,7 +357,7 @@ export function redirectUriMatchesRegistered(registeredUris: ReadonlyArray<strin
     if (
       regUrl.protocol === "http:" &&
       isLoopbackHostname(regUrl.hostname) &&
-      regUrl.hostname.toLowerCase() === reqHost &&
+      loopbackHostKey(regUrl.hostname) === reqHost &&
       regUrl.pathname === reqUrl.pathname &&
       regUrl.search === reqUrl.search &&
       regUrl.hash === ""
@@ -401,7 +405,7 @@ function classifyRedirectUri(rawUri: string): RedirectKind {
   }
   const host = url.hostname.toLowerCase()
   if (url.protocol === "http:") {
-    return host === "127.0.0.1" || host === "localhost" || host === "[::1]" || host === "::1"
+    return isLoopbackHostname(host)
       ? "RedirectLoopback"
       : "RedirectOther"
   }
