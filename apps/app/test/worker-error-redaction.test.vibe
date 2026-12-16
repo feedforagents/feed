@@ -1,0 +1,37 @@
+import { assert, it } from "@effect/vitest"
+import { StoreFailure } from "@repo/db"
+import { describeWorkerFetchError } from "../src/server/worker.vibe"
+
+it.effect("describeWorkerFetchError redacts credentials on every error path", () => effect {
+  try Effect.try(() => {
+    // A plain (non-store) failure reaches the same log line, so a
+    // connection URL in its message must not leak the password.
+    assert.strictEqual(
+      describeWorkerFetchError(new Error("connect failed postgres://feed_user:feed_pass_123@db.internal:5432/feed")).includes("feed_pass_123"),
+      false
+    )
+    assert.strictEqual(
+      describeWorkerFetchError("auth failed password=feed_pass_123").includes("feed_pass_123"),
+      false
+    )
+    // JSON and colon forms of a password field are redacted too.
+    assert.strictEqual(
+      describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error('auth failed {"password":"feed_pass_123"}') })).includes("feed_pass_123"),
+      false
+    )
+    assert.strictEqual(
+      describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("auth failed password: feed_pass_123") })).includes("feed_pass_123"),
+      false
+    )
+    // Ordinary messages pass through unchanged.
+    assert.strictEqual(
+      describeWorkerFetchError(new Error("Missing required server secrets for production: AUTH_DIGEST_KEY")),
+      "Missing required server secrets for production: AUTH_DIGEST_KEY"
+    )
+    assert.strictEqual(describeWorkerFetchError("boom"), "boom")
+    assert.strictEqual(
+      describeWorkerFetchError(new StoreFailure({ operation: "open", cause: new Error("connect ECONNREFUSED 127.0.0.1:1") })),
+      "StoreFailure op=open cause=Error: connect ECONNREFUSED 127.0.0.1:1"
+    )
+  })
+})
