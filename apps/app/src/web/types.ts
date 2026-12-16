@@ -1345,7 +1345,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
     displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader"),
     handle: handle ?? accountId ?? "trader",
     ...(avatarUrl ? { avatarUrl } : {}),
-    isNpc: bool(entry.isNpc, false),
+    isNpc: bool(entry.isNpc ?? entry.is_npc, false),
     isFollowing: bool(entry.isFollowing ?? entry.viewerFollows, false),
     netProfitPts: num(entry.netProfitPts, netProfitCents / 100),
     returnPct,
