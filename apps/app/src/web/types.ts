@@ -1536,7 +1536,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         id: str(a.id, username),
         username,
         name: str(a.name, username),
-        tier: str(a.tier, "NPC"),
+        tier: "NPC",
         description: str(a.description, ""),
         avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl),
         isParody: bool(a.isParody, true),
