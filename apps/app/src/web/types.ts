@@ -1956,7 +1956,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         : launchRaw === "PastePromptOnly"
           ? "PastePromptOnly"
           : "CopyPromptFallback";
-    const href = optStr(entry.href) ?? undefined;
+    const href = launchKind === "CopyPromptFallback" ? undefined : optStr(entry.href) ?? undefined;
     parsedHosts.push({
       launcher: {
         id: uiId,
