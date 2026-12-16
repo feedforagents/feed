@@ -66,6 +66,9 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
 
 test("a palette color, radius, size, blur, drop shadow and gradient each become a utility; a palette color without a dark value keeps its light one", () => {
   const next = parseTokens({ ...tokens, color: { light: { ...tokens.color.light, brand: "oklch(0.5 0.1 200)" }, dark: tokens.color.dark }, rounded: { pill: "999px" }, text: { hero: "3rem" }, blur: { frost: "20px" }, dropShadow: { lift: "0 8px 18px rgb(0 0 0 / 0.14)" }, keyframes: { blink: "50%{opacity:0}" }, animate: { blink: "blink 1s step-end infinite" }, gradient: { sky: "linear-gradient(var(--brand), var(--primary))" } })
+  // Lightness written 1.0 and a hue written signed or past a full turn are the same colors CSS reads.
+  for (const brand of ["oklch(1.0 0 0)", "oklch(0.5 0.1 -20)", "oklch(0.5 0.1 1000)"])
+    expect(parseTokens({ ...tokens, color: { light: { ...tokens.color.light, brand }, dark: tokens.color.dark } }).color.light.brand).toBe(brand)
   const [css, theme] = [tokensCss(next), themeCss(next)]
   // Set in :root and .light; .dark and a dark system inherit it.
   expect(css.match(/--brand: [^;]+;/g)).toEqual(["--brand: oklch(0.5 0.1 200);", "--brand: oklch(0.5 0.1 200);"])
