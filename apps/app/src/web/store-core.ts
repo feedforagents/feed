@@ -895,7 +895,7 @@ export function closeBlockDialog(): void {
 
 export function openMuteDialog(handle: string, currentlyActive: boolean): void {
   if (!ensureViewerForDialog()) return;
-  setStoreState({ muteTarget: { handle, currentlyActive } });
+  setStoreState({ ...CLOSED_DIALOGS, muteTarget: { handle, currentlyActive } });
 }
 
 export function closeMuteDialog(): void {
@@ -903,9 +903,10 @@ export function closeMuteDialog(): void {
 }
 
 export function openDeletePostDialog(postId: string): void {
-  setStoreState({ deletePostTargetId: postId });
+  setStoreState({ ...CLOSED_DIALOGS, deletePostTargetId: postId });
 }
 
 export function closeDeletePostDialog(): void {
   setStoreState({ deletePostTargetId: null });
 }
+
