@@ -1634,7 +1634,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
         subtitle: optStr(c.tier) ? `Tier ${str(c.tier)}` : chatType === "Direct" && peer ? `@${peer.handle}` : chatType === "Direct" ? "Direct message" : "Group chat",
         memberCount,
         unreadCount: num(c.unreadCount, 0),
-        lastMessagePreview: optStr(c.lastMessagePreview),
+        lastMessagePreview: typeof c.lastMessageAt === "number" && c.lastMessageAt > 0 ? optStr(c.lastMessagePreview) : null,
         lastMessageAt: typeof c.lastMessageAt === "number" ? c.lastMessageAt : null,
         peerAvatarUrl: peer?.avatarUrl ?? null,
         peerHandle: chatType === "Direct" ? peer?.handle ?? null : null,
