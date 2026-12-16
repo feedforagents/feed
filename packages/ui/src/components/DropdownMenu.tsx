@@ -15,6 +15,8 @@ export type DropdownMenuSeparatorProps = ComponentProps<typeof DropdownMenuPrimi
 export type DropdownMenuCheckboxItemProps = ComponentProps<typeof DropdownMenuPrimitive.CheckboxItem>;
 export type DropdownMenuRadioItemProps = ComponentProps<typeof DropdownMenuPrimitive.RadioItem>;
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const itemBase =
   "relative flex cursor-default items-center gap-2 rounded-sm px-2.5 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50";
 
@@ -42,7 +44,8 @@ export function DropdownMenuContent({ sideOffset = 6, className, ...props }: Dro
 }
 
 /** Selectable menu action item. */
-export function DropdownMenuItem({ destructive = false, className, ...props }: DropdownMenuItemProps) {
+export function DropdownMenuItem({ destructive: destructiveProp = false, className, ...props }: DropdownMenuItemProps) {
+  const destructive = normalizeBool(destructiveProp);
   return <DropdownMenuPrimitive.Item className={cn(itemBase, destructive && "text-destructive data-highlighted:text-destructive", className)} {...props} />;
 }
 
