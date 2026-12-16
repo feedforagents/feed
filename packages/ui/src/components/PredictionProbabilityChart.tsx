@@ -87,10 +87,19 @@ export function PredictionProbabilityChart({
 }: PredictionProbabilityChartProps) {
   const visible = useMemo(() => filterChartPointsByRange(data, timeRange), [data, timeRange]);
 
-  const latest = visible[visible.length - 1];
+  // The series is sorted and de-duplicated by timestamp in LightweightChartBase,
+  // so the header must read the newest point by time, not by array position,
+  // and must ignore non-finite timestamps the series drops.
+  const latest = visible.reduce<PredictionProbabilityPoint | undefined>((best, pt) => {
+    if (!Number.isFinite(pt.time)) return best;
+    if (best === undefined) return pt;
+    const ptMs = pt.time > 1e11 ? pt.time : pt.time * 1000;
+    const bestMs = best.time > 1e11 ? best.time : best.time * 1000;
+    return ptMs >= bestMs ? pt : best;
+  }, undefined);
   const yesPct = latest ? toPercent(latest.yesPrice, unit) : 50;
   const noPct = latest?.noPrice !== undefined ? toPercent(latest.noPrice, unit) : 100 - yesPct;
-  const hasVisible = visible.length > 0;
+  const hasVisible = latest !== undefined;
   const yesLabel = hasVisible ? `${yesPct.toFixed(1)}%` : "—";
   const noLabel = hasVisible ? `${noPct.toFixed(1)}%` : "—";
 
