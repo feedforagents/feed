@@ -87,6 +87,8 @@ export function classify(funs: Json[], stateType: Json | undefined, sig: (d: Jso
     .filter((d) => !rules.has(d.name) && onState(d) && (isState(sig(d).result) || outputOf(sig(d).result)))
     .map((d) => {
       const params = sig(d).params.slice(1);
+      // A carried parameter is a field of the event object (gen/typescript.ts), where JavaScript reads this name as the prototype.
+      if (params.some((p) => p.name === "__proto__")) fail(`${d.name}: a transition parameter cannot be called \`__proto__\`, which JavaScript reads as the event object's prototype`);
       const guard = funs.find((g) => g.name === `can${cap(d.name)}`);
       if (guard && !onState(guard)) fail(`${guard.name} must take the state first, as ${d.name} does`);
       if (guard && !isBool(guard)) fail(`${guard.name}: a guard returns bool`);
