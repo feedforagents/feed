@@ -10,4 +10,7 @@ it("server statuses that close a market map out of the active list", () => {
   expect(toPredictionStatus("resolved")).toBe("resolved");
   expect(toPredictionStatus("cancelled")).toBe("cancelled");
   expect(toPredictionStatus("open")).toBe("active");
+  expect(toPredictionStatus("canceled")).toBe("cancelled");
+  expect(toPredictionStatus(" cancelled ")).toBe("cancelled");
+  expect(toPredictionStatus(" Resolved")).toBe("resolved");
 });
