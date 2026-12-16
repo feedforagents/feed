@@ -306,4 +306,20 @@ describe("project CLI", () => {
     expect(seen).toContain("POST /api/cron/minute-tick");
     expect(seen).toContain("POST /api/cron/npc-tick");
   });
+
+  test("verify-live rejects empty OAuth endpoints and ignores whitespace commit pins", async () => {
+    const { buildFeedVerificationChecks } = await import("../src/index.ts");
+    const oauth = buildFeedVerificationChecks().find(
+      (check) => check.path === "/.well-known/oauth-authorization-server",
+    );
+    expect(oauth?.expectJson?.({ authorization_endpoint: "", token_endpoint: "  " })).toBe(
+      "invalid OAuth authorization server metadata",
+    );
+    expect(oauth?.expectJson?.({
+      authorization_endpoint: "https://staging.feed.fun/oauth/authorize",
+      token_endpoint: "https://staging.feed.fun/oauth/token",
+    })).toBe(true);
+    expect(buildFeedVerificationChecks({ commitSha: "   " })[0]?.expectedCommitSha).toBeUndefined();
+    expect(buildFeedVerificationChecks({ commitSha: "  abc1234 " })[0]?.expectedCommitSha).toBe("abc1234");
+  });
 });
