@@ -304,6 +304,9 @@ describe("wire", () => {
     expect(() => decodeToBox(start({ stayOn: { argv: [], everyMs: 1, idleMs: 1 } }))).toThrow();
     expect(() => decodeToBox(start({ needs: { ...run.needs, lifetime: { kind: "service" } } }))).toThrow();
     expect(() => decodeToBox(encode({ t: "pushed", state: sha, ref: "refs/heads/main" }, 1))).toThrow();
+    for (const ref of ["refs/vs/../../heads/main", "refs/vs/k/", "refs/vs/k..x/y", "refs/vs/.hidden/y", "refs/vs/k.lock/y", "refs/vs/k./y"])
+      expect(() => decodeToBox(encode({ t: "pushed", state: sha, ref }, 1))).toThrow();
+    for (const port of [-1, 0, 65536]) expect(() => decodeFromBox(encode({ t: "port", port, open: true }, 1))).toThrow();
     expect(() => decodeToBox(encode({ t: "stdin-end" }))).toThrow();
     expect(() => decodeToBox(encode({ t: "stdin-end" }, 0))).toThrow();
     expect(() => decodeToBox(JSON.stringify({ t: "hello", seen: -1, client: "c1" }))).toThrow();
