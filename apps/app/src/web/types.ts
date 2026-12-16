@@ -1852,7 +1852,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
     posts: decodePosts(raw.posts, viewerAccountId),
     postsNextCursor: optStr(raw.nextCursor),
-    positions: decodePositions(raw.positions),
+    positions: str(p.kind, "user") === "org" || str(p.kind, "user") === "organization" ? [] : decodePositions(raw.positions),
     summary: {
       displayName: str(p.displayName, handle),
       handle,
