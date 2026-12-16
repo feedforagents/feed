@@ -967,8 +967,8 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const status = bool(raw.resolved, false) && rawStatus !== "cancelled" && rawStatus !== "Cancelled" ? "resolved" : rawStatus;
   const yesPriceBps = num(raw.yesPriceBps ?? raw.yesProbabilityBps, Math.round(num(raw.yesPrice, 0.5) * 10000));
   const noPriceBps = num(raw.noPriceBps ?? raw.noProbabilityBps, 10000 - yesPriceBps);
-  const yesShares = num(raw.yesShares ?? raw.yes_shares, 0);
-  const noShares = num(raw.noShares ?? raw.no_shares, 0);
+  const yesShares = status === "pending_open" ? 0 : num(raw.yesShares ?? raw.yes_shares, 0);
+  const noShares = status === "pending_open" ? 0 : num(raw.noShares ?? raw.no_shares, 0);
   const liquidityCents = num(raw.liquidityCents ?? raw.liquidity_cents, 0);
   const volumeCents = num(raw.volumeCents ?? raw.volume_cents, 0);
   const outcomeRaw = typeof raw.resolvedOutcome === "boolean"
