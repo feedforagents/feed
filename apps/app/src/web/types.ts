@@ -777,7 +777,7 @@ function decodeMarketBadge(
       const rawVolPts = optNum(badgeRaw.volumePts ?? badgeRaw.volume_pts);
       const rawVolCents = optNum(badgeRaw.volumeCents ?? badgeRaw.volume_cents);
       const volumePts = rawVolPts ?? (rawVolCents !== null ? rawVolCents / 100 : null);
-      const sparkline = decodeBadgeSparkline(badgeRaw.sparkline ?? badgeRaw.history);
+      const sparkline = status === "resolved" ? undefined : decodeBadgeSparkline(badgeRaw.sparkline ?? badgeRaw.history);
       return {
         kind: "prediction",
         ...(marketId ? { marketId } : {}),
