@@ -49,6 +49,7 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
   expect(diff).toBe(`# deeper accent\n- color.light.primary: ${tokens.color.light.primary}\n+ color.light.primary: ${primary.value}`)
   expect(() => applyChanges(tokens, [{ ...primary, path: "color.light.brand" }])).toThrow("unknown token path: color.light.brand")
   expect(() => applyChanges(tokens, [{ ...primary, path: "constructor.name" }])).toThrow("unknown token path")
+  expect(() => applyChanges(tokens, [primary, { ...primary, value: "oklch(0.5 0.2 277)", reason: "again" }])).toThrow(`duplicate token path: ${primary.path}`)
   expect(() => applyChanges(tokens, [{ ...primary, value: "#4f46e5" }])).toThrow(/expected oklch/)
   expect(() => applyChanges(tokens, [{ ...primary, value: "oklch(0.9 0.05 277)" }])).toThrow(/color\.light\.primary-foreground on primary: contrast .* is below 4\.5/)
   // A field's outline is seen, not read: 3:1 against the page (WCAG 1.4.11).
