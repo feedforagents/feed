@@ -1067,6 +1067,9 @@ effect function sendPhoneChallenge(input: {
       if (normalizedPhone.startsWith("+1") && lookup.countryCode !== null && lookup.countryCode !== "US" && lookup.countryCode !== "CA") {
         throw new AuthFailure({ code: "country_not_allowed", message: "Phone country is not supported yet.", status: 400 })
       }
+      if (country === "CountryUk" && lookup.countryCode !== null && lookup.countryCode !== "GB") {
+        throw new AuthFailure({ code: "country_not_allowed", message: "Phone country is not supported yet.", status: 400 })
+      }
       try sendTwilioVerify(normalizedPhone, input.config)
     } catch effect (err) => {
       store.transaction((tx: Tx) =>
