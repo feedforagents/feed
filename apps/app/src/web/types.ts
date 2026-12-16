@@ -843,7 +843,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
     ? {
         id: str(quoteRaw.id, quotePostId ?? "deleted"),
         authorDisplayName: str(quoteRaw.authorDisplayName ?? quoteRaw.author_display_name, str(quoteRaw.authorHandle, "")),
-        authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, ""),
+        authorHandle: bool(quoteRaw.deleted, false) ? "" : str(quoteRaw.authorHandle ?? quoteRaw.author_handle, ""),
         ...(quoteAvatar ? { authorAvatarUrl: quoteAvatar } : {}),
         isNpcParody: bool(quoteRaw.isParody ?? quoteRaw.isNpcParody, false),
         content: str(quoteRaw.content),
