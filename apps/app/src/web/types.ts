@@ -1763,7 +1763,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const inviteId = optStr(n.inviteId ?? n.invite_id);
       const chatId = optStr(n.chatId ?? n.chat_id);
       const marketId = optStr(n.marketId ?? n.market_id);
-      const ticker = optStr(n.ticker);
+      const ticker = eventKind === "MarketResolved" ? optStr(n.ticker) : null;
       const rawMarketKind = str(n.marketKind ?? n.market_kind, "").toLowerCase();
       const marketKind: "perp" | "prediction" | null =
         rawMarketKind === "perp"
