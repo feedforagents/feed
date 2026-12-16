@@ -1488,7 +1488,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     title: str(rec.title, "Dispatch"),
     summary: str(rec.summary, ""),
     body: str(rec.body, str(rec.summary, "")),
-    source: str(rec.authorOrgName ?? rec.source, "Feed Wire"),
+    source: str(rec.authorOrgName ?? rec.author_org_name ?? rec.source, "Feed Wire"),
     ...(orgAvatarUrl ? { orgAvatarUrl } : {}),
     ...(coverImageUrl ? { coverImageUrl } : {}),
     category: isProof ? "Resolution Proof" : optStr(rec.category) ?? undefined,
