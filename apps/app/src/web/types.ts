@@ -2229,7 +2229,7 @@ export function decodeUsersSearch(raw: unknown): {
         accountId: str(item.id ?? item.accountId, handle),
         handle,
         displayName: str(item.displayName ?? item.name, handle),
-        bio: str(item.bio, ""),
+        bio: "",
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
