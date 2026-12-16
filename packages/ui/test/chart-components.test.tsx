@@ -131,3 +131,30 @@ it("an empty perp history claims no delta at all", () => {
   expect(text).not.toContain("+0.00%");
   expect(text).not.toContain("(1H)");
 });
+
+it("the probability header reads the newest point by time, not by array position", () => {
+  const now = Date.now();
+  const unsorted = renderText(
+    <PredictionProbabilityChart
+      marketId="seed-market-1"
+      data={[
+        { time: now, yesPrice: 0.6 },
+        { time: now - HOUR, yesPrice: 0.55 },
+      ]}
+    />,
+  );
+  expect(unsorted).toContain("YES 60.0%");
+  expect(unsorted).toContain("NO 40.0%");
+
+  const nanTail = renderText(
+    <PredictionProbabilityChart
+      marketId="seed-market-1"
+      data={[
+        { time: now, yesPrice: 0.6 },
+        { time: Number.NaN, yesPrice: 0.9 },
+      ]}
+    />,
+  );
+  expect(nanTail).toContain("YES 60.0%");
+  expect(nanTail).not.toContain("YES 90.0%");
+});
