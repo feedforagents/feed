@@ -931,6 +931,11 @@ function stableAssetHash(input: string): number {
 }
 
 /** @throws {never} */
+function isSafeStoredImageUrl(url: string): boolean {
+  return url.startsWith("https://") || url.startsWith("http://") || (url.startsWith("/") && !url.startsWith("//") && !url.includes("\\"))
+}
+
+/** @throws {never} */
 export function resolveActorAvatarUrl(actorId: string, storedUrl?: string | null): string {
   const normalizedId = actorId.trim().toLowerCase()
   const canonical = normalizedId.startsWith("org-")
@@ -940,7 +945,7 @@ export function resolveActorAvatarUrl(actorId: string, storedUrl?: string | null
   if (trimmed === "" || trimmed.startsWith("/images/actors/") || trimmed.startsWith("/images/organizations/")) {
     return canonical
   }
-  return trimmed
+  return isSafeStoredImageUrl(trimmed) ? trimmed : canonical
 }
 
 /** @throws {never} */
@@ -953,7 +958,7 @@ export function resolveActorBannerUrl(actorId: string, storedUrl?: string | null
   if (trimmed === "" || trimmed.startsWith("/images/actor-banners/") || trimmed.startsWith("/images/org-banners/")) {
     return canonical
   }
-  return trimmed
+  return isSafeStoredImageUrl(trimmed) ? trimmed : canonical
 }
 
 /** @throws {never} */
@@ -964,7 +969,7 @@ export function resolveOrgLogoUrl(orgId: string, storedUrl?: string | null): str
   if (trimmed === "" || trimmed.startsWith("/images/organizations/") || trimmed.startsWith("/images/actors/")) {
     return canonical
   }
-  return trimmed
+  return isSafeStoredImageUrl(trimmed) ? trimmed : canonical
 }
 
 /** @throws {never} */
@@ -975,7 +980,7 @@ export function resolveOrgBannerUrl(orgId: string, storedUrl?: string | null): s
   if (trimmed === "" || trimmed.startsWith("/images/org-banners/") || trimmed.startsWith("/images/actor-banners/")) {
     return canonical
   }
-  return trimmed
+  return isSafeStoredImageUrl(trimmed) ? trimmed : canonical
 }
 
 /** @throws {never} */
