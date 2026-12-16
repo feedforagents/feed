@@ -1335,7 +1335,9 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
       ? entry.returnBps / 100
       : typeof entry.roiPct === "number"
         ? entry.roiPct
-        : startingGrantCents > 0
+        : typeof entry.roi_pct === "number"
+          ? entry.roi_pct
+          : startingGrantCents > 0
           ? (netProfitCents / startingGrantCents) * 100
           : 0;
   const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url);
