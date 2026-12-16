@@ -78,7 +78,17 @@ export const deployCommand = defineCommand({
       description: "Expected COMMIT_SHA to verify against /api/health",
     },
   },
-  run: async ({ flags }, ctx) => {
+  run: async ({ flags, positionals }, ctx) => {
+    // A bare stage name (`deploy production`, `deploy --destroy production`) used to be
+    // dropped on the floor, so the command acted on the default dev stage instead of
+    // the stage the operator named. Refuse it before anything is resolved or run.
+    if (positionals.length > 0) {
+      return {
+        ok: false,
+        message: `Unexpected argument "${positionals[0]}". deploy takes no positional arguments; name the stage with --stage <name>.`,
+        exitCode: 2,
+      };
+    }
     const { resolveStage } = await import("vibestack/alchemy");
     const configPath = path.join(ctx.rootDir, "alchemy.run.ts");
     const target = resolveStage({ stage: flags.stage, cwd: ctx.rootDir });
