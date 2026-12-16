@@ -95,10 +95,13 @@ export function safeInt(value: unknown, fallback = 0): number {
 }
 
 export function clampLimit(limit: number | undefined, fallback: number, max: number): number {
-  if (limit === undefined || !Number.isFinite(limit)) return fallback
+  const ceiling = Math.max(1, max)
+  if (limit === undefined || !Number.isFinite(limit)) {
+    return Number.isFinite(fallback) ? Math.min(ceiling, Math.max(1, Math.floor(fallback))) : ceiling
+  }
   const floored = Math.floor(limit)
   if (floored < 1) return 1
-  return floored > max ? max : floored
+  return floored > ceiling ? ceiling : floored
 }
 
 function hasDisallowedUrlCharacters(value: string): boolean {
