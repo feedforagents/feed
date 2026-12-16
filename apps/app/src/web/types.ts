@@ -664,7 +664,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
   return {
     accountId,
     handle,
-    displayName: str(raw.displayName ?? raw.display_name, handle),
+    displayName: handle,
     bio: str(raw.bio, ""),
     avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url),
     bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url),
