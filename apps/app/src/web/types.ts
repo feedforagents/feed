@@ -1667,7 +1667,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
         .filter((r): r is { emoji: string; count: number; reacted: boolean } => r !== null);
       return {
         id,
-        senderName: str(m.senderDisplayName ?? m.senderName, senderHandle),
+        senderName: str(m.senderDisplayName ?? m.sender_display_name ?? m.senderName ?? m.sender_name, senderHandle),
         senderHandle,
         ...(senderAvatarUrl ? { senderAvatarUrl } : {}),
         isNpc: str(m.senderKind ?? m.sender_kind) === "npc" || bool(m.isNpc, false),
