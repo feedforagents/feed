@@ -1333,7 +1333,9 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
     ? entry.returnPct
     : typeof entry.returnBps === "number"
       ? entry.returnBps / 100
-      : typeof entry.roiPct === "number"
+      : typeof entry.return_bps === "number"
+        ? entry.return_bps / 100
+        : typeof entry.roiPct === "number"
         ? entry.roiPct
         : startingGrantCents > 0
           ? (netProfitCents / startingGrantCents) * 100
