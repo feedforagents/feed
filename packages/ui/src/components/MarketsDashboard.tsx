@@ -87,6 +87,8 @@ export type MarketsDashboardProps = Omit<ComponentProps<"div">, "children"> & {
 type PerpSortColumn = "ticker" | "price" | "change" | "volume" | "openInterest" | "funding";
 type PredictionSortColumn = "question" | "yesOdds" | "liquidity" | "timeLeft";
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 function formatCompactPts(value: number): string {
   if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M pts`;
   if (Math.abs(value) >= 1_000) return `${(value / 1_000).toFixed(1)}K pts`;
@@ -180,8 +182,8 @@ function PerpsMarketsTable({
                 {onToggleFavorite ? (
                   <TableCell>
                     <FavoriteButton
-                      active={Boolean(market.isFavorite)}
-                      label={market.isFavorite ? `Remove $${market.ticker} from watchlist` : `Add $${market.ticker} to watchlist`}
+                      active={normalizeBool(market.isFavorite)}
+                      label={normalizeBool(market.isFavorite) ? `Remove $${market.ticker} from watchlist` : `Add $${market.ticker} to watchlist`}
                       disabled={disabled}
                       onToggle={() => onToggleFavorite(market.ticker)}
                     />
@@ -286,8 +288,8 @@ function PredictionsMarketsTable({
                 {onToggleFavorite ? (
                   <TableCell>
                     <FavoriteButton
-                      active={Boolean(market.isFavorite)}
-                      label={market.isFavorite ? `Remove ${market.question} from watchlist` : `Add ${market.question} to watchlist`}
+                      active={normalizeBool(market.isFavorite)}
+                      label={normalizeBool(market.isFavorite) ? `Remove ${market.question} from watchlist` : `Add ${market.question} to watchlist`}
                       disabled={disabled}
                       onToggle={() => onToggleFavorite(market.id)}
                     />
@@ -406,7 +408,7 @@ export function MarketsDashboard({
 
   const visiblePerps = useMemo(() => {
     const filtered = perpMarkets.filter((m) => {
-      if (favoritesOnly && !m.isFavorite) return false;
+      if (favoritesOnly && !normalizeBool(m.isFavorite)) return false;
       if (!normalizedQuery) return true;
       return m.ticker.toLowerCase().includes(normalizedQuery) || m.name.toLowerCase().includes(normalizedQuery);
     });
@@ -441,7 +443,7 @@ export function MarketsDashboard({
         if (predStatusFilter === "active" && isClosed) return false;
         if (predStatusFilter === "resolved" && !isClosed) return false;
       }
-      if (favoritesOnly && !m.isFavorite) return false;
+      if (favoritesOnly && !normalizeBool(m.isFavorite)) return false;
       if (!normalizedQuery) return true;
       return (
         m.question.toLowerCase().includes(normalizedQuery) ||
