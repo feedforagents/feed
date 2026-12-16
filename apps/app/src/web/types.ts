@@ -1387,7 +1387,8 @@ export function decodeLeaderboardPage(
   const pageSize = Math.max(1, num(rec.pageSize, 25));
   const totalCount = Math.max(entries.length, num(rec.totalCount, entries.length));
   const totalPages = Math.max(1, num(rec.totalPages, Math.ceil(totalCount / pageSize)));
-  const currentUser = decodeLeaderboardEntry(rec.currentUser, 1);
+  const rawCurrentUser = decodeLeaderboardEntry(rec.currentUser, 1);
+  const currentUser = rawCurrentUser && scope === "characters" ? { ...rawCurrentUser, isNpc: true } : rawCurrentUser;
   return {
     scope,
     metric,
