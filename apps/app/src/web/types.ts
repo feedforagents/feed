@@ -2169,7 +2169,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         accountId,
         handle,
         displayName: str(u.displayName ?? u.display_name, handle),
-        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
+        avatarUrl: str(u.uiMode ?? u.ui_mode) === "social" ? null : optStr(u.avatarUrl ?? u.avatar_url),
         uiMode: str(u.uiMode ?? u.ui_mode) === "social" ? "social" : "game",
         balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
         isAdmin: bool(u.isAdmin ?? u.is_admin, false),
