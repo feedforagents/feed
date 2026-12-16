@@ -180,6 +180,18 @@ test("a token name Tailwind's utilities already give another meaning is refused,
   }
 }, 60_000)
 
+test("a color declared under a palette name is a token, so its classes are not restricted as a palette bypass", () => {
+  const declared = parseTokens({ ...tokens, color: { light: { ...tokens.color.light, white: "oklch(1 0 0)", "red-500": "oklch(0.6 0.2 25)" }, dark: tokens.color.dark } })
+  const config = designSystem({ tailwind: {}, tokens: declared, entryPoint: "theme.css" }) as unknown as
+    [{ rules: Record<string, [string, { restrict: { pattern: string }[] }]> }]
+  const restrict = config[0].rules["better-tailwindcss/no-restricted-classes"]![1].restrict
+  const banned = (name: string) => restrict.some(({ pattern }) => new RegExp(pattern).test(name))
+  expect(banned("bg-white")).toBe(false)
+  expect(banned("bg-red-500/50")).toBe(false)
+  expect(banned("bg-blue-500")).toBe(true)
+  expect(banned("text-black")).toBe(true)
+})
+
 test("check passes on the project's tokens and design.md, and detects a stale design.md", () => {
   const doc = readFileSync(join(dir, "design.md"), "utf8")
   expect(check(tokens, doc)).toEqual([])
