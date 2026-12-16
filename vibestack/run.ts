@@ -22,7 +22,7 @@ const WATCH = 60 * 1000;
 const ACCOUNTING_TIMEOUT = 5_000;
 
 /** The executable named `name` that the PATH finds first. */
-export const onPath = (name: string) => (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)
+export const onPath = (name: string) => (process.env.PATH === undefined ? [] : process.env.PATH.split(path.delimiter).map((dir) => dir || process.cwd()))
   .flatMap((dir) => (WINDOWS ? [".exe", ".cmd", ""] : [""]).map((ext) => path.join(dir, name + ext))).find((file) => {
     try { fs.accessSync(file, fs.constants.X_OK); return fs.statSync(file).isFile(); } catch { return false; }
   });
