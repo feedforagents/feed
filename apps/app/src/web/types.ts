@@ -1818,7 +1818,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const handle = optStr(p.handle);
   if (!id || !handle) return null;
   const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
-  const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
+  const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : typeof p.balance_cents === "number" ? p.balance_cents : null;
   const isOwnProfile = viewerAccountId !== null && viewerAccountId === id;
   const createdAtMs = num(p.createdAt ?? p.created_at, 0);
   const joinedLabel = formatJoinedLabel(createdAtMs);
