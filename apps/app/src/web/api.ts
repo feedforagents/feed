@@ -29,7 +29,14 @@ export async function requestJson<T>(
   },
 ): Promise<ApiResult<T>> {
   const method = options.method ?? "GET";
-  const headers: Record<string, string> = { accept: "application/json", ...(options.headers ?? {}) };
+  // Header names are case-insensitive: fold caller keys to lowercase so a
+  // "Content-Type" cannot sit beside the "content-type" set below (fetch
+  // would merge the pair into one invalid combined value).
+  const headers: Record<string, string> = {};
+  for (const [name, value] of Object.entries(options.headers ?? {})) {
+    headers[name.toLowerCase()] = value;
+  }
+  headers.accept ??= "application/json";
   let encodedBody: string | undefined;
   if (options.body !== undefined) {
     headers["content-type"] = "application/json";
