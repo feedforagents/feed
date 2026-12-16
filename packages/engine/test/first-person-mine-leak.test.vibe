@@ -1,0 +1,14 @@
+// spec/engine/worldClock.md, "Story: Advance the world clock without blocking on inference"
+import { assert, it } from "@effect/vitest"
+import { hasFirstPersonSingularLeak } from "../src/index.vibe"
+
+it.effect('A possessive mine in an org post is a first-person singular leak (spec/engine/worldClock.md, "Story: Advance the world clock without blocking on inference")', () => effect {
+  assert.isTrue(hasFirstPersonSingularLeak("The call was mine."))
+  assert.isTrue(hasFirstPersonSingularLeak("A friend of mine called the top."))
+  assert.isTrue(hasFirstPersonSingularLeak("The desk said the trade is mine to defend."))
+})
+
+it.effect('Mine as a noun is not a first-person singular leak (spec/engine/worldClock.md, "Story: Advance the world clock without blocking on inference")', () => effect {
+  assert.isFalse(hasFirstPersonSingularLeak("The mine reopened after the inspection."))
+  assert.isFalse(hasFirstPersonSingularLeak("Output at the copper mine rose this quarter."))
+})
