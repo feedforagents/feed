@@ -370,15 +370,15 @@ function buildSessionCookieHeader(token: string, maxAgeSeconds: number, publicAp
   return `${name}=${token}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${maxAgeSeconds}`
 }
 
-function parseSessionCookieToken(cookieHeader: string | undefined, httpsOnly: boolean): string | undefined {
+export function parseSessionCookieToken(cookieHeader: string | undefined, httpsOnly: boolean): string | undefined {
   if (cookieHeader === undefined || cookieHeader.trim() === "") return undefined
   const pairs = cookieHeader.split(";").map((part) => part.trim())
   const names = httpsOnly ? ["__Host-feed-session"] : ["__Host-feed-session", "feed-session"]
   for (const name of names) {
     const prefix = `${name}=`
-    const found = pairs.find((part) => part.startsWith(prefix))
-    if (found !== undefined) {
-      const value = found.slice(prefix.length).trim()
+    for (const part of pairs) {
+      if (!part.startsWith(prefix)) continue
+      const value = part.slice(prefix.length).trim()
       if (value.length >= 20) return value
     }
   }
