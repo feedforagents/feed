@@ -196,6 +196,12 @@ export effect function lockActorBalance(
   return toInt(rows[0].balance_cents)
 }
 
+effect function assertBalanceAmounts(amountCents: number, feeCents: number): void!MarketFailure {
+  if (!Number.isSafeInteger(amountCents) || amountCents < 0 || !Number.isSafeInteger(feeCents) || feeCents < 0) {
+    throw marketFail("INVALID_AMOUNT", "Balance amount and fee must be non-negative integer cents")
+  }
+}
+
 export effect function debitActorBalance(
   tx: Tx,
   actorId: string,
@@ -204,6 +210,7 @@ export effect function debitActorBalance(
   feeCents: number,
   now: number
 ): number!(MarketFailure | StoreFailure) {
+  try assertBalanceAmounts(amountCents, feeCents)
   const balance = try lockActorBalance(tx, actorId, actorKind)
   if (balance < amountCents) {
     throw marketFail("INSUFFICIENT_POINTS", "Insufficient points balance")
@@ -230,6 +237,7 @@ export effect function creditActorBalance(
   feeCents: number,
   now: number
 ): number!(MarketFailure | StoreFailure) {
+  try assertBalanceAmounts(creditCents, feeCents)
   try lockActorBalance(tx, actorId, actorKind)
   if (actorKind === "user") {
     const updated = try tx.query(

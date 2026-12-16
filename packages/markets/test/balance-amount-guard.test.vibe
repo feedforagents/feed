@@ -1,0 +1,90 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"; spec/shared/money.md, "One point equals one hundred cents, and integer bounds clamp cleanly"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld, Store, toInt } from "@repo/db"
+import { creditActorBalance, debitActorBalance, MarketFailure } from "../src/shared.vibe"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+
+it.effect(
+  'debitActorBalance and creditActorBalance refuse negative or fractional cents instead of minting or silently debiting (spec/shared/money.md, "One point equals one hundred cents, and integer bounds clamp cleanly")',
+  () => effect {
+    try TestClock.setTime(1_761_300_000_000)
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const db = try Store
+      try orDie(db.transaction(effect (tx) => {
+        try tx.query(
+          `INSERT INTO organizations (id, name, credit_balance, created_at)
+           VALUES ('bag-org', 'Balance Guard Org', 0, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO accounts (key, state, revision, organization_id, status, created_at, updated_at)
+           VALUES ('bag-active', '{}'::jsonb, 1, 'bag-org', 'active', $1, $1)`,
+          [1_761_300_000_000]
+        )
+        try tx.query(
+          `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
+           VALUES ('bag-active', 'bag_active', 'Balance Guard', '', 'game', 20000, $1, $1)`,
+          [1_761_300_000_000]
+        )
+      }))
+
+      const attemptDebit = (amountCents: number, feeCents: number) => effect {
+        const res = try exit(db.transaction(effect (tx) => {
+          return try debitActorBalance(tx, "bag-active", "user", amountCents, feeCents, 1_761_300_000_000)
+        }))
+        if (Exit.isSuccess(res)) return `ok:${res.value}`
+        const cause = Cause.squash(res.cause)
+        return cause instanceof MarketFailure ? cause.code : "unexpected_err"
+      }
+      const attemptCredit = (creditCents: number, feeCents: number) => effect {
+        const res = try exit(db.transaction(effect (tx) => {
+          return try creditActorBalance(tx, "bag-active", "user", creditCents, feeCents, 1_761_300_000_000)
+        }))
+        if (Exit.isSuccess(res)) return `ok:${res.value}`
+        const cause = Cause.squash(res.cause)
+        return cause instanceof MarketFailure ? cause.code : "unexpected_err"
+      }
+
+      const negativeDebit = try attemptDebit(-500, 0)
+      const negativeCredit = try attemptCredit(-500, 0)
+      const fractionalDebit = try attemptDebit(10.5, 0)
+      const negativeFee = try attemptDebit(100, -5)
+      const debit = try attemptDebit(300, 10)
+      const credit = try attemptCredit(100, 5)
+
+      const rows = try orDie(db.transaction((tx) => tx.query(
+        "SELECT balance_cents, total_fees_paid_cents FROM feed_accounts WHERE account_id = 'bag-active'"
+      )))
+
+      try orDie(Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            negativeDebit,
+            negativeCredit,
+            fractionalDebit,
+            negativeFee,
+            debit,
+            credit,
+            balance: toInt(rows[0]?.balance_cents),
+            fees: toInt(rows[0]?.total_fees_paid_cents)
+          },
+          {
+            negativeDebit: "INVALID_AMOUNT",
+            negativeCredit: "INVALID_AMOUNT",
+            fractionalDebit: "INVALID_AMOUNT",
+            negativeFee: "INVALID_AMOUNT",
+            debit: "ok:19700",
+            credit: "ok:19800",
+            balance: 19800,
+            fees: 15
+          }
+        )
+      }))
+    }
+  },
+  60_000
+)
