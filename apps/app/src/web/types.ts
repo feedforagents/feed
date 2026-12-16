@@ -1945,7 +1945,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
   const parsedHosts: AppHostOption[] = [];
   for (const entry of arr(rec.hosts)) {
     if (!isRecord(entry)) continue;
-    const uiId = toUiHostId(str(entry.specHost ?? entry.id, ""));
+    const uiId = toUiHostId(str(entry.specHost ?? entry.spec_host ?? entry.id, ""));
     if (!uiId) continue;
     const base = fallbackById.get(uiId);
     const launchRaw = str(entry.resolvedLaunchKind ?? entry.launchKind, "CopyPromptFallback");
