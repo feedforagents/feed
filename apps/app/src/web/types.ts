@@ -1396,7 +1396,7 @@ export function decodeLeaderboardPage(
     totalPages,
     page,
     pageSize,
-    currentUser,
+    currentUser: currentUser && scope !== "characters" ? { ...currentUser, isNpc: false } : currentUser,
   };
 }
 
