@@ -4783,6 +4783,8 @@ pure def left(a: int, b: int): int = a % b`);
       'pure def leak(cards: str -> SecretCard, k: str): str = cards.getOr(k, "")',
       "pure def leak(cards: Set[SecretCard], c: str): bool = cards.contains(c)",
       'pure def leak(c: SecretCard): str = List(c).nthOr(0, "")',
+      'type Secret = str\npure def leak(c: Secret): str = c',
+      'type Secretcard = str\npure def leak(c: Secretcard): str = c',
     ];
     const [kept, ...leaked] = await Promise.all(['pure def first(cards: List[SecretCard]): SecretCard = cards.nthOr(0, "")\npure def more(cards: List[SecretCard], c: SecretCard): List[SecretCard] = cards.append(c)', ...leaks].map(cards));
     assert.deepEqual(kept.failed, ["review"], kept.text);
