@@ -32,6 +32,8 @@ import { SpotlightTutorial } from "./SpotlightTutorial.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs.tsx";
 import { type TradeConfirmationDetails, TradeConfirmationDialog } from "./TradeConfirmationDialog.tsx";
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export interface TerminalPerpMarket {
   /** Market ticker symbol such as `SAMALT`. */
   ticker: string;
@@ -639,11 +641,12 @@ function estimateCpmmSell(
 
 /** Live trade tape list for a perpetual or prediction market. */
 export function AssetTradesFeed({
-  trades,
+  trades: tradesProp,
   loading = false,
   emptyMessage = "No recent trades on this market yet.",
   className,
 }: AssetTradesFeedProps) {
+  const trades = tradesProp.map((trade) => ({ ...trade, isNpc: normalizeBool(trade.isNpc) }));
   if (loading) {
     return (
       <div className={cn("flex flex-col gap-2.5 p-4", className)}>
