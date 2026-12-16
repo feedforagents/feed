@@ -861,7 +861,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       : undefined;
   const marketId = optStr(raw.marketId ?? raw.market_id);
   const ticker = optStr(raw.ticker);
-  const showTradeEmbed = bool(raw.showTradeEmbed, true);
+  const showTradeEmbed = bool(raw.showTradeEmbed ?? raw.show_trade_embed, true);
   const badgeRaw = isRecord(raw.marketBadge) ? raw.marketBadge : null;
   const marketBadge = decodeMarketBadge(badgeRaw, ticker, marketId, showTradeEmbed);
   const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl);
