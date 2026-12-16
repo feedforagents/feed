@@ -764,7 +764,7 @@ function decodeMarketBadge(
             : num(badgeRaw.yesPriceBps, 5000) / 100;
       const oddsPct = Math.min(99, Math.max(1, Math.round(rawOdds)));
       const rawClosesAt = badgeRaw.closesAt ?? badgeRaw.closes_at ?? badgeRaw.expiresAt ?? badgeRaw.expires_at;
-      const closesAt =
+      const closesAt = decodeBadgeStatus(badgeRaw.status, bool(badgeRaw.resolved, false)) === "cancelled" ? undefined :
         typeof rawClosesAt === "string" && rawClosesAt.trim() !== ""
           ? rawClosesAt
           : typeof rawClosesAt === "number" && rawClosesAt > 0
