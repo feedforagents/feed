@@ -2337,3 +2337,37 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'world search compact query matches separator handles and display names (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => withSocialWorld(effect {
+    try seedAccount("john-doe-acct", "john-doe", "Johnny Trader")
+    try seedAccount("jane-acct", "janetrader", "Jane_Doe")
+    const byHandle = try searchWorld({ query: "johndoe", mode: "game", limit: 10 })
+    const byDisplay = try searchWorld({ query: "janedoe", mode: "game", limit: 10 })
+    // Org name/username compact: separator name + handle, concatenated query.
+    try queryStore(
+      "UPDATE feed_organizations SET name = $1, username = $2, ticker = $3 WHERE id = $4",
+      ["Acme Labs", "acme-labs", "ZZZZ", "openagi"]
+    )
+    const byOrg = try searchWorld({ query: "acmelabs", mode: "game", limit: 10 })
+    // Ticker compact in isolation: name/username no longer contain the query,
+    // only the separator ticker AC-ME compact-matches "acme".
+    try queryStore(
+      "UPDATE feed_organizations SET name = $1, username = $2, ticker = $3 WHERE id = $4",
+      ["Zebra Holdings", "zebra", "AC-ME", "openagi"]
+    )
+    const byTicker = try searchWorld({ query: "acme", mode: "game", limit: 10 })
+    try check(() => assert.deepStrictEqual({
+      handleFound: byHandle.accounts.some((a) => a.handle === "john-doe"),
+      displayFound: byDisplay.accounts.some((a) => a.handle === "janetrader"),
+      orgFound: byOrg.organizations.some((o) => o.id === "openagi"),
+      tickerFound: byTicker.organizations.some((o) => o.id === "openagi" && o.ticker === "AC-ME")
+    }, {
+      handleFound: true,
+      displayFound: true,
+      orgFound: true,
+      tickerFound: true
+    }))
+  })
+)
