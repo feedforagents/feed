@@ -1215,7 +1215,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const rawEquity = entry.equityCents ?? entry.equity_cents;
       const pnlCents = rawEquity !== undefined
         ? num(rawEquity, marginCents) - marginCents
-        : num(entry.unrealizedPnlCents, 0) - num(entry.accruedFundingCents ?? entry.accrued_funding_cents, 0);
+        : num(entry.unrealizedPnlCents ?? entry.unrealized_pnl_cents, 0) - num(entry.accruedFundingCents ?? entry.accrued_funding_cents, 0);
       const pnlPct = marginCents > 0 ? (pnlCents / marginCents) * 100 : 0;
       return {
         marketId: ticker,
