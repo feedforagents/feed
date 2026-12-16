@@ -74,3 +74,60 @@ it.effect('Resolved prediction sparkline stays time-ordered and volume covers al
     })
   }
 }, 60_000)
+
+it.effect('Resolved prediction sparkline collapses same-second history points (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")', () => effect {
+  try TestClock.setTime(1_760_000_000_000)
+  provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    try seedAccount("alice", "alice", "Alice Player")
+
+    const root = try createPost({
+      authorId: "alice",
+      authorKind: "user",
+      content: "Sparkline same-second check",
+      marketId: "seed-market-1"
+    })
+
+    // Two history rows inside one second share a floored time; the
+    // sparkline must collapse them (keeping the last) so times stay
+    // strictly increasing once the resolution point is inserted.
+    try queryStore("DELETE FROM feed_market_price_history WHERE market_ref = 'seed-market-1'")
+    try queryStore("DELETE FROM feed_trades WHERE market_kind = 'prediction' AND market_ref = 'seed-market-1'")
+    const base = 1_760_000_000_000
+    const rows: ReadonlyArray<readonly [string, number, number]> = [
+      ["spark-same-0", 4_000, base],
+      ["spark-same-1", 6_000, base + 500],
+      ["spark-same-2", 5_000, base + 2_000]
+    ]
+    for (const [id, bps, recordedAt] of rows) {
+      try queryStore(
+        "INSERT INTO feed_market_price_history (id, market_kind, market_ref, price_cents, yes_price_bps, volume_cents, recorded_at) VALUES ($1, 'prediction', 'seed-market-1', 50, $2, 100, $3)",
+        [id, bps, recordedAt]
+      )
+    }
+    try queryStore(
+      "UPDATE feed_prediction_markets SET status = 'resolved', resolved_outcome = 'YES', resolved_at = $1 WHERE id = 'seed-market-1'",
+      [base + 1_000]
+    )
+
+    const feed = try listFeedPosts({ tab: "latest", viewerId: "alice", mode: "game", limit: 50 })
+    const post = feed.items.find((p) => p.id === root.id)
+    const badge = post?.marketBadge
+    try Effect.try(() => {
+      assert.isDefined(badge)
+      if (badge === undefined || badge === null || badge.kind !== "prediction") {
+        assert.fail("expected a prediction market badge")
+        return
+      }
+      const times = badge.sparkline.map((pt) => pt.time)
+      assert.deepStrictEqual(times, [base / 1000, base / 1000 + 1, base / 1000 + 2])
+      for (let i = 1; i < times.length; i += 1) {
+        assert.isTrue(times[i] > times[i - 1], `sparkline times must increase: ${times.join(",")}`)
+      }
+      // The collapsed same-second point keeps the last row in that second.
+      assert.strictEqual(badge.sparkline[0]?.yesProbability, 0.6)
+      assert.strictEqual(badge.sparkline[1]?.yesProbability, 1)
+    })
+  }
+}, 60_000)

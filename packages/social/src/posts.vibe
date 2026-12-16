@@ -483,6 +483,11 @@ effect function loadPostMarketBadgesTx(
         yesProbability: Math.max(0, Math.min(1, bps / 10_000))
       }
       if (bucket === undefined) sparklineByMarket.set(mref, [pt])
+      // History rows inside one second share a floored time; collapse
+      // them (rows arrive recorded_at ASC, id ASC, so the last row in
+      // the second wins deterministically) to keep times strictly
+      // increasing before the resolution point is inserted.
+      else if (bucket[bucket.length - 1].time === pt.time) bucket[bucket.length - 1] = pt
       else bucket.push(pt)
     }
     for (const vRow of historyVolumeRows) {
