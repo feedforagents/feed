@@ -1857,7 +1857,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       displayName: str(p.displayName, handle),
       handle,
       ...(avatarUrl ? { avatarUrl } : {}),
-      ...(bannerUrl ? { bannerUrl } : {}),
+      ...(bannerUrl && !actorMetaRaw ? { bannerUrl } : {}),
       ...(bio ? { bio } : {}),
       ...(joinedLabel ? { joinedLabel } : {}),
       isNpcParody: bool(p.isParody ?? p.isNpcParody, false),
