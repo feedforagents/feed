@@ -1888,7 +1888,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
         bio: str(entry.bio, ""),
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
         viewerFollows: bool(entry.viewerFollows, false),
-        isParody: bool(entry.isParody, false),
+        isParody: str(entry.kind, "user") === "npc" ? true : bool(entry.isParody, false),
       };
     })
     .filter((entry): entry is AppFollowListEntry => entry !== null);
