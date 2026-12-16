@@ -1328,7 +1328,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const netProfitCents = num(entry.netProfitCents ?? entry.net_profit_cents, Math.round(num(entry.netProfitPts, 0) * 100));
   const tradeCount = num(entry.tradeCount ?? entry.trade_count, 0);
   const wins = num(entry.wins, 0);
-  const settledCount = num(entry.settledCount ?? entry.settled_count, 0);
+  const settledCount = bool(entry.isNpc, false) ? 0 : num(entry.settledCount ?? entry.settled_count, 0);
   const returnPct = typeof entry.returnPct === "number"
     ? entry.returnPct
     : typeof entry.returnBps === "number"
