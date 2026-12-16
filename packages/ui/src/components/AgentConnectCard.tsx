@@ -74,6 +74,8 @@ export type AgentConnectCardProps = Omit<ComponentProps<"div">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const scopeEntries = [
   ["read", "read"],
   ["socialWrite", "social:write"],
@@ -169,7 +171,7 @@ export function AgentConnectCard({
   const blocked = disabled || loading || revoking;
 
   if (grant) {
-    const activeScopes = scopeEntries.filter(([key]) => grant.scopes[key]);
+    const activeScopes = scopeEntries.filter(([key]) => normalizeBool(grant.scopes[key]));
     return (
       <div className={cn("flex flex-col gap-4 rounded-lg border border-border bg-background p-4 text-foreground", className)} {...props}>
         <div className="flex items-start justify-between gap-3">
