@@ -1,0 +1,74 @@
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
+import { assert, it } from "@effect/vitest"
+import { Store } from "@repo/db"
+import { TestClock } from "effect/testing"
+import { listNotifications } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'legacy group_invite and chat_message notifications without invite/chat ids resolve by exact actor timestamp, then latest per actor (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    try TestClock.setTime(1_760_000_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["alice", "Alice Player"],
+        ["bob", "Bob Trader"],
+        ["carol", "Carol Trader"],
+      ])
+
+      const store = try Store
+      try store.transaction(effect (tx) => {
+        for (const chatId of ["legacy-c1", "legacy-c2", "legacy-c3", "legacy-c4"]) {
+          try tx.query(
+            "INSERT INTO feed_chats (id, kind, name, created_by, tier, created_at) VALUES ($1, 'group', $1, 'bob', NULL, 500)",
+            [chatId]
+          )
+          try tx.query(
+            "INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at) VALUES ($1, 'alice', 'user', 'member', 500, 500), ($1, 'bob', 'user', 'owner', 500, 500)",
+            [chatId]
+          )
+        }
+        // Two invites from bob share the exact notification timestamp; the
+        // larger id wins the tie, and a newer invite is the latest fallback.
+        // Carol's even newer invite must not leak into bob's fallback.
+        try tx.query(
+          `INSERT INTO feed_group_invites (id, chat_id, invited_account_id, invited_by_id, status, created_at, responded_at) VALUES
+           ('inv-a', 'legacy-c1', 'alice', 'bob', 'pending', 1000, NULL),
+           ('inv-b', 'legacy-c2', 'alice', 'bob', 'accepted', 1000, 1100),
+           ('inv-c', 'legacy-c3', 'alice', 'bob', 'pending', 3000, NULL),
+           ('inv-z', 'legacy-c1', 'alice', 'carol', 'pending', 4000, NULL)`
+        )
+        try tx.query(
+          `INSERT INTO feed_messages (id, chat_id, sender_id, sender_kind, via_client_name, body, created_at) VALUES
+           ('msg-a', 'legacy-c1', 'bob', 'user', NULL, 'exact older id', 1000),
+           ('msg-b', 'legacy-c4', 'bob', 'user', NULL, 'exact newer id', 1000),
+           ('msg-c', 'legacy-c3', 'bob', 'user', NULL, 'latest from bob', 3000),
+           ('msg-z', 'legacy-c1', 'carol', 'user', NULL, 'latest overall', 4000)`
+        )
+        try tx.query(
+          `INSERT INTO feed_notifications (id, account_id, kind, actor_id, post_id, market_id, chat_id, invite_id, title, body, is_game_only, read_at, created_at) VALUES
+           ('legacy-invite-exact', 'alice', 'group_invite', 'bob', NULL, NULL, NULL, NULL, 'Invite', 'exact', false, NULL, 1000),
+           ('legacy-invite-latest', 'alice', 'group_invite', 'bob', NULL, NULL, NULL, NULL, 'Invite', 'latest', false, NULL, 2000),
+           ('legacy-chat-exact', 'alice', 'chat_message', 'bob', NULL, NULL, NULL, NULL, 'Message', 'exact', false, NULL, 1000),
+           ('legacy-chat-latest', 'alice', 'chat_message', 'bob', NULL, NULL, NULL, NULL, 'Message', 'latest', false, NULL, 2000)`
+        )
+      })
+
+      const notifications = try listNotifications("alice", 50, "game")
+      const byId = new Map(notifications.map((n) => [n.id, n]))
+
+      const inviteExact = byId.get("legacy-invite-exact")
+      assert.strictEqual(inviteExact?.inviteId, "inv-b")
+      assert.strictEqual(inviteExact?.chatId, "legacy-c2")
+      assert.strictEqual(inviteExact?.invitePending, false)
+
+      const inviteLatest = byId.get("legacy-invite-latest")
+      assert.strictEqual(inviteLatest?.inviteId, "inv-c")
+      assert.strictEqual(inviteLatest?.chatId, "legacy-c3")
+      assert.strictEqual(inviteLatest?.invitePending, true)
+
+      assert.strictEqual(byId.get("legacy-chat-exact")?.chatId, "legacy-c4")
+      assert.strictEqual(byId.get("legacy-chat-latest")?.chatId, "legacy-c3")
+    }
+  },
+)
