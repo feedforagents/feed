@@ -2230,7 +2230,7 @@ export function decodeUsersSearch(raw: unknown): {
         handle,
         displayName: str(item.displayName ?? item.name, handle),
         bio: str(item.bio, ""),
-        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
+        avatarUrl: null,
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
     }
