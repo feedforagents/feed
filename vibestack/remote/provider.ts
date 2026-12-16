@@ -5,6 +5,13 @@ import { boatProvider } from "./boat.ts";
 import { readState, writeState, type MachineConfig, type PoolBox, type ProviderConfig, type RepoMarker } from "./machine.ts";
 import { sshControl, sshRun, type Box, type Provider } from "./ssh.ts";
 
+/** MemAvailable as awk prints it, in bytes; -1 when the box did not say, so it never wins or reads reachable. */
+export function freeMemoryBytes(stdout: string): number {
+  const text = stdout.trim();
+  const bytes = /^\d+$/.test(text) ? Number(text) * 1024 : -1;
+  return Number.isFinite(bytes) ? bytes : -1;
+}
+
 interface Assignment { box: string }
 
 function poolProvider(name: string, config: Extract<ProviderConfig, { kind: "ssh" }>): Provider {
@@ -19,7 +26,7 @@ function poolProvider(name: string, config: Extract<ProviderConfig, { kind: "ssh
   };
   const freeMemory = async (box: Box) => {
     const { code, stdout } = await sshRun(box.ssh, "awk '/MemAvailable/ {print $2}' /proc/meminfo", { timeoutMs: 15_000 });
-    return code === 0 ? Number(stdout.toString().trim()) * 1024 : -1;
+    return code === 0 ? freeMemoryBytes(stdout.toString()) : -1;
   };
   return {
     name,
