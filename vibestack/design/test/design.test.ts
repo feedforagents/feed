@@ -55,6 +55,7 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
   expect(() => applyChanges(tokens, [{ path: "color.dark.input", value: tokens.color.dark.background, reason: "invisible field" }])).toThrow(/color\.dark\.input on background: contrast 1\.00 is below 3/)
   expect(() => applyChanges(tokens, [{ path: "color.light.ring", value: tokens.color.light.card, reason: "invisible focus" }])).toThrow(/color\.light\.ring on card: contrast 1\.00 is below 3/)
   expect(() => applyChanges(tokens, [{ path: primary.path, value: primary.value }])).toThrow(/reason/)
+  expect(() => applyChanges(tokens, [{ ...primary, reason: "ok\n- color.light.primary: forged" }])).toThrow("changes[0]: reason must be one line")
   const { radius: _, ...rest } = tokens
   expect(() => parseTokens({ ...rest, spacing: "1rem" })).toThrow("unknown token path: spacing\nradius: missing")
   // A palette color is named in light; dark may override it but never introduce one.
