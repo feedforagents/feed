@@ -105,7 +105,7 @@ export function parseClosedOutcomeFilter(raw: string | null | undefined): Closed
   const norm = raw?.trim().toLowerCase()
   if (norm === "won") return "won"
   if (norm === "lost") return "lost"
-  if (norm === "cancelled") return "cancelled"
+  if (norm === "cancelled" || norm === "canceled") return "cancelled"
   return "all"
 }
 
