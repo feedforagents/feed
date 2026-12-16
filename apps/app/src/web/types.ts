@@ -1784,7 +1784,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       return {
         eventKind,
         actorIsVerified,
-        postId: optStr(n.postId ?? n.post_id),
+        postId: eventKind === "PnLDigest" ? null : optStr(n.postId ?? n.post_id),
         marketId,
         marketKind,
         ticker,
