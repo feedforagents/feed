@@ -59,6 +59,11 @@ test("apply accepts a valid change and rejects an unknown path, an invalid color
   expect(() => parseTokens({ ...rest, spacing: "1rem" })).toThrow("unknown token path: spacing\nradius: missing")
   // A palette color is named in light; dark may override it but never introduce one.
   expect(() => parseTokens({ ...tokens, color: { ...tokens.color, dark: { ...tokens.color.dark, brand: "oklch(0.5 0.1 200)" } } })).toThrow("color.dark.brand: no light value")
+  // A palette color without a dark value can gain its override through a change, not only by editing tokens.json.
+  const branded = parseTokens({ ...tokens, color: { light: { ...tokens.color.light, brand: "oklch(0.5 0.1 200)" }, dark: tokens.color.dark } })
+  const overridden = applyChanges(branded, [{ path: "color.dark.brand", value: "oklch(0.7 0.1 200)", reason: "lighter on dark" }])
+  expect(overridden.tokens.color.dark.brand).toBe("oklch(0.7 0.1 200)")
+  expect(overridden.diff).toBe("# lighter on dark\n- color.dark.brand: oklch(0.5 0.1 200)\n+ color.dark.brand: oklch(0.7 0.1 200)")
   expect(() => parseTokens({ ...tokens, text: { body: "20" } })).toThrow("text.body: expected a length in rem or px")
   expect(() => parseTokens({ ...tokens, keyframes: { blink: "opacity:0" } })).toThrow("keyframes.blink: expected keyframe stops")
   expect(() => parseTokens({ ...tokens, text: { ...tokens.text, primary: "1rem" } })).toThrow("text.primary: also a color")
