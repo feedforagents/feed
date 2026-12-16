@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import { type Component, generator, listener, watched } from "../emit.ts";
+import { plan } from "../variants.ts";
 
 const root = mkdtempSync(join(realpathSync(tmpdir()), "stories-fixtures-"));
 cpSync(join(import.meta.dirname, "fixtures"), root, { recursive: true });
@@ -437,4 +438,15 @@ it("records optional part, children, citations, and gen uses metadata and omits 
 
   expect(footer.part).toBe("Card");
   expect(footer.children).toEqual(["Badge"]);
+});
+
+it("gives a required prop named like an Object member its derived value", () => {
+  // `constructor` is inherited by every plain object, so an `in` check would read it as already given in `args`.
+  const planned = plan({
+    name: "Odd", file: "src/Odd.tsx", line: 1, description: "", package: "kit",
+    props: [{ name: "constructor", kind: "string", required: true }],
+    design: [], inherited: [],
+  }, 12);
+  expect(planned.diagnostics).toEqual([]);
+  expect(planned.catalog[0]?.args).toEqual({ constructor: "Constructor" });
 });

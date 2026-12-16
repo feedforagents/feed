@@ -58,7 +58,7 @@ export function plan(c: Found, cap: number): Plan {
   // What the type alone gives: a spy for a function, a label for text, the first option. Data is never invented.
   const base: Record<string, unknown> = {};
   for (const p of c.props) {
-    if (p.name in args || covered.has(p.name)) continue;
+    if (Object.hasOwn(args, p.name) || covered.has(p.name)) continue;
     if (p.kind === "function") base[p.name] = new Code("fn()");
     else if (p.name === "children" && p.kind === "node") base.children = c.name;
     else if (!p.required) continue;
@@ -107,13 +107,13 @@ export function plan(c: Found, cap: number): Plan {
   }
   const list = c.props.find((p) => p.kind === "array");
   if (list) add("Empty", "state", { [list.name]: [] });
-  else if ("children" in plain) add("Empty", "state", { children: undefined });
+  else if (Object.hasOwn(plain, "children")) add("Empty", "state", { children: undefined });
 
   // One prop at a time, and one option of each prop before a second of any, so the cap cuts evenly; the
   // component's own props before those it inherits, so the cap cuts those first.
   for (const own of [true, false]) {
     const varied = c.props.filter((p) => !STATE.test(p.name) && c.inherited.includes(p.name) !== own).map((p) => {
-      const usual = p.name in plain ? plain[p.name] : p.default;
+      const usual = Object.hasOwn(plain, p.name) ? plain[p.name] : p.default;
       if (p.kind === "union") return p.options!.filter((option) => option !== usual).map((option) => [`${p.name} ${option}`, { [p.name]: option }] as const);
       return p.kind === "boolean" ? [[p.name, { [p.name]: usual !== true }] as const] : [];
     });
