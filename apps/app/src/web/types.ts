@@ -1882,7 +1882,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
       if (!handle) return null;
       return {
         id: str(entry.id, handle),
-        kind: str(entry.kind, "user"),
+        kind: "user",
         handle,
         displayName: str(entry.displayName, handle),
         bio: str(entry.bio, ""),
