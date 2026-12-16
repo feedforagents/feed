@@ -1091,7 +1091,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const marketKind = str(entry.marketKind ?? entry.market_kind, "perp");
       const rawSide = str(entry.side, "buy").toLowerCase();
       const traderId = str(entry.traderId ?? entry.trader_id, "trader");
-      const handle = optStr(entry.traderHandle ?? entry.handle) ?? traderId;
+      const handle = optStr(entry.traderHandle ?? entry.trader_handle ?? entry.handle) ?? traderId;
       const displayName = optStr(entry.traderDisplayName ?? entry.displayName) ?? handle;
       const avatarUrl = optStr(entry.traderAvatarUrl ?? entry.avatarUrl);
       const isNpc = str(entry.traderKind ?? entry.trader_kind) === "npc" || bool(entry.isNpc, false);
