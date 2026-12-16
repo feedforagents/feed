@@ -216,6 +216,29 @@ function resolveStateLayer() {
   );
 }
 
+// Worker env keys this stack sets itself (bindings and stage config below). The secrets blob is
+// spread over them, so a blob entry naming one would replace a binding or downgrade the stage
+// (DEPLOYMENT_ENV=localnet, SMS_MODE=loopback) instead of supplying a secret.
+const MANAGED_WORKER_ENV_KEYS = new Set([
+  "UPLOADS",
+  "EMAIL",
+  "HYPERDRIVE",
+  "DATABASE_URL",
+  "DEPLOYMENT_ENV",
+  "SMS_MODE",
+  "EMAIL_MODE",
+  "EMAIL_FROM",
+  "SURPLUS_BASE_URL",
+  "SURPLUS_MODEL",
+  "NPC_LLM_DAILY_BUDGET_USD",
+  "NPC_MAX_STEPS_PER_TICK",
+  "GAME_START",
+  "PUBLIC_APP_URL",
+  "PUBLIC_API_URL",
+  "EMAIL_PUBLIC_ORIGIN",
+  "COMMIT_SHA",
+]);
+
 function collectManagedRuntimeSecrets(
   targetEnv: "localnet" | "staging" | "production",
 ): Record<string, Redacted.Redacted<string>> {
@@ -230,7 +253,7 @@ function collectManagedRuntimeSecrets(
     const decoded = JSON.parse(rawBlob) as unknown;
     if (typeof decoded === "object" && decoded !== null && !Array.isArray(decoded)) {
       for (const [key, value] of Object.entries(decoded as Record<string, unknown>)) {
-        if (typeof value === "string" && value.trim() !== "" && key !== "DATABASE_URL" && key !== "GAME_START") {
+        if (typeof value === "string" && value.trim() !== "" && !MANAGED_WORKER_ENV_KEYS.has(key)) {
           parsed[key] = value;
         }
       }
