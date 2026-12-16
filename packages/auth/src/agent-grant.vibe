@@ -71,7 +71,7 @@ export effect function parseAgentScopes(
     ? []
     : typeof rawScopes === "string"
       ? rawScopes.trim().split(/\s+/).filter((token) => token.length > 0)
-      : rawScopes.map((token) => token.trim()).filter((token) => token.length > 0)
+      : rawScopes.flatMap((token) => token.trim().split(/\s+/)).filter((token) => token.length > 0)
   if (tokens.length === 0 && defaultAll) {
     return {
       scopes: [...AGENT_SCOPES],
