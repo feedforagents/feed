@@ -40,6 +40,21 @@ export type Sender<By> = By & { readonly [signedIn]: true };
 
 const proofs = new WeakMap<object, { readonly spec: string; readonly event: Sent }>();
 
+/** A copy of a state that keeps its prototype and every own property as it was, getters included. */
+function copyState(state: object): object {
+  const descriptors = Object.getOwnPropertyDescriptors(state);
+  if (Array.isArray(state)) {
+    const copy = [...state];
+    for (const key of Reflect.ownKeys(descriptors)) {
+      if (key !== "length" && !(typeof key === "string" && /^\d+$/.test(key) && Number(key) < state.length)) {
+        Object.defineProperty(copy, key, descriptors[key as keyof typeof descriptors]);
+      }
+    }
+    return copy;
+  }
+  return Object.create(Object.getPrototypeOf(state), descriptors) as object;
+}
+
 /**
  * For generated code alone: records that `event` led `spec` to `state`, and returns the state as that proof. The state
  * is not changed or copied, unless another event already led to the same object, as a transition that returns its
@@ -48,7 +63,7 @@ const proofs = new WeakMap<object, { readonly spec: string; readonly event: Sent
  */
 export function prove<S, Spec extends string, E extends Sent>(spec: Spec, state: S, event: E): Proven<S, Spec, E> {
   if (typeof state !== "object" || state === null) return state as Proven<S, Spec, E>;
-  const proven: object = !proofs.has(state) ? state : Array.isArray(state) ? [...state] : { ...state };
+  const proven: object = !proofs.has(state) ? state : copyState(state);
   proofs.set(proven, { spec, event });
   return proven as Proven<S, Spec, E>;
 }
