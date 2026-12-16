@@ -341,6 +341,15 @@ export const identity = contract({ input: Schema.Int, run: (value: number) => va
     expect(Object.keys(JSON.parse(tree(out)["manifest.json"]).files)).toEqual(files.slice(1));
   }, 120_000);
 
+  it("regenerates instead of crashing when the generated-tests cache manifest is not an object", async () => {
+    const dir = fixture("null-manifest"), out = path.join(dir, ".cache/generated/tests");
+    fs.mkdirSync(out, { recursive: true });
+    fs.writeFileSync(path.join(out, "manifest.json"), "null\n");
+    const result = await generateTests(dir);
+    expect(result.written).toEqual(["src/math.contract.test.ts", "src/point.schema.test.ts", "src/user.schema.test.ts"]);
+    expect(JSON.parse(fs.readFileSync(path.join(out, "manifest.json"), "utf8")).generator).toBe(1);
+  });
+
   it("runs the fixed normal and nightly sample counts despite obsolete environment overrides", async () => {
     const dir = fixture("profiles"), tests = path.join(dir, "test");
     fs.rmSync(path.join(dir, "src"), { recursive: true });
