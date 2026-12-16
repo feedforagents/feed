@@ -1347,7 +1347,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
     ...(avatarUrl ? { avatarUrl } : {}),
     isNpc: bool(entry.isNpc, false),
     isFollowing: bool(entry.isFollowing ?? entry.viewerFollows, false),
-    netProfitPts: num(entry.netProfitPts, netProfitCents / 100),
+    netProfitPts: num(entry.netProfitPts ?? entry.net_profit_pts, netProfitCents / 100),
     returnPct,
     roiPct: returnPct,
     winRatePct,
