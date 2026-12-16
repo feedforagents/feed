@@ -18,6 +18,16 @@ describe("findForbiddenSecretKey", () => {
     expect(findForbiddenSecretKey({ userphoneNumber: "x" })).toBe("userphoneNumber");
   });
 
+
+  test("catches all-caps acronym, digit-suffixed, and deeply nested secret keys", () => {
+    expect(findForbiddenSecretKey({ userOTP: "123456" })).toBe("userOTP");
+    expect(findForbiddenSecretKey({ SMSCode: "123456" })).toBe("SMSCode");
+    expect(findForbiddenSecretKey({ phone2: "x" })).toBe("phone2");
+    expect(findForbiddenSecretKey({ otp2: "123456" })).toBe("otp2");
+    expect(findForbiddenSecretKey({ a: [[[{ smsCode: "123456" }]]] })).toBe("a[0][0][0].smsCode");
+    expect(findForbiddenSecretKey({ smartphone: "x", phoneCase: "y", mobileApp: "z" })).toBeUndefined();
+  });
+
   test("does not flag unrelated keys that merely contain a secret word", () => {
     expect(findForbiddenSecretKey({ smartphone: "x", microphone: "y", telco: "z" })).toBeUndefined();
     expect(findForbiddenSecretKey({ phoneCase: "x", mobileApp: "y" })).toBeUndefined();
