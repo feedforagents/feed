@@ -1,0 +1,43 @@
+// spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only"
+import { assert, it } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { AuthFailure, registerDynamicClient } from "../src/index.vibe"
+
+effect function refusedCode<A, E, R>(program: A!E!R): string!!R {
+  return effect {
+    const value = try program
+    return `unexpected_success:${JSON.stringify(value)}`
+  } catch (err) => err instanceof AuthFailure ? err.code : String(err)
+}
+
+it.effect('OAuth client registration caps redirect_uris count and per-URI length (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+
+    const tooMany = try refusedCode(registerDynamicClient({
+      clientName: "Many Redirects",
+      redirectUris: Array.from({ length: 21 }, (_, i) => `https://app.example/cb/${i}`)
+    }))
+    try Effect.try(() => assert.strictEqual(tooMany, "invalid_redirect_uri"))
+
+    const tooLong = try refusedCode(registerDynamicClient({
+      clientName: "Long Redirect",
+      redirectUris: [`https://app.example/${"x".repeat(2048)}`]
+    }))
+    try Effect.try(() => assert.strictEqual(tooLong, "invalid_redirect_uri"))
+
+    const atLimit = try registerDynamicClient({
+      clientName: "Boundary Redirects",
+      redirectUris: Array.from({ length: 20 }, (_, i) => `https://app.example/cb/${i}`)
+    })
+    try Effect.try(() => assert.strictEqual(atLimit.redirect_uris.length, 20))
+
+    const normal = try registerDynamicClient({
+      clientName: "Normal Client",
+      redirectUris: ["https://claude.ai/api/mcp/auth_callback"]
+    })
+    try Effect.try(() => assert.strictEqual(normal.redirect_uris.length, 1))
+  }
+}, 60_000)

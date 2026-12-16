@@ -143,6 +143,8 @@ export interface DeviceCodeLookupResult {
 const OAUTH_RATE_WINDOW_MS = 3_600_000
 const DEVICE_CODE_IP_HOURLY_LIMIT = 30
 const REGISTER_IP_HOURLY_LIMIT = 20
+const MAX_REDIRECT_URIS = 20
+const MAX_REDIRECT_URI_LENGTH = 2048
 const PKCE_CHALLENGE_PATTERN = /^[A-Za-z0-9_-]{43}$/
 const PKCE_VERIFIER_PATTERN = /^[A-Za-z0-9._~-]{43,128}$/
 const SUPPORTED_GRANTS = [
@@ -611,6 +613,12 @@ effect function registerAndSaveOAuthClient(input: {
 }): number!(AuthFailure | StoreFailure)!Store {
   if (input.redirectUris.length === 0) {
     throw new AuthFailure({ code: "invalid_redirect_uri", message: "At least one redirect_uri is required.", status: 400 })
+  }
+  if (input.redirectUris.length > MAX_REDIRECT_URIS) {
+    throw new AuthFailure({ code: "invalid_redirect_uri", message: `At most ${MAX_REDIRECT_URIS} redirect_uris may be registered.`, status: 400 })
+  }
+  if (input.redirectUris.some((uri) => uri.length > MAX_REDIRECT_URI_LENGTH)) {
+    throw new AuthFailure({ code: "invalid_redirect_uri", message: `Each redirect_uri must be at most ${MAX_REDIRECT_URI_LENGTH} characters.`, status: 400 })
   }
   const redirectKinds = input.redirectUris.map((uri) => classifyRedirectUri(uri))
   if (redirectKinds.some((kind) => !redirectAllowed(kind))) {
