@@ -694,7 +694,7 @@ export function decodeAuthMe(raw: unknown): AuthMePayload {
     turnstileSiteKey: optStr(rec.turnstileSiteKey),
     devSmsCodeEnabled: bool(rec.devSmsCodeEnabled, false),
     emailAuthEnabled: bool(rec.emailAuthEnabled, true),
-    devEmailLinkEnabled: bool(rec.devEmailLinkEnabled, false),
+    devEmailLinkEnabled: bool(rec.devEmailLinkEnabled, false) && bool(rec.emailAuthEnabled, true),
   };
 }
 
