@@ -796,7 +796,7 @@ function decodeMarketBadge(
     if (kind === "perp") {
       const perpTicker = str(badgeRaw.ticker, ticker ?? "");
       if (!perpTicker) return undefined;
-      const markCents = num(badgeRaw.markPriceCents, 0);
+      const markCents = num(badgeRaw.markPriceCents ?? badgeRaw.mark_price_cents, 0);
       const label = markCents > 0
         ? `${str(badgeRaw.name, perpTicker)} · ${formatPts(markCents / 100)}`
         : str(badgeRaw.name, perpTicker);
