@@ -52,6 +52,7 @@ import {
   type CloudflareEmailMessage
 } from "../src/index.vibe"
 import { insertCloudAccountTx } from "../src/phone-auth.vibe"
+import { parseAgentScopes } from "../src/agent-grant.vibe"
 
 module node {
   import { createHash, createHmac } from "node:crypto"
@@ -1917,3 +1918,8 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('Agent scopes given as an array split on whitespace like the string form (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', () => effect {
+  const parsed = try parseAgentScopes(["read trade", " messages "])
+  try check(() => assert.deepStrictEqual(parsed.scopeString, "read messages trade"))
+})
