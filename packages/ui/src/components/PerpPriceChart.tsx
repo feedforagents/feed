@@ -41,6 +41,8 @@ export type PerpPriceChartProps = Omit<ComponentProps<"div">, "children"> & {
   formatPrice?: (price: number) => string;
 };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Interactive perpetual mark-price area chart colored by period direction with a dashed live price line. */
 export function PerpPriceChart({
   ticker,
@@ -49,7 +51,7 @@ export function PerpPriceChart({
   timeRange,
   onTimeRangeChange,
   showHeader = true,
-  fillHeight = false,
+  fillHeight: fillHeightProp = false,
   height = 340,
   loading = false,
   error,
@@ -57,6 +59,7 @@ export function PerpPriceChart({
   className,
   ...props
 }: PerpPriceChartProps) {
+  const fillHeight = normalizeBool(fillHeightProp);
   const safeFormatPrice = (value: number): string => {
     const formatted = formatPrice(value);
     return typeof formatted === "string" ? formatted : formatPts(value);
