@@ -158,6 +158,23 @@ describe("project CLI", () => {
     });
   });
 
+  test("a global flag in a string flag's value slot is a missing value, not help or JSON mode", async () => {
+    const helpAsValue = createRecorder();
+    expect(await runCli({ argv: ["status", "--package", "--help"], commands, rootDir: templateRoot, cwd: templateRoot, io: helpAsValue.io })).toBe(2);
+    expect(helpAsValue.out()).not.toContain("Usage:");
+    expect(helpAsValue.err()).toContain("--package");
+
+    const jsonAsValue = createRecorder();
+    expect(await runCli({ argv: ["status", "-p", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: jsonAsValue.io })).toBe(2);
+    expect(jsonAsValue.out()).toBe("");
+    expect(jsonAsValue.err()).toContain("--package");
+
+    const stageHelp = createRecorder();
+    expect(await runCli({ argv: ["deploy", "--stage", "--help"], commands, rootDir: templateRoot, cwd: templateRoot, io: stageHelp.io })).toBe(2);
+    expect(stageHelp.out()).not.toContain("Usage:");
+    expect(stageHelp.err()).toContain("--stage");
+  });
+
   test("defineCommand parses typed flags and positionals for custom levers", async () => {
     const custom = defineCommand({
       name: "echo",

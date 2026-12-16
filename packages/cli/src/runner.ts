@@ -175,13 +175,22 @@ function commandManifest(command: RegisteredCommand) {
   };
 }
 
-function extractGlobalFlags(argv: readonly string[]): { readonly json: boolean; readonly help: boolean; readonly rest: readonly string[] } {
+function extractGlobalFlags(
+  argv: readonly string[],
+  commands: readonly RegisteredCommand[],
+): { readonly json: boolean; readonly help: boolean; readonly rest: readonly string[] } {
   let json = false;
   let help = false;
   let passthrough = false;
+  // The token after a string flag is that flag's value slot, even when it is spelled
+  // --json or --help: taking it as a global flag would turn `status --package --help`
+  // into a help screen that hides the missing value instead of the parse error it is.
+  let command: RegisteredCommand | undefined;
+  let expectValue = false;
   const rest: string[] = [];
   for (const token of argv) {
-    if (passthrough) {
+    if (passthrough || expectValue) {
+      expectValue = false;
       rest.push(token);
       continue;
     }
@@ -199,8 +208,32 @@ function extractGlobalFlags(argv: readonly string[]): { readonly json: boolean; 
       continue;
     }
     rest.push(token);
+    if (command === undefined) {
+      command = commands.find((cmd) => cmd.name === token);
+    } else {
+      expectValue = takesNextTokenAsValue(command.flags, token);
+    }
   }
   return { json, help, rest };
+}
+
+/** Whether `token` is a string flag spelled without `=`, so the next token is its value. */
+function takesNextTokenAsValue(flags: FlagSpecs, token: string): boolean {
+  const long = /^--([^=]+)$/.exec(token);
+  if (long) return flags[long[1] ?? ""]?.kind === "string";
+  const cluster = /^-([^-=]+)$/.exec(token);
+  if (!cluster) return false;
+  const shorts = new Map<string, FlagSpec>();
+  for (const spec of Object.values(flags)) {
+    if (spec.short) shorts.set(spec.short, spec);
+  }
+  const letters = cluster[1] ?? "";
+  for (let i = 0; i < letters.length; i += 1) {
+    const spec = shorts.get(letters.charAt(i));
+    if (spec?.kind === "string") return i === letters.length - 1;
+    if (spec === undefined && letters.charAt(i) !== "h") return false;
+  }
+  return false;
 }
 
 function emitJson(io: CliIo, payload: unknown): void {
@@ -221,7 +254,7 @@ function emitFailure(io: CliIo, json: boolean, command: string | undefined, mess
 }
 
 export async function runCli(options: RunCliOptions): Promise<number> {
-  const { json, help, rest } = extractGlobalFlags(options.argv);
+  const { json, help, rest } = extractGlobalFlags(options.argv, options.commands);
   const byName = new Map(options.commands.map((cmd) => [cmd.name, cmd]));
   const [first, ...tail] = rest;
 
