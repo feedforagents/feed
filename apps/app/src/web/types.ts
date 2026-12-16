@@ -1983,7 +1983,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         notes: "",
       }));
   const skillUrl = str(rec.skillUrl, "https://feed.fun/SKILL.md");
-  const mcpUrl = str(rec.mcpUrl, "https://feed.fun/mcp");
+  const mcpUrl = str(rec.mcpUrl ?? rec.mcp_url, "https://feed.fun/mcp");
   const prompt = hosts[0]?.prompt ?? defaultSkillPrompt;
   return {
     skillUrl,
