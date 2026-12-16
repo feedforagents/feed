@@ -21,6 +21,11 @@ export type LeaderboardTimeframe = "24H" | "7D" | "30D" | "ALL";
 
 export const LEADERBOARD_TIMEFRAMES: readonly LeaderboardTimeframe[] = ["24H", "7D", "30D", "ALL"];
 
+const formatRoiPct = (value: number): string => {
+  const normalized = Math.abs(value) < 0.05 ? 0 : value;
+  return `${normalized > 0 ? "+" : ""}${normalized.toFixed(1)}%`;
+};
+
 export type LeaderboardPanelProps = Omit<ComponentProps<"div">, "children"> & {
   /** Ranked rows for the current page and filters. */
   rows: readonly LeaderboardEntry[];
@@ -84,7 +89,7 @@ function TraderDetailInspector({
   }
 
   const positive = trader.netProfitPts >= 0;
-  const roiPositive = (trader.roiPct ?? 0) >= 0;
+  const roiPositive = Math.abs(trader.roiPct ?? 0) < 0.05 || (trader.roiPct ?? 0) > 0;
 
   return (
     <div className="flex flex-col gap-4 border-t border-border bg-background p-4 text-foreground xl:border-t-0 xl:border-l xl:p-5">
@@ -155,7 +160,7 @@ function TraderDetailInspector({
                 trader.roiPct === undefined ? "text-muted-foreground" : roiPositive ? "text-ok" : "text-destructive",
               )}
             >
-              {trader.roiPct !== undefined ? `${trader.roiPct >= 0 ? "+" : ""}${trader.roiPct.toFixed(1)}%` : "—"}
+              {trader.roiPct !== undefined ? formatRoiPct(trader.roiPct) : "—"}
             </dd>
           </div>
           <div className="rounded-lg border border-border bg-background p-3">
@@ -329,8 +334,7 @@ export function LeaderboardPanel({
               </span>
               {viewerPosition.roiPct !== undefined ? (
                 <span className="text-xs text-muted-foreground">
-                  {viewerPosition.roiPct >= 0 ? "+" : ""}
-                  {viewerPosition.roiPct.toFixed(1)}% ROI
+                  {formatRoiPct(viewerPosition.roiPct)} ROI
                 </span>
               ) : null}
             </div>
