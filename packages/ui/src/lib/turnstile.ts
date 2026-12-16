@@ -64,19 +64,23 @@ export function mountTurnstileWidget(
   let widgetId: string | null = null;
   void loadTurnstileApi().then((api) => {
     if (!active || !api || !node.isConnected) return;
-    widgetId = api.render(node, {
-      sitekey: siteKey,
-      theme: "auto",
-      callback: (token) => {
-        if (active) onToken(token);
-      },
-      "expired-callback": () => {
-        if (active) onToken(null);
-      },
-      "error-callback": () => {
-        if (active) onToken(null);
-      },
-    });
+    try {
+      widgetId = api.render(node, {
+        sitekey: siteKey,
+        theme: "auto",
+        callback: (token) => {
+          if (active) onToken(token);
+        },
+        "expired-callback": () => {
+          if (active) onToken(null);
+        },
+        "error-callback": () => {
+          if (active) onToken(null);
+        },
+      });
+    } catch {
+      if (active) onToken(null);
+    }
   });
   return () => {
     active = false;
