@@ -9,6 +9,8 @@ import { Input } from "./Input.tsx";
 import { Label } from "./Label.tsx";
 import { SegmentedControl } from "./SegmentedControl.tsx";
 
+const normalizeEnum = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined => typeof value === "string" ? allowed.find((option) => option.toLowerCase() === value.trim().toLowerCase()) : undefined;
+
 export interface TradeTicketSellPreview {
   /** Gross CPMM sell proceeds before fee in integer cents. */
   grossProceedsCents: number;
@@ -456,11 +458,11 @@ export function TradeTicket({
   markPricePts,
   indexPricePts,
   perpPreview,
-  existingPerpSide = null,
+  existingPerpSide: existingPerpSideProp = null,
   maxLeverage = 20,
   feeBps = 10,
-  defaultAction = "Buy",
-  defaultSide,
+  defaultAction: defaultActionProp = "Buy",
+  defaultSide: defaultSideProp,
   defaultAmount = "10",
   defaultLeverage = 5,
   onPerpParamsChange,
@@ -472,6 +474,9 @@ export function TradeTicket({
   className,
   ...props
 }: TradeTicketProps) {
+  const existingPerpSide = normalizeEnum(existingPerpSideProp, ["Long", "Short"] as const) ?? null;
+  const defaultAction = normalizeEnum(defaultActionProp, ["Buy", "Sell"] as const) ?? "Buy";
+  const defaultSide = normalizeEnum(defaultSideProp, ["YES", "NO", "Long", "Short"] as const);
   const amountId = useId();
   const leverageId = useId();
   const cappedMaxLev = Math.min(20, Math.max(1, maxLeverage));
