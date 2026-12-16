@@ -16,6 +16,8 @@ import { VerifiedBadge } from "./VerifiedBadge.tsx";
 import { cn, focusRing } from "../lib/cn.ts";
 import { formatPts } from "../lib/hosts.ts";
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type LeaderboardAudienceFilter = "all" | "traders" | "npcs";
 export type LeaderboardTimeframe = "24H" | "7D" | "30D" | "ALL";
 
@@ -188,7 +190,7 @@ function TraderDetailInspector({
 
 /** Full leaderboard layout with sticky audience/timeframe header, Jump-to-My-Position, sticky viewer footer, pagination, and trader inspector. */
 export function LeaderboardPanel({
-  rows,
+  rows: rowsProp,
   audience,
   onAudienceChange,
   timeframe,
@@ -200,7 +202,7 @@ export function LeaderboardPanel({
   sortDir = "descending",
   onSort,
   viewerAccountId,
-  viewerPosition,
+  viewerPosition: viewerPositionProp,
   onJumpToMyPosition,
   onFollow,
   onViewProfile,
@@ -211,6 +213,9 @@ export function LeaderboardPanel({
   className,
   ...props
 }: LeaderboardPanelProps) {
+  const normalizeRow = (row: LeaderboardEntry): LeaderboardEntry => ({ ...row, isNpc: normalizeBool(row.isNpc), isFollowing: normalizeBool(row.isFollowing) });
+  const rows = rowsProp.map(normalizeRow);
+  const viewerPosition = viewerPositionProp ? normalizeRow(viewerPositionProp) : viewerPositionProp;
   const blocked = disabled || loading;
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
