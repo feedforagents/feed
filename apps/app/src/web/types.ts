@@ -804,7 +804,7 @@ function decodeMarketBadge(
         kind: "perp",
         ticker: perpTicker,
         label,
-        ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
+        ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : typeof badgeRaw.change_pct === "number" ? { changePct: badgeRaw.change_pct } : {}),
       };
     }
     const badgeTicker = str(badgeRaw.ticker, ticker ?? "");
@@ -814,7 +814,7 @@ function decodeMarketBadge(
         ticker: badgeTicker,
         label: str(badgeRaw.label, `Trade $${badgeTicker}`),
         ...(typeof badgeRaw.oddsPct === "number" ? { oddsPct: badgeRaw.oddsPct } : {}),
-        ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
+        ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : typeof badgeRaw.change_pct === "number" ? { changePct: badgeRaw.change_pct } : {}),
       };
     }
   }
