@@ -230,8 +230,12 @@ export function createDbBackedRealtimeBusLayer(
   options: DbRealtimeBusOptions = {}
 ): Layer.Layer<RealtimeBus> {
   const isolateId = options.isolateId?.trim() || randomIsolateId()
-  const pollIntervalMs = Math.max(50, Math.trunc(options.pollIntervalMs ?? 1_500))
-  const retentionMs = Math.max(10_000, Math.trunc(options.retentionMs ?? 300_000))
+  // A non-finite option (NaN from a parsed config value, Infinity) falls back to the default:
+  // Math.max/trunc pass both through, and "NaN millis" is no poll interval at all.
+  const pollOption = options.pollIntervalMs ?? 1_500
+  const pollIntervalMs = Number.isFinite(pollOption) ? Math.max(50, Math.trunc(pollOption)) : 1_500
+  const retentionOption = options.retentionMs ?? 300_000
+  const retentionMs = Number.isFinite(retentionOption) ? Math.max(10_000, Math.trunc(retentionOption)) : 300_000
   return Layer.effect(RealtimeBus, effect {
     const pubsub = try PubSub.unbounded<FeedRealtimeEvent>()
     let publishCount = 0
