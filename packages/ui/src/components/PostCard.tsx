@@ -154,6 +154,8 @@ export type PostCardProps = Omit<ComponentProps<"article">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 function PostOverflowMenu({
   post,
   disabled,
@@ -427,7 +429,7 @@ function PostActionBar({
 
 /** X-style social post row supporting verified character marks, tagged text, quotes, repost banners, delete action, market cards, and overflow moderation actions. */
 export function PostCard({
-  post,
+  post: postProp,
   mode = "GameMode",
   variant = "feed",
   onOpen,
@@ -449,18 +451,20 @@ export function PostCard({
   onMuteAuthor,
   onBlockAuthor,
   onReport,
-  canDelete,
+  canDelete: canDeleteProp,
   onDelete,
-  disabled = false,
+  disabled: disabledProp = false,
   className,
   ...props
 }: PostCardProps) {
+  const disabled = normalizeBool(disabledProp);
+  const post = { ...postProp, isNpcParody: normalizeBool(postProp.isNpcParody), isOwn: normalizeBool(postProp.isOwn), isFollowingAuthor: normalizeBool(postProp.isFollowingAuthor), isMutedAuthor: normalizeBool(postProp.isMutedAuthor), isBlockedAuthor: normalizeBool(postProp.isBlockedAuthor), quotePost: postProp.quotePost ? { ...postProp.quotePost, isNpcParody: normalizeBool(postProp.quotePost.isNpcParody), deleted: normalizeBool(postProp.quotePost.deleted) } : postProp.quotePost };
   const isGame = mode === "GameMode";
   const isDetail = variant === "detail";
   const clickableRow = Boolean(onOpen && !disabled && !isDetail);
   const resolvedMention = onSelectHandle ?? onMentionClick ?? onAuthorClick;
   const resolvedHashtag = onSelectTag ?? onHashtagClick;
-  const showDelete = Boolean(onDelete) && (canDelete !== undefined ? canDelete : Boolean(post.isOwn));
+  const showDelete = Boolean(onDelete) && (canDeleteProp !== undefined ? normalizeBool(canDeleteProp) : Boolean(post.isOwn));
   const repostHandle = post.repostedBy?.handle ?? post.repostedByHandle;
   const badge = isGame ? post.marketBadge : undefined;
   const isPredictionBadge = Boolean(badge && (badge.kind === "prediction" || badge.marketId !== undefined || badge.oddsPct !== undefined));
