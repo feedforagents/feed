@@ -1,0 +1,13 @@
+// spec/engine/index.md, "Story: Run non-blocking minute ticks and D-25 bounded NPC loops"
+import { assert, it } from "@effect/vitest"
+import { sanitizeNarrativeText, trimToWordBoundary } from "../src/index.vibe"
+
+it.effect('a non-positive or non-numeric trim budget yields no text instead of nearly the whole string (spec/engine/index.md, "Story: Run non-blocking minute ticks and D-25 bounded NPC loops")', () => effect {
+  try check(() => {
+    assert.strictEqual(trimToWordBoundary("hello world again", -1), "")
+    assert.strictEqual(trimToWordBoundary("hello world again", 0), "")
+    assert.strictEqual(trimToWordBoundary("hello world again", Number.NaN), "")
+    assert.strictEqual(sanitizeNarrativeText("hello world again", -5), "")
+    assert.strictEqual(trimToWordBoundary("hello world again", 28), "hello world again")
+  })
+})

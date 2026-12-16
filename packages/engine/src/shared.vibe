@@ -105,6 +105,7 @@ export function stripLeadingSelfPrefix(text: string, actorName: string, actorHan
 }
 
 export function trimToWordBoundary(input: string, maxLen: number): string {
+  if (Number.isNaN(maxLen) || maxLen <= 0) return ""
   const collapsed = input.replace(/\s+/g, " ").trim()
   if (collapsed.length <= maxLen) {
     return collapsed.replace(/\s+#[a-zA-Z0-9_]{0,2}\.\.\.$/, "").trimEnd()
