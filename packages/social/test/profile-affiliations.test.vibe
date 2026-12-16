@@ -1,0 +1,25 @@
+// spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
+import { assert, it } from "@effect/vitest"
+import { Store, toText } from "@repo/db"
+import { getProfile } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect('profile affiliations are trimmed and de-duplicated (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', () => effect {
+  provide socialTestLayer() {
+    try seedSocialTestStore([])
+    const store = try Store
+    const actorId = try store.transaction(effect (tx) => {
+      const rows = try tx.query("SELECT id FROM feed_actors WHERE id NOT LIKE 'test-%' AND id NOT LIKE 'org-%' ORDER BY id LIMIT 1")
+      const id = toText(rows[0]?.id) ?? ""
+      try tx.query(
+        "UPDATE feed_actors SET personality_json = $1 WHERE id = $2",
+        [JSON.stringify({ affiliations: [" org-a ", "org-a", "org-b", " org-b", ""] }), id]
+      )
+      return id
+    })
+    const profile = try getProfile(actorId)
+    try check(() => {
+      assert.deepStrictEqual(profile.actorMeta?.affiliations, ["org-a", "org-b"])
+    })
+  }
+})

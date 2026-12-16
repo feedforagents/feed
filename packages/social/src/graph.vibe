@@ -297,7 +297,16 @@ function parseAffiliations(personalityJson: string | undefined): ReadonlyArray<s
   try {
     const parsed = JSON.parse(personalityJson) as { readonly affiliations?: unknown } | null
     if (parsed !== null && typeof parsed === "object" && Array.isArray(parsed.affiliations)) {
-      return parsed.affiliations.filter((item): item is string => typeof item === "string" && item.trim() !== "")
+      const seen = new Set<string>()
+      const affiliations: string[] = []
+      for (const item of parsed.affiliations) {
+        if (typeof item !== "string") continue
+        const affiliation = item.trim()
+        if (affiliation === "" || seen.has(affiliation)) continue
+        seen.add(affiliation)
+        affiliations.push(affiliation)
+      }
+      return affiliations
     }
     return []
   } catch {
