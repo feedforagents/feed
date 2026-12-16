@@ -1966,7 +1966,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         ...(href ? { href } : {}),
       },
       prompt: str(entry.prompt, defaultSkillPrompt),
-      cliCommand: optStr(entry.cliCommand),
+      cliCommand: launchKind === "PromptDeepLink" ? null : optStr(entry.cliCommand),
       webUrl: optStr(entry.webUrl),
       resolvedLaunchKind: launchRaw,
       notes: str(entry.notes, ""),
