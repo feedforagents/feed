@@ -2228,7 +2228,7 @@ export function decodeUsersSearch(raw: unknown): {
       accounts.push({
         accountId: str(item.id ?? item.accountId, handle),
         handle,
-        displayName: str(item.displayName ?? item.name, handle),
+        displayName: str(item.displayName ?? item.display_name ?? item.name, handle),
         bio: str(item.bio, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
