@@ -1041,10 +1041,14 @@ export effect function getPostThread(
   postId: string,
   viewerId?: string,
   mode?: SocialPresentationMode,
-  sort?: PostThreadSort
+  sort?: PostThreadSort,
+  replyLimit?: number
 ): PostThreadView!(SocialFailure | StoreFailure)!Store {
   if (postId.trim() === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Post ID is required" })
+  }
+  if (replyLimit !== undefined && (!Number.isInteger(replyLimit) || replyLimit < 0)) {
+    throw new SocialFailure({ code: "InvalidInput", message: "Reply limit must be a non-negative integer" })
   }
   const store = try Store
   const viewer = normalizeOptionalText(viewerId) ?? undefined
@@ -1070,8 +1074,10 @@ export effect function getPostThread(
         ? "p.created_at DESC, p.id DESC"
         : "p.created_at ASC, p.id ASC"
     const replyParams: unknown[] = viewer === undefined ? [postId] : [postId, viewer]
+    if (replyLimit !== undefined) replyParams.push(replyLimit)
+    const replyLimitClause = replyLimit === undefined ? "" : ` LIMIT $${replyParams.length}`
     const replyRows = try tx.query(
-      `SELECT p.* FROM feed_posts p WHERE p.reply_to_post_id = $1 AND p.deleted_at IS NULL${socialExclusion}${visibilitySuffix} ORDER BY ${replyOrderBy}`,
+      `SELECT p.* FROM feed_posts p WHERE p.reply_to_post_id = $1 AND p.deleted_at IS NULL${socialExclusion}${visibilitySuffix} ORDER BY ${replyOrderBy}${replyLimitClause}`,
       replyParams
     )
     const parentId = toText(rootRow.reply_to_post_id) ?? null

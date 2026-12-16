@@ -1,0 +1,67 @@
+// spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { SocialFailure, createPost, getPostThread, realtimeBusLayer } from "../src/index.vibe"
+import { Duration } from "effect"
+import { TestClock } from "effect/testing"
+import { localStoreLayer } from "@repo/db/node"
+import { Store, migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { assert, it } from "@effect/vitest"
+
+effect function readThreadFailureCode(postId: string, replyLimit: number) {
+  const outcome = try exit(getPostThread(postId, undefined, "game", undefined, replyLimit))
+  if (Exit.isSuccess(outcome)) return "unexpected_ok"
+  const err = Cause.squash(outcome.cause)
+  return err instanceof SocialFailure ? err.code : "unexpected_err"
+}
+
+it.effect(
+  'getPostThread replyLimit bounds the replies query instead of loading every reply (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    try TestClock.setTime(1_761_200_000_000)
+    provide Layer.merge(
+      Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })),
+      Layer.fresh(realtimeBusLayer)
+    ) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      const db = try Store
+      try orDie(db.transaction((tx) =>
+        tx.query(
+          `INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at)
+           VALUES ('ptrl-author', 'ptrl_author', 'Thread Author', '', 'game', 10000, $1, $1)`,
+          [1_761_200_000_000]
+        )
+      ))
+
+      const root = try orDie(createPost({
+        authorId: "ptrl-author",
+        authorKind: "user",
+        content: "Root post with several replies"
+      }))
+      const replyIds: string[] = []
+      for (const label of ["first", "second", "third"]) {
+        try TestClock.adjust(Duration.seconds(1))
+        const reply = try orDie(createPost({
+          authorId: "ptrl-author",
+          authorKind: "user",
+          content: `Reply ${label}`,
+          replyToPostId: root.id
+        }))
+        replyIds.push(reply.id)
+      }
+
+      const limited = try orDie(getPostThread(root.id, undefined, "game", undefined, 2))
+      const unlimited = try orDie(getPostThread(root.id, undefined, "game"))
+      const zero = try orDie(getPostThread(root.id, undefined, "game", undefined, 0))
+      const invalid = try readThreadFailureCode(root.id, -1)
+
+      try orDie(Effect.try(() => {
+        assert.deepStrictEqual(limited.replies.map((r) => r.id), replyIds.slice(0, 2))
+        assert.deepStrictEqual(unlimited.replies.map((r) => r.id), replyIds)
+        assert.deepStrictEqual(zero.replies, [])
+        assert.strictEqual(invalid, "InvalidInput")
+      }))
+    }
+  },
+  60_000
+)

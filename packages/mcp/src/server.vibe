@@ -751,7 +751,7 @@ effect function executePublicSocialTool(
     case "get_replies": {
       const postId = asOptionalString(args.postId) ?? ""
       const limit = clampCount(asOptionalInt(args.limit), 25, 100)
-      const thread = try getPostThread(postId, viewer.viewerId, viewer.playMode)
+      const thread = try getPostThread(postId, viewer.viewerId, viewer.playMode, undefined, limit)
       return {
         postId,
         replies: thread.replies.slice(0, limit).map((reply) => formatPostForMcp(reply, viewer.playMode))
