@@ -23,6 +23,8 @@ type Token =
   | { kind: "hashtag"; value: string; tag: string }
   | { kind: "cashtag"; value: string; symbol: string };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const TOKEN_RE = /(https?:\/\/[^\s<>]+)|((?:^|[^A-Za-z0-9_])@[A-Za-z0-9_]{2,32}(?![A-Za-z0-9_]))|((?:^|[^A-Za-z0-9_])#[A-Za-z0-9_]{2,40}(?![A-Za-z0-9_]))|((?:^|[\s([{"'])\$[A-Za-z][A-Za-z0-9]{0,9}\b)/gu;
 
 const TRAILING_PUNCT_RE = /[.,!?;:)\]}]+$/;
@@ -98,11 +100,12 @@ const tagClass = cn(focusRing, "inline cursor-pointer rounded-sm font-medium tex
 export function TaggedText({
   text,
   className,
-  showCashtags = false,
+  showCashtags: showCashtagsProp = false,
   onMentionClick,
   onHashtagClick,
   onCashtagClick,
 }: TaggedTextProps) {
+  const showCashtags = normalizeBool(showCashtagsProp);
   const tokens = tokenize(text, showCashtags);
   return (
     <span className={cn("wrap-break-word whitespace-pre-wrap", className)}>
