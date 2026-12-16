@@ -1316,8 +1316,9 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const accountId = optStr(entry.accountId ?? entry.account_id);
   const handle = optStr(entry.handle);
   if (!accountId && !handle) return null;
-  const winRatePct = typeof entry.winRatePct === "number"
-    ? Math.round(entry.winRatePct)
+  const winRatePctRaw = entry.winRatePct ?? entry.win_rate_pct;
+  const winRatePct = typeof winRatePctRaw === "number"
+    ? Math.round(winRatePctRaw)
     : typeof entry.winRateBps === "number"
       ? Math.round(entry.winRateBps / 100)
       : Math.round(num(entry.winRate, 0) * 100);
