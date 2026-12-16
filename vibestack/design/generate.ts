@@ -59,8 +59,10 @@ export const themeCss = (tokens: Tokens) =>
     block(":focus-visible", [`outline: ${focus(tokens).width} solid var(--ring);`, `outline-offset: ${focus(tokens).offset};`], "  ")}}\n`
 
 const [start, end] = ["<!-- tokens:start -->", "<!-- tokens:end -->"]
+// A value may hold a pipe or a newline (a font stack, a shadow); escaped, it stays in its one cell.
+const cell = (value: string) => value.replaceAll("|", "\\|").replaceAll("\n", "<br>")
 const table = (head: string[], rows: string[][]) =>
-  [head, head.map(() => "---"), ...rows].map((row) => `| ${row.join(" | ")} |`).join("\n")
+  [head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`).join("\n")
 
 /** `design.md` with its token table regenerated; prose outside the markers is kept. */
 export function syncDoc(doc: string, tokens: Tokens): string {
