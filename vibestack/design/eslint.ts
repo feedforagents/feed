@@ -88,8 +88,11 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
   const shadow = `Use a shadow token: ${names(tokens.shadow, "shadow-")}.`
   const extraRadii = besides(radii)
   const extraShadows = besides(Object.keys(tokens.shadow))
+  // A color the tokens declare under a palette name (`white`, `red-500`) is a token, so its classes are not a bypass.
+  const declaredPalette = Object.keys(tokens.color.light).filter((name) => new RegExp(`^(?:(?:${palette})-\\d{2,3}|white|black)$`).test(name))
+  const notDeclared = declaredPalette.length ? `(?!(?:${declaredPalette.join("|")})${opacity})` : ""
   const restrict = [
-    { pattern: `${variants}[a-z-]+-(?:(?:${palette})-\\d{2,3}|white|black)${opacity}`, message: `"$0" is a palette color. ${colors}` },
+    { pattern: `${variants}[a-z-]+-${notDeclared}(?:(?:${palette})-\\d{2,3}|white|black)${opacity}`, message: `"$0" is a palette color. ${colors}` },
     { pattern: `${variants}[a-z-]+-\\[(?:[^\\]]*(?:#[\\da-fA-F]{3,8}|${functional})[^\\]]*|(?:color:)?${named})\\]${opacity}`, message: `"$0" is an arbitrary color. ${colors}` },
     { pattern: `${variants}rounded(?:-[a-z]{1,2})?-\\[.+\\]!?$`, message: `"$0" is an arbitrary radius. ${radius}` },
     ...(extraRadii ? [{ pattern: `${variants}rounded(?:-[a-z]{1,2})?-(?:${extraRadii})!?$`, message: `"$0" is a radius the tokens do not define. ${radius}` }] : []),
