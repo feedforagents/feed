@@ -1657,14 +1657,6 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
       const createdAtMs = num(m.createdAt ?? m.created_at, 0);
       const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
-      const reactions = arr(m.reactions)
-        .map((r) => {
-          if (!isRecord(r)) return null;
-          const emoji = optStr(r.emoji);
-          if (!emoji) return null;
-          return { emoji, count: num(r.count, 1), reacted: bool(r.reactedByViewer ?? r.reacted, false) };
-        })
-        .filter((r): r is { emoji: string; count: number; reacted: boolean } => r !== null);
       return {
         id,
         senderName: str(m.senderDisplayName ?? m.senderName, senderHandle),
@@ -1674,7 +1666,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
         isOwn: senderId !== "" && senderId === viewerId,
         timestamp: typeof m.timestamp === "string" ? m.timestamp : formatTimeLabel(createdAtMs),
         content: str(m.content, ""),
-        reactions,
+        reactions: [],
       };
     })
     .filter((m): m is ChatMessageItem => m !== null);
