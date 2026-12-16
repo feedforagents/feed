@@ -612,7 +612,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
     return {
       read: set.has("read"),
       socialWrite: set.has("social:write"),
-      messages: set.has("messages"),
+      messages: set.has("read") && set.has("messages"),
       trade: set.has("trade"),
     };
   }
@@ -621,7 +621,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
     return {
       read: set.has("read"),
       socialWrite: set.has("social:write"),
-      messages: set.has("messages"),
+      messages: set.has("read") && set.has("messages"),
       trade: set.has("trade"),
     };
   }
@@ -629,7 +629,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
     return {
       read: bool(raw.read, true),
       socialWrite: bool(raw.socialWrite ?? raw["social:write"], false),
-      messages: bool(raw.messages, false),
+      messages: bool(raw.read, true) && bool(raw.messages, false),
       trade: bool(raw.trade, false),
     };
   }
