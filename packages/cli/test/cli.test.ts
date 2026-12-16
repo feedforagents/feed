@@ -225,6 +225,13 @@ describe("project CLI", () => {
     const { buildFeedVerificationChecks, verifyFeedDeployment } = await import("../src/index.ts");
     const checks = buildFeedVerificationChecks({ cronSecret: "test-cron-secret" });
     expect(checks.find((check) => check.path === "/api/cron/npc-tick")?.timeoutMs).toBe(90_000);
+    const skillRedirect = checks.find((check) => check.path === "/skill.md")?.expectedHeaders?.location;
+    expect(skillRedirect).toBeInstanceOf(RegExp);
+    const locationPattern = skillRedirect as RegExp;
+    expect(locationPattern.test("https://staging.feed.fun/SKILL.md")).toBe(true);
+    expect(locationPattern.test("/SKILL.md")).toBe(true);
+    expect(locationPattern.test("https://staging.feed.fun/foo/SKILL.md")).toBe(false);
+    expect(locationPattern.test("/foo/SKILL.md")).toBe(false);
 
     const seen: string[] = [];
     let npcTickAttempts = 0;
