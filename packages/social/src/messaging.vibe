@@ -390,13 +390,39 @@ effect function hydrateChatsTx(
   return summaries.sort((a, b) => (b.lastMessageAt ?? b.createdAt) - (a.lastMessageAt ?? a.createdAt))
 }
 
-export effect function listChats(accountId: string): ReadonlyArray<ChatSummaryView>!(SocialFailure | StoreFailure)!Store {
+export effect function listChats(
+  accountId: string,
+  limit?: number
+): ReadonlyArray<ChatSummaryView>!(SocialFailure | StoreFailure)!Store {
+  const effectiveLimit = clampLimit(limit, 50, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const account = try resolveUserOrNpcTx(tx, accountId)
+    // Order by the same activity key hydrateChatsTx sorts on (latest visible
+    // message, else chat creation) so LIMIT keeps the most recent chats
+    // instead of an arbitrary subset, and only those chats are hydrated.
     const chatRows = try tx.query(
-      "SELECT c.* FROM feed_chats c INNER JOIN feed_chat_members m ON m.chat_id = c.id WHERE m.member_id = $1 AND c.kind IN ('direct', 'group', 'npc_alpha')",
-      [account.id]
+      `SELECT c.* FROM feed_chats c
+       INNER JOIN feed_chat_members m ON m.chat_id = c.id
+       LEFT JOIN (
+         SELECT msg.chat_id, MAX(msg.created_at) AS last_message_at
+         FROM feed_messages msg
+         INNER JOIN feed_chats vc ON vc.id = msg.chat_id
+         INNER JOIN feed_chat_members vm ON vm.chat_id = msg.chat_id AND vm.member_id = $1
+         WHERE vc.kind IN ('direct', 'group', 'npc_alpha')
+           AND (
+             vc.kind = 'direct'
+             OR (
+               NOT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $1 AND b.blocked_id = msg.sender_id) OR (b.blocker_id = msg.sender_id AND b.blocked_id = $1))
+               AND NOT EXISTS (SELECT 1 FROM feed_mutes mu WHERE mu.muter_id = $1 AND mu.muted_id = msg.sender_id)
+             )
+           )
+         GROUP BY msg.chat_id
+       ) latest ON latest.chat_id = c.id
+       WHERE m.member_id = $1 AND c.kind IN ('direct', 'group', 'npc_alpha')
+       ORDER BY COALESCE(latest.last_message_at, c.created_at) DESC, c.created_at DESC, c.id DESC
+       LIMIT $2`,
+      [account.id, effectiveLimit]
     )
     return try hydrateChatsTx(tx, chatRows, account.id)
   })

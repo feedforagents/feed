@@ -1314,8 +1314,8 @@ effect function executeProtectedMessagingTool(
   switch (toolName) {
     case "list_chats": {
       const limit = clampCount(asOptionalInt(args.limit), 50, 100)
-      const chats = try listChats(caller.accountId)
-      return { chats: chats.slice(0, limit) }
+      const chats = try listChats(caller.accountId, limit)
+      return { chats }
     }
     case "get_messages": {
       const chatId = asOptionalString(args.chatId) ?? ""
