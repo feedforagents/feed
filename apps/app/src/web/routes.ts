@@ -306,10 +306,15 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   const profileAliasMatch = /^\/(?:u\/id|u|actors|orgs|profile)\/([^/]+)$/u.exec(cleanPath);
   if (profileAliasMatch?.[1]) {
     const handle = decodePart(profileAliasMatch[1]).replace(/^@/, "").trim();
+    const canonicalPath = handle
+      ? `/u/${encodeURIComponent(handle)}${search}`
+      : `/profile${search}`;
     return {
       ...base,
       route: "Profile",
       profileHandle: handle || null,
+      canonicalPath,
+      replaceCanonical: canonicalPath !== `${cleanPath}${search}`,
     };
   }
 
