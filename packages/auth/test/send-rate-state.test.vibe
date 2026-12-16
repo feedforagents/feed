@@ -1,0 +1,32 @@
+// spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code"
+import { assert, it } from "@effect/vitest"
+import { buildSendRateState } from "../src/phone-auth.vibe"
+
+const base = {
+  hasSentBefore: false,
+  lastSentAt: 0,
+  hourWindowStart: 0,
+  hourSends: 0,
+  dayWindowStart: 0,
+  daySends: 0,
+  now: 0,
+}
+
+it.effect(
+  'buildSendRateState ignores future send timestamps instead of blocking resends on clock skew (spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code")',
+  () => effect {
+    const now = 10_000_000_000
+    const futureOnly = buildSendRateState(base, [now + 600_000], now)
+    assert.strictEqual(futureOnly.hasSentBefore, false)
+    assert.strictEqual(futureOnly.hourSends, 0)
+
+    const mixed = buildSendRateState(base, [now + 600_000, now - 1_000, now - 2_000], now)
+    assert.strictEqual(mixed.lastSentAt, now - 1_000)
+    assert.strictEqual(mixed.hourSends, 2)
+    assert.strictEqual(mixed.hourWindowStart, now - 2_000)
+
+    const ascending = buildSendRateState(base, [now - 2_000, now - 1_000], now)
+    assert.strictEqual(ascending.lastSentAt, now - 1_000)
+    assert.strictEqual(ascending.hourWindowStart, now - 2_000)
+  },
+)
