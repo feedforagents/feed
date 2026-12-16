@@ -74,5 +74,17 @@ it.effect('Twilio SMS country gate rejects Crown Dependencies numbers classified
     const optedIn = try startPhoneVerification({ phoneE164: "+441481555011", config: guernseyConfig })
     try Effect.try(() => restoreOptIn())
     try Effect.try(() => assert.strictEqual(optedIn.last2, "11"))
+
+    const appendedConfig: AuthRuntimeConfig = { ...twilioConfig, allowedCountries: [...DEFAULT_ALLOWED_COUNTRIES, "+441481"] }
+    const restoreAppended = try Effect.try(() => installTwilioCountryStub("GG"))
+    const appended = try startPhoneVerification({ phoneE164: "+441481555012", config: appendedConfig })
+    try Effect.try(() => restoreAppended())
+    try Effect.try(() => assert.strictEqual(appended.last2, "12"))
+
+    const reversedConfig: AuthRuntimeConfig = { ...twilioConfig, allowedCountries: ["+44", "+441481"] }
+    const restoreReversed = try Effect.try(() => installTwilioCountryStub("GG"))
+    const reversed = try startPhoneVerification({ phoneE164: "+441481555013", config: reversedConfig })
+    try Effect.try(() => restoreReversed())
+    try Effect.try(() => assert.strictEqual(reversed.last2, "13"))
   }
 }, 60_000)
