@@ -1788,7 +1788,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
         marketId,
         marketKind,
         ticker,
-        chatId,
+        chatId: eventKind === "PnLDigest" ? null : chatId,
         inviteId,
         isGameOnly: bool(n.isGameOnly ?? n.is_game_only, eventKind === "MarketResolved" || eventKind === "PnLDigest"),
         item: {
