@@ -11,6 +11,8 @@ import { Skeleton } from "./Skeleton.tsx";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "./Table.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs.tsx";
 
+const normalizeEnum = <T extends string>(value: unknown, allowed: readonly T[]): T | undefined => typeof value === "string" ? allowed.find((option) => option === value.trim().toLowerCase()) : undefined;
+
 export interface PerpMarketRow {
   /** Contract ticker symbol such as `SAMALT`. */
   ticker: string;
@@ -356,9 +358,9 @@ const PRED_STATUS_FILTER_LABELS: Record<"active" | "resolved", string> = {
 /** High-density sortable markets dashboard with search, watchlist filter, and Perps / Predictions underline tabs. */
 export function MarketsDashboard({
   perpMarkets,
-  predictionMarkets,
-  defaultTab = "perps",
-  tab: controlledTab,
+  predictionMarkets: predictionMarketsProp,
+  defaultTab: defaultTabProp = "perps",
+  tab: controlledTabProp,
   onTabChange,
   onSelectMarket,
   onToggleFavorite,
@@ -369,6 +371,9 @@ export function MarketsDashboard({
   className,
   ...props
 }: MarketsDashboardProps) {
+  const predictionMarkets = predictionMarketsProp.map((market) => ({ ...market, status: normalizeEnum(market.status, ["active", "expired", "resolved", "cancelled"] as const), resolvedOutcome: normalizeEnum(market.resolvedOutcome, ["yes", "no"] as const) ?? null }));
+  const defaultTab = normalizeEnum(defaultTabProp, ["perps", "predictions"] as const) ?? "perps";
+  const controlledTab = normalizeEnum(controlledTabProp, ["perps", "predictions"] as const);
   const blocked = disabled || loading;
   const [internalTab, setInternalTab] = useState<"perps" | "predictions">(defaultTab);
   const tab = controlledTab ?? internalTab;
