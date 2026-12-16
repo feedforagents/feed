@@ -79,9 +79,11 @@ export type ProfileHeaderProps = Omit<ComponentProps<"section">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** X-style profile header with banner, oversized overlapping avatar, verified mark, clickable follow counts, and moderation menu. */
 export function ProfileHeader({
-  profile,
+  profile: profileProp,
   mode = "GameMode",
   onFollowToggle,
   onMessage,
@@ -99,6 +101,7 @@ export function ProfileHeader({
   className,
   ...props
 }: ProfileHeaderProps) {
+  const profile = { ...profileProp, isNpcParody: normalizeBool(profileProp.isNpcParody), isFollowing: normalizeBool(profileProp.isFollowing), isMuted: normalizeBool(profileProp.isMuted), isBlocked: normalizeBool(profileProp.isBlocked), isOwnProfile: normalizeBool(profileProp.isOwnProfile) };
   const isGame = mode === "GameMode";
   const blocked = disabled || loading;
   const hasMenu = Boolean(onCopyLink || (!profile.isOwnProfile && (onMuteToggle || onBlockToggle || onReport)));
