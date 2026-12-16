@@ -1854,7 +1854,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     postsNextCursor: optStr(raw.nextCursor),
     positions: decodePositions(raw.positions),
     summary: {
-      displayName: str(p.displayName, handle),
+      displayName: actorMetaRaw ? handle : str(p.displayName, handle),
       handle,
       ...(avatarUrl ? { avatarUrl } : {}),
       ...(bannerUrl ? { bannerUrl } : {}),
