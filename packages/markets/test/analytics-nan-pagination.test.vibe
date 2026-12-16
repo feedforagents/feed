@@ -1,0 +1,21 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { assert, it } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { listAssetTrades, listClosedPositions } from "../src/index.vibe"
+
+it.effect('a non-numeric analytics limit or page falls back to the default page instead of NaN (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', () => effect {
+  provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    const closed = try listClosedPositions({ accountId: "nan-pagination-nobody", limit: Number.NaN, page: Number.NaN })
+    const trades = try listAssetTrades({ marketKind: "prediction", marketRef: "seed-market-1", limit: Number.NaN })
+    try check(() => {
+      assert.strictEqual(closed.page, 1)
+      assert.strictEqual(closed.limit, 10)
+      assert.strictEqual(closed.totalPages, 1)
+      assert.deepStrictEqual(closed.items, [])
+      assert.isTrue(Array.isArray(trades))
+    })
+  }
+})

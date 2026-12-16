@@ -166,6 +166,11 @@ function downsamplePnlPoints(
   })
 }
 
+function clampAnalyticsLimit(limit: number | undefined, fallback: number, max: number, min = 1): number {
+  if (limit === undefined || Number.isNaN(limit)) return fallback
+  return Math.max(min, Math.min(max, Math.floor(limit)))
+}
+
 function normalizeHistoryParams(
   range: HistoryRange | undefined,
   defaultRange: HistoryRange,
@@ -173,7 +178,7 @@ function normalizeHistoryParams(
 ): { readonly range: HistoryRange; readonly safeLimit: number } {
   return {
     range: range ?? defaultRange,
-    safeLimit: Math.max(2, Math.min(500, Math.floor(limit ?? 200)))
+    safeLimit: clampAnalyticsLimit(limit, 200, 500, 2)
   }
 }
 
@@ -455,7 +460,7 @@ export effect function listAssetTrades(input: {
   readonly viewerId?: string
   readonly limit?: number
 }): ReadonlyArray<AssetTradeView>!(MarketFailure | StoreFailure)!Store {
-  const safeLimit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 50)))
+  const safeLimit = clampAnalyticsLimit(input.limit, 50, 200)
   const viewerId = input.viewerId ?? null
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
@@ -497,7 +502,7 @@ export effect function listUserTrades(input: {
   readonly handleOrId: string
   readonly limit?: number
 }): ReadonlyArray<AssetTradeView>!(MarketFailure | StoreFailure)!Store {
-  const safeLimit = Math.max(1, Math.min(200, Math.floor(input.limit ?? 50)))
+  const safeLimit = clampAnalyticsLimit(input.limit, 50, 200)
   const raw = input.handleOrId.trim().replace(/^@/, "")
   if (raw === "") {
     throw marketFail("USER_NOT_FOUND", "Trader handle or ID is required")
@@ -553,8 +558,8 @@ export effect function listClosedPositions(input: {
   readonly limit?: number
 }): ClosedPositionsPage!StoreFailure!Store {
   const outcomeFilter = input.outcome ?? "all"
-  const safeLimit = Math.max(1, Math.min(100, Math.floor(input.limit ?? 10)))
-  const requestedPage = Math.max(1, Math.floor(input.page ?? 1))
+  const safeLimit = clampAnalyticsLimit(input.limit, 10, 100)
+  const requestedPage = clampAnalyticsLimit(input.page, 1, Number.MAX_SAFE_INTEGER)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const predRows = try tx.query(
