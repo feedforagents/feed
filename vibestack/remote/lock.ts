@@ -25,8 +25,12 @@ function remove(lock: string) {
 
 function isStale(lock: string, staleMs: number): boolean | null {
   try {
-    const holder = Number(fs.readFileSync(path.join(lock, "pid"), "utf8"));
-    return !holderAlive(holder) || Date.now() - fs.statSync(lock).mtimeMs > staleMs;
+    const raw = fs.readFileSync(path.join(lock, "pid"), "utf8").trim();
+    // Only a pid as written names a holder: anything else (empty, garbage, 0, negative) is no evidence
+    // the holder is gone -- kill(0) and kill(-1) answer for a process group, and NaN for nobody -- so
+    // such a lock is stale only once nobody has touched it for staleMs, like a reused pid.
+    const holder = /^[1-9]\d*$/.test(raw) ? Number(raw) : undefined;
+    return (holder !== undefined && !holderAlive(holder)) || Date.now() - fs.statSync(lock).mtimeMs > staleMs;
   } catch { return null; }
 }
 
@@ -47,7 +51,10 @@ export async function withLock<T>(lock: string, body: () => T | Promise<T>, stal
       } catch { /* contended */ }
       const stale = isStale(lock, staleMs);
       if (stale === null) {
-        waitMs = 25;
+        // The lock cannot be read (no pid file, or it is not a directory): wait like a contended
+        // lock instead of spinning on rename until it changes.
+        await sleep(waitMs);
+        waitMs = Math.min(250, waitMs * 2);
         continue;
       }
       if (!stale) {
