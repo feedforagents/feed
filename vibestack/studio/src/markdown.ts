@@ -40,7 +40,7 @@ export function edits<T>(a: T[], b: T[]): { op: " " | "+" | "-"; item: T; at: st
 }
 
 /** Specs in the order the rail lists them: a directory's index.md before the specs in it. */
-const orderKey = (file: string) => file.replace(/(?:^spec\/|\/)index\.md$/, "/");
+const orderKey = (file: string) => file.replace(/(?:^spec\/|^|\/)index\.md$/, "/");
 export const specOrder = (a: string, b: string) => orderKey(a).localeCompare(orderKey(b));
 
 /**
