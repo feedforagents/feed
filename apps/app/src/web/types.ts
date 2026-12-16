@@ -1969,7 +1969,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
       cliCommand: optStr(entry.cliCommand),
       webUrl: optStr(entry.webUrl),
       resolvedLaunchKind: launchRaw,
-      notes: str(entry.notes, ""),
+      notes: launchKind === "CopyPromptFallback" ? "" : str(entry.notes, ""),
     });
   }
   const hosts = parsedHosts.length > 0
