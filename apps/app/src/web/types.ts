@@ -1967,7 +1967,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
       },
       prompt: str(entry.prompt, defaultSkillPrompt),
       cliCommand: optStr(entry.cliCommand),
-      webUrl: optStr(entry.webUrl),
+      webUrl: optStr(entry.webUrl ?? entry.web_url),
       resolvedLaunchKind: launchRaw,
       notes: str(entry.notes, ""),
     });
