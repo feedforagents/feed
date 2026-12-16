@@ -186,6 +186,9 @@ test("check passes on the project's tokens and design.md, and detects a stale de
   const next = applyChanges(tokens, [primary]).tokens
   expect(check(next, doc)).toEqual([expect.stringContaining("design.md: the token table is stale")])
   expect(check(next, syncDoc(doc, next))).toEqual([])
+  // A pipe in a value stays in its cell, escaped, instead of splitting the row into an extra column.
+  const piped = parseTokens({ ...tokens, font: { ...tokens.font, sans: "Inter | fallback" } })
+  expect(syncDoc(doc, piped)).toContain("| `font.sans` | Inter \\| fallback |")
 })
 
 test("a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes", async () => {
