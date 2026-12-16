@@ -1856,7 +1856,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     summary: {
       displayName: str(p.displayName, handle),
       handle,
-      ...(avatarUrl ? { avatarUrl } : {}),
+      ...(avatarUrl && !actorMetaRaw ? { avatarUrl } : {}),
       ...(bannerUrl ? { bannerUrl } : {}),
       ...(bio ? { bio } : {}),
       ...(joinedLabel ? { joinedLabel } : {}),
