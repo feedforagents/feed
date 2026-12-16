@@ -772,8 +772,8 @@ function decodeMarketBadge(
             : undefined;
       const status = decodeBadgeStatus(badgeRaw.status, bool(badgeRaw.resolved, false));
       const resolvedOutcome = decodeBadgeResolvedOutcome(badgeRaw.resolvedOutcome ?? badgeRaw.resolved_outcome);
-      const yesShares = optNum(badgeRaw.yesShares ?? badgeRaw.yes_shares);
-      const noShares = optNum(badgeRaw.noShares ?? badgeRaw.no_shares);
+      const yesShares = status === "expired" ? null : optNum(badgeRaw.yesShares ?? badgeRaw.yes_shares);
+      const noShares = status === "expired" ? null : optNum(badgeRaw.noShares ?? badgeRaw.no_shares);
       const rawVolPts = optNum(badgeRaw.volumePts ?? badgeRaw.volume_pts);
       const rawVolCents = optNum(badgeRaw.volumeCents ?? badgeRaw.volume_cents);
       const volumePts = rawVolPts ?? (rawVolCents !== null ? rawVolCents / 100 : null);
