@@ -10,7 +10,7 @@ import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../bo
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
-import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
+import { boxHomeFiles, digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
@@ -1290,4 +1290,20 @@ describe("depot", () => {
     expect(after).toEqual({ runsOn: `node-${FAKE_NODE}`, whole: true, strays: [], downloads: "node-9.9.8\n" });
     expect([bootstrap().status, box()]).toEqual([0, after]);
   }, 120_000);
+});
+
+describe("boxHomeFiles", () => {
+  it("sends a file inside the home directory, and nothing outside it", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-home-"));
+    dirs.push(home);
+    write(home, ".config/app/settings.json", "{}\n");
+    const outside = `${path.basename(home)}-outside.txt`;
+    write(path.dirname(home), outside, "secret\n");
+    const sent = boxHomeFiles(
+      { homeFiles: [".config/app/settings.json", `../${outside}`, "/etc/passwd", 42 as unknown as string] },
+      home,
+    );
+    expect(sent.map(([name]) => name)).toEqual([".config/app/settings.json"]);
+    fs.rmSync(path.join(path.dirname(home), outside), { force: true });
+  });
 });
