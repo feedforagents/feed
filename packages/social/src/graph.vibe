@@ -916,51 +916,89 @@ export effect function listNotifications(
         }
       }
     }
-    const needsLegacyInviteLookup = rows.some((r) => toText(r.kind) === "group_invite" && (toText(r.invite_id) ?? "") === "")
+    const legacyInviteRows = rows.filter((r) => toText(r.kind) === "group_invite" && (toText(r.invite_id) ?? "") === "")
     const inviteExact = new Map<string, { readonly id: string; readonly chatId: string; readonly pending: boolean }>()
     const inviteLatestByInviter = new Map<string, { readonly id: string; readonly chatId: string; readonly pending: boolean }>()
-    if (needsLegacyInviteLookup) {
-      const inviteRows = try tx.query(
-        "SELECT id, chat_id, invited_by_id, status, created_at FROM feed_group_invites WHERE invited_account_id = $1 ORDER BY created_at DESC, id DESC",
-        [accountId]
+    if (legacyInviteRows.length > 0) {
+      // Only the exact (inviter, created_at) match and the latest invite per
+      // inviter are ever read below, so fetch at most one row per legacy
+      // notification plus one per distinct inviter instead of every invite
+      // ever sent to this account. Timestamps travel as text (the proven
+      // ANY(text[]) shape) and are compared against created_at::text.
+      const legacyInviteActorIds = legacyInviteRows.map((r) => toText(r.actor_id) ?? "")
+      const legacyInviteCreatedAts = legacyInviteRows.map((r) => String(safeInt(r.created_at, 0)))
+      const exactInviteRows = try tx.query(
+        `SELECT DISTINCT ON (invited_by_id, created_at) id, chat_id, invited_by_id, status, created_at
+         FROM feed_group_invites
+         WHERE invited_account_id = $1
+           AND (invited_by_id, created_at::text) IN (SELECT * FROM unnest($2::text[], $3::text[]))
+         ORDER BY invited_by_id, created_at, id DESC`,
+        [accountId, legacyInviteActorIds, legacyInviteCreatedAts]
       )
-      for (const inv of inviteRows) {
+      for (const inv of exactInviteRows) {
         const inviter = toText(inv.invited_by_id) ?? ""
         const createdAt = safeInt(inv.created_at, 0)
-        const entry = {
+        inviteExact.set(`${inviter}:${createdAt}`, {
           id: toText(inv.id) ?? "",
           chatId: toText(inv.chat_id) ?? "",
           pending: toText(inv.status) === "pending"
-        }
-        const exactKey = `${inviter}:${createdAt}`
-        if (!inviteExact.has(exactKey)) inviteExact.set(exactKey, entry)
-        if (!inviteLatestByInviter.has(inviter)) inviteLatestByInviter.set(inviter, entry)
+        })
+      }
+      const latestInviteRows = try tx.query(
+        `SELECT DISTINCT ON (invited_by_id) id, chat_id, invited_by_id, status, created_at
+         FROM feed_group_invites
+         WHERE invited_account_id = $1 AND invited_by_id = ANY($2)
+         ORDER BY invited_by_id, created_at DESC, id DESC`,
+        [accountId, [...new Set(legacyInviteActorIds)]]
+      )
+      for (const inv of latestInviteRows) {
+        const inviter = toText(inv.invited_by_id) ?? ""
+        inviteLatestByInviter.set(inviter, {
+          id: toText(inv.id) ?? "",
+          chatId: toText(inv.chat_id) ?? "",
+          pending: toText(inv.status) === "pending"
+        })
       }
     }
-    const legacyChatSenderIds = [...new Set(
-      rows
-        .filter((r) => toText(r.kind) === "chat_message" && (toText(r.chat_id) ?? "") === "")
-        .map((r) => toText(r.actor_id) ?? "")
-        .filter(Boolean)
-    )]
+    const legacyChatRows = rows.filter(
+      (r) => toText(r.kind) === "chat_message" && (toText(r.chat_id) ?? "") === "" && (toText(r.actor_id) ?? "") !== ""
+    )
+    const legacyChatSenderIds = [...new Set(legacyChatRows.map((r) => toText(r.actor_id) ?? ""))]
     const chatExact = new Map<string, string>()
     const chatLatestBySender = new Map<string, string>()
-    if (legacyChatSenderIds.length > 0) {
-      const msgRows = try tx.query(
-        `SELECT m.chat_id, m.sender_id, m.created_at
+    if (legacyChatRows.length > 0) {
+      // Same bound as the legacy invite lookup above: one exact
+      // (sender, created_at) row per legacy notification plus the latest
+      // message per sender, instead of every message those senders ever
+      // sent into chats this account belongs to.
+      const exactMsgRows = try tx.query(
+        `SELECT DISTINCT ON (m.sender_id, m.created_at) m.chat_id, m.sender_id, m.created_at
+         FROM feed_messages m
+         INNER JOIN feed_chat_members cm ON cm.chat_id = m.chat_id AND cm.member_id = $1
+         WHERE (m.sender_id, m.created_at::text) IN (SELECT * FROM unnest($2::text[], $3::text[]))
+         ORDER BY m.sender_id, m.created_at, m.id DESC`,
+        [
+          accountId,
+          legacyChatRows.map((r) => toText(r.actor_id) ?? ""),
+          legacyChatRows.map((r) => String(safeInt(r.created_at, 0)))
+        ]
+      )
+      for (const msg of exactMsgRows) {
+        const sender = toText(msg.sender_id) ?? ""
+        const createdAt = safeInt(msg.created_at, 0)
+        chatExact.set(`${sender}:${createdAt}`, toText(msg.chat_id) ?? "")
+      }
+      const latestMsgRows = try tx.query(
+        `SELECT DISTINCT ON (m.sender_id) m.chat_id, m.sender_id, m.created_at
          FROM feed_messages m
          INNER JOIN feed_chat_members cm ON cm.chat_id = m.chat_id AND cm.member_id = $1
          WHERE m.sender_id = ANY($2)
-         ORDER BY m.created_at DESC, m.id DESC`,
+         ORDER BY m.sender_id, m.created_at DESC, m.id DESC`,
         [accountId, legacyChatSenderIds]
       )
-      for (const msg of msgRows) {
+      for (const msg of latestMsgRows) {
         const sender = toText(msg.sender_id) ?? ""
-        const cid = toText(msg.chat_id) ?? ""
-        const createdAt = safeInt(msg.created_at, 0)
-        const exactKey = `${sender}:${createdAt}`
-        if (!chatExact.has(exactKey)) chatExact.set(exactKey, cid)
-        if (!chatLatestBySender.has(sender)) chatLatestBySender.set(sender, cid)
+        chatLatestBySender.set(sender, toText(msg.chat_id) ?? "")
       }
     }
     return rows
