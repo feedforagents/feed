@@ -1656,8 +1656,14 @@ export effect function closePerpPosition(input: ClosePerpInput): ClosePerpReceip
     // Lock in the same order as openPerpPosition (market row, then position
     // row): taking the position lock first here deadlocks against a
     // concurrent open/add/flip that holds the market lock and waits for this
-    // position. Peek at the (immutable) ticker/owner without a lock, lock
-    // the market, then lock and revalidate the position row itself.
+    // position. Peek at the ticker/owner without a lock, lock the market,
+    // then lock and revalidate the position row itself. The unlocked peek is
+    // safe because ticker and holder_id are immutable for a position row:
+    // they are set at INSERT and no UPDATE in this module ever assigns them
+    // (updates touch status, margin/size, entry price, leverage, funding,
+    // realized PnL and closed_at only), so the market locked from the peek
+    // is always the position's market; owner/status/size are still
+    // revalidated from the locked row below.
     const peekRows = try tx.query("SELECT ticker, holder_id FROM feed_perp_positions WHERE id = $1", [input.positionId])
     if (peekRows.length === 0) {
       throw marketFail("POSITION_NOT_FOUND", `Position not found: ${input.positionId}`)

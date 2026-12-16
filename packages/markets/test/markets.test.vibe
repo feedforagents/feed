@@ -1984,20 +1984,75 @@ it.effect('Perp close revalidates the locked position row after locking the mark
       positionId: open.positionId
     }))
     const alicePositions = try listPerpPositions("user-alice")
+    // Interleave open/add against close on the same market/position: the
+    // single-connection harness cannot race two transactions, so this pins
+    // the sequential open -> add -> partial close -> add -> full close path
+    // through the reordered locks (the concurrent deadlock argument is the
+    // lock-order comment in closePerpPosition, not claimed as raced here).
+    const reopened = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 2_000,
+      leverage: 10
+    })
+    const added = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const afterAdd = try listPerpPositions("user-alice")
+    const partial = try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: reopened.positionId,
+      closePct: 50
+    })
+    const afterPartial = try listPerpPositions("user-alice")
+    const addedAgain = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const finalClose = try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: reopened.positionId
+    })
+    const afterFinal = try listPerpPositions("user-alice")
     try check(() => assert.deepStrictEqual(
       {
         forbiddenCode,
         missingCode,
         closeOk: close.positionId === open.positionId,
         closedCode,
-        aliceStillOpen: alicePositions.length
+        aliceStillOpen: alicePositions.length,
+        addSamePosition: added.positionId === reopened.positionId,
+        afterAddOpen: afterAdd.length,
+        partialOk: partial.positionId === reopened.positionId,
+        afterPartialOpen: afterPartial.length,
+        addAgainSamePosition: addedAgain.positionId === reopened.positionId,
+        finalCloseOk: finalClose.positionId === reopened.positionId,
+        afterFinalOpen: afterFinal.length
       },
       {
         forbiddenCode: "FORBIDDEN",
         missingCode: "POSITION_NOT_FOUND",
         closeOk: true,
         closedCode: "POSITION_CLOSED",
-        aliceStillOpen: 0
+        aliceStillOpen: 0,
+        addSamePosition: true,
+        afterAddOpen: 1,
+        partialOk: true,
+        afterPartialOpen: 1,
+        addAgainSamePosition: true,
+        finalCloseOk: true,
+        afterFinalOpen: 0
       }
     ))
   })
