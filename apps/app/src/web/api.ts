@@ -10,10 +10,9 @@ function isObj(value: unknown): value is Record<string, unknown> {
 function extractApiError(payload: unknown, status: number): { readonly code: string; readonly message: string } {
   if (isObj(payload)) {
     const nested = isObj(payload.error) ? payload.error : null;
-    const rawCode = nested?.code ?? payload.code ?? payload.error;
-    const rawMessage = nested?.message ?? payload.message ?? payload.error_description;
-    const code = typeof rawCode === "string" && rawCode.trim() !== "" ? rawCode : `http_${status}`;
-    const message = typeof rawMessage === "string" && rawMessage.trim() !== "" ? rawMessage : `Request failed (${status})`;
+    const usable = (...values: unknown[]) => values.find((value) => typeof value === "string" && value.trim() !== "") as string | undefined;
+    const code = usable(nested?.code, payload.code, payload.error) ?? `http_${status}`;
+    const message = usable(nested?.message, payload.message, payload.error_description) ?? `Request failed (${status})`;
     return { code, message };
   }
   return { code: `http_${status}`, message: `Request failed (${status})` };
