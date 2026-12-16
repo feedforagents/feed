@@ -167,7 +167,11 @@ function PostOverflowMenu({
 }: Pick<PostCardProps, "post" | "disabled" | "onFollowAuthor" | "onShare" | "onMuteAuthor" | "onBlockAuthor" | "onReport" | "onDelete"> & {
   readonly showDelete: boolean;
 }) {
-  const hasMenu = Boolean(onFollowAuthor || onShare || onMuteAuthor || onBlockAuthor || onReport || showDelete);
+  const hasMenu = Boolean(
+    (!post.isOwn && (onFollowAuthor || onMuteAuthor || onBlockAuthor || onReport)) ||
+      onShare ||
+      showDelete,
+  );
   if (!hasMenu) return null;
 
   return (
