@@ -101,6 +101,8 @@ export type ChatThreadProps = Omit<ComponentProps<"section">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const QUICK_REACTIONS = ["👍", "🔥", "👀", "🎯", "😂", "💀"] as const;
 
 const chatTypeBadge: Record<ChatKind, { label: string; variant: "outline" | "secondary" | "info" }> = {
@@ -299,9 +301,9 @@ export function ChatThread({
   peerAvatarUrl,
   memberCount,
   unreadCount = 0,
-  messages,
-  isGroupOwner = false,
-  members,
+  messages: messagesProp,
+  isGroupOwner: isGroupOwnerProp = false,
+  members: membersProp,
   onSendMessage,
   onReact,
   onMarkRead,
@@ -318,6 +320,9 @@ export function ChatThread({
   className,
   ...props
 }: ChatThreadProps) {
+  const isGroupOwner = normalizeBool(isGroupOwnerProp);
+  const messages = messagesProp.map((message) => ({ ...message, isNpc: normalizeBool(message.isNpc), isOwn: normalizeBool(message.isOwn), reactions: message.reactions?.map((reaction) => ({ ...reaction, reacted: normalizeBool(reaction.reacted) })) }));
+  const members = membersProp?.map((member) => ({ ...member, isOwner: normalizeBool(member.isOwner) }));
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [managePanel, setManagePanel] = useState<"none" | "rename" | "members">("none");
