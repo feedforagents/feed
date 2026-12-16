@@ -1385,7 +1385,7 @@ export function decodeLeaderboardPage(
     : "net_profit";
   const page = Math.max(1, num(rec.page, 1));
   const pageSize = Math.max(1, num(rec.pageSize, 25));
-  const totalCount = Math.max(entries.length, num(rec.totalCount, entries.length));
+  const totalCount = Math.max(entries.length, num(rec.totalCount ?? rec.total_count, entries.length));
   const totalPages = Math.max(1, num(rec.totalPages, Math.ceil(totalCount / pageSize)));
   const currentUser = decodeLeaderboardEntry(rec.currentUser, 1);
   return {
