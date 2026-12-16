@@ -99,17 +99,18 @@ async function authorize(request: Request, env: CacheEnvironment): Promise<Role>
   throw new RequestError(401, "Unauthorized");
 }
 
+const validMetadata = (name: (typeof METADATA)[number], value: string): boolean => name === "x-artifact-duration"
+  ? /^\d{1,16}$/.test(value) && Number.isSafeInteger(Number(value))
+  : name === "x-artifact-tag"
+  ? value.length <= 600 && /^[A-Za-z0-9+/=_-]*$/.test(value)
+  : HASH.test(value);
+
 function metadataOf(headers: Headers): Record<string, string> {
   const metadata: Record<string, string> = {};
   for (const name of METADATA) {
     const value = headers.get(name);
     if (value === null) continue;
-    const valid = name === "x-artifact-duration"
-      ? /^\d{1,16}$/.test(value) && Number.isSafeInteger(Number(value))
-      : name === "x-artifact-tag"
-      ? value.length <= 600 && /^[A-Za-z0-9+/=_-]*$/.test(value)
-      : HASH.test(value);
-    if (!valid) throw new RequestError(400, `Invalid ${name}`);
+    if (!validMetadata(name, value)) throw new RequestError(400, `Invalid ${name}`);
     metadata[name] = value;
   }
   return metadata;
@@ -120,7 +121,9 @@ function artifactHeaders(artifact: Artifact): Headers {
     "Cache-Control": "private, no-store", ETag: artifact.httpEtag });
   for (const name of METADATA) {
     const value = artifact.customMetadata?.[name];
-    if (value !== undefined) headers.set(name, value);
+    // Metadata read back is held to the same shape as metadata written: a value
+    // no upload could have stored is dropped, not echoed into a header.
+    if (value !== undefined && validMetadata(name, value)) headers.set(name, value);
   }
   return headers;
 }
@@ -196,8 +199,11 @@ async function handle(request: Request, env: CacheEnvironment): Promise<Response
       while (next < hashes.length) {
         const hash = hashes[next++] as string;
         const artifact = await first(keysOf(hash, role), (key) => env.CACHE_BUCKET.head(key));
-        result[hash] = artifact ? { size: artifact.size, taskDurationMs: Number(artifact.customMetadata?.["x-artifact-duration"] ?? 0),
-          ...artifact.customMetadata?.["x-artifact-tag"] !== undefined ? { tag: artifact.customMetadata["x-artifact-tag"] } : {} } : null;
+        const duration = artifact?.customMetadata?.["x-artifact-duration"];
+        const tag = artifact?.customMetadata?.["x-artifact-tag"];
+        result[hash] = artifact ? { size: artifact.size,
+          taskDurationMs: duration !== undefined && validMetadata("x-artifact-duration", duration) ? Number(duration) : 0,
+          ...tag !== undefined && validMetadata("x-artifact-tag", tag) ? { tag } : {} } : null;
       }
     };
     await Promise.all(Array.from({ length: Math.min(10, hashes.length) }, worker));
