@@ -2173,7 +2173,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         uiMode: str(u.uiMode ?? u.ui_mode) === "social" ? "social" : "game",
         balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
         isAdmin: bool(u.isAdmin ?? u.is_admin, false),
-        isReviewer: bool(u.isReviewer ?? u.is_reviewer, false),
+        isReviewer: str(u.uiMode ?? u.ui_mode) === "social" ? false : bool(u.isReviewer ?? u.is_reviewer, false),
         phoneVerifiedAt: optNum(u.phoneVerifiedAt ?? u.phone_verified_at),
         emailVerifiedAt: optNum(u.emailVerifiedAt ?? u.email_verified_at),
         emailMasked: optStr(u.emailMasked ?? u.email_masked),
