@@ -27,20 +27,22 @@ const TOKEN_RE = /(https?:\/\/[^\s<>]+)|((?:^|[^A-Za-z0-9_])@[A-Za-z0-9_]{2,32}(
 
 const TRAILING_PUNCT_RE = /[.,!?;:)\]}]+$/;
 
-function trailingUrlPunctuationStart(url: string): number {
-  const trailing = TRAILING_PUNCT_RE.exec(url);
-  if (!trailing) return url.length;
-  if (!trailing[0].includes(")")) return trailing.index;
+const CLOSING_BRACKETS: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
 
-  let openParens = 0;
-  let end = trailing.index;
-  for (let i = 0; i < url.length; i += 1) {
-    if (url[i] === "(") {
-      openParens += 1;
-    } else if (url[i] === ")" && openParens > 0) {
-      openParens -= 1;
-      if (i >= trailing.index) end = i + 1;
+function trailingUrlPunctuationStart(url: string): number {
+  let end = url.length;
+  while (end > 0 && TRAILING_PUNCT_RE.test(url[end - 1]!)) {
+    const last = url[end - 1]!;
+    const opener = CLOSING_BRACKETS[last];
+    if (opener !== undefined) {
+      const head = url.slice(0, end);
+      const opens = head.split(opener).length - 1;
+      const closes = head.split(last).length - 1;
+      // A closer that balances an opener in the URL is the URL's own: the `]`
+      // of an IPv6 host (`https://[::1]`) or of a bracketed path segment.
+      if (opens >= closes) break;
     }
+    end -= 1;
   }
   return end;
 }
