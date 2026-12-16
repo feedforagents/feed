@@ -1846,7 +1846,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     createdAtMs,
     actorMeta,
     orgMeta,
-    viewerFollowedBy: bool(p.viewerFollowedBy, false),
+    viewerFollowedBy: bool(p.viewerFollowedBy ?? p.viewer_followed_by, false),
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
     tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
     openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
