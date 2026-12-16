@@ -121,6 +121,8 @@ export type WalletPanelProps = Omit<ComponentProps<"div">, "children"> & {
 
 type ClosedOutcomeFilter = "all" | "won" | "lost";
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 function formatSignedPct(pct: number): string {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
@@ -197,6 +199,7 @@ function OpenPositionsSection({
           positions.map((pos) => {
             const bullish = pos.side === "Long" || pos.side === "YES";
             const positive = pos.pnlPts >= 0;
+            const canClose = normalizeBool(pos.canClose, true);
             const nearLiq = pos.liquidationDistancePct !== undefined && pos.liquidationDistancePct < 5;
             return (
               <div key={pos.id} className="flex flex-col gap-2 bg-background py-3 first:pt-0">
@@ -240,7 +243,7 @@ function OpenPositionsSection({
                   </Alert>
                 ) : null}
 
-                {onClosePosition && pos.canClose !== false ? (
+                {onClosePosition && canClose ? (
                   <Button
                     variant="outline"
                     size="sm"
@@ -250,7 +253,7 @@ function OpenPositionsSection({
                   >
                     Close
                   </Button>
-                ) : pos.canClose === false ? (
+                ) : !canClose ? (
                   <span className="self-end text-xs text-muted-foreground">Awaiting resolution</span>
                 ) : null}
               </div>
