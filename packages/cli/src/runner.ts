@@ -194,7 +194,7 @@ function extractGlobalFlags(argv: readonly string[]): { readonly json: boolean; 
       json = true;
       continue;
     }
-    if (token === "-h" || token === "--help") {
+    if (token === "-h" || token === "--help" || /^-h[a-zA-Z]+$/.test(token)) {
       help = true;
       continue;
     }
