@@ -1825,7 +1825,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const avatarUrl = optStr(p.avatarUrl ?? p.avatar_url);
   const bannerUrl = optStr(p.bannerUrl ?? p.banner_url);
   const bio = optStr(p.bio);
-  const actorMetaRaw = isRecord(p.actorMeta) ? p.actorMeta : null;
+  const actorMetaRaw = isRecord(p.actorMeta) ? p.actorMeta : isRecord(p.actor_meta) ? p.actor_meta : null;
   const actorMeta: AppProfileActorMeta | null = actorMetaRaw
     ? {
         tier: str(actorMetaRaw.tier, ""),
