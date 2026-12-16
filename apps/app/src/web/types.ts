@@ -676,7 +676,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     balanceCents: num(raw.balanceCents ?? raw.balance_cents, 0),
     startingGrantCents: num(raw.startingGrantCents ?? raw.starting_grant_cents, 10000),
     isAdmin: bool(raw.isAdmin ?? raw.is_admin, false),
-    isReviewer: bool(raw.isReviewer ?? raw.is_reviewer, false),
+    isReviewer: modeRaw === "social" || modeRaw === "SocialMode" ? false : bool(raw.isReviewer ?? raw.is_reviewer, false),
     agentGrant: decodeAgentGrant(raw.agentGrant ?? raw.activeGrant ?? raw.activeAgentGrant),
   };
 }
