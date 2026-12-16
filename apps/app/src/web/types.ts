@@ -1858,7 +1858,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       handle,
       ...(avatarUrl ? { avatarUrl } : {}),
       ...(bannerUrl ? { bannerUrl } : {}),
-      ...(bio ? { bio } : {}),
+      ...(bio && !actorMetaRaw ? { bio } : {}),
       ...(joinedLabel ? { joinedLabel } : {}),
       isNpcParody: bool(p.isParody ?? p.isNpcParody, false),
       ...(activeClient ? { connectedClient: activeClient, connectedAgentMark: matchAgentLogo(activeClient) } : {}),
