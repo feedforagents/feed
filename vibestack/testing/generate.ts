@@ -106,15 +106,16 @@ function readCachedResult(out: string, manifestFile: string, inputHash: string |
   } catch {
     return undefined;
   }
-  if (saved.generator !== VERSION || saved.inputHash !== inputHash || !saved.files || !Array.isArray(saved.skipped)) return undefined;
-  if (saved.skipped.some((entry) => entry.export === "*")) return undefined;
+  if (!saved || typeof saved !== "object" || Array.isArray(saved) || saved.generator !== VERSION || saved.inputHash !== inputHash
+    || !saved.files || typeof saved.files !== "object" || Array.isArray(saved.files) || !Array.isArray(saved.skipped)) return undefined;
+  if (saved.skipped.some((entry) => !entry || typeof entry !== "object" || entry.export === "*")) return undefined;
   const expected = Object.keys(saved.files).sort();
   const actual = fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort();
   if (actual.length !== expected.length || actual.some((file, index) => file !== expected[index])) return undefined;
   for (const file of expected) {
     const stat = fs.statSync(path.join(out, file), { throwIfNoEntry: false });
     const entry = saved.files[file];
-    if (!stat?.isFile() || (entry.size !== undefined && stat.size !== entry.size)) return undefined;
+    if (!stat?.isFile() || !entry || typeof entry !== "object" || (entry.size !== undefined && stat.size !== entry.size)) return undefined;
   }
   return { written: [], unchanged: expected, removed: [], skipped: saved.skipped };
 }
