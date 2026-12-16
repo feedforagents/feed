@@ -107,7 +107,7 @@ const groupOuterSizes = {
 
 /** Overlapping circular avatar stack for group chat threads. */
 export function GroupAvatar({ members, size = "md", className }: GroupAvatarProps) {
-  const [first, second] = members;
+  const [first, second, third] = members;
   if (!first) {
     return <Avatar name="Group" size={size === "lg" ? "md" : size} className={className} />;
   }
@@ -121,15 +121,24 @@ export function GroupAvatar({ members, size = "md", className }: GroupAvatarProp
         src={first.src}
         seed={first.seed}
         size={size === "lg" ? "sm" : "xs"}
-        className="absolute top-0 right-0 ring-2 ring-background"
+        className={third ? "absolute top-0 left-0 ring-2 ring-background" : "absolute top-0 right-0 ring-2 ring-background"}
       />
       <Avatar
         name={second.name}
         src={second.src}
         seed={second.seed}
         size={size === "lg" ? "sm" : "xs"}
-        className="absolute bottom-0 left-0 ring-2 ring-background"
+        className={third ? "absolute top-0 right-0 ring-2 ring-background" : "absolute bottom-0 left-0 ring-2 ring-background"}
       />
+      {third ? (
+        <Avatar
+          name={third.name}
+          src={third.src}
+          seed={third.seed}
+          size={size === "lg" ? "sm" : "xs"}
+          className="absolute bottom-0 left-1/2 -translate-x-1/2 ring-2 ring-background"
+        />
+      ) : null}
     </span>
   );
 }
