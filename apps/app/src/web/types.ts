@@ -1794,7 +1794,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
         item: {
           id,
           kind,
-          title: str(n.title, "Notification"),
+          title: "Notification",
           ...(detail ? { detail } : {}),
           ...(actorName ? { actorName } : {}),
           ...(actorHandle ? { actorHandle } : {}),
