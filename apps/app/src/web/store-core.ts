@@ -723,7 +723,16 @@ export function anonymousModeQuery(s: StoreState = currentState): string {
 export function appendAnonymousModeParam(url: string, s: StoreState = currentState): string {
   const q = anonymousModeQuery(s);
   if (!q) return url;
-  return url.includes("?") ? `${url}&${q}` : `${url}?${q}`;
+  const hashIndex = url.indexOf("#");
+  const base = hashIndex === -1 ? url : url.slice(0, hashIndex);
+  const fragment = hashIndex === -1 ? "" : url.slice(hashIndex);
+  const queryIndex = base.indexOf("?");
+  if (queryIndex === -1) return `${base}?${q}${fragment}`;
+  const kept = base
+    .slice(queryIndex + 1)
+    .split("&")
+    .filter((part) => part !== "" && part.split("=")[0] !== "mode");
+  return `${base.slice(0, queryIndex)}?${[...kept, q].join("&")}${fragment}`;
 }
 
 export function sendApp(event: AppEvent): void {
@@ -909,3 +918,4 @@ export function openDeletePostDialog(postId: string): void {
 export function closeDeletePostDialog(): void {
   setStoreState({ deletePostTargetId: null });
 }
+
