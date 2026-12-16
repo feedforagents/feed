@@ -2226,7 +2226,7 @@ export function decodeUsersSearch(raw: unknown): {
       });
     } else {
       accounts.push({
-        accountId: str(item.id ?? item.accountId, handle),
+        accountId: str(item.id ?? item.accountId ?? item.account_id, handle),
         handle,
         displayName: str(item.displayName ?? item.name, handle),
         bio: str(item.bio, ""),
