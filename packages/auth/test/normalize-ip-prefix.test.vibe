@@ -1,0 +1,9 @@
+// spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping"
+import { assert, it } from "@effect/vitest"
+import { normalizeIpPrefix } from "../src/phone-auth.vibe"
+
+it.effect('a bracketed IPv6 address buckets with the bare spelling of the same address (spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping")', () => effect {
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("[2001:db8::1]"), normalizeIpPrefix("2001:db8::1")))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("[::ffff:1.2.3.4]"), "1.2.3.4"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("1::2::3"), "1::2::3"))
+})
