@@ -2220,7 +2220,7 @@ export function decodeUsersSearch(raw: unknown): {
         name: str(item.displayName ?? item.name, handle),
         tier: str(item.tier, "NPC"),
         description: str(item.description, ""),
-        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
+        avatarUrl: null,
         isParody: true,
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
