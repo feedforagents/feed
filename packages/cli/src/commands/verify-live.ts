@@ -68,7 +68,9 @@ export function buildFeedVerificationChecks(options: {
       path: "/skill.md",
       redirect: "manual",
       expectedStatus: 301,
-      expectedHeaders: { location: /\/SKILL\.md$/ },
+      // The server redirects to `${origin}/SKILL.md`; a location that merely ends in /SKILL.md
+      // under some other path is not the canonical skill document.
+      expectedHeaders: { location: /^(?:https?:\/\/[^/]+)?\/SKILL\.md$/ },
     },
     {
       path: "/llms.txt",
