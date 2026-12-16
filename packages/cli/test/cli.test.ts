@@ -185,6 +185,19 @@ describe("project CLI", () => {
     expect(recorded.out()).toBe("ok:HELLO WORLD\n");
   });
 
+  test("a short string flag spelled with an equals sign carries the same value as the long form", async () => {
+    const recorded = createRecorder();
+    expect(await runCli({ argv: ["status", "-p=@repo/app", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: recorded.io })).toBe(0);
+    const parsed = parseJson(recorded.out()) as {
+      readonly ok: boolean;
+      readonly data: { readonly packages: readonly { readonly name: string; readonly path: string }[] };
+    };
+    expect(parsed.ok).toBe(true);
+    expect(parsed.data.packages.map((pkg) => ({ name: pkg.name, path: pkg.path }))).toEqual([
+      { name: "@repo/app", path: "apps/app" },
+    ]);
+  });
+
   test("executes directly on Node 26 via src/main.ts", () => {
     const stdout = execFileSync(process.execPath, [mainPath, "status", "--json"], {
       cwd: templateRoot,
