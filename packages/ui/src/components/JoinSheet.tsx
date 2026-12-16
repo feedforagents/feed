@@ -14,6 +14,8 @@ import { Label } from "./Label.tsx";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./Select.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./Tabs.tsx";
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 export type JoinTab = "email" | "phone" | "agent" | "reviewer";
 export type JoinEmailStep = "entry" | "sent" | "profile";
 export type JoinPhoneStep = "entry" | "verify" | "profile";
@@ -645,14 +647,14 @@ export function JoinSheet({
   defaultOpen,
   onOpenChange,
   trigger,
-  emailAuthEnabled = true,
+  emailAuthEnabled: emailAuthEnabledProp,
   activeTab,
   onTabChange,
   emailStep,
   onEmailStepChange,
   pendingEmailMasked,
   pendingEmail,
-  devEmailLinkEnabled = false,
+  devEmailLinkEnabled: devEmailLinkEnabledProp,
   devEmailMagicLinkUrl,
   onOpenDevMagicLink,
   onRequestEmailMagicLink,
@@ -664,7 +666,7 @@ export function JoinSheet({
   launchers = defaultAgentLaunchers,
   turnstileSiteKey,
   devSmsCode,
-  devSmsCodeEnabled = false,
+  devSmsCodeEnabled: devSmsCodeEnabledProp,
   onFillDevCode,
   onRequestSmsCode,
   onVerifySmsCode,
@@ -673,10 +675,15 @@ export function JoinSheet({
   onLaunchHost,
   onCopySkillPrompt,
   onSubmitReviewer,
-  loading = false,
-  disabled = false,
+  loading: loadingProp,
+  disabled: disabledProp,
   error,
 }: JoinSheetProps) {
+  const emailAuthEnabled = normalizeBool(emailAuthEnabledProp, true);
+  const devEmailLinkEnabled = normalizeBool(devEmailLinkEnabledProp);
+  const devSmsCodeEnabled = normalizeBool(devSmsCodeEnabledProp);
+  const loading = normalizeBool(loadingProp);
+  const disabled = normalizeBool(disabledProp);
   const defaultDoor: JoinTab = emailAuthEnabled ? "email" : "phone";
   const [internalTab, setInternalTab] = useState<JoinTab>(defaultDoor);
   const [internalEmailStep, setInternalEmailStep] = useState<JoinEmailStep>("entry");
