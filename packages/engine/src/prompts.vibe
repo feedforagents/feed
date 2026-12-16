@@ -336,15 +336,17 @@ export function prioritizePerpMarkets(
   perps: ReadonlyArray<WorldContextPerpItem>,
   limit: number = 16,
 ): ReadonlyArray<WorldContextPerpItem> {
-  const safeLimit = Math.max(1, Math.floor(limit))
+  const safeLimit = limit === Number.POSITIVE_INFINITY ? perps.length : Number.isFinite(limit) ? Math.max(1, Math.floor(limit)) : 16
   return [...perps]
     .toSorted((left, right) => {
       const leftRank = tickerPriorityRank.get(left.ticker.toUpperCase()) ?? 10_000
       const rightRank = tickerPriorityRank.get(right.ticker.toUpperCase()) ?? 10_000
       if (leftRank !== rightRank) return leftRank - rightRank
-      const leftActivity = Math.abs(left.markPriceCents - left.indexPriceCents) * 10 + Math.abs(left.fundingRateBps)
-      const rightActivity = Math.abs(right.markPriceCents - right.indexPriceCents) * 10 + Math.abs(right.fundingRateBps)
-      if (leftActivity !== rightActivity) return rightActivity - leftActivity
+      const leftActivityRaw = Math.abs(left.markPriceCents - left.indexPriceCents) * 10 + Math.abs(left.fundingRateBps)
+      const rightActivityRaw = Math.abs(right.markPriceCents - right.indexPriceCents) * 10 + Math.abs(right.fundingRateBps)
+      const leftActivity = Number.isNaN(leftActivityRaw) ? 0 : leftActivityRaw
+      const rightActivity = Number.isNaN(rightActivityRaw) ? 0 : rightActivityRaw
+      if (leftActivity !== rightActivity) return rightActivity > leftActivity ? 1 : -1
       return left.ticker.localeCompare(right.ticker)
     })
     .slice(0, safeLimit)

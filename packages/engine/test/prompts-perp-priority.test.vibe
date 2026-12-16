@@ -1,0 +1,26 @@
+// spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes"
+import { assert, it } from "@effect/vitest"
+import { prioritizePerpMarkets } from "../src/index.vibe"
+
+it.effect('prioritizePerpMarkets falls back to the default limit and zero activity for non-finite inputs (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', () => effect {
+  const perps = [
+    { ticker: "ZZZZ", markPriceCents: Number.NaN, indexPriceCents: 100, fundingRateBps: 0 },
+    { ticker: "AAAA", markPriceCents: 130, indexPriceCents: 100, fundingRateBps: 0 },
+    { ticker: "MMMM", markPriceCents: 110, indexPriceCents: 100, fundingRateBps: 0 }
+  ]
+  const byActivity = prioritizePerpMarkets(perps, 16)
+  assert.deepStrictEqual(byActivity.map((p) => p.ticker), ["AAAA", "MMMM", "ZZZZ"])
+  const nanLimit = prioritizePerpMarkets(perps, Number.NaN)
+  assert.strictEqual(nanLimit.length, 3)
+  const infiniteLimit = prioritizePerpMarkets(perps, Number.POSITIVE_INFINITY)
+  assert.strictEqual(infiniteLimit.length, 3)
+  const many = Array.from({ length: 20 }, (_, i) => ({ ticker: `M${i}`, markPriceCents: 100 + i, indexPriceCents: 100, fundingRateBps: 0 }))
+  assert.strictEqual(prioritizePerpMarkets(many, Number.POSITIVE_INFINITY).length, 20)
+  assert.strictEqual(prioritizePerpMarkets(many, Number.NaN).length, 16)
+  const huge = [
+    { ticker: "HUGE", markPriceCents: 1e308, indexPriceCents: -1e308, fundingRateBps: 0 },
+    { ticker: "AAAA", markPriceCents: 130, indexPriceCents: 100, fundingRateBps: 0 },
+    { ticker: "NANX", markPriceCents: Number.NaN, indexPriceCents: 100, fundingRateBps: 0 }
+  ]
+  assert.deepStrictEqual(prioritizePerpMarkets(huge, 16).map((p) => p.ticker), ["HUGE", "AAAA", "NANX"])
+})
