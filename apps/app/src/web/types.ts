@@ -1906,7 +1906,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
         handle,
         displayName: str(entry.displayName, handle),
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
-        bio: str(entry.bio, ""),
+        bio: "",
       };
     })
     .filter((entry): entry is AppModerationEntry => entry !== null);
