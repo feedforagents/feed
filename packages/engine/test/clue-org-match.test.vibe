@@ -1,0 +1,19 @@
+// spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"
+import { assert, it } from "@effect/vitest"
+import { findMatchedOrgIds } from "../src/narrative-arc.vibe"
+
+it.effect('findMatchedOrgIds matches org ids and names on non-alphanumeric boundaries, so AIxios, NetflAIx and FAIX News do not also match AIX (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues")', () => effect {
+  try Effect.try(() => {
+    const aixios = findMatchedOrgIds("Will AIxios launch a new briefing product?")
+    assert.isTrue(aixios.has("aixios"))
+    assert.isFalse(aixios.has("aix"))
+    const netflaix = findMatchedOrgIds("Will NetflAIx beat subscriber estimates?")
+    assert.isTrue(netflaix.has("netflaix"))
+    assert.isFalse(netflaix.has("aix"))
+    const faixNews = findMatchedOrgIds("Will FAIX News win the ratings week?")
+    assert.isTrue(faixNews.has("faix-news"))
+    assert.isFalse(faixNews.has("aix"))
+    assert.isTrue(findMatchedOrgIds("Will AIX ship the everything app?").has("aix"))
+    assert.isTrue(findMatchedOrgIds("Will $AIX ship the everything app?").has("aix"))
+  })
+})
