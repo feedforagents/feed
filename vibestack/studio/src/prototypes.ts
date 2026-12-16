@@ -135,13 +135,11 @@ function containFile(realRoot: string, relPosix: string): string {
 
 function decodeHtmlEntities(text: string): string {
   return text.replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|([a-zA-Z]+));/g, (full, dec, hex, named) => {
-    if (dec) {
-      const code = Number.parseInt(dec, 10);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : full;
-    }
-    if (hex) {
-      const code = Number.parseInt(hex, 16);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : full;
+    if (dec || hex) {
+      const code = Number.parseInt(dec ?? hex, dec ? 10 : 16);
+      // A surrogate half or a control is no character a title can hold; leave the reference as written.
+      const scalar = code === 9 || code === 10 || code === 12 || code === 13 || (code >= 0x20 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff));
+      return scalar ? String.fromCodePoint(code) : full;
     }
     const lower = String(named).toLowerCase();
     return Object.hasOwn(HTML_ENTITIES, lower) ? HTML_ENTITIES[lower] : full;
@@ -168,7 +166,7 @@ function extractTitle(realFile: string, relPosix: string): string {
     const start = openMatch.index + openMatch[0].length;
     const closeRel = chunk.slice(start).search(/<\/title\s*>/i);
     if (closeRel < 0) return fallback;
-    const cleaned = decodeHtmlEntities(chunk.slice(start, start + closeRel)).replace(/\s+/g, " ").trim().slice(0, MAX_TITLE_LEN);
+    const cleaned = [...decodeHtmlEntities(chunk.slice(start, start + closeRel)).replace(/\s+/g, " ").trim()].slice(0, MAX_TITLE_LEN).join("");
     return cleaned || fallback;
   } catch {
     return fallback;
