@@ -970,7 +970,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const yesShares = num(raw.yesShares ?? raw.yes_shares, 0);
   const noShares = num(raw.noShares ?? raw.no_shares, 0);
   const liquidityCents = num(raw.liquidityCents ?? raw.liquidity_cents, 0);
-  const volumeCents = num(raw.volumeCents ?? raw.volume_cents, 0);
+  const volumeCents = status === "expired" ? 0 : num(raw.volumeCents ?? raw.volume_cents, 0);
   const outcomeRaw = typeof raw.resolvedOutcome === "boolean"
     ? (raw.resolvedOutcome ? "YES" : "NO")
     : str(raw.resolvedOutcome ?? raw.resolved_outcome).toUpperCase();
