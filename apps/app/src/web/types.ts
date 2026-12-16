@@ -1860,7 +1860,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       ...(bannerUrl ? { bannerUrl } : {}),
       ...(bio ? { bio } : {}),
       ...(joinedLabel ? { joinedLabel } : {}),
-      isNpcParody: bool(p.isParody ?? p.isNpcParody, false),
+      isNpcParody: str(p.kind, "user") !== "user" && bool(p.isParody ?? p.isNpcParody, false),
       ...(activeClient ? { connectedClient: activeClient, connectedAgentMark: matchAgentLogo(activeClient) } : {}),
       followersCount: num(p.followersCount, 0),
       followingCount: num(p.followingCount, 0),
