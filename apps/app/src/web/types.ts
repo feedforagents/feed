@@ -1623,7 +1623,6 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
         : rawKind === "user_group" || rawKind === "group" || rawKind === "UserGroup"
           ? "UserGroup"
           : "Direct";
-      const createdBy = str(c.createdBy ?? c.created_by, "");
       const members = decodeChatMembers(c.members);
       const peer = members.find((m) => m.memberId !== viewerId) ?? members[0] ?? null;
       const memberCount = num(c.memberCount, members.length);
@@ -1639,7 +1638,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
         peerAvatarUrl: peer?.avatarUrl ?? null,
         peerHandle: chatType === "Direct" ? peer?.handle ?? null : null,
         members,
-        isOwner: createdBy !== "" && createdBy === viewerId,
+        isOwner: false,
         isBlocked: bool(c.isBlocked, false),
       };
     })
