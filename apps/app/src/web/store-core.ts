@@ -114,6 +114,7 @@ export interface StoreState {
   readonly activeArticleId: string | null;
   readonly activeArticle: AppArticle | null;
   readonly articleLoading: boolean;
+  readonly articleLoadFailed: boolean;
   readonly activeTrendingTag: string | null;
   readonly exploreNewsRequest: number | null;
   readonly exploreBrowseTab: ExploreBrowseTab;
@@ -154,6 +155,7 @@ export interface StoreState {
   readonly deletePostTargetId: string | null;
   readonly feedLoading: boolean;
   readonly feedLoadingMore: boolean;
+  readonly feedLoadFailed: boolean;
   readonly feedPosts: ReadonlyArray<AppPost>;
   readonly feedNextCursor: string | null;
   readonly pendingNewPostCount: number;
@@ -164,6 +166,7 @@ export interface StoreState {
   readonly postedReplyClear: PostedReplyClear | null;
   readonly exploreQuery: string;
   readonly exploreLoading: boolean;
+  readonly exploreLoadFailed: boolean;
   readonly trendingLoading: boolean;
   readonly explore: ExploreData;
   readonly rightRailTrending: ReadonlyArray<TrendingItem>;
@@ -176,6 +179,7 @@ export interface StoreState {
   readonly positions: ReadonlyArray<AppPosition>;
   readonly closedPositions: ReadonlyArray<WalletClosedPosition>;
   readonly closedPositionsLoading: boolean;
+  readonly closedPositionsLoadFailed: boolean;
   readonly selectedMarketKind: "prediction" | "perp";
   readonly selectedMarketId: string | null;
   readonly selectedMarketSide: "YES" | "NO";
@@ -199,6 +203,7 @@ export interface StoreState {
   readonly leaderboardTotalCount: number;
   readonly leaderboardCurrentUser: AppLeaderboardEntry | null;
   readonly leaderboardLoading: boolean;
+  readonly leaderboardLoadFailed: boolean;
   readonly economy: AppAccountEconomy | null;
   readonly ledger: ReadonlyArray<AppLedgerEntry>;
   readonly economyLoading: boolean;
@@ -208,13 +213,16 @@ export interface StoreState {
   readonly tradeLoading: boolean;
   readonly tradeError: string | null;
   readonly chatsLoading: boolean;
+  readonly chatsLoadFailed: boolean;
   readonly chats: ReadonlyArray<AppChatSummary>;
   readonly selectedChatId: string | null;
   readonly chatThreadOpen: boolean;
   readonly chatMessages: ReadonlyArray<ChatMessageItem>;
+  readonly chatMessagesLoadFailed: boolean;
   readonly alphaInvites: ReadonlyArray<AppAlphaInvite>;
   readonly chatSending: boolean;
   readonly notificationsLoading: boolean;
+  readonly notificationsLoadFailed: boolean;
   readonly notifications: ReadonlyArray<AppNotification>;
   readonly unreadNotifications: number;
   readonly profileLoading: boolean;
@@ -238,6 +246,8 @@ export interface StoreState {
   readonly blockedAccounts: ReadonlyArray<AppModerationEntry>;
   readonly mutedAccounts: ReadonlyArray<AppModerationEntry>;
   readonly moderationLoading: boolean;
+  readonly blockedAccountsLoadFailed: boolean;
+  readonly mutedAccountsLoadFailed: boolean;
   readonly skills: AppSkillsPayload;
   readonly hostActionNote: string | null;
   readonly oauthConsent: OAuthConsentInfo | null;
@@ -475,6 +485,7 @@ let currentState: StoreState = {
   activeArticleId: initialLocation.articleId,
   activeArticle: null,
   articleLoading: false,
+  articleLoadFailed: false,
   activeTrendingTag: initialLocation.trendingTag,
   exploreNewsRequest: null,
   exploreBrowseTab: "trending",
@@ -515,6 +526,7 @@ let currentState: StoreState = {
   deletePostTargetId: null,
   feedLoading: true,
   feedLoadingMore: false,
+  feedLoadFailed: false,
   feedPosts: [],
   feedNextCursor: null,
   pendingNewPostCount: 0,
@@ -525,6 +537,7 @@ let currentState: StoreState = {
   postedReplyClear: null,
   exploreQuery: initialLocation.exploreQuery ?? "",
   exploreLoading: false,
+  exploreLoadFailed: false,
   trendingLoading: true,
   explore: { trending: [], articles: [], posts: [], accounts: [], actors: [], organizations: [], tags: [] },
   rightRailTrending: [],
@@ -537,6 +550,7 @@ let currentState: StoreState = {
   positions: [],
   closedPositions: [],
   closedPositionsLoading: false,
+  closedPositionsLoadFailed: false,
   selectedMarketKind: initialLocation.marketKind ?? (initialLocation.queryTicker ? "perp" : "prediction"),
   selectedMarketId: initialLocation.marketId ?? initialLocation.queryTicker,
   selectedMarketSide: initialLocation.marketSide ?? "YES",
@@ -560,6 +574,7 @@ let currentState: StoreState = {
   leaderboardTotalCount: 0,
   leaderboardCurrentUser: null,
   leaderboardLoading: false,
+  leaderboardLoadFailed: false,
   economy: null,
   ledger: [],
   economyLoading: false,
@@ -569,13 +584,16 @@ let currentState: StoreState = {
   tradeLoading: false,
   tradeError: null,
   chatsLoading: false,
+  chatsLoadFailed: false,
   chats: [],
   selectedChatId: initialLocation.chatId,
   chatThreadOpen: initialLocation.chatId !== null,
   chatMessages: [],
+  chatMessagesLoadFailed: false,
   alphaInvites: [],
   chatSending: false,
   notificationsLoading: false,
+  notificationsLoadFailed: false,
   notifications: [],
   unreadNotifications: 0,
   profileLoading: false,
@@ -599,6 +617,8 @@ let currentState: StoreState = {
   blockedAccounts: [],
   mutedAccounts: [],
   moderationLoading: false,
+  blockedAccountsLoadFailed: false,
+  mutedAccountsLoadFailed: false,
   skills: decodeSkillHosts(null),
   hostActionNote: null,
   oauthConsent: null,

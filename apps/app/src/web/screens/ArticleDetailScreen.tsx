@@ -5,6 +5,8 @@ import {
   Badge,
   Button,
   EmptyState,
+  LoadFailedState,
+  shouldShowFirstLoadRetry,
   MarketCard,
   Skeleton,
   type UiMode,
@@ -46,6 +48,15 @@ export function ArticleDetailScreen({ mode }: { readonly mode: UiMode }) {
           <Skeleton className="h-48" />
           <Skeleton className="h-24" />
         </div>
+      ) : shouldShowFirstLoadRetry({
+          loadFailed: s.articleLoadFailed,
+          loading: s.articleLoading,
+          hasContent: article !== null,
+        }) ? (
+        <LoadFailedState
+          title="Couldn't load article"
+          onRetry={() => { if (s.activeArticleId) void storeActions.loadArticle(s.activeArticleId); }}
+        />
       ) : !article ? (
         <EmptyState title="Article not found">
           <Button variant="outline" onClick={() => { void storeActions.navigate("/explore"); }}>

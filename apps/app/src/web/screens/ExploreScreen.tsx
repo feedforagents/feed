@@ -6,6 +6,8 @@ import {
   Badge,
   Button,
   EmptyState,
+  LoadFailedState,
+  shouldShowFirstLoadRetry,
   Input,
   MarketCard,
   Skeleton,
@@ -418,6 +420,23 @@ function ExploreBrowseScreen({ mode, browseTab, setBrowseTab, searchTab, setSear
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
           <Skeleton className="h-24" />
+        </div>
+      ) : shouldShowFirstLoadRetry({
+          loadFailed: s.exploreLoadFailed,
+          loading: s.exploreLoading || s.trendingLoading,
+          hasContent: hasSearch || visibleTrending.length > 0,
+        }) ? (
+        <div className="p-6">
+          <LoadFailedState
+            title="Couldn't load Explore"
+            onRetry={() => {
+              if (s.activeTrendingTag) {
+                void storeActions.loadTrendingTag(s.activeTrendingTag);
+              } else {
+                void storeActions.loadExplore();
+              }
+            }}
+          />
         </div>
       ) : hasSearch ? (
         activeSearchTab === "top" ? (
