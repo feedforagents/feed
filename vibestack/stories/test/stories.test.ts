@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { afterAll, expect, it } from "vitest";
 import { type Component, generator, listener, watched } from "../emit.ts";
+import { defineMain } from "../storybook.ts";
 
 const root = mkdtempSync(join(realpathSync(tmpdir()), "stories-fixtures-"));
 cpSync(join(import.meta.dirname, "fixtures"), root, { recursive: true });
@@ -437,4 +438,9 @@ it("records optional part, children, citations, and gen uses metadata and omits 
 
   expect(footer.part).toBe("Card");
   expect(footer.children).toEqual(["Badge"]);
+});
+
+it("names the generated stories by a glob that reaches the output directory itself, glob characters and all", () => {
+  expect(defineMain(join(root, ".storybook"), { out: ".storybook" }).stories[0]).toBe("./*.stories.tsx");
+  expect(defineMain(join(root, ".storybook"), { out: "gen [draft]" }).stories[0]).toBe("../gen \\[draft\\]/*.stories.tsx");
 });
