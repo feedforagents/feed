@@ -20,6 +20,8 @@ export type CommandBlockProps = Omit<ComponentProps<"div">, "onCopy" | "children
   copyLabels?: CopyButtonProps["labels"];
 };
 
+const normalizeLayout = (value: unknown) => (typeof value === "string" && value.trim().toLowerCase() === "inline" ? "inline" : "block");
+
 const breaks = /(https?:\/\/[^/\s]+\/)/u;
 
 /** Displays a copyable shell command or agent prompt with clean break points and copy feedback. */
@@ -29,11 +31,12 @@ export function CommandBlock({
   copyLabel = "Copy command",
   onCopy,
   links,
-  layout = "block",
+  layout: layoutProp = "block",
   copyLabels,
   className,
   ...props
 }: CommandBlockProps) {
+  const layout = normalizeLayout(layoutProp);
   if (layout === "inline") {
     return (
       <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-lg border border-border bg-muted/40 p-4", className)} {...props}>
