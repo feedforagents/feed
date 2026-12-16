@@ -67,6 +67,7 @@ import {
   unrepostPost,
   updateProfile
 } from "../src/index.vibe"
+import { clampLimit } from "../src/shared.vibe"
 
 effect function check(run: () => void) {
   try Effect.try(run)
@@ -2337,3 +2338,13 @@ it.effect(
     }))
   })
 )
+
+it.effect("clampLimit keeps a fallback limit inside the same ceiling as an explicit limit", () => effect {
+  try check(() => assert.deepStrictEqual([
+    clampLimit(undefined, 100, 10),
+    clampLimit(Number.NaN, 50, 10),
+    clampLimit(5, 20, 10),
+    clampLimit(0, 20, 10),
+    clampLimit(50, 20, 10)
+  ], [10, 10, 5, 1, 10]))
+})
