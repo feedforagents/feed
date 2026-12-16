@@ -1656,7 +1656,6 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       const senderId = str(m.senderId ?? m.sender_id, "");
       const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
       const createdAtMs = num(m.createdAt ?? m.created_at, 0);
-      const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
       const reactions = arr(m.reactions)
         .map((r) => {
           if (!isRecord(r)) return null;
@@ -1669,7 +1668,6 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
         id,
         senderName: str(m.senderDisplayName ?? m.senderName, senderHandle),
         senderHandle,
-        ...(senderAvatarUrl ? { senderAvatarUrl } : {}),
         isNpc: str(m.senderKind ?? m.sender_kind) === "npc" || bool(m.isNpc, false),
         isOwn: senderId !== "" && senderId === viewerId,
         timestamp: typeof m.timestamp === "string" ? m.timestamp : formatTimeLabel(createdAtMs),
