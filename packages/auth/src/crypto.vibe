@@ -126,9 +126,10 @@ module web {
   export async function verifyPasswordAsync(password: string, storedHash: string, digestKey: string): Promise<boolean> {
     const parts = storedHash.split("$")
     if (parts[0] === "pbkdf2_sha256" && parts.length === 4) {
+      if (!/^[0-9]+$/.test(parts[1])) return false
       const iterations = Number(parts[1])
       const salt = fromHex(parts[2])
-      if (!Number.isSafeInteger(iterations) || iterations < 1 || iterations > 1_000_000 || salt === undefined) return false
+      if (!Number.isSafeInteger(iterations) || iterations < 100_000 || iterations > 1_000_000 || salt === undefined || salt.length !== 16 || !/^[0-9a-f]{64}$/.test(parts[3])) return false
       const derived = await derivePbkdf2Hex(password, salt, iterations)
       return constantTimeEqual(derived, parts[3])
     }
