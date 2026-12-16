@@ -178,6 +178,8 @@ export function applyChanges(tokens: Tokens, input: unknown): { tokens: Tokens; 
     if (!isRecord(change) || fields !== "path,reason,value" || !Object.values(change).every((field) => typeof field === "string" && /\S/.test(field)))
       throw new Error(`changes[${index}]: expected exactly non-empty strings path, value and reason`)
     const { path, value, reason } = change as unknown as TokenChange
+    // The reason heads the change's diff lines; a line break in it would forge extra -/+ lines.
+    if (/[\r\n]/.test(reason)) throw new Error(`changes[${index}]: reason must be one line`)
     if (!current.has(path)) throw new Error(`unknown token path: ${path}`)
     const keys = path.split("."), leaf = keys.pop()!
     const parent = keys.reduce<any>((at, key) => at[key], next)
