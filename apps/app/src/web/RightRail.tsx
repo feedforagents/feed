@@ -106,7 +106,7 @@ export function RightRail({ mode }: { readonly mode: UiMode }) {
   const visibleTrending = sourceTrending.filter((item) => isGame || !item.financial).slice(0, 5);
   const latestNews = sourceArticles.slice(0, 5);
   const activePerps = isGame ? s.perps.slice(0, 3) : [];
-  const activePredictions = isGame ? s.predictions.filter((p) => p.status === "open").slice(0, 3) : [];
+  const activePredictions = isGame ? s.predictions.filter((p) => p.card.phase === "Trading").slice(0, 3) : [];
 
   const suggestedMap = new Map<string, SuggestedAccount>();
   const viewerHandle = s.viewer?.handle.toLowerCase() ?? "";
