@@ -1338,7 +1338,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
         : startingGrantCents > 0
           ? (netProfitCents / startingGrantCents) * 100
           : 0;
-  const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url);
+  const avatarUrl = bool(entry.isNpc, false) ? null : optStr(entry.avatarUrl ?? entry.avatar_url);
   return {
     rank: num(entry.rank, fallbackRank),
     accountId: accountId ?? handle ?? String(fallbackRank),
