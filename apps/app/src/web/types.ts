@@ -611,7 +611,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
     const set = new Set(raw.filter((v): v is string => typeof v === "string"));
     return {
       read: set.has("read"),
-      socialWrite: set.has("social:write"),
+      socialWrite: set.has("read") && set.has("social:write"),
       messages: set.has("messages"),
       trade: set.has("trade"),
     };
@@ -620,7 +620,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
     const set = new Set(raw.trim().split(/\s+/));
     return {
       read: set.has("read"),
-      socialWrite: set.has("social:write"),
+      socialWrite: set.has("read") && set.has("social:write"),
       messages: set.has("messages"),
       trade: set.has("trade"),
     };
@@ -628,7 +628,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
   if (isRecord(raw)) {
     return {
       read: bool(raw.read, true),
-      socialWrite: bool(raw.socialWrite ?? raw["social:write"], false),
+      socialWrite: bool(raw.read, true) && bool(raw.socialWrite ?? raw["social:write"], false),
       messages: bool(raw.messages, false),
       trade: bool(raw.trade, false),
     };
