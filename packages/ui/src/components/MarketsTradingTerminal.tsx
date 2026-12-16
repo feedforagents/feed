@@ -338,6 +338,8 @@ export type MarketsTradingTerminalProps = Omit<ComponentProps<"div">, "children"
   confirmBeforeSubmit?: boolean;
 };
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 const MIN_PERP_NOTIONAL_PTS = 10;
 
 function perpOrderLimitCents(market: TerminalPerpMarket): number | undefined {
@@ -2067,8 +2069,8 @@ export function MarketsTradingTerminal({
   onTimeRangeChange,
   onBack,
   trades = [],
-  tradesLoading = false,
-  chartLoading = false,
+  tradesLoading: tradesLoadingProp,
+  chartLoading: chartLoadingProp,
   socialFeed,
   perpPositions = [],
   predictionPositions = [],
@@ -2081,13 +2083,18 @@ export function MarketsTradingTerminal({
   predictionSideIntentSeq,
   onSubmitPrediction,
   onOpenResolutionArticle,
-  submitting = false,
+  submitting: submittingProp,
   orderError,
-  showPositionsSidebar = true,
-  confirmBeforeSubmit = true,
+  showPositionsSidebar: showPositionsSidebarProp,
+  confirmBeforeSubmit: confirmBeforeSubmitProp,
   className,
   ...props
 }: MarketsTradingTerminalProps) {
+  const tradesLoading = normalizeBool(tradesLoadingProp);
+  const chartLoading = normalizeBool(chartLoadingProp);
+  const submitting = normalizeBool(submittingProp);
+  const showPositionsSidebar = normalizeBool(showPositionsSidebarProp, true);
+  const confirmBeforeSubmit = normalizeBool(confirmBeforeSubmitProp, true);
   const [desktopTab, setDesktopTab] = useState<"chart" | "social" | "trades" | "positions">("chart");
   const [mobileTab, setMobileTab] = useState<"chart" | "social" | "positions" | "trades">("chart");
   const [fullscreen, setFullscreen] = useState(false);
