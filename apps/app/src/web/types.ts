@@ -1543,7 +1543,8 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         viewerFollows: bool(a.viewerFollows ?? a.isFollowing, false),
       };
     })
-    .filter((a): a is ExploreActorHit => a !== null);
+    .filter((a): a is ExploreActorHit => a !== null)
+    .filter((a) => !accounts.some((u) => u.accountId === a.id));
   const organizations = arr(searchRec.organizations)
     .map((o): ExploreOrgHit | null => {
       if (!isRecord(o)) return null;
