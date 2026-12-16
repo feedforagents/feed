@@ -11,7 +11,7 @@ import { pathToFileURL } from "node:url";
 import { loadConfigFromFile } from "vite";
 import { deterministic, effectDriver, encodesStably, fuzz, holds, idempotent, invariant, inverse, planModel, roundTrips, runModel } from "../index.ts";
 import { generateTests } from "../generate.ts";
-import { testInputs, testReceipt } from "../../util.ts";
+import { testInputs, testReceipt, tokenize } from "../../util.ts";
 import { Lamps, lamps } from "./fixture/good/src/lamps.ts";
 import { Shape, Tree, User, UserId } from "./fixture/good/src/user.schema.ts";
 
@@ -193,6 +193,13 @@ describe("properties", () => {
     const exit = yield* Effect.exit(holds(Schema.Int, invariant((n: number) => n, (_, out) => out < 50), { runs: 200, seed: 7 }));
     assert.match(defect(exit), /Shrunk input: 50\n[^]*Seed: 7\nRerun: node -e /);
   }));
+});
+
+it("tokenize reads a slash after a non-null assertion or a trailing-dot number as division, and after a prefix ! as a regular expression", () => {
+  const texts = (source: string) => tokenize(source)?.map((t) => t.text);
+  expect(texts("const r = x! / 2 / y;")).toEqual(["const", "r", "=", "x", "!", "/", "2", "/", "y", ";"]);
+  expect(texts("const r = 1. / 2;")).toEqual(["const", "r", "=", "1.", "/", "2", ";"]);
+  expect(texts("const r = !/x/.test(s);")).toEqual(["const", "r", "=", "!", "/x/", ".", "test", "(", "s", ")", ";"]);
 });
 
 const root = path.resolve(import.meta.dirname, "../../..");
