@@ -1064,7 +1064,7 @@ effect function sendPhoneChallenge(input: {
   if (input.config.smsMode === "twilio") {
     effect {
       const lookup = try checkTwilioLookup(normalizedPhone, input.config)
-      if (normalizedPhone.startsWith("+1") && lookup.countryCode !== null && lookup.countryCode !== "US" && lookup.countryCode !== "CA") {
+      if (normalizedPhone.startsWith("+1") && lookup.countryCode !== "US" && lookup.countryCode !== "CA") {
         throw new AuthFailure({ code: "country_not_allowed", message: "Phone country is not supported yet.", status: 400 })
       }
       try sendTwilioVerify(normalizedPhone, input.config)

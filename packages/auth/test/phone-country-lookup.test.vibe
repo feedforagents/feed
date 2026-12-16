@@ -1,0 +1,67 @@
+// spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping"
+import { assert, it } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { AuthFailure, DEFAULT_ALLOWED_COUNTRIES, startPhoneVerification, type AuthRuntimeConfig } from "../src/index.vibe"
+
+module node {
+  export function installTwilioCountryStub(countryCode: string | null): () => void {
+    const originalFetch = globalThis.fetch
+    const stubFetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
+      if (url.includes("lookups.twilio.com")) {
+        return new Response(JSON.stringify({ valid: true, country_code: countryCode, line_type_intelligence: { type: "mobile" } }), { status: 200, headers: { "content-type": "application/json" } })
+      }
+      if (url.includes("/Verifications")) {
+        return new Response(JSON.stringify({ sid: "VE00000000000000000000000000000000", status: "pending" }), { status: 201, headers: { "content-type": "application/json" } })
+      }
+      return originalFetch(input, init)
+    }) as typeof fetch
+    globalThis.fetch = stubFetch
+    return () => {
+      globalThis.fetch = originalFetch
+    }
+  }
+}
+import { installTwilioCountryStub } from node
+
+const twilioConfig: AuthRuntimeConfig = {
+  digestKey: "dev-digest-key-change-in-production-32-bytes",
+  oauthSigningSecret: "dev-oauth-signing-secret-change-in-prod-32-bytes",
+  smsMode: "twilio",
+  twilioAccountSid: "AC00000000000000000000000000000000",
+  twilioAuthToken: "test-twilio-auth-token",
+  twilioVerifyServiceSid: "VA00000000000000000000000000000000",
+  turnstileSiteKey: "0x4AAAAAAA_localnet_site_key",
+  allowedCountries: DEFAULT_ALLOWED_COUNTRIES,
+  publicAppUrl: "http://localhost:5173"
+}
+
+effect function refusedCode<A, E, R>(program: A!E!R): string!!R {
+  return effect {
+    const value = try program
+    return `unexpected_success:${JSON.stringify(value)}`
+  } catch (err) => err instanceof AuthFailure ? err.code : String(err)
+}
+
+it.effect('Twilio SMS country gate fails closed when Lookup returns no country_code for a +1 number (spec/auth/phone.md, "Story: Verify a phone number safely without magic links or SMS pumping"; "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code")', () => effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+
+    const restoreNull = try Effect.try(() => installTwilioCountryStub(null))
+    const bahamasNoCountry = try refusedCode(startPhoneVerification({ phoneE164: "+12425550101", config: twilioConfig }))
+    try Effect.try(() => restoreNull())
+    try Effect.try(() => assert.strictEqual(bahamasNoCountry, "country_not_allowed"))
+
+    const restoreBs = try Effect.try(() => installTwilioCountryStub("BS"))
+    const bahamasBs = try refusedCode(startPhoneVerification({ phoneE164: "+12425550102", config: twilioConfig }))
+    try Effect.try(() => restoreBs())
+    try Effect.try(() => assert.strictEqual(bahamasBs, "country_not_allowed"))
+
+    const restoreUs = try Effect.try(() => installTwilioCountryStub("US"))
+    const started = try startPhoneVerification({ phoneE164: "+14155550101", config: twilioConfig })
+    try Effect.try(() => restoreUs())
+    try Effect.try(() => assert.strictEqual(started.last2, "01"))
+  }
+}, 60_000)
