@@ -2177,7 +2177,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         phoneVerifiedAt: optNum(u.phoneVerifiedAt ?? u.phone_verified_at),
         emailVerifiedAt: optNum(u.emailVerifiedAt ?? u.email_verified_at),
         emailMasked: optStr(u.emailMasked ?? u.email_masked),
-        createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
+        createdAtLabel: str(u.uiMode ?? u.ui_mode) === "social" ? "" : createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
     .filter((u): u is AdminUserRow => u !== null);
