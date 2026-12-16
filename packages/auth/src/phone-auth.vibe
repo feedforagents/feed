@@ -585,17 +585,18 @@ export function buildSendRateState<T extends {
   readonly daySends: number
   readonly now: number
 }>(accountState: T, sentTimestamps: ReadonlyArray<number>, now: number): T {
-  if (sentTimestamps.length === 0) return { ...accountState, now }
-  const lastSentAt = sentTimestamps[0]
-  const inHour = sentTimestamps.filter((ts) => ts > now - HOUR_MS)
-  const inDay = sentTimestamps.filter((ts) => ts > now - DAY_MS)
+  const usable = sentTimestamps.filter((ts) => Number.isFinite(ts) && ts <= now)
+  if (usable.length === 0) return { ...accountState, now }
+  const lastSentAt = usable.reduce((latest, ts) => Math.max(latest, ts), usable[0] ?? now)
+  const inHour = usable.filter((ts) => ts > now - HOUR_MS)
+  const inDay = usable.filter((ts) => ts > now - DAY_MS)
   return {
     ...accountState,
     hasSentBefore: true,
     lastSentAt,
-    hourWindowStart: inHour.length > 0 ? inHour[inHour.length - 1] : now - HOUR_MS,
+    hourWindowStart: inHour.length > 0 ? inHour.reduce((earliest, ts) => Math.min(earliest, ts), inHour[0] ?? now) : now - HOUR_MS,
     hourSends: inHour.length,
-    dayWindowStart: inDay.length > 0 ? inDay[inDay.length - 1] : now - DAY_MS,
+    dayWindowStart: inDay.length > 0 ? inDay.reduce((earliest, ts) => Math.min(earliest, ts), inDay[0] ?? now) : now - DAY_MS,
     daySends: inDay.length,
     now
   }
