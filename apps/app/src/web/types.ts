@@ -2198,7 +2198,7 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "",
       };
     })
-    .filter((f): f is AdminWorldFactRow => f !== null);
+    .filter((f): f is AdminWorldFactRow => f !== null && f.factText !== "");
 }
 
 export function decodeUsersSearch(raw: unknown): {
