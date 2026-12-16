@@ -166,8 +166,15 @@ export function loadMachine(): MachineConfig {
  */
 export function boxHomeFiles(machine: Pick<MachineConfig, "homeFiles">, homeDir = home()): [string, Buffer][] {
   return machine.homeFiles.flatMap((file): [string, Buffer][] => {
+    // A name from the machine config that is not a relative path inside the home directory names
+    // some other file (or nothing): it is not a home file, and is never sent to a box.
+    if (typeof file !== "string" || !file || path.isAbsolute(file)) return [];
+    const homePath = path.resolve(homeDir);
+    const full = path.resolve(homePath, file);
+    const rel = path.relative(homePath, full);
+    if (!rel || rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return [];
     let bytes: Buffer;
-    try { bytes = fs.readFileSync(path.join(homeDir, file)); } catch { return []; }
+    try { bytes = fs.readFileSync(full); } catch { return []; }
     if (path.normalize(file) !== TURBO_CACHE) return [[file, bytes]];
     let cache: unknown;
     try { cache = JSON.parse(bytes.toString("utf8")); } catch { return []; }
