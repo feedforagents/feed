@@ -1,0 +1,13 @@
+// spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet"
+import { assert, it } from "@effect/vitest"
+import { parseAppServerConfig } from "../src/server/config.vibe"
+
+it.effect(
+  'parseAppServerConfig brackets an IPv6 HOST in the fallback public URL (spec/app/index.md, "Story: Browse, switch modes, and sign in through the JoinSheet")',
+  () => effect {
+    assert.strictEqual(parseAppServerConfig({ HOST: "::1", PORT: "8787" }).publicAppUrl, "http://[::1]:8787")
+    assert.strictEqual(parseAppServerConfig({ HOST: "[::1]", PORT: "8787" }).publicAppUrl, "http://[::1]:8787")
+    assert.strictEqual(parseAppServerConfig({ HOST: "fe80::1%eth0", PORT: "8787" }).publicAppUrl, "http://[fe80::1%25eth0]:8787")
+    assert.strictEqual(parseAppServerConfig({ HOST: "127.0.0.1", PORT: "8787" }).publicAppUrl, "http://127.0.0.1:8787")
+  },
+)
