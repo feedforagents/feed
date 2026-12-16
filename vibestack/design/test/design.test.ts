@@ -247,3 +247,8 @@ test("a build rewrites only what changed and returns those files, and the ESLint
   expect((await lint("scales.tsx", withScales)).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId]))
     .toEqual(Array.from({ length: 12 }, (_, i) => [3 + i, restricted]))
 }, 60_000)
+
+test("the CLI refuses an extra argument or a mistyped flag instead of running anyway", () => {
+  for (const argv of [["build", "extra"], ["check", "--bogus"], ["apply", "a.json", "b.json"], ["apply", "--bogus", "a.json", "--write"], ["apply", "a.json", "--write", "--write"]])
+    expect(() => execFileSync("node", [here("../cli.ts"), ...argv], { cwd: dir, stdio: "pipe" })).toThrow()
+})
