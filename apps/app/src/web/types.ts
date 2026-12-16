@@ -2014,7 +2014,7 @@ export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
     state: str(raw.state, ""),
     resource: str(raw.resource, "https://feed.fun/mcp"),
     codeChallenge: str(raw.codeChallenge ?? raw.code_challenge, ""),
-    codeChallengeMethod: str(raw.codeChallengeMethod ?? raw.code_challenge_method, "S256"),
+    codeChallengeMethod: optStr(raw.codeChallenge ?? raw.code_challenge) ? str(raw.codeChallengeMethod ?? raw.code_challenge_method, "S256") : "",
     responseType: str(raw.responseType ?? raw.response_type, "code"),
     priorGrantClientName: optStr(raw.priorGrantClientName ?? raw.activeAgentClientName),
     error: optStr(raw.error),
