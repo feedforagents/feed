@@ -211,6 +211,18 @@ describe("project CLI", () => {
     });
   });
 
+  test("deploy refuses a positional stage name instead of acting on the default stage", async () => {
+    for (const argv of [["deploy", "production", "--json"], ["deploy", "--destroy", "production", "--json"]]) {
+      const { exitCode, output } = await runJsonCommand(argv);
+      expect(exitCode).toBe(2);
+      expect(parseJson(output)).toEqual({
+        ok: false,
+        command: "deploy",
+        error: 'Unexpected argument "production". deploy takes no positional arguments; name the stage with --stage <name>.',
+      });
+    }
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
