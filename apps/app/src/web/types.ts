@@ -2231,7 +2231,7 @@ export function decodeUsersSearch(raw: unknown): {
         displayName: str(item.displayName ?? item.name, handle),
         bio: str(item.bio, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
-        viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
+        viewerFollows: bool(item.viewerFollows ?? item.viewer_follows ?? item.isFollowing, false),
       });
     }
   }
