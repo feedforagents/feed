@@ -1551,7 +1551,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       if (!id) return null;
       return {
         id,
-        name: str(o.name, id),
+        name: id,
         ticker: optStr(o.ticker),
         orgType: str(o.orgType, "org"),
         description: str(o.description, ""),
