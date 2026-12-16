@@ -897,7 +897,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       likeCount: num(raw.likeCount ?? raw.like_count, 0),
       repostCount: num(raw.repostCount ?? raw.repost_count, 0),
       replyCount: num(raw.replyCount ?? raw.reply_count, 0),
-      liked: bool(raw.likedByViewer ?? raw.liked, false),
+      liked: bool(raw.likedByViewer ?? raw.liked_by_viewer ?? raw.liked, false),
       reposted: bool(raw.repostedByViewer ?? raw.reposted, false),
       isOwn: Boolean(viewerAccountId && authorId && viewerAccountId === authorId),
       isFollowingAuthor: bool(raw.isFollowingAuthor ?? raw.viewerFollows ?? raw.viewerFollowsAuthor, false),
