@@ -1780,6 +1780,8 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const invitePending =
         typeof n.invitePending === "boolean"
           ? n.invitePending
+          : typeof n.invite_pending === "boolean"
+            ? n.invite_pending
           : inviteStatus === "pending";
       return {
         eventKind,
