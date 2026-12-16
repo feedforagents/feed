@@ -1069,8 +1069,10 @@ LEFT JOIN feed_accounts u ON u.account_id = i.invited_by_id`
 
 export effect function listPendingGroupInvites(
   accountId: string,
-  kind: GroupInviteFilterKind = "all"
+  kind: GroupInviteFilterKind = "all",
+  limit?: number
 ): ReadonlyArray<GroupInviteView>!(SocialFailure | StoreFailure)!Store {
+  const effectiveLimit = clampLimit(limit, 50, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const account = try resolveUserOrNpcTx(tx, accountId)
@@ -1089,8 +1091,9 @@ export effect function listPendingGroupInvites(
            WHERE (b.blocker_id = $1 AND b.blocked_id = i.invited_by_id)
               OR (b.blocker_id = i.invited_by_id AND b.blocked_id = $1)
          )
-       ORDER BY i.created_at DESC, i.id DESC`,
-      [account.id]
+       ORDER BY i.created_at DESC, i.id DESC
+       LIMIT $2`,
+      [account.id, effectiveLimit]
     )
     return rows.map(rowToGroupInvite)
   })

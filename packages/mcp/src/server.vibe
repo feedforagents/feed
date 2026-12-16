@@ -1391,7 +1391,7 @@ effect function executeProtectedMessagingTool(
     case "list_group_invites": {
       const rawKind = asOptionalString(args.kind)
       const kind: GroupInviteFilterKind = rawKind === "npc_alpha" || rawKind === "user_group" ? rawKind : "all"
-      const invites = try listPendingGroupInvites(caller.accountId, kind)
+      const invites = try listPendingGroupInvites(caller.accountId, kind, clampCount(asOptionalInt(args.limit), 50, 200))
       return { invites }
     }
     case "respond_to_group_invite": {

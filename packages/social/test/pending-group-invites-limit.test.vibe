@@ -1,0 +1,50 @@
+// spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import {
+  createUserGroupChat,
+  listPendingGroupInvites,
+  realtimeBusLayer
+} from "../src/index.vibe"
+
+effect function queryStore(sql: string, params: ReadonlyArray<unknown> = []) {
+  const store = try Store
+  return try store.transaction((tx: Tx) => tx.query(sql, params))
+}
+
+effect function seedAccount(accountId: string, handle: string, displayName: string) {
+  const now = try Clock.currentTimeMillis
+  try queryStore(
+    "INSERT INTO feed_accounts (account_id, handle, display_name, bio, ui_mode, balance_cents, created_at, updated_at) VALUES ($1, $2, $3, $4, 'game', 10000, $5, $5)",
+    [accountId, handle, displayName, `${displayName} bio`, now]
+  )
+}
+
+it.effect('Pending group invites are bounded by a clamped limit (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")', () => effect {
+  try TestClock.setTime(1_760_000_000_000)
+  provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    try seedAccount("alice", "alice", "Alice Player")
+    try seedAccount("bob", "bob", "Bob Trader")
+
+    for (const title of ["Desk One", "Desk Two", "Desk Three"]) {
+      try createUserGroupChat("alice", title, ["bob"])
+    }
+
+    const all = try listPendingGroupInvites("bob", "user_group")
+    try Effect.try(() => assert.strictEqual(all.length, 3))
+
+    const limited = try listPendingGroupInvites("bob", "user_group", 2)
+    try Effect.try(() => assert.strictEqual(limited.length, 2))
+    try Effect.try(() => assert.deepStrictEqual(
+      limited.map((invite) => invite.id),
+      all.slice(0, 2).map((invite) => invite.id)
+    ))
+
+    const clamped = try listPendingGroupInvites("bob", "user_group", 999)
+    try Effect.try(() => assert.strictEqual(clamped.length, 3))
+  }
+}, 60_000)
