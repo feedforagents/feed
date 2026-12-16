@@ -21,8 +21,19 @@ export type SegmentedControlProps = Omit<ComponentProps<typeof ToggleGroupPrimit
   "aria-label": string;
 };
 
+const normalizeValue = (options: Segment[], value: unknown) => {
+  if (typeof value !== "string") return value as string;
+  if (options.some((o) => o.value === value)) return value;
+  const trimmed = value.trim();
+  const exact = options.find((o) => o.value === trimmed);
+  if (exact) return exact.value;
+  const cased = options.filter((o) => o.value.toLowerCase() === trimmed.toLowerCase());
+  return cased.length === 1 ? cased[0].value : value;
+};
+
 /** Single-choice segmented control built on Radix ToggleGroup. */
-export function SegmentedControl({ options, value, onValueChange, disabled = false, className, ...props }: SegmentedControlProps) {
+export function SegmentedControl({ options, value: valueProp, onValueChange, disabled = false, className, ...props }: SegmentedControlProps) {
+  const value = normalizeValue(options, valueProp);
   return (
     <ToggleGroupPrimitive.Root
       type="single"
