@@ -1554,7 +1554,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         name: str(o.name, id),
         ticker: optStr(o.ticker),
         orgType: str(o.orgType, "org"),
-        description: str(o.description, ""),
+        description: "",
         avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl),
         initialPriceCents: typeof o.initialPriceCents === "number" ? o.initialPriceCents : null,
       };
