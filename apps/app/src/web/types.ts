@@ -1756,7 +1756,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const kind = toUiNotificationKind(eventKind);
       const createdAtMs = num(n.createdAt ?? n.created_at, 0);
       const actorName = optStr(n.actorName ?? n.actor_name);
-      const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
+      const actorHandle = eventKind === "PnLDigest" ? null : optStr(n.actorHandle ?? n.actor_handle);
       const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
       const actorIsVerified = bool(n.actorIsVerified ?? n.isVerified ?? n.actorIsParody ?? n.isParody, false);
       const detail = optStr(n.body ?? n.detail);
