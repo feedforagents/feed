@@ -1969,7 +1969,15 @@ export effect function handleMcpRequest(input: {
     })
   }
   if (rpc.id === undefined) {
-    return mcpAcceptedResponse()
+    if (typeof rpc.method === "string" && rpc.method.startsWith("notifications/")) {
+      return mcpAcceptedResponse()
+    }
+    return jsonRpcErrorResponse({
+      id: null,
+      status: 400,
+      code: -32600,
+      message: "Invalid JSON-RPC 2.0 request envelope: requests require an id; only notifications/* may omit it."
+    })
   }
 
   const id = toJsonRpcId(rpc.id)
