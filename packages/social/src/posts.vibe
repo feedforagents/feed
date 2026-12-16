@@ -1176,10 +1176,10 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
   const marketId = normalizeOptionalText(input.marketId ?? undefined)
   const rawTicker = normalizeOptionalText(input.ticker ?? undefined)
   const ticker = rawTicker === null ? null : rawTicker.toUpperCase()
-  if (ticker !== null && !/^[A-Z][A-Z0-9_]*$/.test(ticker)) {
+  if (ticker !== null && !/^[A-Z][A-Z0-9_]{0,11}$/.test(ticker)) {
     throw new SocialFailure({
       code: "InvalidInput",
-      message: "Post ticker must be a cashtag symbol (a letter followed by letters, digits, or underscores)"
+      message: "Post ticker must be a cashtag symbol (a letter followed by up to eleven letters, digits, or underscores, twelve characters total)"
     })
   }
   const viaClientName = normalizeOptionalText(input.viaClientName ?? undefined)

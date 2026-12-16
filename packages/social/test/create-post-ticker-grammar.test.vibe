@@ -36,6 +36,20 @@ it.effect(
         ticker: "$BTC",
         nowMs: 1_760_000_700_100
       })
+      const tooLong = try createPostCode({
+        authorId: "alice",
+        authorKind: "user",
+        content: "watching this pair",
+        ticker: "ABCDEFGHIJKLM",
+        nowMs: 1_760_000_700_150
+      })
+      const maxLength = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "watching this pair",
+        ticker: "ABCDEFGHIJKL",
+        nowMs: 1_760_000_700_160
+      })
       const valid = try createPost({
         authorId: "alice",
         authorKind: "user",
@@ -45,8 +59,8 @@ it.effect(
       })
 
       assert.deepStrictEqual(
-        { invalid, prefixed, validAccepted: valid.id !== "" },
-        { invalid: "InvalidInput", prefixed: "InvalidInput", validAccepted: true },
+        { invalid, prefixed, tooLong, maxLengthAccepted: maxLength.id !== "", validAccepted: valid.id !== "" },
+        { invalid: "InvalidInput", prefixed: "InvalidInput", tooLong: "InvalidInput", maxLengthAccepted: true, validAccepted: true },
       )
     }
   },
