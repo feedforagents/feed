@@ -1866,7 +1866,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       followingCount: num(p.followingCount, 0),
       ...(balanceCents !== null ? { balancePts: formatPts(balanceCents / 100) } : {}),
       isFollowing: bool(p.viewerFollows, false),
-      isMuted: bool(p.viewerMutes, false),
+      isMuted: bool(p.viewerMutes ?? p.viewer_mutes, false),
       isBlocked: bool(p.viewerBlocks, false),
       isOwnProfile,
     },
