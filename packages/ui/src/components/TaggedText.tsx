@@ -60,8 +60,13 @@ function tokenize(text: string, showCashtags: boolean): Token[] {
       const end = trailingUrlPunctuationStart(raw);
       const cleanUrl = raw.slice(0, end);
       const trailing = raw.slice(end);
-      tokens.push({ kind: "url", value: cleanUrl });
-      if (trailing) tokens.push({ kind: "text", value: trailing });
+      const host = cleanUrl.slice(cleanUrl.indexOf("://") + 3).split(/[/?#]/)[0] ?? "";
+      if (/[A-Za-z0-9]/.test(host)) {
+        tokens.push({ kind: "url", value: cleanUrl });
+        if (trailing) tokens.push({ kind: "text", value: trailing });
+      } else {
+        tokens.push({ kind: "text", value: raw });
+      }
     } else if (match[2]) {
       const sigilIdx = raw.lastIndexOf("@");
       if (sigilIdx > 0) tokens.push({ kind: "text", value: raw.slice(0, sigilIdx) });
