@@ -188,6 +188,14 @@ test("check passes on the project's tokens and design.md, and detects a stale de
   expect(check(next, syncDoc(doc, next))).toEqual([])
 })
 
+test("an end marker named in prose before the table does not hide the table's own markers", () => {
+  const doc = "Prose may name <!-- tokens:end --> before the table.\n<!-- tokens:start -->\nold\n<!-- tokens:end -->\n"
+  const synced = syncDoc(doc, tokens)
+  expect(synced.startsWith("Prose may name <!-- tokens:end --> before the table.\n<!-- tokens:start -->\n| Color |")).toBe(true)
+  expect(synced.endsWith("<!-- tokens:end -->\n")).toBe(true)
+  expect(syncDoc(synced, tokens)).toBe(synced)
+})
+
 test("a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes", async () => {
   // The CLI builds a copy under the project's .cache/, so this never races the project's own build; Tailwind still resolves from the project.
   mkdirSync(join(dir, ".cache"), { recursive: true })
