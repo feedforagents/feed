@@ -1522,7 +1522,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         handle,
         displayName: str(u.displayName, handle),
         bio: str(u.bio, ""),
-        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
+        avatarUrl: null,
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
       };
     })
