@@ -40,6 +40,7 @@ export type ArticleCardProps = Omit<ComponentProps<"article">, "children"> & {
 /** Flat hairline editorial news or resolution proof row with optional cover media and `SocialMode` ticker filtering. */
 export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = false, className, ...props }: ArticleCardProps) {
   const isGame = mode === "GameMode";
+  const ticker = article.ticker?.trim().replace(/^\$+/, "").trim();
   const clickable = Boolean(onSelect && !disabled);
 
   return (
@@ -63,9 +64,9 @@ export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = f
         </span>
         <div className="flex items-center gap-1.5">
           {article.category ? <Badge variant="secondary">{article.category}</Badge> : null}
-          {isGame && article.ticker ? (
+          {isGame && ticker ? (
             <Badge variant="info" className="font-mono">
-              ${article.ticker}
+              ${ticker}
             </Badge>
           ) : null}
         </div>
