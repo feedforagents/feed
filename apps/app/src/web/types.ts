@@ -1851,7 +1851,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
     openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
     posts: decodePosts(raw.posts, viewerAccountId),
-    postsNextCursor: optStr(raw.nextCursor),
+    postsNextCursor: decodePosts(raw.posts, viewerAccountId).length > 0 ? optStr(raw.nextCursor) : null,
     positions: decodePositions(raw.positions),
     summary: {
       displayName: str(p.displayName, handle),
