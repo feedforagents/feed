@@ -2,7 +2,7 @@
 import { assert, it } from "@effect/vitest"
 import { migrateFeedSchema } from "@repo/db"
 import { localStoreLayer } from "@repo/db/node"
-import { AuthFailure, isDisallowedRemoteHost, registerDynamicClient } from "../src/index.vibe"
+import { AuthFailure, isDisallowedRemoteHost, redirectUriMatchesRegistered, registerDynamicClient } from "../src/index.vibe"
 
 it.effect('isDisallowedRemoteHost and OAuth DCR reject NAT64, 6to4, Teredo, embedded-IPv4, site-local, and non-canonical IPv6 hosts while keeping global IPv6 and public domains allowed (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
   const disallowed = [
@@ -45,6 +45,17 @@ it.effect('isDisallowedRemoteHost and OAuth DCR reject NAT64, 6to4, Teredo, embe
   for (const host of allowed) {
     try Effect.try(() => assert.strictEqual(isDisallowedRemoteHost(host), false, `expected allowed: ${host}`))
   }
+
+  try Effect.try(() => assert.strictEqual(
+    redirectUriMatchesRegistered(["http://localhost:49152/cb"], "http://localhost.:8765/cb"),
+    true,
+    "expected a trailing-dot localhost redirect to match the registered loopback redirect"
+  ))
+  try Effect.try(() => assert.strictEqual(
+    redirectUriMatchesRegistered(["http://localhost:49152/cb"], "http://localhost.evil.com:8765/cb"),
+    false,
+    "expected a lookalike host to stay unmatched"
+  ))
 
   provide localStoreLayer({ kind: "pglite", file: undefined }) {
     try migrateFeedSchema()
