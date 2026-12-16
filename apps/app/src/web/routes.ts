@@ -120,10 +120,11 @@ export function toPublicTarget(route: AppRoute): PublicTarget | null {
 }
 
 function parseSettingsTab(raw: string | null): SettingsTabId | null {
-  if (raw === "profile" || raw === "appearance" || raw === "agent" || raw === "privacy" || raw === "account") {
-    return raw;
+  const norm = raw?.trim().toLowerCase();
+  if (norm === "profile" || norm === "appearance" || norm === "agent" || norm === "privacy" || norm === "account") {
+    return norm;
   }
-  if (raw === "moderation") return "privacy";
+  if (norm === "moderation") return "privacy";
   return null;
 }
 
