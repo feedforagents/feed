@@ -1183,7 +1183,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
         pnlPct,
         avgPricePct,
         currentPricePct,
-        isClosed: entry.settledAt !== null && entry.settledAt !== undefined,
+        isClosed: num(entry.settledAt ?? entry.settled_at, 0) > 0,
         marketStatus: str(entry.marketStatus ?? entry.market_status, "open"),
         row: {
           id: `pred:${marketId}:${rawSide}`,
