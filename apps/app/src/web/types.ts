@@ -1902,7 +1902,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
       const handle = optStr(entry.handle);
       if (!handle) return null;
       return {
-        id: str(entry.id ?? entry.accountId, handle),
+        id: str(entry.id ?? entry.accountId ?? entry.account_id, handle),
         handle,
         displayName: str(entry.displayName, handle),
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
