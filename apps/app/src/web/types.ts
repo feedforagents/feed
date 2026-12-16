@@ -987,7 +987,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
     liquidityCents,
     volumeCents,
     expiresAtMs: expiresAt,
-    resolutionProof: optStr(raw.resolutionProof ?? raw.resolution_proof),
+    resolutionProof: status === "resolved" || status === "Resolved" ? optStr(raw.resolutionProof ?? raw.resolution_proof) : null,
     resolutionArticleId: optStr(raw.resolutionArticleId ?? raw.resolution_article_id),
     card: {
       kind: "prediction",
