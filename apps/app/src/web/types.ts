@@ -1807,7 +1807,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
     })
     .filter((n): n is AppNotification => n !== null);
   const unreadFallback = items.filter((n) => !n.item.read).length;
-  const unreadCount = isRecord(raw) && typeof raw.unreadCount === "number" ? raw.unreadCount : unreadFallback;
+  const unreadCount = isRecord(raw) && typeof raw.unreadCount === "number" ? raw.unreadCount : typeof raw.unread_count === "number" ? raw.unread_count : unreadFallback;
   return { items, unreadCount };
 }
 
