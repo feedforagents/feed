@@ -70,6 +70,10 @@ it("caps the stories of a component, taking an option of each prop before a seco
   const few = generator({ root, out: join(root, "generated", "few"), cap: 3 })();
   expect(stories("Many", few)).toEqual(["default kit-many--default", "prop kit-many--shade-100", "prop kit-many--hue-red"]);
   expect(few.diagnostics).toContain('Meter: `play` names "Loading", which is past the cap of 3 stories');
+  // A cap below zero keeps no stories, rather than all but the last as slice(0, -1) would.
+  const none = generator({ root, out: join(root, "generated", "none"), cap: -1 })();
+  expect(component("Many", none).stories).toHaveLength(0);
+  expect(none.diagnostics).toContain('Meter: `play` names "Loading", which is past the cap of 0 stories');
 });
 
 it("reports a required prop it cannot give a value, and writes that component no stories", () => {

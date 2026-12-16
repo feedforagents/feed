@@ -123,10 +123,12 @@ export function plan(c: Found, cap: number): Plan {
   if (c.unlinked) diagnostics.push(`${c.name}: ${c.unlinked}`);
   for (const key of meta?.extra ?? []) diagnostics.push(`${c.name}: \`${key}\` is no field of ComponentMeta (vibestack/stories/meta.ts) and is not read; remove it from ${basename(meta!.file)}`);
   const manual = c.manual;
-  const kept = all.filter((s) => !manual?.exports.includes(s.name)).slice(0, cap);
+  // A cap below zero, or no number at all, keeps no stories: slice(0, -1) would keep all but the last.
+  const limit = cap === Infinity ? Infinity : Number.isFinite(cap) ? Math.max(0, Math.floor(cap)) : 0;
+  const kept = all.filter((s) => !manual?.exports.includes(s.name)).slice(0, limit);
   for (const key of meta?.play ?? []) {
     if (kept.some((s) => s.name === pascal(key))) continue;
-    const why = !all.some((s) => s.name === pascal(key)) ? "is no story of it" : manual?.exports.includes(pascal(key)) ? `${basename(manual.file)} writes by hand` : `is past the cap of ${cap} stories`;
+    const why = !all.some((s) => s.name === pascal(key)) ? "is no story of it" : manual?.exports.includes(pascal(key)) ? `${basename(manual.file)} writes by hand` : `is past the cap of ${limit} stories`;
     diagnostics.push(`${c.name}: \`play\` names "${key}", which ${why}`);
   }
   const theirs = manual?.id ?? manual?.title;
