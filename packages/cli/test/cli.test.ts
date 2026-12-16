@@ -306,4 +306,11 @@ describe("project CLI", () => {
     expect(seen).toContain("POST /api/cron/minute-tick");
     expect(seen).toContain("POST /api/cron/npc-tick");
   });
+
+  test("help refuses a second argument instead of silently ignoring it", async () => {
+    const recorded = createRecorder();
+    expect(await runCli({ argv: ["help", "status", "extra"], commands, rootDir: templateRoot, cwd: templateRoot, io: recorded.io })).toBe(2);
+    expect(recorded.out()).toBe("");
+    expect(recorded.err()).toContain("help takes at most one command");
+  });
 });
