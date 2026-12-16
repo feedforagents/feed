@@ -998,7 +998,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
       yesOddsPct: Math.min(98, Math.max(2, Math.round(yesPriceBps / 100))),
       liquidityPts: formatPts(liquidityCents / 100),
       ...(yesShares > 0 && noShares > 0 ? { yesShares, noShares } : {}),
-      ...(expiresAt > 0 ? { closesIn: formatCountdown(expiresAt) } : {}),
+      ...(expiresAt > 0 && toPredictionPhase(status) === "Trading" ? { closesIn: formatCountdown(expiresAt) } : {}),
       ...(resolvedOutcome ? { resolvedOutcome } : {}),
     },
   };
