@@ -1,0 +1,19 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
+import { assert, it } from "@effect/vitest"
+import { extractCashtags, extractHashtags, extractMentionHandles } from "../src/shared.vibe"
+
+it.effect('adjacent hashtags, cashtags, and mentions each count, not only the first (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")', () => effect {
+  assert.deepStrictEqual(extractHashtags("#btc#eth moon"), ["btc", "eth"])
+  assert.deepStrictEqual(extractCashtags("$BTC$ETH moon"), ["BTC", "ETH"])
+  assert.deepStrictEqual(extractMentionHandles("@alice@bob hi"), ["alice", "bob"])
+  assert.deepStrictEqual(extractHashtags("#btc #eth"), ["btc", "eth"])
+  assert.deepStrictEqual(extractCashtags("$BTC, $ETH"), ["BTC", "ETH"])
+  assert.deepStrictEqual(extractMentionHandles("hi @alice and @bob"), ["alice", "bob"])
+})
+
+it.effect('a sigil inside a word still starts no token (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', () => effect {
+  assert.deepStrictEqual(extractHashtags("a#btc"), [])
+  assert.deepStrictEqual(extractCashtags("a$BTC"), [])
+  assert.deepStrictEqual(extractMentionHandles("mail a@alice.example"), [])
+  assert.deepStrictEqual(extractCashtags("$$BTC"), [])
+})
