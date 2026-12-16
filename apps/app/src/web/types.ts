@@ -1630,7 +1630,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
       return {
         id,
         chatType,
-        title: str(c.title, peer?.displayName ?? "Chat"),
+        title: peer?.displayName ?? "Chat",
         subtitle: optStr(c.tier) ? `Tier ${str(c.tier)}` : chatType === "Direct" && peer ? `@${peer.handle}` : chatType === "Direct" ? "Direct message" : "Group chat",
         memberCount,
         unreadCount: num(c.unreadCount, 0),
