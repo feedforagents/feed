@@ -178,10 +178,13 @@ export function applyChanges(tokens: Tokens, input: unknown): { tokens: Tokens; 
     if (!isRecord(change) || fields !== "path,reason,value" || !Object.values(change).every((field) => typeof field === "string" && /\S/.test(field)))
       throw new Error(`changes[${index}]: expected exactly non-empty strings path, value and reason`)
     const { path, value, reason } = change as unknown as TokenChange
-    if (!current.has(path)) throw new Error(`unknown token path: ${path}`)
+    // A palette color named only in light may gain its dark override here, as parseTokens allows one:
+    // until then dark inherits the light value, which is what the diff shows as the old value.
+    const inherited = path.startsWith("color.dark.") ? current.get(path.replace("color.dark.", "color.light.")) : undefined
+    if (!current.has(path) && inherited === undefined) throw new Error(`unknown token path: ${path}`)
     const keys = path.split("."), leaf = keys.pop()!
     const parent = keys.reduce<any>((at, key) => at[key], next)
-    const line = `# ${reason}\n- ${path}: ${parent[leaf]}\n+ ${path}: ${value}`
+    const line = `# ${reason}\n- ${path}: ${parent[leaf] ?? inherited}\n+ ${path}: ${value}`
     parent[leaf] = value
     return line
   })
