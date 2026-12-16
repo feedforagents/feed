@@ -322,7 +322,9 @@ function extractLast2(phoneE164: string): string {
 export function normalizeIpPrefix(ipAddress: string): string {
   const trimmed = ipAddress.trim()
   if (!trimmed.includes(":")) return trimmed
-  const address = trimmed.split("%")[0] ?? ""
+  const unbracketed = trimmed.startsWith("[") && trimmed.endsWith("]") ? trimmed.slice(1, -1) : trimmed
+  const address = unbracketed.split("%")[0] ?? ""
+  if (address.split("::").length > 2) return trimmed
   const dottedAt = address.includes(".") ? address.lastIndexOf(":") + 1 : address.length
   const [a = 0, b = 0, c = 0, d = 0] = address.slice(dottedAt).split(".").map(Number)
   const hex = dottedAt === address.length ? address : `${address.slice(0, dottedAt)}${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`
