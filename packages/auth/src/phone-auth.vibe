@@ -339,7 +339,11 @@ export function normalizeIpPrefix(ipAddress: string): string {
 
 function resolveCountryEligibility(phoneE164: string, allowedCountries: ReadonlyArray<string>): CountryEligibility {
   const list = allowedCountries.length > 0 ? allowedCountries : DEFAULT_ALLOWED_COUNTRIES
-  const matched = list.find((prefix) => prefix.startsWith("+") && phoneE164.startsWith(prefix))
+  // Longest matching prefix wins, so a specific opt-in (e.g. +441481)
+  // beats +44 regardless of list order.
+  const matched = list
+    .filter((prefix) => prefix.startsWith("+") && phoneE164.startsWith(prefix))
+    .sort((a, b) => b.length - a.length)[0]
   if (matched === undefined) return "CountryBlocked"
   if (matched === "+1") return "CountryUs"
   if (matched === "+44") return "CountryUk"
@@ -1065,6 +1069,9 @@ effect function sendPhoneChallenge(input: {
     effect {
       const lookup = try checkTwilioLookup(normalizedPhone, input.config)
       if (normalizedPhone.startsWith("+1") && lookup.countryCode !== null && lookup.countryCode !== "US" && lookup.countryCode !== "CA") {
+        throw new AuthFailure({ code: "country_not_allowed", message: "Phone country is not supported yet.", status: 400 })
+      }
+      if (country === "CountryUk" && lookup.countryCode !== null && lookup.countryCode !== "GB") {
         throw new AuthFailure({ code: "country_not_allowed", message: "Phone country is not supported yet.", status: 400 })
       }
       try sendTwilioVerify(normalizedPhone, input.config)
