@@ -2222,7 +2222,7 @@ export function decodeUsersSearch(raw: unknown): {
         description: str(item.description, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
         isParody: true,
-        viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
+        viewerFollows: bool(item.viewerFollows ?? item.viewer_follows ?? item.isFollowing, false),
       });
     } else {
       accounts.push({
