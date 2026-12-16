@@ -260,8 +260,11 @@ function buildChartOptions(
   };
 }
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Compact `1H | 4H | 1D | 1W | ALL` timeframe pill strip for charts. */
-export function TimeRangeSelector({ value, onChange, disabled = false, className }: TimeRangeSelectorProps) {
+export function TimeRangeSelector({ value, onChange, disabled: disabledProp, className }: TimeRangeSelectorProps) {
+  const disabled = normalizeBool(disabledProp);
   return (
     <div role="group" aria-label="Chart time range" className={cn("inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-muted p-0.5 whitespace-nowrap", className)}>
       {MARKET_TIME_RANGES.map((range) => {
@@ -343,14 +346,14 @@ export function LightweightChartBase({
         const colors = activePalette.tones[spec.tone];
         return {
           lineColor: colors.solid,
-          topColor: spec.invertFilledArea ? colors.bottom : colors.top,
-          bottomColor: spec.invertFilledArea ? colors.top : colors.bottom,
+          topColor: normalizeBool(spec.invertFilledArea) ? colors.bottom : colors.top,
+          bottomColor: normalizeBool(spec.invertFilledArea) ? colors.top : colors.bottom,
           lineWidth: 2 as const,
-          lineVisible: spec.lineVisible ?? true,
-          invertFilledArea: spec.invertFilledArea ?? false,
+          lineVisible: normalizeBool(spec.lineVisible, true),
+          invertFilledArea: normalizeBool(spec.invertFilledArea),
           priceLineVisible: false,
           lastValueVisible: false,
-          crosshairMarkerVisible: spec.lineVisible ?? true,
+          crosshairMarkerVisible: normalizeBool(spec.lineVisible, true),
           crosshairMarkerRadius: 4,
           crosshairMarkerBackgroundColor: colors.solid,
           crosshairMarkerBorderColor: activePalette.surface,
@@ -412,7 +415,7 @@ export function LightweightChartBase({
           color: lineTone.solid,
           lineWidth: 1,
           lineStyle: LineStyle.Dashed,
-          axisLabelVisible: priceLine.axisLabelVisible ?? true,
+          axisLabelVisible: normalizeBool(priceLine.axisLabelVisible, true),
           title: priceLine.title ?? "",
         });
       };
