@@ -1211,7 +1211,8 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const leverage = num(entry.leverage, 1);
       const entryCents = num(entry.entryPriceCents ?? entry.entry_price_cents, 0);
       const markCents = num(entry.markPriceCents ?? entry.mark_price_cents, entryCents);
-      const liqCents = num(entry.liquidationPriceCents, 0);
+      const rawLiqCents = num(entry.liquidationPriceCents, 0);
+      const liqCents = entryCents > 0 && ((rawSide === "short" && rawLiqCents > 0 && rawLiqCents <= entryCents) || (rawSide !== "short" && rawLiqCents >= entryCents)) ? 0 : rawLiqCents;
       const rawEquity = entry.equityCents ?? entry.equity_cents;
       const pnlCents = rawEquity !== undefined
         ? num(rawEquity, marginCents) - marginCents
