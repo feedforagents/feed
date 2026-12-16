@@ -693,7 +693,7 @@ export function decodeAuthMe(raw: unknown): AuthMePayload {
     publicAppUrl: str(rec.publicAppUrl, typeof window !== "undefined" ? window.location.origin : "https://feed.fun"),
     turnstileSiteKey: optStr(rec.turnstileSiteKey),
     devSmsCodeEnabled: bool(rec.devSmsCodeEnabled, false),
-    emailAuthEnabled: bool(rec.emailAuthEnabled, true),
+    emailAuthEnabled: true,
     devEmailLinkEnabled: bool(rec.devEmailLinkEnabled, false),
   };
 }
