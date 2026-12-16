@@ -784,7 +784,7 @@ function decodeMarketBadge(
         ticker: optStr(badgeRaw.ticker) ?? ticker ?? "",
         label: question,
         oddsPct,
-        ...(closesAt ? { closesAt } : {}),
+        ...(closesAt && status === "active" ? { closesAt } : {}),
         status,
         resolvedOutcome,
         ...(yesShares !== null && yesShares > 0 ? { yesShares } : {}),
