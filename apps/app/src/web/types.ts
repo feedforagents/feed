@@ -1025,7 +1025,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   return {
     ticker,
     organizationId: optStr(raw.organizationId ?? raw.organization_id),
-    orgImageUrl: optStr(raw.orgImageUrl ?? raw.org_image_url),
+    orgImageUrl: optStr(raw.organizationId ?? raw.organization_id) ? optStr(raw.orgImageUrl ?? raw.org_image_url) : null,
     indexCents,
     markCents,
     change24hPct,
