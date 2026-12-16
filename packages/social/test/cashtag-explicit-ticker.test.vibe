@@ -1,0 +1,13 @@
+// spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"
+import { assert, it } from "@effect/vitest"
+import { extractCashtags } from "../src/shared.vibe"
+
+it.effect(
+  'extractCashtags reads a cashtag-spelled explicit ticker as the bare ticker it names (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  () => effect {
+    assert.deepStrictEqual(extractCashtags("long $BTC here", "$BTC"), ["BTC"])
+    assert.deepStrictEqual(extractCashtags("long here", "$$eth"), ["ETH"])
+    assert.deepStrictEqual(extractCashtags("long $BTC here", "BTC"), ["BTC"])
+    assert.deepStrictEqual(extractCashtags("long here", "$"), [])
+  },
+)

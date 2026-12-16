@@ -182,8 +182,9 @@ export function extractHashtags(text: string): string[] {
 
 export function extractCashtags(text: string, explicitTicker?: string | null): string[] {
   const seen = new Set<string>()
-  if (explicitTicker !== undefined && explicitTicker !== null && explicitTicker.trim() !== "") {
-    seen.add(explicitTicker.trim().toUpperCase())
+  const bareExplicitTicker = explicitTicker?.trim().replace(/^\$+/, "").trim()
+  if (bareExplicitTicker) {
+    seen.add(bareExplicitTicker.toUpperCase())
   }
   const pattern = /(?:^|[^a-zA-Z0-9_$])\$([a-zA-Z][a-zA-Z0-9_]{0,11})\b/g
   for (const match of text.matchAll(pattern)) {
