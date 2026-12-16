@@ -1849,7 +1849,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     viewerFollowedBy: bool(p.viewerFollowedBy, false),
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
     tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
-    openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
+    openPositionCount: str(p.kind, "user") === "npc" || str(p.kind, "user") === "actor" || str(p.kind, "user") === "character" ? null : typeof p.openPositionCount === "number" ? p.openPositionCount : null,
     posts: decodePosts(raw.posts, viewerAccountId),
     postsNextCursor: optStr(raw.nextCursor),
     positions: decodePositions(raw.positions),
