@@ -1832,7 +1832,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
         affiliations: arr(actorMetaRaw.affiliations).filter((v): v is string => typeof v === "string"),
       }
     : null;
-  const orgMetaRaw = isRecord(p.orgMeta) ? p.orgMeta : null;
+  const orgMetaRaw = str(p.kind, "user") === "npc" || str(p.kind, "user") === "actor" || str(p.kind, "user") === "character" ? null : isRecord(p.orgMeta) ? p.orgMeta : null;
   const orgMeta: AppProfileOrgMeta | null = orgMetaRaw
     ? {
         ticker: optStr(orgMetaRaw.ticker),
