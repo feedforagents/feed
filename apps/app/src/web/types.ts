@@ -1775,7 +1775,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
               : marketId
                 ? "prediction"
                 : null;
-      const read = bool(n.isRead ?? n.read, false);
+      const read = bool(n.isRead ?? n.is_read ?? n.read, false);
       const inviteStatus = str(n.inviteStatus ?? n.invite_status, "").toLowerCase();
       const invitePending =
         typeof n.invitePending === "boolean"
