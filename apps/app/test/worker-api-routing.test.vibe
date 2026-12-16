@@ -1,0 +1,23 @@
+import { assert, it } from "@effect/vitest"
+import { isWorkerApiOrMcpPath } from "../src/server/worker.vibe"
+
+it.effect("worker routing treats bare api/oauth and trailing-slash mcp as server paths", () => effect {
+  try Effect.try(() => {
+    // Bare /api and /oauth and /mcp/ used to fall through to static
+    // assets instead of reaching the router (JSON 404 / MCP handler).
+    assert.strictEqual(isWorkerApiOrMcpPath("/api"), true)
+    assert.strictEqual(isWorkerApiOrMcpPath("/oauth"), true)
+    assert.strictEqual(isWorkerApiOrMcpPath("/mcp/"), true)
+    // Existing server paths stay server paths.
+    assert.strictEqual(isWorkerApiOrMcpPath("/api/feed"), true)
+    assert.strictEqual(isWorkerApiOrMcpPath("/oauth/token"), true)
+    assert.strictEqual(isWorkerApiOrMcpPath("/mcp"), true)
+    assert.strictEqual(isWorkerApiOrMcpPath("/.well-known/oauth-authorization-server"), true)
+    assert.strictEqual(isWorkerApiOrMcpPath("/SKILL.md"), true)
+    // Page routes still go to static assets.
+    assert.strictEqual(isWorkerApiOrMcpPath("/"), false)
+    assert.strictEqual(isWorkerApiOrMcpPath("/some-page"), false)
+    assert.strictEqual(isWorkerApiOrMcpPath("/apix"), false)
+    assert.strictEqual(isWorkerApiOrMcpPath("/mcpx"), false)
+  })
+})

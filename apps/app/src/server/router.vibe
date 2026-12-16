@@ -2599,7 +2599,7 @@ effect function routeOptionalResponse(
   const statelessResponse = try resolveStatelessPublicRoute(request, config)
   if (statelessResponse !== undefined) return statelessResponse
 
-  if (path === "/mcp") {
+  if (path === "/mcp" || path === "/mcp/") {
     return try handleMcpRequest({ request, origin, authConfig: config.auth })
   }
 
@@ -2626,7 +2626,7 @@ effect function routeOptionalResponse(
     && path === "/oauth/authorize"
     && acceptHeader.includes("text/html")
     && url.searchParams.get("format") !== "json"
-  if (!isHtmlOAuthAuthorize && (path.startsWith("/api/") || path.startsWith("/oauth/"))) {
+  if (!isHtmlOAuthAuthorize && (path.startsWith("/api/") || path.startsWith("/oauth/") || path === "/api" || path === "/oauth")) {
     return jsonResponse({ error: "not_found", code: "not_found", message: `Unknown route: ${path}` }, 404)
   }
   return undefined
