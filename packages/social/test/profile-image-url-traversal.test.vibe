@@ -1,0 +1,16 @@
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
+import { assert, it } from "@effect/vitest"
+import { SocialFailure, validateProfileImageUrl } from "../src/index.vibe"
+
+it.effect('a percent-encoded parent segment in a profile image path is traversal, not an asset path (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', () => effect {
+  const ok = try validateProfileImageUrl("/assets/avatars/alice.png", "Avatar URL")
+  const encoded = try Effect.flip(validateProfileImageUrl("/assets/%2e%2e/secret.png", "Avatar URL"))
+  const encodedSlash = try Effect.flip(validateProfileImageUrl("/images/%2E%2E%2fsecret.png", "Banner URL"))
+  const malformed = try Effect.flip(validateProfileImageUrl("/assets/%zz.png", "Avatar URL"))
+  try check(() => {
+    assert.strictEqual(ok, "/assets/avatars/alice.png")
+    assert.isTrue(encoded instanceof SocialFailure)
+    assert.isTrue(encodedSlash instanceof SocialFailure)
+    assert.isTrue(malformed instanceof SocialFailure)
+  })
+})
