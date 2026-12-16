@@ -1624,7 +1624,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
           ? "UserGroup"
           : "Direct";
       const createdBy = str(c.createdBy ?? c.created_by, "");
-      const members = decodeChatMembers(c.members);
+      const members = chatType === "Direct" ? decodeChatMembers(c.members).map((m) => ({ ...m, role: "member" as const })) : decodeChatMembers(c.members);
       const peer = members.find((m) => m.memberId !== viewerId) ?? members[0] ?? null;
       const memberCount = num(c.memberCount, members.length);
       return {
