@@ -1521,7 +1521,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         accountId: str(u.accountId, handle),
         handle,
         displayName: str(u.displayName, handle),
-        bio: str(u.bio, ""),
+        bio: "",
         avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
       };
