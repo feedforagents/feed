@@ -1692,7 +1692,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
       const isAlpha = bool(inv.isAlpha, chatKind === "npc_alpha");
       return {
         id,
-        chatId: str(inv.chatId, ""),
+        chatId: str(inv.chatId ?? inv.chat_id, ""),
         chatKind,
         isAlpha,
         actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
