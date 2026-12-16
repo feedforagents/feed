@@ -31,6 +31,15 @@ function asRecord(value: unknown): Readonly<Record<string, unknown>> | undefined
   return value as Readonly<Record<string, unknown>>;
 }
 
+function trimmedOrUndefined(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function nonEmptyString(value: unknown): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
 function nonEmptyArray(value: unknown): boolean {
   return Array.isArray(value) && value.length >= 1;
 }
@@ -40,11 +49,12 @@ export function buildFeedVerificationChecks(options: {
   readonly cronSecret?: string;
   readonly includeCron?: boolean;
 } = {}): readonly EndpointCheck[] {
+  const commitSha = trimmedOrUndefined(options.commitSha);
   const checks: EndpointCheck[] = [
     {
       path: "/api/health",
       expectedStatus: 200,
-      ...(options.commitSha ? { expectedCommitSha: options.commitSha } : {}),
+      ...(commitSha ? { expectedCommitSha: commitSha } : {}),
       expectJson: (parsed) => {
         const record = asRecord(parsed);
         if (!record) return "expected JSON object from /api/health";
@@ -88,7 +98,7 @@ export function buildFeedVerificationChecks(options: {
       expectedStatus: 200,
       expectJson: (parsed) => {
         const record = asRecord(parsed);
-        return (typeof record?.authorization_endpoint === "string" && typeof record?.token_endpoint === "string")
+        return (nonEmptyString(record?.authorization_endpoint) && nonEmptyString(record?.token_endpoint))
           || "invalid OAuth authorization server metadata";
       },
     },
@@ -176,8 +186,10 @@ export function buildFeedVerificationChecks(options: {
 }
 
 export async function verifyFeedDeployment(options: FeedVerificationOptions): Promise<FeedVerificationReport> {
+  const commitSha = trimmedOrUndefined(options.commitSha);
+  const assetHash = trimmedOrUndefined(options.assetHash);
   const checks = buildFeedVerificationChecks({
-    ...(options.commitSha ? { commitSha: options.commitSha } : {}),
+    ...(commitSha ? { commitSha } : {}),
     ...(options.cronSecret ? { cronSecret: options.cronSecret } : {}),
     ...(options.includeCron !== undefined ? { includeCron: options.includeCron } : {}),
   });
@@ -188,7 +200,7 @@ export async function verifyFeedDeployment(options: FeedVerificationOptions): Pr
     maxDelayMs: options.maxDelayMs ?? 5_000,
     timeoutMs: options.timeoutMs ?? 30_000,
     throwOnFailure: options.throwOnFailure ?? false,
-    ...(options.assetHash ? { assetHash: options.assetHash } : {}),
+    ...(assetHash ? { assetHash } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
   });
 
@@ -200,7 +212,7 @@ export async function verifyFeedDeployment(options: FeedVerificationOptions): Pr
         {
           path: "/api/health",
           expectedStatus: 200,
-          ...(options.commitSha ? { expectedCommitSha: options.commitSha } : {}),
+          ...(commitSha ? { expectedCommitSha: commitSha } : {}),
           expectJson: (parsed) => asRecord(parsed)?.ok === true || "expected ok=true from secondary health check",
         },
       ],
