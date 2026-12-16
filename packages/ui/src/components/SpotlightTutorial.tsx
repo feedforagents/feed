@@ -131,7 +131,7 @@ export function SpotlightTutorial({
             variant="ghost"
             size="sm"
             disabled={isFirst}
-            onClick={() => setStepIndex((prev) => Math.max(0, prev - 1))}
+            onClick={() => setStepIndex((prev) => Math.max(0, Math.min(prev, safeSteps.length - 1) - 1))}
           >
             <ChevronLeft aria-hidden className="size-4" />
             Back
