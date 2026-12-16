@@ -1953,3 +1953,107 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('Perp close revalidates the locked position row after locking the market first (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () => effect {
+  try TestClock.setTime(Date.UTC(2026, 10, 19, 12, 0, 0))
+  try runWithSeededDb(effect {
+    try createVerifiedAccount("user-alice", "alice", 500_000)
+    try createVerifiedAccount("user-bob", "bob", 500_000)
+    const open = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 2_000,
+      leverage: 10
+    })
+    const forbiddenCode = try marketErrorCode(closePerpPosition({
+      ownerId: "user-bob",
+      positionId: open.positionId
+    }))
+    const missingCode = try marketErrorCode(closePerpPosition({
+      ownerId: "user-alice",
+      positionId: "perp-position-missing"
+    }))
+    const close = try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: open.positionId
+    })
+    const closedCode = try marketErrorCode(closePerpPosition({
+      ownerId: "user-alice",
+      positionId: open.positionId
+    }))
+    const alicePositions = try listPerpPositions("user-alice")
+    // Interleave open/add against close on the same market/position: the
+    // single-connection harness cannot race two transactions, so this pins
+    // the sequential open -> add -> partial close -> add -> full close path
+    // through the reordered locks (the concurrent deadlock argument is the
+    // lock-order comment in closePerpPosition, not claimed as raced here).
+    const reopened = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 2_000,
+      leverage: 10
+    })
+    const added = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const afterAdd = try listPerpPositions("user-alice")
+    const partial = try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: reopened.positionId,
+      closePct: 50
+    })
+    const afterPartial = try listPerpPositions("user-alice")
+    const addedAgain = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "XTRPC",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const finalClose = try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: reopened.positionId
+    })
+    const afterFinal = try listPerpPositions("user-alice")
+    try check(() => assert.deepStrictEqual(
+      {
+        forbiddenCode,
+        missingCode,
+        closeOk: close.positionId === open.positionId,
+        closedCode,
+        aliceStillOpen: alicePositions.length,
+        addSamePosition: added.positionId === reopened.positionId,
+        afterAddOpen: afterAdd.length,
+        partialOk: partial.positionId === reopened.positionId,
+        afterPartialOpen: afterPartial.length,
+        addAgainSamePosition: addedAgain.positionId === reopened.positionId,
+        finalCloseOk: finalClose.positionId === reopened.positionId,
+        afterFinalOpen: afterFinal.length
+      },
+      {
+        forbiddenCode: "FORBIDDEN",
+        missingCode: "POSITION_NOT_FOUND",
+        closeOk: true,
+        closedCode: "POSITION_CLOSED",
+        aliceStillOpen: 0,
+        addSamePosition: true,
+        afterAddOpen: 1,
+        partialOk: true,
+        afterPartialOpen: 1,
+        addAgainSamePosition: true,
+        finalCloseOk: true,
+        afterFinalOpen: 0
+      }
+    ))
+  })
+})
