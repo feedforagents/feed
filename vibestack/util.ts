@@ -152,7 +152,7 @@ export function pruneSidecars(dir: string) {
   }
   for (const mirror of rootDirs) {
     const within = path.relative(sidecars, mirror);
-    if (within.startsWith("..") || path.isAbsolute(within)) continue;
+    if (within === ".." || within.startsWith(`..${path.sep}`) || path.isAbsolute(within)) continue;
     const base = path.resolve(dir, ...within.split(path.sep).filter(Boolean).map(() => ".."));
     for (const file of existing) {
       const stem = sidecarSource.exec(file)?.[1];
