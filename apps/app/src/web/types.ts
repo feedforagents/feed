@@ -902,7 +902,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       isOwn: Boolean(viewerAccountId && authorId && viewerAccountId === authorId),
       isFollowingAuthor: bool(raw.isFollowingAuthor ?? raw.viewerFollows ?? raw.viewerFollowsAuthor, false),
       isMutedAuthor: bool(raw.isMutedAuthor ?? raw.viewerMutes, false),
-      isBlockedAuthor: bool(raw.isBlockedAuthor ?? raw.viewerBlocks, false),
+      isBlockedAuthor: bool(raw.isBlockedAuthor ?? raw.viewerBlocks ?? raw.viewer_blocks, false),
     },
   };
 }
