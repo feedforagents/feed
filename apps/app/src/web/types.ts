@@ -1693,7 +1693,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
       return {
         id,
         chatId: str(inv.chatId, ""),
-        chatKind,
+        chatKind: "user_group",
         isAlpha,
         actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
