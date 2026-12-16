@@ -1176,6 +1176,12 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
   const marketId = normalizeOptionalText(input.marketId ?? undefined)
   const rawTicker = normalizeOptionalText(input.ticker ?? undefined)
   const ticker = rawTicker === null ? null : rawTicker.toUpperCase()
+  if (ticker !== null && !/^[A-Z][A-Z0-9_]*$/.test(ticker)) {
+    throw new SocialFailure({
+      code: "InvalidInput",
+      message: "Post ticker must be a cashtag symbol (a letter followed by letters, digits, or underscores)"
+    })
+  }
   const viaClientName = normalizeOptionalText(input.viaClientName ?? undefined)
   if (input.authorKind !== "user" && viaClientName !== null) {
     throw new SocialFailure({ code: "Forbidden", message: "Non-user authors cannot specify viaClientName" })

@@ -1,0 +1,53 @@
+// spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { SocialFailure, createPost } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+effect function createPostCode(input: Parameters<typeof createPost>[0]) {
+  const attempt = effect {
+    try createPost(input)
+    return "accepted"
+  }
+  return attempt catch effect (err) => {
+    if (err instanceof SocialFailure) return err.code
+    throw err
+  }
+}
+
+it.effect(
+  'createPost rejects tickers outside the cashtag grammar instead of storing them (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  () => effect {
+    try TestClock.setTime(1_760_000_700_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([["alice", "Alice Player"]])
+
+      const invalid = try createPostCode({
+        authorId: "alice",
+        authorKind: "user",
+        content: "watching this pair",
+        ticker: "btc/usd $$$",
+        nowMs: 1_760_000_700_000
+      })
+      const prefixed = try createPostCode({
+        authorId: "alice",
+        authorKind: "user",
+        content: "watching this pair",
+        ticker: "$BTC",
+        nowMs: 1_760_000_700_100
+      })
+      const valid = try createPost({
+        authorId: "alice",
+        authorKind: "user",
+        content: "watching this pair",
+        ticker: "btc",
+        nowMs: 1_760_000_700_200
+      })
+
+      assert.deepStrictEqual(
+        { invalid, prefixed, validAccepted: valid.id !== "" },
+        { invalid: "InvalidInput", prefixed: "InvalidInput", validAccepted: true },
+      )
+    }
+  },
+)
