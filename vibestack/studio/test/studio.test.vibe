@@ -129,6 +129,9 @@ describe("Studio through its server, its files and a browser", () => {
     try fs.writeFileString(`${root}/src/app.vibe`, 'import { Machine } from "../gen/door.effect.vibe"\n')
     try fs.writeFileString(`${root}/test/app.test.vibe`, 'import { conformance } from "../gen/door.conformance.ts"\n')
     const impacted = (try Effect.try(() => manifestOf(root, { [door.file]: door.text }, { [door.file]: text }, {}))).code
+    // A rule before the first story belongs to no story, so an unchanged spec holding one has no changes.
+    const orphan = "# T\n\n### A rule\n\nProse.\n"
+    const orphanChanges = (try Effect.try(() => manifestOf(root, { [door.file]: orphan }, { [door.file]: orphan }, {}))).changes
     try fs.remove(`${root}/src`, { recursive: true })
     try fs.remove(`${root}/test`, { recursive: true })
     const origins = (try Effect.try(() => nodesOf(door.file, text))).map((n) => [n.id, n.id])
@@ -143,9 +146,10 @@ describe("Studio through its server, its files and a browser", () => {
       prose: published.body?.manifest.changes.some((c: { kind: string; what: string[] }) => c.kind === "rule" && c.what.includes("prose")),
       written: written === text,
       impacted,
+      orphanChanges,
       checking: [checking.session.job, checking.session.waiting],
       whileChecking,
-    }, { published: true, prose: true, written: true, impacted: ["src/app.vibe", "test/app.test.vibe"], checking: ["Checking", 1], whileChecking: [409, 409, 409, 409] }))
+    }, { published: true, prose: true, written: true, impacted: ["src/app.vibe", "test/app.test.vibe"], orphanChanges: [], checking: ["Checking", 1], whileChecking: [409, 409, 409, 409] }))
 
     // spec/index.md, "A finished check gives its verdict": the door's rules are new, so only review is left.
     const checked = try settled()
