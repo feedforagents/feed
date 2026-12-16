@@ -143,9 +143,11 @@ function PinnedCurrentUserBar({
   );
 }
 
+const normalizeBool = (value: unknown, fallback = false) => value === undefined ? fallback : value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+
 /** Net-profit and ROI leaderboard table with Top-3 rank badges, Players/Characters scope tabs, metric sorting, pagination, and current-user rank highlighting. */
 export function LeaderboardTable({
-  rows,
+  rows: rowsProp,
   scope = "players",
   onScopeChange,
   metric,
@@ -154,7 +156,7 @@ export function LeaderboardTable({
   sortDir = "descending",
   currentUserId,
   viewerAccountId,
-  currentUserRow,
+  currentUserRow: currentUserRowProp,
   onJumpToCurrentUser,
   page = 1,
   totalPages,
@@ -168,6 +170,9 @@ export function LeaderboardTable({
   className,
   ...props
 }: LeaderboardTableProps) {
+  const normalizeRow = (row: LeaderboardEntry): LeaderboardEntry => ({ ...row, isNpc: normalizeBool(row.isNpc), isFollowing: normalizeBool(row.isFollowing) });
+  const rows = rowsProp.map(normalizeRow);
+  const currentUserRow = currentUserRowProp ? normalizeRow(currentUserRowProp) : currentUserRowProp;
   const activeSortBy = sortBy ?? (metric ? metricToColumn[metric] : undefined);
   const canSortColumn = (col: LeaderboardSortColumn) => Boolean(onSort || (onMetricChange && columnToMetric[col]));
   const dirFor = (col: LeaderboardSortColumn) => (canSortColumn(col) ? (activeSortBy === col ? sortDir : "none") : undefined);
