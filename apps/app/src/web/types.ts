@@ -771,7 +771,7 @@ function decodeMarketBadge(
             ? formatCountdown(rawClosesAt)
             : undefined;
       const status = decodeBadgeStatus(badgeRaw.status, bool(badgeRaw.resolved, false));
-      const resolvedOutcome = decodeBadgeResolvedOutcome(badgeRaw.resolvedOutcome ?? badgeRaw.resolved_outcome);
+      const resolvedOutcome = status === "resolved" ? decodeBadgeResolvedOutcome(badgeRaw.resolvedOutcome ?? badgeRaw.resolved_outcome) : null;
       const yesShares = optNum(badgeRaw.yesShares ?? badgeRaw.yes_shares);
       const noShares = optNum(badgeRaw.noShares ?? badgeRaw.no_shares);
       const rawVolPts = optNum(badgeRaw.volumePts ?? badgeRaw.volume_pts);
