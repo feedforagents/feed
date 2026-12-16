@@ -692,7 +692,7 @@ export function decodeAuthMe(raw: unknown): AuthMePayload {
     acceptedCountries,
     publicAppUrl: str(rec.publicAppUrl, typeof window !== "undefined" ? window.location.origin : "https://feed.fun"),
     turnstileSiteKey: optStr(rec.turnstileSiteKey),
-    devSmsCodeEnabled: bool(rec.devSmsCodeEnabled, false),
+    devSmsCodeEnabled: false,
     emailAuthEnabled: bool(rec.emailAuthEnabled, true),
     devEmailLinkEnabled: bool(rec.devEmailLinkEnabled, false),
   };
