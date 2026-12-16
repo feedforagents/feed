@@ -1,0 +1,12 @@
+// spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown"
+import { assert, it } from "@effect/vitest"
+import { parseSessionCookieToken } from "../src/phone-auth.vibe"
+
+it.effect('parseSessionCookieToken skips a short duplicate session cookie and reads the valid one sent after it (spec/auth/phone.md, "Story: Onboard once, change phone, sign out everywhere, or delete after cooldown")', () => effect {
+  const valid = "valid-session-token-1234567890"
+  try Effect.try(() => assert.strictEqual(parseSessionCookieToken(`__Host-feed-session=short; __Host-feed-session=${valid}`, true), valid))
+  try Effect.try(() => assert.strictEqual(parseSessionCookieToken(`feed-session=; feed-session=${valid}`, false), valid))
+  try Effect.try(() => assert.strictEqual(parseSessionCookieToken(`__Host-feed-session=${valid}`, true), valid))
+  try Effect.try(() => assert.strictEqual(parseSessionCookieToken("__Host-feed-session=short", true), undefined))
+  try Effect.try(() => assert.strictEqual(parseSessionCookieToken(`feed-session=${valid}`, true), undefined))
+})
