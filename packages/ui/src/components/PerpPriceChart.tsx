@@ -63,7 +63,17 @@ export function PerpPriceChart({
   };
   const visible = useMemo(() => filterChartPointsByRange(data, timeRange), [data, timeRange]);
 
-  const firstPrice = visible[0]?.price ?? currentPrice;
+  // The series is sorted and de-duplicated by timestamp in LightweightChartBase,
+  // so the delta baseline must be the earliest plotted point by time, not the
+  // first array element, and must skip points the series drops.
+  const baseline = visible.reduce<PerpPricePoint | undefined>((best, pt) => {
+    if (!Number.isFinite(pt.time) || !Number.isFinite(pt.price)) return best;
+    if (best === undefined) return pt;
+    const ptMs = pt.time > 1e11 ? pt.time : pt.time * 1000;
+    const bestMs = best.time > 1e11 ? best.time : best.time * 1000;
+    return ptMs <= bestMs ? pt : best;
+  }, undefined);
+  const firstPrice = baseline?.price ?? currentPrice;
   const delta = currentPrice - firstPrice;
   const deltaPct = firstPrice > 0 ? (delta / firstPrice) * 100 : 0;
   const positive = delta >= 0;
@@ -87,7 +97,7 @@ export function PerpPriceChart({
     setSettled({ ticker, timeRange });
   }
   const settledForSelection = settled?.ticker === ticker && settled.timeRange === timeRange;
-  const showDelta = visible.length > 0 && (!loading || settledForSelection);
+  const showDelta = baseline !== undefined && (!loading || settledForSelection);
   const headerLeft = showHeader ? (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="font-mono text-2xl font-bold whitespace-nowrap text-foreground tabular-nums">{safeFormatPrice(currentPrice)}</span>
