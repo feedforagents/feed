@@ -289,7 +289,8 @@ export function checkAlchemy(root: string, env: Readonly<Record<string, string |
       detail: "Alchemy project detected, but `alchemy` CLI is not installed (run `pnpm install`)",
     };
   }
-  const hasEnvAuth = Boolean(env.CLOUDFLARE_API_TOKEN || (env.CLOUDFLARE_API_KEY && env.CLOUDFLARE_EMAIL));
+  const present = (value: string | undefined) => value !== undefined && value.trim() !== "";
+  const hasEnvAuth = present(env.CLOUDFLARE_API_TOKEN) || (present(env.CLOUDFLARE_API_KEY) && present(env.CLOUDFLARE_EMAIL));
   const profilePath = path.join(os.homedir(), ".alchemy", "profiles.json");
   const hasProfile = fs.existsSync(profilePath);
   if (hasEnvAuth) {
