@@ -1864,7 +1864,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       ...(activeClient ? { connectedClient: activeClient, connectedAgentMark: matchAgentLogo(activeClient) } : {}),
       followersCount: num(p.followersCount, 0),
       followingCount: num(p.followingCount, 0),
-      ...(balanceCents !== null ? { balancePts: formatPts(balanceCents / 100) } : {}),
+      ...(balanceCents !== null && str(p.kind, "user") !== "organization" ? { balancePts: formatPts(balanceCents / 100) } : {}),
       isFollowing: bool(p.viewerFollows, false),
       isMuted: bool(p.viewerMutes, false),
       isBlocked: bool(p.viewerBlocks, false),
