@@ -761,6 +761,8 @@ function decodeMarketBadge(
           ? badgeRaw.yesPct
           : typeof badgeRaw.oddsPct === "number"
             ? badgeRaw.oddsPct
+            : typeof badgeRaw.odds_pct === "number"
+              ? badgeRaw.odds_pct
             : num(badgeRaw.yesPriceBps, 5000) / 100;
       const oddsPct = Math.min(99, Math.max(1, Math.round(rawOdds)));
       const rawClosesAt = badgeRaw.closesAt ?? badgeRaw.closes_at ?? badgeRaw.expiresAt ?? badgeRaw.expires_at;
@@ -813,7 +815,7 @@ function decodeMarketBadge(
         kind: "perp",
         ticker: badgeTicker,
         label: str(badgeRaw.label, `Trade $${badgeTicker}`),
-        ...(typeof badgeRaw.oddsPct === "number" ? { oddsPct: badgeRaw.oddsPct } : {}),
+        ...(typeof badgeRaw.oddsPct === "number" ? { oddsPct: badgeRaw.oddsPct } : typeof badgeRaw.odds_pct === "number" ? { oddsPct: badgeRaw.odds_pct } : {}),
         ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
       };
     }
