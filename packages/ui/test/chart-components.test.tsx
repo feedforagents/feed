@@ -131,3 +131,20 @@ it("an empty perp history claims no delta at all", () => {
   expect(text).not.toContain("+0.00%");
   expect(text).not.toContain("(1H)");
 });
+
+it("a perp delta is measured from the earliest point by time, not by array position", () => {
+  const now = Date.now();
+  const text = renderText(
+    <PerpPriceChart
+      ticker="XTRPC"
+      data={[
+        { time: now, price: 100 },
+        { time: now - HOUR, price: 92 },
+      ]}
+      currentPrice={100}
+      timeRange="1D"
+      onTimeRangeChange={() => {}}
+    />,
+  );
+  expect(text).toContain("+8.70%");
+});
