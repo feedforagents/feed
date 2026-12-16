@@ -65,7 +65,14 @@ export function sshOptions(target: SshTarget): string[] {
   return options;
 }
 
-export const destination = (target: SshTarget) => (target.user ? `${target.user}@${target.host}` : target.host);
+/** The ssh destination argument. A host or user starting with `-` would be read by ssh as an option
+ * (for example `-oProxyCommand=…`), and whitespace or `@` would name a different destination than
+ * the one configured, so those are refused rather than handed to ssh. */
+export const destination = (target: SshTarget): string => {
+  if (!target.host || target.host.startsWith("-") || /[\s@]/.test(target.host)) throw new Error(`invalid ssh host: ${target.host}`);
+  if (target.user && (target.user.startsWith("-") || /[\s@]/.test(target.user))) throw new Error(`invalid ssh user: ${target.user}`);
+  return target.user ? `${target.user}@${target.host}` : target.host;
+};
 
 const quote = (arg: string) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`);
 export const shellQuote = (args: readonly string[]) => args.map(quote).join(" ");

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { largestBoat, suggestLimit } from "../cli.ts";
+import { destination } from "../ssh.ts";
 import type { RunRecord } from "../wire.ts";
 
 const GB = 1024 ** 3;
@@ -26,5 +27,18 @@ describe("largestBoat", () => {
     expect(largestBoat(["small", "default", "large"])?.type).toBe("large");
     expect(largestBoat(["small", "default", "large", "xlarge"], "default")?.type).toBe("default");
     expect(largestBoat([], "large")).toBeNull();
+  });
+});
+
+describe("destination", () => {
+  const target = (host: string, user: string | null = null) => ({ host, user, port: null, identityFile: null, hostKeyAlias: null, knownHostsFile: null });
+  it("names the configured user and host", () => {
+    expect(destination(target("example.com", "dev"))).toBe("dev@example.com");
+    expect(destination(target("::1"))).toBe("::1");
+  });
+  it("refuses a host or user ssh would read as an option", () => {
+    expect(() => destination(target("-oProxyCommand=touch /tmp/pwn"))).toThrow(/invalid ssh host/);
+    expect(() => destination(target("example.com", "-oProxyCommand=id"))).toThrow(/invalid ssh user/);
+    expect(() => destination(target("example.com other"))).toThrow(/invalid ssh host/);
   });
 });
