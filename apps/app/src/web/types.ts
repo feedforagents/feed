@@ -2059,7 +2059,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
     currentDay: num(world.currentDay ?? world.current_day, 1),
     currentHour: num(world.currentHour ?? world.current_hour, 0),
     phase: str(world.phase, "active"),
-    gameRunning: bool(world.gameRunning ?? world.game_running, true),
+    gameRunning: bool(world.gameRunning ?? world.game_running, true) && !["ended", "stopped", "paused"].includes(str(world.phase, "active").toLowerCase()),
     ticks,
     spend: {
       utcDay: str(spendRec.utcDay ?? spendRec.utc_day, new Date().toISOString().slice(0, 10)),
