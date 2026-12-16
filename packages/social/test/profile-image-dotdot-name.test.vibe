@@ -1,0 +1,12 @@
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
+import { assert, it } from "@effect/vitest"
+import { SocialFailure, validateProfileImageUrl } from "../src/index.vibe"
+
+it.effect('a profile image under a directory named with two leading dots is an asset path, not traversal (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', () => effect {
+  const ok = try validateProfileImageUrl("/assets/..foo/avatar.jpg", "Avatar URL")
+  const traversal = try Effect.flip(validateProfileImageUrl("/assets/../secret.jpg", "Avatar URL"))
+  try check(() => {
+    assert.strictEqual(ok, "/assets/..foo/avatar.jpg")
+    assert.isTrue(traversal instanceof SocialFailure)
+  })
+})
