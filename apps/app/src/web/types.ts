@@ -781,7 +781,7 @@ function decodeMarketBadge(
       return {
         kind: "prediction",
         ...(marketId ? { marketId } : {}),
-        ticker: optStr(badgeRaw.ticker) ?? ticker ?? "",
+        ticker: "",
         label: question,
         oddsPct,
         ...(closesAt ? { closesAt } : {}),
