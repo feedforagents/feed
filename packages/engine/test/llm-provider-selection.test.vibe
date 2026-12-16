@@ -1,0 +1,74 @@
+// spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation"
+import { assert, it } from "@effect/vitest"
+import { resolveLlmProviderKind } from "../src/llm-client.vibe"
+
+module llmProviderEnv {
+  import process from "node:process"
+
+  /** @throws {never} */
+  export function swapEnv(nextValues: Readonly<Record<string, string>>): Readonly<Record<string, string | undefined>> {
+    const prior: Record<string, string | undefined> = {}
+    for (const [k, v] of Object.entries(nextValues)) {
+      prior[k] = process.env[k]
+      process.env[k] = v
+    }
+    return prior
+  }
+
+  /** @throws {never} */
+  export function resetEnv(prior: Readonly<Record<string, string | undefined>>): void {
+    for (const [k, v] of Object.entries(prior)) {
+      if (v === undefined) {
+        Reflect.deleteProperty(process.env, k)
+      } else {
+        process.env[k] = v
+      }
+    }
+  }
+}
+import { resetEnv, swapEnv } from llmProviderEnv
+
+const ALL_PROVIDERS: Readonly<Record<string, string>> = {
+  SURPLUS_BASE_URL: "https://api.surplusintelligence.ai/v1",
+  OPENROUTER_API_KEY: "test-openrouter-key",
+  OPENAI_API_KEY: "test-openai-key",
+  OLLAMA_BASE_URL: "http://127.0.0.1:11434/v1",
+}
+
+it.effect('resolveLlmProviderKind honors LLM_PROVIDER instead of always preferring a paid provider (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => effect {
+  try Effect.try(() => {
+    let prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: "ollama" })
+    try {
+      assert.strictEqual(resolveLlmProviderKind(), "ollama")
+    } finally {
+      resetEnv(prior)
+    }
+    prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: "openai" })
+    try {
+      assert.strictEqual(resolveLlmProviderKind(), "openai")
+    } finally {
+      resetEnv(prior)
+    }
+    // A selected provider that is not configured must not silently fall
+    // through to a paid provider.
+    prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: "ollama", OLLAMA_BASE_URL: "" })
+    try {
+      assert.strictEqual(resolveLlmProviderKind(), "offline-fallback")
+    } finally {
+      resetEnv(prior)
+    }
+    // No selection (or an unknown one) keeps the historical precedence.
+    prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: "" })
+    try {
+      assert.strictEqual(resolveLlmProviderKind(), "surplus")
+    } finally {
+      resetEnv(prior)
+    }
+    prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: "unknown-provider" })
+    try {
+      assert.strictEqual(resolveLlmProviderKind(), "surplus")
+    } finally {
+      resetEnv(prior)
+    }
+  })
+})

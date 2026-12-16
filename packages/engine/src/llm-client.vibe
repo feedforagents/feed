@@ -50,8 +50,21 @@ interface LlmProviderConfig {
 }
 
 function resolveLlmProviderConfig(): LlmProviderConfig {
+  // LLM_PROVIDER (.env.example) selects one provider explicitly. When it
+  // names a known provider, only that branch may run, so copying
+  // .env.example with LLM_PROVIDER=ollama cannot silently spend through a
+  // paid provider whose keys are also present. An empty or unknown value
+  // keeps the historical precedence below.
+  const selectedProvider = readEnv("LLM_PROVIDER")?.trim().toLowerCase()
+  const providerSelected = (provider: LlmProviderKind): boolean =>
+    selectedProvider !== "surplus" &&
+    selectedProvider !== "openrouter" &&
+    selectedProvider !== "openai" &&
+    selectedProvider !== "ollama"
+      ? true
+      : selectedProvider === provider
   const surplusUrl = readEnv("SURPLUS_BASE_URL")?.trim()
-  if (surplusUrl && surplusUrl.length > 0) {
+  if (providerSelected("surplus") && surplusUrl && surplusUrl.length > 0) {
     return {
       provider: "surplus",
       endpoint: `${surplusUrl.replace(/\/+$/, "")}/chat/completions`,
@@ -60,7 +73,7 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
     }
   }
   const openrouterKey = readEnv("OPENROUTER_API_KEY")?.trim()
-  if (openrouterKey && openrouterKey.length > 0) {
+  if (providerSelected("openrouter") && openrouterKey && openrouterKey.length > 0) {
     return {
       provider: "openrouter",
       endpoint: "https://openrouter.ai/api/v1/chat/completions",
@@ -69,7 +82,7 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
     }
   }
   const openaiKey = readEnv("OPENAI_API_KEY")?.trim()
-  if (openaiKey && openaiKey.length > 0) {
+  if (providerSelected("openai") && openaiKey && openaiKey.length > 0) {
     return {
       provider: "openai",
       endpoint: "https://api.openai.com/v1/chat/completions",
@@ -78,7 +91,7 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
     }
   }
   const ollamaUrl = readEnv("OLLAMA_BASE_URL")?.trim()
-  if (ollamaUrl && ollamaUrl.length > 0) {
+  if (providerSelected("ollama") && ollamaUrl && ollamaUrl.length > 0) {
     return {
       provider: "ollama",
       endpoint: `${ollamaUrl.replace(/\/+$/, "")}/v1/chat/completions`,
@@ -87,6 +100,10 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
     }
   }
   return { provider: "offline-fallback", endpoint: "", apiKey: "", model: "deterministic-local" }
+}
+
+export function resolveLlmProviderKind(): LlmProviderKind {
+  return resolveLlmProviderConfig().provider
 }
 
 export function hasLiveLlmProvider(): boolean {
