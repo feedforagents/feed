@@ -1646,7 +1646,7 @@ effect function handleSocialChatsAndNotifications(
   }
   if (method === "GET" && path === "/api/chats") {
     const session = try requireSession(request, config)
-    return jsonResponse({ chats: try listChats(session.accountId) })
+    return jsonResponse({ chats: try listChats(session.accountId, clampIntQuery(url, "limit", 50, 1, 200)) })
   }
   if (method === "GET" && (path === "/api/chats/invites" || path === "/api/chats/alpha-invites")) {
     const session = try requireSession(request, config)
