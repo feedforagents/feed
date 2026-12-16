@@ -1,0 +1,10 @@
+// spec/markets/prediction.md, "Story: Close on schedule, review, resolve, or cancel"
+import { assert, it } from "@effect/vitest"
+import { parseClosedOutcomeFilter } from "../src/analytics.vibe"
+
+it.effect('a canceled closed-positions filter reads as cancelled, not all (spec/markets/prediction.md, "Story: Close on schedule, review, resolve, or cancel")', () => effect {
+  try Effect.try(() => assert.strictEqual(parseClosedOutcomeFilter("canceled"), "cancelled"))
+  try Effect.try(() => assert.strictEqual(parseClosedOutcomeFilter(" Canceled "), "cancelled"))
+  try Effect.try(() => assert.strictEqual(parseClosedOutcomeFilter("cancelled"), "cancelled"))
+  try Effect.try(() => assert.strictEqual(parseClosedOutcomeFilter("bogus"), "all"))
+})
