@@ -1842,7 +1842,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   return {
     id,
     kind: str(p.kind, "user"),
-    postsCount: num(p.postsCount, 0),
+    postsCount: num(p.postsCount ?? p.posts_count, 0),
     createdAtMs,
     actorMeta,
     orgMeta,
