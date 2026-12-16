@@ -2217,7 +2217,7 @@ export function decodeUsersSearch(raw: unknown): {
       actors.push({
         id: str(item.id, handle),
         username: handle,
-        name: str(item.displayName ?? item.name, handle),
+        name: handle,
         tier: str(item.tier, "NPC"),
         description: str(item.description, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
