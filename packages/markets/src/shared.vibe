@@ -159,6 +159,8 @@ export function toSpecPerpPosition(row: Row): PerpPosition {
 
 export function ceilDivProduct(a: number, b: number, denom: number): number {
   if (denom <= 0 || !Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(denom)) return 0
+  // Truncating a fractional operand first would change the quotient (a denom below 1 became 0).
+  if (!Number.isInteger(a) || !Number.isInteger(b) || !Number.isInteger(denom)) return Math.ceil((a * b) / denom)
   try {
     const bigA = BigInt(Math.trunc(a))
     const bigB = BigInt(Math.trunc(b))

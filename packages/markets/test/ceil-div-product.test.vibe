@@ -1,0 +1,14 @@
+// spec/markets/prediction.md, "Story: Open and trade a prediction market"
+import { assert, it } from "@effect/vitest"
+import { ceilDivProduct } from "../src/shared.vibe"
+
+it.effect(
+  'ceilDivProduct ceilings a fractional product instead of truncating its operands first (spec/markets/prediction.md, "Story: Open and trade a prediction market")',
+  () => effect {
+    assert.strictEqual(ceilDivProduct(3, 1, 0.5), 6)
+    assert.strictEqual(ceilDivProduct(1.5, 2, 2), 2)
+    assert.strictEqual(ceilDivProduct(10, 10, 3), 34)
+    assert.strictEqual(ceilDivProduct(-7, 1, 2), -3)
+    assert.strictEqual(ceilDivProduct(1, 1, 0), 0)
+  },
+)
