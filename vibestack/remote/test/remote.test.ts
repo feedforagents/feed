@@ -14,7 +14,7 @@ import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../mach
 import { emptyLedger, type Ledger } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
-import { providerFor } from "../provider.ts";
+import { freeMemoryBytes, providerFor } from "../provider.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { around, harvest, ledgerAfter, seedPool } from "../warm.ts";
 import { decodeFromBox, decodeToBox, encode, isJobKey, lineReader, type FromBox, type JobKey, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
@@ -1102,6 +1102,13 @@ describe("providers", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it("reads a box's free memory only from a number it actually printed", () => {
+    expect(freeMemoryBytes("1024\n")).toBe(1024 * 1024);
+    expect(freeMemoryBytes("")).toBe(-1);
+    expect(freeMemoryBytes("awk: not found")).toBe(-1);
+    expect(freeMemoryBytes("-5")).toBe(-1);
   });
 
   it("reads boat's JSON and JSON-lines output", () => {
