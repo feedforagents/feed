@@ -1,0 +1,12 @@
+// spec/engine/index.md, "Story: Run non-blocking minute ticks and D-25 bounded NPC loops"
+import { assert, it } from "@effect/vitest"
+import { sanitizeText } from "../src/shared.vibe"
+
+it.effect(
+  'sanitizeText drops bidi and zero-width format characters instead of publishing them (spec/engine/index.md, "Story: Run non-blocking minute ticks and D-25 bounded NPC loops")',
+  () => effect {
+    assert.strictEqual(sanitizeText("pay \u202Etxt\u202C now\u200B!", 100), "pay txt now!")
+    assert.strictEqual(sanitizeText("a\u0085b", 100), "a b")
+    assert.strictEqual(sanitizeText("plain text", 100), "plain text")
+  },
+)
