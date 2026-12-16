@@ -1127,7 +1127,7 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
   const ticker = optStr(rec.ticker);
   if (!ticker) return null;
   const entryPriceCents = num(rec.executionPriceCents ?? rec.entryPriceCents, 0);
-  const liquidationPriceCents = num(rec.estimatedLiquidationPriceCents ?? rec.liquidationPriceCents, 0);
+  const liquidationPriceCents = num(rec.estimatedLiquidationPriceCents ?? rec.liquidationPriceCents ?? rec.liquidation_price_cents, 0);
   return {
     ticker,
     side: str(rec.side, "long").toLowerCase() === "short" ? "short" : "long",
