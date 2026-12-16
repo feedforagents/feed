@@ -1654,7 +1654,7 @@ effect function handleSocialChatsAndNotifications(
     const kind: GroupInviteFilterKind = path === "/api/chats/alpha-invites"
       ? "npc_alpha"
       : rawKind === "npc_alpha" || rawKind === "user_group" ? rawKind : "all"
-    return jsonResponse({ invites: try listPendingGroupInvites(session.accountId, kind) })
+    return jsonResponse({ invites: try listPendingGroupInvites(session.accountId, kind, clampIntQuery(url, "limit", 50, 1, 200)) })
   }
   const inviteRespondMatch = /^\/api\/chats\/(?:alpha-)?invites\/([^/]+)\/respond$/.exec(path)
   if (method === "POST" && inviteRespondMatch !== null) {
