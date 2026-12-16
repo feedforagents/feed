@@ -1518,7 +1518,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       const handle = optStr(u.handle);
       if (!handle) return null;
       return {
-        accountId: str(u.accountId, handle),
+        accountId: str(u.accountId ?? u.account_id, handle),
         handle,
         displayName: str(u.displayName, handle),
         bio: str(u.bio, ""),
