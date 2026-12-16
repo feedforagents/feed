@@ -1859,7 +1859,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
       ...(avatarUrl ? { avatarUrl } : {}),
       ...(bannerUrl ? { bannerUrl } : {}),
       ...(bio ? { bio } : {}),
-      ...(joinedLabel ? { joinedLabel } : {}),
+      ...(joinedLabel && !orgMetaRaw ? { joinedLabel } : {}),
       isNpcParody: bool(p.isParody ?? p.isNpcParody, false),
       ...(activeClient ? { connectedClient: activeClient, connectedAgentMark: matchAgentLogo(activeClient) } : {}),
       followersCount: num(p.followersCount, 0),
