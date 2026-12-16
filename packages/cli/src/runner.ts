@@ -84,6 +84,29 @@ function extractFlags<F extends FlagSpecs>(
   return parsed as FlagValues<F>;
 }
 
+/**
+ * Node's parseArgs reads `-p=value` as the value `=value` for a short string flag, while the long
+ * form `--package=value` reads `value`. Rewrite the short form to the long one so both spellings
+ * of the same flag carry the same value; tokens after `--` are positionals and stay untouched.
+ */
+function normalizeShortEquals(argv: readonly string[], flags: FlagSpecs): string[] {
+  const stringShorts = new Map<string, string>();
+  for (const [name, spec] of Object.entries(flags)) {
+    if (spec.kind === "string" && spec.short) stringShorts.set(spec.short, name);
+  }
+  let passthrough = false;
+  return argv.map((token) => {
+    if (passthrough) return token;
+    if (token === "--") {
+      passthrough = true;
+      return token;
+    }
+    const match = /^-([^-])=(.*)$/s.exec(token);
+    const name = match ? stringShorts.get(match[1]) : undefined;
+    return match && name ? `--${name}=${match[2]}` : token;
+  });
+}
+
 export function defineCommand<const F extends FlagSpecs = Record<never, never>>(
   spec: CommandSpec<F>,
 ): RegisteredCommand {
@@ -98,7 +121,7 @@ export function defineCommand<const F extends FlagSpecs = Record<never, never>>(
       let parsed: ReturnType<typeof parseArgs>;
       try {
         parsed = parseArgs({
-          args: [...argv],
+          args: normalizeShortEquals(argv, flags),
           options: parseConfig,
           allowPositionals: true,
           strict: true,
