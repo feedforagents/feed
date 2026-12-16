@@ -1391,7 +1391,7 @@ export function decodeLeaderboardPage(
   return {
     scope,
     metric,
-    entries,
+    entries: scope === "characters" ? entries : entries.map((e) => ({ ...e, isNpc: false })),
     totalCount,
     totalPages,
     page,
