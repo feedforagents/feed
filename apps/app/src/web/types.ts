@@ -1040,7 +1040,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
       kind: "perp",
       id: ticker,
       ticker,
-      name: str(raw.name, ticker),
+      name: str(raw.name ?? raw.displayName ?? raw.marketName ?? raw.market_name, ticker),
       indexPricePts: formatPts(indexCents / 100),
       markPricePts: formatPts(markCents / 100),
       fundingRatePct: `${(fundingRateBps / 100).toFixed(2)}%`,
@@ -1485,7 +1485,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   return {
     id,
     authorOrgId: optStr(rec.authorOrgId ?? rec.author_org_id),
-    title: str(rec.title, "Dispatch"),
+    title: str(rec.title ?? rec.headline ?? rec.articleTitle ?? rec.article_title, "Dispatch"),
     summary: str(rec.summary, ""),
     body: str(rec.body, str(rec.summary, "")),
     source: str(rec.authorOrgName ?? rec.source, "Feed Wire"),
@@ -1535,7 +1535,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       return {
         id: str(a.id, username),
         username,
-        name: str(a.name, username),
+        name: str(a.name ?? a.displayName, username),
         tier: str(a.tier, "NPC"),
         description: str(a.description, ""),
         avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl),
@@ -1551,7 +1551,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       if (!id) return null;
       return {
         id,
-        name: str(o.name, id),
+        name: str(o.name ?? o.displayName ?? o.orgName ?? o.org_name, id),
         ticker: optStr(o.ticker),
         orgType: str(o.orgType, "org"),
         description: str(o.description, ""),
@@ -1630,7 +1630,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
       return {
         id,
         chatType,
-        title: str(c.title, peer?.displayName ?? "Chat"),
+        title: str(c.title ?? c.name, peer?.displayName ?? "Chat"),
         subtitle: optStr(c.tier) ? `Tier ${str(c.tier)}` : chatType === "Direct" && peer ? `@${peer.handle}` : chatType === "Direct" ? "Direct message" : "Group chat",
         memberCount,
         unreadCount: num(c.unreadCount, 0),
@@ -1698,7 +1698,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
         actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
-        chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
+        chatTitle: str(inv.chatTitle ?? inv.title ?? inv.name, isAlpha ? "Alpha Group" : "Group Chat"),
         tier: optStr(inv.tier),
         status: str(inv.status, "pending"),
       };
