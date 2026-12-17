@@ -150,6 +150,11 @@
   }
 
   function renderPredictionProbChart(yesSeries) {
+    yesSeries = (yesSeries || [])
+      .filter(function (v) { return Number.isFinite(v); })
+      .map(function (v) { return Math.min(100, Math.max(0, v)); });
+    if (yesSeries.length === 0) return "";
+    if (yesSeries.length === 1) yesSeries = [yesSeries[0], yesSeries[0]];
     var w = 640;
     var h = 220;
     var padX = 8;
