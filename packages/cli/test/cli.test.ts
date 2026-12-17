@@ -211,6 +211,16 @@ describe("project CLI", () => {
     });
   });
 
+  test.each(["--dry-run", "--destroy"])("deploy rejects --verify with %s instead of silently skipping verification", async (flag) => {
+    const { exitCode, output } = await runJsonCommand(["deploy", "--verify", flag, "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toMatchObject({
+      ok: false,
+      command: "deploy",
+      error: `Cannot combine --verify with ${flag}.`,
+    });
+  });
+
   test.each(["produciton", "", "   "])("verify-live rejects --stage %j instead of probing the local server", async (stage) => {
     const { exitCode, output } = await runJsonCommand(["verify-live", `--stage=${stage}`, "--json"]);
     expect(exitCode).toBe(2);
