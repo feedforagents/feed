@@ -63,6 +63,7 @@ export interface WorkerEnv extends Readonly<Record<string, unknown>> {
 }
 
 const bootstrappedConnections = new Set<string>()
+const bootstrappingConnections = new Map<string, Promise<void>>()
 let workerIsolateId: string | undefined
 const isolateBusRuntimes = new Map<string, ManagedRuntime.ManagedRuntime<RealtimeBus, never>>()
 
@@ -149,8 +150,21 @@ effect function bootstrapDatabase(): void!StoreFailure!Store {
 
 async function ensureBootstrapped(connectionString: string, dbLayer: Layer.Layer<Store, StoreFailure>): Promise<void> {
   if (bootstrappedConnections.has(connectionString)) return
-  await Effect.runPromise(Effect.provide(bootstrapDatabase(), dbLayer))
-  bootstrappedConnections.add(connectionString)
+  let pending = bootstrappingConnections.get(connectionString)
+  if (pending === undefined) {
+    pending = (async () => {
+      await Effect.runPromise(Effect.provide(bootstrapDatabase(), dbLayer))
+      bootstrappedConnections.add(connectionString)
+    })()
+    bootstrappingConnections.set(connectionString, pending)
+    const clearPending = () => {
+      if (bootstrappingConnections.get(connectionString) === pending) {
+        bootstrappingConnections.delete(connectionString)
+      }
+    }
+    pending.then(clearPending, clearPending)
+  }
+  await pending
 }
 
 effect function readBusService(): RealtimeBus.Shape!!RealtimeBus {
