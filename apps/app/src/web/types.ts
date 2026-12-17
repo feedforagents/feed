@@ -835,7 +835,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const authorId = str(raw.authorId ?? raw.author_id, "");
   const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown");
   const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle);
-  const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
+  const createdAtMs = num(raw.createdAt ?? raw.created_at ?? raw.postedAt ?? raw.posted_at, 0);
   const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
   const quoteRaw = raw.quotePost;
   const quoteAvatar = isRecord(quoteRaw) ? optStr(quoteRaw.avatarUrl ?? quoteRaw.authorAvatarUrl) : null;
@@ -1436,7 +1436,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
       if (!isRecord(entry)) return null;
       const id = optStr(entry.id);
       if (!id) return null;
-      const createdAtMs = num(entry.createdAt ?? entry.created_at, 0);
+      const createdAtMs = num(entry.createdAt ?? entry.created_at ?? entry.postedAt ?? entry.posted_at, 0);
       return {
         id,
         kind: str(entry.kind, "entry"),
@@ -1655,7 +1655,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       if (!id) return null;
       const senderId = str(m.senderId ?? m.sender_id, "");
       const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
-      const createdAtMs = num(m.createdAt ?? m.created_at, 0);
+      const createdAtMs = num(m.createdAt ?? m.created_at ?? m.postedAt ?? m.posted_at, 0);
       const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
       const reactions = arr(m.reactions)
         .map((r) => {
@@ -1754,7 +1754,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       if (!id) return null;
       const eventKind = toNotificationEventKind(str(n.kind, "reply"));
       const kind = toUiNotificationKind(eventKind);
-      const createdAtMs = num(n.createdAt ?? n.created_at, 0);
+      const createdAtMs = num(n.createdAt ?? n.created_at ?? n.postedAt ?? n.posted_at, 0);
       const actorName = optStr(n.actorName ?? n.actor_name);
       const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
       const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
@@ -2142,7 +2142,7 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
       if (!isRecord(r)) return null;
       const id = optStr(r.id);
       if (!id) return null;
-      const createdAtMs = num(r.createdAt ?? r.created_at, 0);
+      const createdAtMs = num(r.createdAt ?? r.created_at ?? r.postedAt ?? r.posted_at, 0);
       return {
         id,
         reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id, "user"),
@@ -2190,7 +2190,7 @@ export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFac
       if (!isRecord(f)) return null;
       const id = optStr(f.id);
       if (!id) return null;
-      const createdAtMs = num(f.createdAt ?? f.created_at, 0);
+      const createdAtMs = num(f.createdAt ?? f.created_at ?? f.postedAt ?? f.posted_at, 0);
       return {
         id,
         factText: str(f.factText ?? f.fact_text, ""),
