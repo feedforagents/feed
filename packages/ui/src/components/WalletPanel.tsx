@@ -453,7 +453,10 @@ export function WalletPanel({
                   </TableCell>
                 </TableRow>
               ) : (
-                ledgerEntries.map((entry) => (
+                ledgerEntries.map((entry) => {
+                  const normalizedDeltaPts = Number.isFinite(entry.deltaPts) ? entry.deltaPts : 0;
+                  const normalizedBalanceAfterPts = Number.isFinite(entry.balanceAfterPts) ? entry.balanceAfterPts : 0;
+                  return (
                   <TableRow key={entry.id}>
                     <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                       {entry.timestampLabel}
@@ -462,16 +465,17 @@ export function WalletPanel({
                     <TableCell
                       className={cn(
                         "text-right font-mono font-semibold tabular-nums",
-                        entry.deltaPts >= 0 ? "text-ok" : "text-destructive",
+                        normalizedDeltaPts >= 0 ? "text-ok" : "text-destructive",
                       )}
                     >
-                      {formatPts(entry.deltaPts, true)}
+                      {formatPts(normalizedDeltaPts, true)}
                     </TableCell>
                     <TableCell className="text-right font-mono text-muted-foreground tabular-nums">
-                      {formatPts(entry.balanceAfterPts)}
+                      {formatPts(normalizedBalanceAfterPts)}
                     </TableCell>
                   </TableRow>
-                ))
+                  );
+                })
               )}
             </TableBody>
           </Table>
