@@ -50,6 +50,7 @@ import {
   validateNpcTradingDecision,
 } from "../src/index.vibe"
 import { actors as packActors } from "@repo/pack-default"
+import { recordTickHealth } from "../src/shared.vibe"
 
 module nodeEnv {
   import process from "node:process"
@@ -1279,5 +1280,17 @@ it.effect('Failed live LLM calls the provider answers stay uncertain until recon
         assert.strictEqual(toInt(redirectRows[0]?.reserved_micros), 10_000)
       })
     }, { location: "http://127.0.0.1:1/v1/chat/completions" })
+  })
+}))
+
+it.effect('Tick health records a non-finite duration or pending count as zero instead of failing the integer columns (spec/engine/index.md, "Story: Run non-blocking minute ticks and D-25 bounded NPC loops")', () => scoped(effect {
+  const startMs = Date.UTC(2026, 11, 18, 2, 0, 0)
+  try withSeededEngine(startMs, effect {
+    try recordTickHealth("non-finite-probe", startMs, "ok", null, Number.NaN, null, Number.POSITIVE_INFINITY)
+    const rows = try queryRows("SELECT pending_count, duration_ms FROM feed_tick_health WHERE job_name = 'non-finite-probe'")
+    try check(() => {
+      assert.strictEqual(toInt(rows[0]?.pending_count), 0)
+      assert.strictEqual(toInt(rows[0]?.duration_ms), 0)
+    })
   })
 }))

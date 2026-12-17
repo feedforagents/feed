@@ -254,8 +254,8 @@ export effect function recordTickHealth(
   durationMs: number,
 ): void!StoreFailure!Store {
   const store = try Store
-  const safeDuration = Math.max(0, Math.floor(durationMs))
-  const safePending = Math.max(0, Math.floor(pendingCount))
+  const safeDuration = Number.isFinite(durationMs) ? Math.max(0, Math.floor(durationMs)) : 0
+  const safePending = Number.isFinite(pendingCount) ? Math.max(0, Math.floor(pendingCount)) : 0
   const successAt = status === "ok" ? nowMs : null
   const truncatedError = lastError === null ? null : sanitizeText(lastError, 500)
   try store.transaction(effect (tx: Tx) => {
