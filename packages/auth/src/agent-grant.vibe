@@ -153,6 +153,9 @@ export effect function connectSingleAgentGrantInTx(
   input: Omit<ConnectSingleAgentGrantInput, "tx">,
   now: number
 ): ConnectAgentGrantResult!(AuthFailure | StoreFailure) {
+  if (input.ttlSeconds !== undefined) {
+    throw new AuthFailure({ code: "invalid_request", message: "ttlSeconds is not supported for agent grants; a grant does not expire by TTL, so it is refused instead of silently ignored.", status: 400 })
+  }
   const clientId = input.clientId.trim()
   const clientName = input.clientName.trim()
   if (input.accountId === "" || clientId === "" || clientName === "") {

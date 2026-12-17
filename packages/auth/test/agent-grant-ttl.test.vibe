@@ -1,0 +1,28 @@
+// spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { migrateFeedSchema } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { AuthFailure, connectSingleAgentGrant } from "../src/index.vibe"
+
+effect function refusedCode<A, E, R>(program: A!E!R): string!!R {
+  return effect {
+    const value = try program
+    return `unexpected_success:${JSON.stringify(value)}`
+  } catch (err) => err instanceof AuthFailure ? `${err.status}:${err.code}` : String(err)
+}
+
+it.effect('Connecting an agent with a ttlSeconds is refused instead of silently granting a grant with no TTL expiry (spec/auth/agentGrant.md, "Story: Connect at most one agent per account with clear attribution")', () => effect {
+  try TestClock.setTime(Date.now())
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const code = try refusedCode(connectSingleAgentGrant({
+      accountId: "acct-ttl",
+      clientId: "client-ttl",
+      clientName: "TTL Agent",
+      scopes: ["read"],
+      ttlSeconds: 3600
+    }))
+    try Effect.try(() => assert.strictEqual(code, "400:invalid_request"))
+  }
+}, 60_000)
