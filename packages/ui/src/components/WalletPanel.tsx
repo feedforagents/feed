@@ -125,6 +125,11 @@ function formatSignedPct(pct: number): string {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
 
+const normalizePositionSide = (side: WalletOpenPosition["side"]): WalletOpenPosition["side"] =>
+  (["Long", "Short", "YES", "NO"] as const).find((key) => key.toLowerCase() === String(side).trim().toLowerCase()) ?? side;
+const normalizePositionKind = (kind: WalletOpenPosition["kind"]): WalletOpenPosition["kind"] =>
+  (["perp", "prediction"] as const).find((key) => key === String(kind).trim().toLowerCase()) ?? kind;
+
 function WalletHeroMetrics({ summary }: { summary: WalletSummary }) {
   const profitPositive = summary.netProfitPts >= 0;
   return (
@@ -195,19 +200,21 @@ function OpenPositionsSection({
           <p className="py-6 text-center text-sm text-muted-foreground">No open positions.</p>
         ) : (
           positions.map((pos) => {
-            const bullish = pos.side === "Long" || pos.side === "YES";
+            const normalizedSide = normalizePositionSide(pos.side);
+            const normalizedKind = normalizePositionKind(pos.kind);
+            const bullish = normalizedSide === "Long" || normalizedSide === "YES";
             const positive = pos.pnlPts >= 0;
             const nearLiq = pos.liquidationDistancePct !== undefined && pos.liquidationDistancePct < 5;
             return (
               <div key={pos.id} className="flex flex-col gap-2 bg-background py-3 first:pt-0">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <Badge variant={bullish ? "ok" : "destructive"} className="font-mono">{pos.side}</Badge>
+                    <Badge variant={bullish ? "ok" : "destructive"} className="font-mono">{normalizedSide}</Badge>
                     {pos.leverage ? <Badge variant="outline" className="font-mono">{pos.leverage}x</Badge> : null}
                     {onSelectPosition ? (
                       <button
                         type="button"
-                        onClick={() => onSelectPosition(pos.id, pos.kind)}
+                        onClick={() => onSelectPosition(pos.id, normalizedKind)}
                         className={cn(focusRing, "truncate rounded-sm text-left text-sm font-semibold text-foreground hover:underline")}
                       >
                         {pos.marketLabel}
@@ -245,7 +252,7 @@ function OpenPositionsSection({
                     variant="outline"
                     size="sm"
                     disabled={submitting}
-                    onClick={() => onClosePosition(pos.id, pos.kind)}
+                    onClick={() => onClosePosition(pos.id, normalizedKind)}
                     className="self-end"
                   >
                     Close
@@ -321,13 +328,14 @@ function ClosedPositionsSection({
               const isCancelled = pos.outcome === "cancelled";
               const isEven = !isCancelled && (pos.outcome === "even" || pos.realizedPnlPts === 0);
               const won = !isCancelled && !isEven && (pos.outcome === "won" || pos.realizedPnlPts > 0);
+              const normalizedSide = normalizePositionSide(pos.side);
               const badgeVariant = isCancelled || isEven ? "secondary" : won ? "ok" : "destructive";
               const pnlToneClass = isCancelled || isEven ? "text-muted-foreground" : won ? "text-ok" : "text-destructive";
               return (
                 <li key={pos.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant={badgeVariant} className="font-mono">{pos.side}</Badge>
+                      <Badge variant={badgeVariant} className="font-mono">{normalizedSide}</Badge>
                       {isCancelled ? (
                         <Badge variant="secondary">Cancelled</Badge>
                       ) : isEven ? (
