@@ -646,8 +646,8 @@ export function decodeAgentGrant(raw: unknown): AgentGrantSummary | null {
     clientName,
     agentMark: matchAgentLogo(clientName),
     scopes: decodeScopesRecord(raw.scopes ?? raw.scopeSet),
-    connectedAt: typeof raw.connectedAt === "string" ? raw.connectedAt : formatTimeLabel(num(raw.createdAt ?? raw.created_at)),
-    lastUsedAt: typeof raw.lastUsedAt === "string" ? raw.lastUsedAt : formatTimeLabel(num(raw.lastUsedAt ?? raw.last_used_at)),
+    connectedAt: typeof raw.connectedAt === "string" ? raw.connectedAt : formatTimeLabel(num(raw.createdAt ?? raw.created_at ?? raw.dateMs ?? raw.date_ms)),
+    lastUsedAt: typeof raw.lastUsedAt === "string" ? raw.lastUsedAt : formatTimeLabel(num(raw.lastUsedAt ?? raw.last_used_at ?? raw.dateMs ?? raw.date_ms)),
   };
 }
 
@@ -712,7 +712,7 @@ function decodeBadgeSparkline(raw: unknown): Array<{ time: number; yesProbabilit
         yesProbability: Math.min(1, Math.max(0, ratio)),
       });
     } else if (isRecord(item)) {
-      const time = num(item.time ?? item.recordedAt ?? item.timestamp, now - (list.length - 1 - i) * 60_000);
+      const time = num(item.time ?? item.recordedAt ?? item.timestamp ?? item.dateMs ?? item.date_ms, now - (list.length - 1 - i) * 60_000);
       const rawProb =
         item.yesProbability !== undefined
           ? num(item.yesProbability, 0.5)
@@ -2107,7 +2107,7 @@ export function decodePnlHistory(raw: unknown): ReadonlyArray<LightweightChartPo
   return list
     .map((pt): LightweightChartPoint | null => {
       if (!isRecord(pt)) return null;
-      const time = num(pt.timestamp ?? pt.time, 0);
+      const time = num(pt.timestamp ?? pt.time ?? pt.dateMs ?? pt.date_ms, 0);
       if (time <= 0) return null;
       const value = pt.pnlCents !== undefined
         ? num(pt.pnlCents, 0) / 100
