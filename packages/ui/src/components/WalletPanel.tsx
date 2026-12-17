@@ -386,6 +386,10 @@ export function WalletPanel({
   className,
   ...props
 }: WalletPanelProps) {
+  const normalizedPnlTimeRange =
+    (["1H", "4H", "1D", "1W", "ALL"] as const).find(
+      (range) => range === (typeof pnlTimeRange === "string" ? pnlTimeRange.trim().toUpperCase() : undefined),
+    ) ?? "1D";
   const pnlSeries = useMemo<readonly LightweightChartSeriesSpec[]>(() => {
     if (pnlHistory.length === 0) return [];
     return [
@@ -424,7 +428,7 @@ export function WalletPanel({
           <LightweightChartBase
             ariaLabel="Portfolio profit and loss history"
             series={pnlSeries}
-            timeRange={pnlTimeRange}
+            timeRange={normalizedPnlTimeRange}
             onTimeRangeChange={onPnlTimeRangeChange}
             headerLeft={<h2 className="text-sm font-semibold text-foreground">P&amp;L History</h2>}
             formatPrice={(val) => formatPts(val, true)}
