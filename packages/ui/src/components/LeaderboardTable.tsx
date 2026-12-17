@@ -117,7 +117,13 @@ function PinnedCurrentUserBar({
   readonly disabled: boolean;
   readonly onJumpToCurrentUser?: () => void;
 }) {
-  const roi = row.returnPct ?? row.roiPct;
+  const normalizedNetProfitPts = Number.isFinite(row.netProfitPts) ? row.netProfitPts : 0;
+  const roi =
+    row.returnPct !== undefined && Number.isFinite(row.returnPct)
+      ? row.returnPct
+      : row.roiPct !== undefined && Number.isFinite(row.roiPct)
+        ? row.roiPct
+        : undefined;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-feed-brand/5 px-4 py-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">
@@ -125,8 +131,8 @@ function PinnedCurrentUserBar({
         <span className="font-semibold text-foreground">{row.displayName}</span>
         <span className="text-muted-foreground">@{row.handle}</span>
         <Badge variant="info">YOU</Badge>
-        <span className={cn("font-mono font-semibold tabular-nums", row.netProfitPts >= 0 ? "text-ok" : "text-destructive")}>
-          {formatPts(row.netProfitPts, true)}
+        <span className={cn("font-mono font-semibold tabular-nums", normalizedNetProfitPts >= 0 ? "text-ok" : "text-destructive")}>
+          {formatPts(normalizedNetProfitPts, true)}
         </span>
         {roi !== undefined ? (
           <span className={cn("font-mono tabular-nums", roi >= 0 ? "text-ok" : "text-destructive")}>
@@ -183,7 +189,7 @@ export function LeaderboardTable({
   const showPinnedCurrentUser = Boolean(currentUserRow && !currentUserVisible);
   const currentPage = Math.max(1, page);
   const showPagination = Boolean(onPageChange && totalPages !== undefined && totalPages > 1);
-  const showEquity = rows.some((row) => row.equityPts !== undefined);
+  const showEquity = rows.some((row) => row.equityPts !== undefined && Number.isFinite(row.equityPts));
   const showTrades = rows.some((row) => row.tradeCount !== undefined);
   const showFollow = Boolean(onFollow);
   const colSpan = 6 + (showEquity ? 1 : 0) + (showTrades ? 1 : 0) + (showFollow ? 1 : 0);
@@ -263,8 +269,17 @@ export function LeaderboardTable({
               </TableRow>
             ) : (
               rows.map((row) => {
-                const positive = row.netProfitPts >= 0;
-                const roi = row.returnPct ?? row.roiPct;
+                const normalizedNetProfitPts = Number.isFinite(row.netProfitPts) ? row.netProfitPts : 0;
+                const positive = normalizedNetProfitPts >= 0;
+                const roi =
+                  row.returnPct !== undefined && Number.isFinite(row.returnPct)
+                    ? row.returnPct
+                    : row.roiPct !== undefined && Number.isFinite(row.roiPct)
+                      ? row.roiPct
+                      : undefined;
+                const normalizedEquityPts =
+                  row.equityPts !== undefined && Number.isFinite(row.equityPts) ? row.equityPts : undefined;
+                const normalizedVolumePts = Number.isFinite(row.volumePts) ? row.volumePts : 0;
                 const isViewer = Boolean(highlightId && row.accountId === highlightId);
                 const trader = (
                   <>
@@ -307,7 +322,7 @@ export function LeaderboardTable({
                       )}
                     </TableCell>
                     <TableCell className={cn("px-2.5 py-2.5 text-right font-mono font-semibold whitespace-nowrap tabular-nums", positive ? "text-ok" : "text-destructive")}>
-                      {formatPts(row.netProfitPts, true)}
+                      {formatPts(normalizedNetProfitPts, true)}
                     </TableCell>
                     <TableCell
                       className={cn(
@@ -319,7 +334,7 @@ export function LeaderboardTable({
                     </TableCell>
                     {showEquity ? (
                       <TableCell className="hidden px-2.5 py-2.5 text-right font-mono whitespace-nowrap tabular-nums 2xl:table-cell">
-                        {row.equityPts !== undefined ? formatPts(row.equityPts) : "—"}
+                        {normalizedEquityPts !== undefined ? formatPts(normalizedEquityPts) : "—"}
                       </TableCell>
                     ) : null}
                     <TableCell className="px-2.5 py-2.5 text-right font-mono whitespace-nowrap tabular-nums">{row.winRatePct}%</TableCell>
@@ -328,7 +343,7 @@ export function LeaderboardTable({
                         {row.tradeCount !== undefined ? row.tradeCount : "—"}
                       </TableCell>
                     ) : null}
-                    <TableCell className="hidden px-2.5 py-2.5 text-right font-mono whitespace-nowrap text-muted-foreground tabular-nums 2xl:table-cell">{formatPts(row.volumePts)}</TableCell>
+                    <TableCell className="hidden px-2.5 py-2.5 text-right font-mono whitespace-nowrap text-muted-foreground tabular-nums 2xl:table-cell">{formatPts(normalizedVolumePts)}</TableCell>
                     {showFollow ? (
                       <TableCell className="shrink-0 px-2.5 py-2.5 text-right whitespace-nowrap">
                         {isViewer ? null : (
