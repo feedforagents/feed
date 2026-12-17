@@ -37,6 +37,7 @@ const entriesIn = (dir: string) => { try { return fs.readdirSync(dir).filter((na
 const namesIn = (dir: string) => { try { return new Set(fs.readdirSync(dir)); } catch { return new Set<string>(); } };
 const statOf = (file: string) => fs.statSync(file, { throwIfNoEntry: false }) ?? null;
 const giveTimes = (file: string, of: fs.Stats) => { try { fs.utimesSync(file, of.atimeMs / 1000, of.mtimeMs / 1000); } catch { /* gone meanwhile */ } };
+const sameBytes = (a: string, b: string) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return false; } };
 
 /**
  * Puts `from` at `to` whole, never in part: a hard link, or a copy with the
@@ -129,7 +130,7 @@ function updateLedger(file: string, change: (ledger: Ledger) => Ledger): Promise
  * Places the worktree's entries the pool lacks, and those the worktree made
  * again since (a newer file that is not the pool's own): the worktree's cache
  * deletes a copy it cannot read and recomputes it. Entries new to the pool,
- * and replacements of another size, are recorded as fresh in the ledger; an
+ * and replacements of it, are recorded as fresh in the ledger; an
  * entry unused for SPEC_KEEP_MS stays out. Returns how many were fresh.
  */
 export async function harvest(paths: DepotPaths, worktree: string, store: Depot["store"], now = Date.now()): Promise<number> {
@@ -146,8 +147,10 @@ export async function harvest(paths: DepotPaths, worktree: string, store: Depot[
       const made = statOf(from);
       const held = made && have.has(name) ? statOf(path.join(to, name)) : null;
       if (!made || (held ? Math.floor(made.mtimeMs) <= Math.floor(held.mtimeMs) || (made.dev === held.dev && made.ino === held.ino) : now - made.mtimeMs > SPEC_KEEP_MS)) continue;
-      if (held && store === "copied" && made.size === held.size) giveTimes(path.join(to, name), made);
-      else if (place(from, path.join(to, name), { store, replace: held !== null }) && made.size !== held?.size) fresh.push(`${slug}/${name}`);
+      // A copied entry of the same size is the pool's own only when its bytes agree: a same-size
+      // entry the worktree made again (its copy was unreadable) replaces the pool's, and is fresh.
+      if (held && store === "copied" && made.size === held.size && sameBytes(from, path.join(to, name))) giveTimes(path.join(to, name), made);
+      else if (place(from, path.join(to, name), { store, replace: held !== null })) fresh.push(`${slug}/${name}`);
     }
   }
   if (fresh.length) await updateLedger(paths.ledger, (ledger) => ({ ...ledger, fresh: [...ledger.fresh, ...fresh] }));
