@@ -38,9 +38,16 @@ export type PositionRowProps = Omit<ComponentProps<"div">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeSide = (value: unknown): PositionRowData["side"] => {
+  if (typeof value !== "string") return value as PositionRowData["side"];
+  const key = value.trim().toLowerCase();
+  return key === "yes" ? "YES" : key === "no" ? "NO" : key === "long" ? "Long" : key === "short" ? "Short" : (value as PositionRowData["side"]);
+};
+
 /** Displays an open prediction or perpetual position with mark-to-market P&L, liquidation level, and close control. */
 export function PositionRow({ position, onClose, loading = false, disabled = false, className, ...props }: PositionRowProps) {
-  const bullish = position.side === "YES" || position.side === "Long";
+  const side = normalizeSide(position.side);
+  const bullish = side === "YES" || side === "Long";
   const positivePnl = position.pnlPts >= 0;
   const blocked = disabled || loading;
 
@@ -54,7 +61,7 @@ export function PositionRow({ position, onClose, loading = false, disabled = fal
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={bullish ? "ok" : "destructive"}>{position.side}</Badge>
+          <Badge variant={bullish ? "ok" : "destructive"}>{side}</Badge>
           {position.leverage ? <Badge variant="outline" className="font-mono">{position.leverage}x</Badge> : null}
           <span className="truncate text-sm font-semibold text-foreground">{position.marketLabel}</span>
         </div>
