@@ -628,7 +628,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
   if (isRecord(raw)) {
     return {
       read: bool(raw.read, true),
-      socialWrite: bool(raw.socialWrite ?? raw["social:write"], false),
+      socialWrite: bool(raw.socialWrite ?? raw.social_write ?? raw["social:write"], false),
       messages: bool(raw.messages, false),
       trade: bool(raw.trade, false),
     };
