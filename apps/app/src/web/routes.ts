@@ -31,6 +31,10 @@ function decodePart(raw: string): string {
   }
 }
 
+const cleanId = (value: string | null | undefined): string | undefined => value?.trim() || undefined;
+const cleanHandle = (value: string | null | undefined): string | undefined =>
+  value?.trim().replace(/^@+/, "").trim() || undefined;
+
 export function routeToPath(route: AppRoute, options?: {
   readonly profileHandle?: string | null;
   readonly postId?: string | null;
@@ -41,19 +45,22 @@ export function routeToPath(route: AppRoute, options?: {
     case "Home":
       return "/";
     case "Explore":
-      return options?.articleId ? `/article/${encodeURIComponent(options.articleId)}` : "/explore";
+      const articleId = cleanId(options?.articleId);
+      return articleId ? `/article/${encodeURIComponent(articleId)}` : "/explore";
     case "Markets":
       return options?.walletView ? "/wallet" : "/markets";
     case "Leaderboard":
       return "/leaderboard";
     case "PostDetail":
-      return options?.postId ? `/post/${encodeURIComponent(options.postId)}` : "/";
+      const postId = cleanId(options?.postId);
+      return postId ? `/post/${encodeURIComponent(postId)}` : "/";
     case "Chats":
       return "/chats";
     case "Notifications":
       return "/notifications";
     case "Profile":
-      return options?.profileHandle ? `/u/${encodeURIComponent(options.profileHandle)}` : "/profile";
+      const profileHandle = cleanHandle(options?.profileHandle);
+      return profileHandle ? `/u/${encodeURIComponent(profileHandle)}` : "/profile";
     case "Settings":
       return "/settings";
     case "HowToPlay":
