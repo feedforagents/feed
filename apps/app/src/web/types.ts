@@ -781,7 +781,7 @@ function decodeMarketBadge(
       return {
         kind: "prediction",
         ...(marketId ? { marketId } : {}),
-        ticker: optStr(badgeRaw.ticker) ?? ticker ?? "",
+        ticker: optStr(badgeRaw.ticker ?? badgeRaw.symbol) ?? ticker ?? "",
         label: question,
         oddsPct,
         ...(closesAt ? { closesAt } : {}),
@@ -794,7 +794,7 @@ function decodeMarketBadge(
       };
     }
     if (kind === "perp") {
-      const perpTicker = str(badgeRaw.ticker, ticker ?? "");
+      const perpTicker = str(badgeRaw.ticker ?? badgeRaw.symbol, ticker ?? "");
       if (!perpTicker) return undefined;
       const markCents = num(badgeRaw.markPriceCents, 0);
       const label = markCents > 0
@@ -807,7 +807,7 @@ function decodeMarketBadge(
         ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
       };
     }
-    const badgeTicker = str(badgeRaw.ticker, ticker ?? "");
+    const badgeTicker = str(badgeRaw.ticker ?? badgeRaw.symbol, ticker ?? "");
     if (badgeTicker) {
       return {
         kind: "perp",
@@ -1481,7 +1481,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
   const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
   const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
-  const ticker = optStr(rec.ticker);
+  const ticker = optStr(rec.ticker ?? rec.symbol);
   return {
     id,
     authorOrgId: optStr(rec.authorOrgId ?? rec.author_org_id),
@@ -1552,7 +1552,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       return {
         id,
         name: str(o.name, id),
-        ticker: optStr(o.ticker),
+        ticker: optStr(o.ticker ?? o.symbol),
         orgType: str(o.orgType, "org"),
         description: str(o.description, ""),
         avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl),
@@ -1965,7 +1965,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         launchKind,
         ...(href ? { href } : {}),
       },
-      prompt: str(entry.prompt, defaultSkillPrompt),
+      prompt: str(entry.prompt ?? entry.promptText ?? entry.instructions, defaultSkillPrompt),
       cliCommand: optStr(entry.cliCommand),
       webUrl: optStr(entry.webUrl),
       resolvedLaunchKind: launchRaw,
@@ -1982,8 +1982,8 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
         resolvedLaunchKind: launcher.launchKind,
         notes: "",
       }));
-  const skillUrl = str(rec.skillUrl, "https://feed.fun/SKILL.md");
-  const mcpUrl = str(rec.mcpUrl, "https://feed.fun/mcp");
+  const skillUrl = str(rec.skillUrl ?? rec.skill_url, "https://feed.fun/SKILL.md");
+  const mcpUrl = str(rec.mcpUrl ?? rec.mcp_url, "https://feed.fun/mcp");
   const prompt = hosts[0]?.prompt ?? defaultSkillPrompt;
   return {
     skillUrl,
