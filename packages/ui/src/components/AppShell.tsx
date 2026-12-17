@@ -267,7 +267,12 @@ export function AppShell({
   const mobileItems = visibleItems.filter((item) => item.mobile).slice(0, 5);
   const visibleTrending = trendingItems.filter((item) => !isSocial || !item.financial);
   const resolvedRightRail = rightRailSlot ?? rightRail;
-  const badgeCount = (id: AppNavRoute) => (id === "Notifications" ? unreadNotifications : id === "Chats" ? unreadChats : 0);
+  const normalizedUnreadNotifications = Number.isFinite(unreadNotifications)
+    ? Math.max(0, Math.floor(unreadNotifications))
+    : 0;
+  const normalizedUnreadChats = Number.isFinite(unreadChats) ? Math.max(0, Math.floor(unreadChats)) : 0;
+  const badgeCount = (id: AppNavRoute) =>
+    id === "Notifications" ? normalizedUnreadNotifications : id === "Chats" ? normalizedUnreadChats : 0;
 
   return (
     <div className={cn("min-h-screen bg-background text-foreground", className)} {...props}>
