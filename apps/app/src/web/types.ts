@@ -639,7 +639,7 @@ function decodeScopesRecord(raw: unknown): AgentGrantSummary["scopes"] {
 export function decodeAgentGrant(raw: unknown): AgentGrantSummary | null {
   if (!isRecord(raw)) return null;
   const grantId = optStr(raw.grantId ?? raw.grant_id);
-  const clientName = optStr(raw.clientName ?? raw.client_name);
+  const clientName = optStr(raw.clientName ?? raw.client_name ?? raw.name ?? raw.client);
   if (!grantId || !clientName) return null;
   return {
     grantId,
@@ -1456,7 +1456,7 @@ export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
   return list
     .map((t, idx): TrendingItem | null => {
       if (!isRecord(t)) return null;
-      const tag = optStr(t.tag ?? t.title);
+      const tag = optStr(t.tag ?? t.title ?? t.name);
       if (!tag) return null;
       const kind = str(t.kind, "hashtag");
       const count = num(t.postCount, 0);
@@ -1794,7 +1794,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
         item: {
           id,
           kind,
-          title: str(n.title, "Notification"),
+          title: str(n.title ?? n.headline ?? n.name, "Notification"),
           ...(detail ? { detail } : {}),
           ...(actorName ? { actorName } : {}),
           ...(actorHandle ? { actorHandle } : {}),
@@ -2003,7 +2003,7 @@ function decodeScopeList(scopeRaw: unknown): ReadonlyArray<string> {
 export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
   if (!isRecord(raw)) return null;
   const clientId = optStr(raw.clientId ?? raw.client_id);
-  const clientName = optStr(raw.clientName ?? raw.client_name);
+  const clientName = optStr(raw.clientName ?? raw.client_name ?? raw.name ?? raw.client);
   if (!clientId && !clientName) return null;
   const scopes = decodeScopeList(raw.scopes ?? raw.scope);
   return {
@@ -2029,7 +2029,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
   const ticks = arr(rec.ticks ?? rec.tickHealth)
     .map((t): AdminTickRow | null => {
       if (!isRecord(t)) return null;
-      const jobName = optStr(t.jobName ?? t.job_name);
+      const jobName = optStr(t.jobName ?? t.job_name ?? t.name ?? t.title);
       if (!jobName) return null;
       const successAt = num(t.lastSuccessAt ?? t.last_success_at, 0);
       return {
@@ -2123,7 +2123,7 @@ export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
   if (!isRecord(raw)) return null;
   const userCode = optStr(raw.userCode ?? raw.user_code);
   const clientId = optStr(raw.clientId ?? raw.client_id);
-  const clientName = optStr(raw.clientName ?? raw.client_name);
+  const clientName = optStr(raw.clientName ?? raw.client_name ?? raw.name ?? raw.client);
   if (!userCode && !clientName) return null;
   const scopes = decodeScopeList(raw.scopes ?? raw.scope);
   return {
