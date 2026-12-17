@@ -833,7 +833,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const id = optStr(raw.id);
   if (!id) return null;
   const authorId = str(raw.authorId ?? raw.author_id, "");
-  const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown");
+  const authorHandle = str(raw.authorHandle ?? raw.author_handle ?? raw.authorUsername ?? raw.author_username, "unknown");
   const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle);
   const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
   const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
@@ -843,7 +843,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
     ? {
         id: str(quoteRaw.id, quotePostId ?? "deleted"),
         authorDisplayName: str(quoteRaw.authorDisplayName ?? quoteRaw.author_display_name, str(quoteRaw.authorHandle, "")),
-        authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, ""),
+        authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle ?? quoteRaw.authorUsername ?? quoteRaw.author_username, ""),
         ...(quoteAvatar ? { authorAvatarUrl: quoteAvatar } : {}),
         isNpcParody: bool(quoteRaw.isParody ?? quoteRaw.isNpcParody, false),
         content: str(quoteRaw.content),
@@ -866,8 +866,8 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const marketBadge = decodeMarketBadge(badgeRaw, ticker, marketId, showTradeEmbed);
   const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl);
   const viaClientName = optStr(raw.viaClientName ?? raw.via_client_name);
-  const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
-  const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle);
+  const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle ?? raw.replyToUsername ?? raw.reply_to_username);
+  const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle ?? raw.repostedByUsername ?? raw.reposted_by_username);
   const repostedByName = optStr(raw.repostedByName ?? raw.reposted_by_name);
   return {
     authorId,
@@ -1091,7 +1091,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const marketKind = str(entry.marketKind ?? entry.market_kind, "perp");
       const rawSide = str(entry.side, "buy").toLowerCase();
       const traderId = str(entry.traderId ?? entry.trader_id, "trader");
-      const handle = optStr(entry.traderHandle ?? entry.handle) ?? traderId;
+      const handle = optStr(entry.traderHandle ?? entry.handle ?? entry.traderUsername ?? entry.trader_username) ?? traderId;
       const displayName = optStr(entry.traderDisplayName ?? entry.displayName) ?? handle;
       const avatarUrl = optStr(entry.traderAvatarUrl ?? entry.avatarUrl);
       const isNpc = str(entry.traderKind ?? entry.trader_kind) === "npc" || bool(entry.isNpc, false);
@@ -1654,7 +1654,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       const id = optStr(m.id);
       if (!id) return null;
       const senderId = str(m.senderId ?? m.sender_id, "");
-      const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
+      const senderHandle = str(m.senderHandle ?? m.sender_handle ?? m.senderUsername ?? m.sender_username, senderId);
       const createdAtMs = num(m.createdAt ?? m.created_at, 0);
       const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
       const reactions = arr(m.reactions)
@@ -1695,7 +1695,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         chatId: str(inv.chatId, ""),
         chatKind,
         isAlpha,
-        actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
+        actorHandle: str(inv.inviterHandle ?? inv.actorHandle ?? inv.inviterUsername ?? inv.inviter_username ?? inv.actorUsername ?? inv.actor_username, "user"),
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
         actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
@@ -1756,7 +1756,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const kind = toUiNotificationKind(eventKind);
       const createdAtMs = num(n.createdAt ?? n.created_at, 0);
       const actorName = optStr(n.actorName ?? n.actor_name);
-      const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
+      const actorHandle = optStr(n.actorHandle ?? n.actor_handle ?? n.actorUsername ?? n.actor_username);
       const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
       const actorIsVerified = bool(n.actorIsVerified ?? n.isVerified ?? n.actorIsParody ?? n.isParody, false);
       const detail = optStr(n.body ?? n.detail);
@@ -2145,7 +2145,7 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
       const createdAtMs = num(r.createdAt ?? r.created_at, 0);
       return {
         id,
-        reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id, "user"),
+        reporterHandle: str(r.reporterHandle ?? r.reporter_handle ?? r.reporterId ?? r.reporter_id ?? r.reporterUsername ?? r.reporter_username, "user"),
         targetKind: str(r.targetKind ?? r.target_kind, "post"),
         targetId: str(r.targetId ?? r.target_id, ""),
         reason: str(r.reason, ""),
