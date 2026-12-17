@@ -61,6 +61,19 @@ const iconMap: Record<NotificationKind, { Icon: typeof Heart; tone: string }> = 
   PnLDigest: { Icon: TrendingUp, tone: "text-ok" },
 };
 
+const kindByLower: Record<string, NotificationKind> = {
+  socialreply: "SocialReply",
+  socialmention: "SocialMention",
+  sociallike: "SocialLike",
+  socialfollow: "SocialFollow",
+  groupinvite: "GroupInvite",
+  marketresolved: "MarketResolved",
+  pnldigest: "PnLDigest",
+};
+
+const normalizeKind = (value: unknown): NotificationKind =>
+  typeof value === "string" ? (kindByLower[value.trim().toLowerCase()] ?? "SocialReply") : "SocialReply";
+
 /** Flat hairline notification row supporting actor avatars, social events, group invites, and market settlement alerts. */
 export function NotificationRow({
   notification,
@@ -72,7 +85,8 @@ export function NotificationRow({
   className,
   ...props
 }: NotificationRowProps) {
-  const { Icon, tone } = iconMap[notification.kind];
+  const kind = normalizeKind(notification.kind);
+  const { Icon, tone } = iconMap[kind];
   const blocked = disabled || loading;
   const hasActor = Boolean(notification.actorAvatarUrl || notification.actorName);
 
@@ -126,7 +140,7 @@ export function NotificationRow({
 
         {notification.detail ? <p className="text-sm text-muted-foreground">{notification.detail}</p> : null}
 
-        {notification.kind === "GroupInvite" && notification.invitePending ? (
+        {kind === "GroupInvite" && notification.invitePending ? (
           <div className="flex items-center gap-2 pt-1">
             <Button size="sm" loading={loading} disabled={blocked} onClick={() => !blocked && onAcceptInvite?.(notification.id)}>
               Accept
