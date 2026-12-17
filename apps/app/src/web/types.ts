@@ -1138,7 +1138,7 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
     feeCents: num(rec.feeCents, 0),
     totalDebitCents: num(rec.totalDebitCents, 0),
     indexPriceCents: num(rec.indexPriceCents, 0),
-    preMarkPriceCents: num(rec.preMarkPriceCents, entryPriceCents),
+    preMarkPriceCents: num(rec.preMarkPriceCents ?? rec.mark_price_cents, entryPriceCents),
     entryPriceCents,
     liquidationPriceCents,
     priceImpactBps: num(rec.priceImpactBps, 0),
