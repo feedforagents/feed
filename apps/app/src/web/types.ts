@@ -665,7 +665,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     accountId,
     handle,
     displayName: str(raw.displayName ?? raw.display_name, handle),
-    bio: str(raw.bio, ""),
+    bio: str(raw.bio ?? raw.biography ?? raw.summary, ""),
     avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url),
     bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url),
     phoneLast2: optStr(raw.phoneLast2 ?? raw.phone_last2),
@@ -1521,7 +1521,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         accountId: str(u.accountId, handle),
         handle,
         displayName: str(u.displayName, handle),
-        bio: str(u.bio, ""),
+        bio: str(u.bio ?? u.biography ?? u.summary, ""),
         avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
       };
@@ -1824,7 +1824,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const joinedLabel = formatJoinedLabel(createdAtMs);
   const avatarUrl = optStr(p.avatarUrl ?? p.avatar_url);
   const bannerUrl = optStr(p.bannerUrl ?? p.banner_url);
-  const bio = optStr(p.bio);
+  const bio = optStr(p.bio ?? p.biography ?? p.summary);
   const actorMetaRaw = isRecord(p.actorMeta) ? p.actorMeta : null;
   const actorMeta: AppProfileActorMeta | null = actorMetaRaw
     ? {
@@ -1885,7 +1885,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
         kind: str(entry.kind, "user"),
         handle,
         displayName: str(entry.displayName, handle),
-        bio: str(entry.bio, ""),
+        bio: str(entry.bio ?? entry.biography ?? entry.summary, ""),
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
         viewerFollows: bool(entry.viewerFollows, false),
         isParody: bool(entry.isParody, false),
@@ -1906,7 +1906,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
         handle,
         displayName: str(entry.displayName, handle),
         avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
-        bio: str(entry.bio, ""),
+        bio: str(entry.bio ?? entry.biography ?? entry.summary, ""),
       };
     })
     .filter((entry): entry is AppModerationEntry => entry !== null);
@@ -2229,7 +2229,7 @@ export function decodeUsersSearch(raw: unknown): {
         accountId: str(item.id ?? item.accountId, handle),
         handle,
         displayName: str(item.displayName ?? item.name, handle),
-        bio: str(item.bio, ""),
+        bio: str(item.bio ?? item.biography ?? item.summary, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
