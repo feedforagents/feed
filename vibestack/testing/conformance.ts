@@ -17,13 +17,19 @@ export interface EffectDriver<E, V, R> {
  */
 export function effectDriver<E, V, R, LE>(layer: Layer.Layer<R, LE>, app: EffectDriver<E, V, R>): Driver<E, V> & AsyncDisposable {
   let runtime = ManagedRuntime.make(layer);
+  let resetting: Promise<void> = Promise.resolve();
+  const queueReset = (run: () => Promise<void>) => {
+    const queued = resetting.catch(() => undefined).then(run);
+    resetting = queued;
+    return queued;
+  };
   const observeOutput = app.observeOutput?.bind(app), receive = app.receive?.bind(app);
   return {
-    reset: async () => { await runtime.dispose(); runtime = ManagedRuntime.make(layer); },
+    reset: () => queueReset(async () => { await runtime.dispose(); runtime = ManagedRuntime.make(layer); }),
     dispatch: (key, event, by) => runtime.runPromise(app.dispatch(key, event, by)),
     observe: (key) => runtime.runPromise(app.observe(key)),
     ...observeOutput && { observeOutput: (key: string) => runtime.runPromise(observeOutput(key)) },
     ...receive && { receive: (key: string, raw: unknown, by?: unknown) => runtime.runPromise(receive(key, raw, by)) },
-    [Symbol.asyncDispose]: () => runtime.dispose(),
+    [Symbol.asyncDispose]: () => queueReset(() => runtime.dispose()),
   };
 }
