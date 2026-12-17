@@ -18,6 +18,7 @@
 /how-to-play / 200
 /link / 200
 /oauth/authorize / 200
+/auth/email / 200
 /admin / 200
 /u/* / 200
 /actors/* / 200
