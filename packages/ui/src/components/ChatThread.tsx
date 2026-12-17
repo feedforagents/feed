@@ -324,6 +324,10 @@ export function ChatThread({
   const [renameDraft, setRenameDraft] = useState(title);
   const [removeHandleDraft, setRemoveHandleDraft] = useState("");
 
+  const normalizedMemberCount =
+    typeof memberCount === "number" && Number.isFinite(memberCount) ? Math.max(0, Math.floor(memberCount)) : undefined;
+  const normalizedUnreadCount =
+    typeof unreadCount === "number" && Number.isFinite(unreadCount) ? Math.max(0, Math.floor(unreadCount)) : 0;
   const blocked = disabled || loading || sending;
   const trimmed = draft.trim();
   const overLimit = draft.length > maxMessageChars;
@@ -396,13 +400,13 @@ export function ChatThread({
         <div className="flex items-center gap-2">
           <h2 className="truncate text-base font-bold text-foreground">{title}</h2>
           <Badge variant={badge.variant}>{badge.label}</Badge>
-          {unreadCount > 0 ? <Badge variant="default">{unreadCount} unread</Badge> : null}
+          {normalizedUnreadCount > 0 ? <Badge variant="default">{normalizedUnreadCount} unread</Badge> : null}
         </div>
-        {subtitle || memberCount !== undefined ? (
+        {subtitle || normalizedMemberCount !== undefined ? (
           <p className="truncate text-xs text-muted-foreground">
             {subtitle}
-            {subtitle && memberCount !== undefined ? " · " : ""}
-            {memberCount !== undefined ? `${memberCount} members` : ""}
+            {subtitle && normalizedMemberCount !== undefined ? " · " : ""}
+            {normalizedMemberCount !== undefined ? `${normalizedMemberCount} members` : ""}
           </p>
         ) : null}
       </div>
@@ -433,7 +437,7 @@ export function ChatThread({
         </div>
 
         <div className="flex items-center gap-2">
-          {unreadCount > 0 && onMarkRead ? (
+          {normalizedUnreadCount > 0 && onMarkRead ? (
             <Button variant="outline" size="sm" disabled={blocked} onClick={() => !blocked && onMarkRead()}>
               Mark read
             </Button>
