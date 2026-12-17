@@ -46,8 +46,7 @@ export function ModeToggle({
   const triggerToggle = () => {
     if (blocked) return;
     const next: UiMode = isSocial ? "GameMode" : "SocialMode";
-    onModeChange?.(next);
-    onToggle?.(next);
+    (onModeChange ?? onToggle)?.(next);
   };
 
   const pillControl = (
