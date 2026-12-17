@@ -932,7 +932,7 @@ export function decodePostThread(raw: unknown, viewerAccountId?: string | null):
     post,
     parentPost,
     ancestors,
-    replies: arr(raw.replies).map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null),
+    replies: arr(raw.replies ?? raw.replyItems).map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null),
   };
 }
 
@@ -1052,7 +1052,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
 }
 
 export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketHistoryPoint> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.history ?? raw.points ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.history ?? raw.points ?? raw.items ?? raw.pricePoints) : [];
   return list
     .map((entry, idx): AppMarketHistoryPoint | null => {
       if (!isRecord(entry)) return null;
@@ -1083,7 +1083,7 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
 }
 
 export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.trades ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.trades ?? raw.items ?? raw.tradeEntries) : [];
   return list
     .map((entry, idx): AssetTradeEntry | null => {
       if (!isRecord(entry)) return null;
@@ -1512,7 +1512,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
 
   const searchRec = isRecord(rec.search) ? rec.search : {};
   const posts = decodePosts(searchRec.posts, viewerAccountId);
-  const accounts = arr(searchRec.accounts)
+  const accounts = arr(searchRec.accounts ?? searchRec.accountItems)
     .map((u): ExploreAccountHit | null => {
       if (!isRecord(u)) return null;
       const handle = optStr(u.handle);
@@ -1527,7 +1527,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       };
     })
     .filter((u): u is ExploreAccountHit => u !== null);
-  const actors = arr(searchRec.actors)
+  const actors = arr(searchRec.actors ?? searchRec.actorItems)
     .map((a): ExploreActorHit | null => {
       if (!isRecord(a)) return null;
       const username = optStr(a.username);
@@ -2026,7 +2026,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
   const world = isRecord(rec.worldState) ? rec.worldState : rec;
   const rawSpend = rec.spend ?? rec.spendStatus;
   const spendRec = isRecord(rawSpend) ? rawSpend : {};
-  const ticks = arr(rec.ticks ?? rec.tickHealth)
+  const ticks = arr(rec.ticks ?? rec.tickHealth ?? rec.tickRows)
     .map((t): AdminTickRow | null => {
       if (!isRecord(t)) return null;
       const jobName = optStr(t.jobName ?? t.job_name);
