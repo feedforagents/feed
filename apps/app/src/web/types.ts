@@ -1314,7 +1314,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
 export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLeaderboardEntry | null {
   if (!isRecord(entry)) return null;
   const accountId = optStr(entry.accountId ?? entry.account_id);
-  const handle = optStr(entry.handle);
+  const handle = optStr(entry.handle ?? entry.username);
   if (!accountId && !handle) return null;
   const winRatePct = typeof entry.winRatePct === "number"
     ? Math.round(entry.winRatePct)
@@ -1515,7 +1515,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
   const accounts = arr(searchRec.accounts)
     .map((u): ExploreAccountHit | null => {
       if (!isRecord(u)) return null;
-      const handle = optStr(u.handle);
+      const handle = optStr(u.handle ?? u.username);
       if (!handle) return null;
       return {
         accountId: str(u.accountId, handle),
@@ -1594,7 +1594,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
     .map((m): AppChatMember | null => {
       if (!isRecord(m)) return null;
       const memberId = optStr(m.memberId ?? m.member_id);
-      const handle = optStr(m.handle);
+      const handle = optStr(m.handle ?? m.username);
       if (!memberId && !handle) return null;
       const rawRole = str(m.role, "member");
       const role: AppChatMember["role"] = rawRole === "owner" ? "owner" : rawRole === "admin" ? "admin" : "member";
@@ -1878,7 +1878,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
   return list
     .map((entry): AppFollowListEntry | null => {
       if (!isRecord(entry)) return null;
-      const handle = optStr(entry.handle);
+      const handle = optStr(entry.handle ?? entry.username);
       if (!handle) return null;
       return {
         id: str(entry.id, handle),
@@ -1899,7 +1899,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
   return list
     .map((entry): AppModerationEntry | null => {
       if (!isRecord(entry)) return null;
-      const handle = optStr(entry.handle);
+      const handle = optStr(entry.handle ?? entry.username);
       if (!handle) return null;
       return {
         id: str(entry.id ?? entry.accountId, handle),
@@ -2162,7 +2162,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
     .map((u): AdminUserRow | null => {
       if (!isRecord(u)) return null;
       const accountId = optStr(u.accountId ?? u.account_id);
-      const handle = optStr(u.handle);
+      const handle = optStr(u.handle ?? u.username);
       if (!accountId || !handle) return null;
       const createdAtMs = num(u.createdAt ?? u.created_at, 0);
       return {
