@@ -2064,7 +2064,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
     spend: {
       utcDay: str(spendRec.utcDay ?? spendRec.utc_day, new Date().toISOString().slice(0, 10)),
       dailyBudgetCents: num(spendRec.dailyBudgetCents, 10000),
-      confirmedCents: num(spendRec.confirmedCents, 0),
+      confirmedCents: num(spendRec.confirmedCents ?? spendRec.confirmed_cents, 0),
       reservedCents: num(spendRec.reservedCents, 0),
       carryoverReservedCents: num(spendRec.carryoverReservedCents, 0),
       committedCents: num(spendRec.committedCents, 0),
