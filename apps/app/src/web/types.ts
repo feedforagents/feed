@@ -838,7 +838,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
   const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
   const quoteRaw = raw.quotePost;
-  const quoteAvatar = isRecord(quoteRaw) ? optStr(quoteRaw.avatarUrl ?? quoteRaw.authorAvatarUrl) : null;
+  const quoteAvatar = isRecord(quoteRaw) ? optStr(quoteRaw.avatarUrl ?? quoteRaw.authorAvatarUrl ?? quoteRaw.authorProfileImageUrl ?? quoteRaw.author_profile_image_url ?? quoteRaw.authorProfileImage) : null;
   const quotePost = isRecord(quoteRaw) && (optStr(quoteRaw.id) || bool(quoteRaw.deleted, false))
     ? {
         id: str(quoteRaw.id, quotePostId ?? "deleted"),
@@ -864,7 +864,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const showTradeEmbed = bool(raw.showTradeEmbed, true);
   const badgeRaw = isRecord(raw.marketBadge) ? raw.marketBadge : null;
   const marketBadge = decodeMarketBadge(badgeRaw, ticker, marketId, showTradeEmbed);
-  const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl);
+  const avatarUrl = optStr(raw.avatarUrl ?? raw.authorAvatarUrl ?? raw.authorProfileImageUrl ?? raw.author_profile_image_url ?? raw.authorProfileImage);
   const viaClientName = optStr(raw.viaClientName ?? raw.via_client_name);
   const replyToHandle = optStr(raw.replyToHandle ?? raw.reply_to_handle);
   const repostedByHandle = optStr(raw.repostedByHandle ?? raw.reposted_by_handle);
@@ -1093,7 +1093,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const traderId = str(entry.traderId ?? entry.trader_id, "trader");
       const handle = optStr(entry.traderHandle ?? entry.handle) ?? traderId;
       const displayName = optStr(entry.traderDisplayName ?? entry.displayName) ?? handle;
-      const avatarUrl = optStr(entry.traderAvatarUrl ?? entry.avatarUrl);
+      const avatarUrl = optStr(entry.traderAvatarUrl ?? entry.avatarUrl ?? entry.traderProfileImageUrl ?? entry.trader_profile_image_url ?? entry.traderProfileImage);
       const isNpc = str(entry.traderKind ?? entry.trader_kind) === "npc" || bool(entry.isNpc, false);
       const notionalCents = num(entry.notionalCents ?? entry.notional_cents, 0);
       const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
@@ -1656,7 +1656,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       const senderId = str(m.senderId ?? m.sender_id, "");
       const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
       const createdAtMs = num(m.createdAt ?? m.created_at, 0);
-      const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
+      const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url ?? m.senderProfileImageUrl ?? m.sender_profile_image_url ?? m.senderProfileImage);
       const reactions = arr(m.reactions)
         .map((r) => {
           if (!isRecord(r)) return null;
@@ -1697,7 +1697,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         isAlpha,
         actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
-        actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
+        actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url ?? inv.actorProfileImageUrl ?? inv.actor_profile_image_url ?? inv.actorProfileImage),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
         tier: optStr(inv.tier),
         status: str(inv.status, "pending"),
@@ -1757,7 +1757,7 @@ export function decodeNotifications(raw: unknown): AppNotificationsPayload {
       const createdAtMs = num(n.createdAt ?? n.created_at, 0);
       const actorName = optStr(n.actorName ?? n.actor_name);
       const actorHandle = optStr(n.actorHandle ?? n.actor_handle);
-      const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url);
+      const actorAvatarUrl = optStr(n.actorAvatarUrl ?? n.actor_avatar_url ?? n.actorProfileImageUrl ?? n.actor_profile_image_url ?? n.actorProfileImage);
       const actorIsVerified = bool(n.actorIsVerified ?? n.isVerified ?? n.actorIsParody ?? n.isParody, false);
       const detail = optStr(n.body ?? n.detail);
       const inviteId = optStr(n.inviteId ?? n.invite_id);
