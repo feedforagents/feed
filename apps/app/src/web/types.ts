@@ -908,7 +908,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
 }
 
 export function decodePosts(raw: unknown, viewerAccountId?: string | null): ReadonlyArray<AppPost> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.posts) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.posts ?? raw.postItems) : [];
   return list.map((item) => decodePost(item, viewerAccountId)).filter((p): p is AppPost => p !== null);
 }
 
@@ -1501,7 +1501,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
 }
 
 export function decodeArticles(raw: unknown): ReadonlyArray<AppArticle> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.articles ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.articles ?? raw.items ?? raw.articleItems) : [];
   return list.map(decodeArticle).filter((a): a is AppArticle => a !== null);
 }
 
@@ -1681,7 +1681,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
 }
 
 export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.invites ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.invites ?? raw.items ?? raw.alphaInvites) : [];
   return list
     .map((inv): AppAlphaInvite | null => {
       if (!isRecord(inv)) return null;
@@ -1746,7 +1746,7 @@ function toUiNotificationKind(eventKind: AppNotificationEventKind): Notification
 }
 
 export function decodeNotifications(raw: unknown): AppNotificationsPayload {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.notifications ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.notifications ?? raw.items ?? raw.notificationItems) : [];
   const items = list
     .map((n): AppNotification | null => {
       if (!isRecord(n)) return null;
@@ -1943,7 +1943,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
   const rec = isRecord(raw) ? raw : {};
   const fallbackById = new Map<AgentHostId, AgentHostLauncher>(defaultAgentLaunchers.map((l) => [l.id, l]));
   const parsedHosts: AppHostOption[] = [];
-  for (const entry of arr(rec.hosts)) {
+  for (const entry of arr(rec.hosts ?? rec.hostOptions)) {
     if (!isRecord(entry)) continue;
     const uiId = toUiHostId(str(entry.specHost ?? entry.id, ""));
     if (!uiId) continue;
@@ -2103,7 +2103,7 @@ export function decodeWorldStatus(raw: unknown): AppWorldStatus | null {
 }
 
 export function decodePnlHistory(raw: unknown): ReadonlyArray<LightweightChartPoint> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.points) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.points ?? raw.historyPoints) : [];
   return list
     .map((pt): LightweightChartPoint | null => {
       if (!isRecord(pt)) return null;
