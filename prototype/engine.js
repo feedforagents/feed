@@ -59,6 +59,9 @@
 
   // Complete-set CPMM prediction buy quote (spec/markets/prediction.md)
   function quotePredictionBuy(pred, side, grossCents) {
+    if (side !== "YES" && side !== "NO") {
+      return { ok: false, error: "Side must be YES or NO." };
+    }
     if (pred.phase !== "Trading") {
       return { ok: false, error: "Trading is closed (" + pred.phase + ")." };
     }
@@ -124,6 +127,9 @@
 
   // Complete-set CPMM prediction sell quote (spec/markets/prediction.md)
   function quotePredictionSell(pred, side, sharesCentUnits, heldShares) {
+    if (side !== "YES" && side !== "NO") {
+      return { ok: false, error: "Side must be YES or NO." };
+    }
     if (pred.phase !== "Trading") {
       return { ok: false, error: "Trading is closed (" + pred.phase + ")." };
     }
@@ -175,6 +181,9 @@
 
   // Perp quote with adverse self-impact fill & 2.5% maintenance liquidation (spec/markets/spotPerp.md)
   function quotePerpOpen(org, side, marginCents, leverage) {
+    if (side !== "LONG" && side !== "SHORT") {
+      return { ok: false, error: "Side must be LONG or SHORT." };
+    }
     if (leverage < 1 || leverage > MAX_LEVERAGE) {
       return { ok: false, error: "Leverage must be between 1x and 20x." };
     }
