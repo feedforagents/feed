@@ -2684,7 +2684,7 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
   });
 
   test("a review ledger records only specs inside the spec tree", () => {
-    for (const key of ["spec/../outside.md", "spec/./index.md", "spec//index.md", "spec/child/../../outside.md"]) {
+    for (const key of ["spec/../outside.md", "spec/./index.md", "spec//index.md", "spec/child/../../outside.md", "spec/..\\outside.md", "spec/child\\index.md"]) {
       const root = scratch({ "spec/index.md": "", "spec/lock.json": JSON.stringify({ version: 1, specs: { [key]: {} }, contracts: {}, unproved: {} }) });
       assert.throws(() => readReviewLock(root), /invalid review records/, key);
     }

@@ -30,7 +30,9 @@ export function readReviewLock(root: string): ReviewLock {
   // A spec key is the normalized relative path a spec is recorded under, so no segment of it is empty or a dot
   // segment: `spec/../outside.md` names a file outside the tree, and no spec is ever recorded under it.
   const validSpecKey = (key: string) => {
-    if (!key.startsWith(specPrefix) || !key.endsWith(".md")) return false;
+    // A normalized key never carries a backslash either: on Windows it is a separator, so
+    // `spec/..\outside.md` escapes the tree exactly like the forward-slash form.
+    if (!key.startsWith(specPrefix) || !key.endsWith(".md") || key.includes("\\")) return false;
     const segments = key.slice(specPrefix.length).split("/");
     return segments.every((segment) => segment !== "" && segment !== "." && segment !== "..")
       && segments[segments.length - 1].length > 3;
