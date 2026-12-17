@@ -666,7 +666,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     handle,
     displayName: str(raw.displayName ?? raw.display_name, handle),
     bio: str(raw.bio, ""),
-    avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url),
+    avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url ?? raw.avatar),
     bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url),
     phoneLast2: optStr(raw.phoneLast2 ?? raw.phone_last2),
     phoneVerifiedAt: optNum(raw.phoneVerifiedAt ?? raw.phone_verified_at),
@@ -1822,7 +1822,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const isOwnProfile = viewerAccountId !== null && viewerAccountId === id;
   const createdAtMs = num(p.createdAt ?? p.created_at, 0);
   const joinedLabel = formatJoinedLabel(createdAtMs);
-  const avatarUrl = optStr(p.avatarUrl ?? p.avatar_url);
+  const avatarUrl = optStr(p.avatarUrl ?? p.avatar_url ?? p.avatar);
   const bannerUrl = optStr(p.bannerUrl ?? p.banner_url);
   const bio = optStr(p.bio);
   const actorMetaRaw = isRecord(p.actorMeta) ? p.actorMeta : null;
@@ -1886,7 +1886,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
         handle,
         displayName: str(entry.displayName, handle),
         bio: str(entry.bio, ""),
-        avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
+        avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url ?? entry.avatar),
         viewerFollows: bool(entry.viewerFollows, false),
         isParody: bool(entry.isParody, false),
       };
@@ -1905,7 +1905,7 @@ export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationE
         id: str(entry.id ?? entry.accountId, handle),
         handle,
         displayName: str(entry.displayName, handle),
-        avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url),
+        avatarUrl: optStr(entry.avatarUrl ?? entry.avatar_url ?? entry.avatar),
         bio: str(entry.bio, ""),
       };
     })
@@ -2169,7 +2169,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         accountId,
         handle,
         displayName: str(u.displayName ?? u.display_name, handle),
-        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
+        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url ?? u.avatar),
         uiMode: str(u.uiMode ?? u.ui_mode) === "social" ? "social" : "game",
         balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
         isAdmin: bool(u.isAdmin ?? u.is_admin, false),
