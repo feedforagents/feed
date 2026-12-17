@@ -1258,7 +1258,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
 export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedPosition> {
   const rec = isRecord(raw) ? raw : {};
   const predRaw = arr(rec.predictionPositions ?? rec.predictions);
-  const perpRaw = arr(rec.perpPositions ?? rec.perps);
+  const perpRaw = arr(rec.perpPositions ?? rec.perp_positions ?? rec.perps);
   const closedPreds = predRaw
     .map((entry, idx): { readonly item: WalletClosedPosition; readonly closedAt: number } | null => {
       if (!isRecord(entry)) return null;
