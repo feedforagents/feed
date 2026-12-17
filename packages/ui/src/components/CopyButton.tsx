@@ -43,7 +43,8 @@ export function CopyButton({
   ...props
 }: CopyButtonProps) {
   const [state, setState] = useState<{ status: CopyStatus; copiedText: string | null }>({ status: "Ready", copiedText: null });
-  const activeStatus: CopyStatus = state.status === "Copied" && state.copiedText !== text ? "Ready" : state.status;
+  const activeStatus: CopyStatus =
+    (state.status === "Copied" || state.status === "CopyFailed") && state.copiedText !== text ? "Ready" : state.status;
   const copied = activeStatus === "Copied";
   const failed = activeStatus === "CopyFailed";
   const copying = activeStatus === "Copying";
@@ -56,7 +57,7 @@ export function CopyButton({
       () => true,
       () => false,
     );
-    setState(written ? { status: "Copied", copiedText: text } : { status: "CopyFailed", copiedText: null });
+    setState({ status: written ? "Copied" : "CopyFailed", copiedText: text });
   };
 
   const handleBlur = (event: FocusEvent<HTMLButtonElement>) => {
