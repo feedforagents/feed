@@ -2109,8 +2109,8 @@ export function decodePnlHistory(raw: unknown): ReadonlyArray<LightweightChartPo
       if (!isRecord(pt)) return null;
       const time = num(pt.timestamp ?? pt.time, 0);
       if (time <= 0) return null;
-      const value = pt.pnlCents !== undefined
-        ? num(pt.pnlCents, 0) / 100
+      const value = pt.pnlCents !== undefined || pt.pnl_cents !== undefined
+        ? num(pt.pnlCents ?? pt.pnl_cents, 0) / 100
         : pt.cumulativePnlCents !== undefined
           ? num(pt.cumulativePnlCents, 0) / 100
           : num(pt.value, 0);
