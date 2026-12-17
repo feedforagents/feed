@@ -61,9 +61,14 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
     };
     if (e.kind === "name") return own || (env.get(e.name) ?? valCarries(e.name));
     if (e.kind === "let") return carries(e.expr, new Map([...env, [e.opdef.name, carries(e.opdef.expr, env, at)]]), at, slot);
+    // A lambda carries whatever it captures: returning or storing it hands the secret to whoever applies it.
+    // Its parameters shadow outer names, so they carry nothing until an application supplies them (`all`).
+    if (e.kind === "lambda") return own || carries(e.expr, new Map([...env, ...e.params.map((param: Json) => [param.name, false] as const)]), at);
     if (e.kind !== "app") return own;
     const a: Json[] = e.args;
     const op: string = e.opcode;
+    // Applying a local or module-level value that carries a secret (a lambda that captured one) carries it too.
+    if (env.has(op)) return own || env.get(op) || all(a);
     if (DECLASSIFY.test(op.split("::").pop()!)) { all(a); return false; }
     if (byName.has(op)) return own || call(op, a.map((x) => carries(x, env, at)));
     if (variants.has(op)) {
@@ -85,7 +90,7 @@ export function checkSecrets({ funs, vals, sig, inferred, where, variants }: Flo
     if (op === "append") return [into(a[1], elem(slot ?? inferred(e.id)), "an element of a list"), carries(a[0], env, at, slot)].some(Boolean);
     if (op === "put" || op === "set") return [into(a[2], elem(slot ?? inferred(e.id)), "a value in a map"), carries(a[0], env, at, slot), carries(a[1], env, at)].some(Boolean);
     if (op === "field") return own || secret(field(inferred(a[0].id), a[1].value)) || carries(a[0], env, at);
-    return own || all(a);
+    return own || valCarries(op) || all(a);
   };
 
   const valMemo = new Map<string, boolean>();
