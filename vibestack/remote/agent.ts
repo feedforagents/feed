@@ -19,6 +19,7 @@ export function agentFiles(): string[] {
 
 export function agentDigest(files: readonly string[]): string {
   const hash = createHash("sha256");
-  for (const file of files) hash.update(path.basename(file)).update("\0").update(fs.readFileSync(file)).update("\0");
+  // The byte length frames each file: a name and its bytes alone could be re-split into another set of files.
+  for (const file of files) { const bytes = fs.readFileSync(file); hash.update(path.basename(file)).update("\0").update(String(bytes.length)).update("\0").update(bytes).update("\0"); }
   return hash.digest("hex").slice(0, 16);
 }
