@@ -462,8 +462,8 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
       ]);
       env = cacheCredentials(env, args, declared, {
         apiUrl: cache.apiUrl,
-        ...typeof cache.writeToken === "string" ? { writeToken: cache.writeToken } : {},
-        ...typeof cache.boxToken === "string" ? { boxToken: cache.boxToken } : {},
+        ...typeof cache.writeToken === "string" && cache.writeToken.trim() !== "" ? { writeToken: cache.writeToken } : {},
+        ...typeof cache.boxToken === "string" && cache.boxToken.trim() !== "" ? { boxToken: cache.boxToken } : {},
       });
     }
   }
