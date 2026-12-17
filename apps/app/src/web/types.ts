@@ -1148,7 +1148,7 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
 
 export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
   const rec = isRecord(raw) ? raw : {};
-  const predRaw = arr(rec.predictionPositions ?? rec.predictions);
+  const predRaw = arr(rec.predictionPositions ?? rec.prediction_positions ?? rec.predictions);
   const perpRaw = arr(rec.perpPositions ?? rec.perps);
   const predPositions: AppPosition[] = predRaw
     .map((entry): AppPosition | null => {
