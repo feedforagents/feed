@@ -262,10 +262,12 @@ function buildChartOptions(
 
 /** Compact `1H | 4H | 1D | 1W | ALL` timeframe pill strip for charts. */
 export function TimeRangeSelector({ value, onChange, disabled = false, className }: TimeRangeSelectorProps) {
+  const normalizedTimeRange =
+    typeof value === "string" ? MARKET_TIME_RANGES.find((range) => range.toLowerCase() === value.trim().toLowerCase()) : undefined;
   return (
     <div role="group" aria-label="Chart time range" className={cn("inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-muted p-0.5 whitespace-nowrap", className)}>
       {MARKET_TIME_RANGES.map((range) => {
-        const active = value === range;
+        const active = normalizedTimeRange === range;
         return (
           <button
             key={range}
