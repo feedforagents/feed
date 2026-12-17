@@ -1480,7 +1480,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   const publishedAtMs = num(rec.publishedAt ?? rec.published_at, 0);
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
   const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
-  const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
+  const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl ?? rec.image_url);
   const ticker = optStr(rec.ticker);
   return {
     id,
