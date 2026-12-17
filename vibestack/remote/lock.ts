@@ -31,6 +31,8 @@ function isStale(lock: string, staleMs: number): boolean | null {
 }
 
 export async function withLock<T>(lock: string, body: () => T | Promise<T>, staleMs = 60 * 60_000): Promise<T> {
+  // A non-positive or non-finite stale window would mark a live holder stale at once (and NaN makes the heartbeat spin).
+  if (!Number.isFinite(staleMs) || staleMs <= 0) staleMs = 60 * 60_000;
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   const scratch = unique(lock);
   fs.mkdirSync(scratch);
