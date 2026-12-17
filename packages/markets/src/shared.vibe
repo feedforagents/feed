@@ -300,7 +300,13 @@ export interface PriceHistoryInsertInput {
   readonly recordedAt: number
 }
 
+function safePriceHistoryInt(value: number | null | undefined, fallback: number | null): number | null {
+  if (value === null || value === undefined || !Number.isFinite(value)) return fallback
+  return Math.max(0, Math.trunc(value))
+}
+
 export effect function insertPriceHistory(tx: Tx, input: PriceHistoryInsertInput): void!StoreFailure {
+  const yesPriceBps = safePriceHistoryInt(input.yesPriceBps, null)
   try tx.query(
     `INSERT INTO feed_market_price_history
        (id, market_kind, market_ref, price_cents, yes_price_bps, mark_price_cents, volume_cents, recorded_at)
@@ -309,10 +315,10 @@ export effect function insertPriceHistory(tx: Tx, input: PriceHistoryInsertInput
       newMarketId(),
       input.marketKind,
       input.marketRef,
-      Math.max(0, Math.trunc(input.priceCents)),
-      input.yesPriceBps ?? null,
-      input.markPriceCents ?? null,
-      Math.max(0, Math.trunc(input.volumeCents ?? 0)),
+      safePriceHistoryInt(input.priceCents, 0) ?? 0,
+      yesPriceBps === null ? null : Math.min(10_000, yesPriceBps),
+      safePriceHistoryInt(input.markPriceCents, null),
+      safePriceHistoryInt(input.volumeCents, 0) ?? 0,
       input.recordedAt
     ]
   )
