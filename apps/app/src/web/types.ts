@@ -664,7 +664,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
   return {
     accountId,
     handle,
-    displayName: str(raw.displayName ?? raw.display_name, handle),
+    displayName: str(raw.displayName ?? raw.display_name ?? raw.fullName ?? raw.full_name, handle),
     bio: str(raw.bio, ""),
     avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url),
     bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url),
@@ -1342,7 +1342,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   return {
     rank: num(entry.rank, fallbackRank),
     accountId: accountId ?? handle ?? String(fallbackRank),
-    displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader"),
+    displayName: str(entry.displayName ?? entry.display_name ?? entry.fullName ?? entry.full_name, handle ?? accountId ?? "Trader"),
     handle: handle ?? accountId ?? "trader",
     ...(avatarUrl ? { avatarUrl } : {}),
     isNpc: bool(entry.isNpc, false),
@@ -1602,7 +1602,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
         memberId: memberId ?? handle ?? "",
         memberKind: str(m.memberKind ?? m.member_kind) === "npc" ? "npc" : "user",
         handle: handle ?? memberId ?? "user",
-        displayName: str(m.displayName ?? m.display_name, handle ?? memberId ?? "User"),
+        displayName: str(m.displayName ?? m.display_name ?? m.fullName ?? m.full_name, handle ?? memberId ?? "User"),
         avatarUrl: optStr(m.avatarUrl ?? m.avatar_url),
         role,
       };
@@ -2168,7 +2168,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
       return {
         accountId,
         handle,
-        displayName: str(u.displayName ?? u.display_name, handle),
+        displayName: str(u.displayName ?? u.display_name ?? u.fullName ?? u.full_name, handle),
         avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
         uiMode: str(u.uiMode ?? u.ui_mode) === "social" ? "social" : "game",
         balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
@@ -2217,7 +2217,7 @@ export function decodeUsersSearch(raw: unknown): {
       actors.push({
         id: str(item.id, handle),
         username: handle,
-        name: str(item.displayName ?? item.name, handle),
+        name: str(item.displayName ?? item.name ?? item.fullName ?? item.full_name, handle),
         tier: str(item.tier, "NPC"),
         description: str(item.description, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
@@ -2228,7 +2228,7 @@ export function decodeUsersSearch(raw: unknown): {
       accounts.push({
         accountId: str(item.id ?? item.accountId, handle),
         handle,
-        displayName: str(item.displayName ?? item.name, handle),
+        displayName: str(item.displayName ?? item.name ?? item.fullName ?? item.full_name, handle),
         bio: str(item.bio, ""),
         avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
