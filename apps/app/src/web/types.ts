@@ -975,7 +975,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
     ? (raw.resolvedOutcome ? "YES" : "NO")
     : str(raw.resolvedOutcome ?? raw.resolved_outcome).toUpperCase();
   const resolvedOutcome = outcomeRaw === "YES" || outcomeRaw === "NO" || outcomeRaw === "CANCELLED" ? outcomeRaw : undefined;
-  const expiresAt = num(raw.expiresAt ?? raw.expires_at, 0);
+  const expiresAt = num(raw.expiresAt ?? raw.expires_at ?? raw.unixMs ?? raw.unix_ms ?? raw.epochMillis, 0);
   return {
     description: str(raw.description, ""),
     category: str(raw.category, "markets"),
@@ -1266,7 +1266,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "NO" : "YES";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, num(entry.payoutCents, 0) - costCents);
-      const settledAt = num(entry.settledAt ?? entry.settled_at, 0);
+      const settledAt = num(entry.settledAt ?? entry.settled_at ?? entry.unixMs ?? entry.unix_ms ?? entry.epochMillis, 0);
       return {
         closedAt: settledAt,
         item: {
@@ -1290,7 +1290,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "Short" : "Long";
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, 0);
-      const closedAt = num(entry.closedAt ?? entry.closed_at, 0);
+      const closedAt = num(entry.closedAt ?? entry.closed_at ?? entry.unixMs ?? entry.unix_ms ?? entry.epochMillis, 0);
       return {
         closedAt,
         item: {
@@ -1477,7 +1477,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   const rec = isRecord(raw.article) ? raw.article : raw;
   const id = optStr(rec.id);
   if (!id) return null;
-  const publishedAtMs = num(rec.publishedAt ?? rec.published_at, 0);
+  const publishedAtMs = num(rec.publishedAt ?? rec.published_at ?? rec.unixMs ?? rec.unix_ms ?? rec.epochMillis, 0);
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
   const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
   const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
