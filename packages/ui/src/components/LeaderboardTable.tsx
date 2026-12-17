@@ -103,6 +103,7 @@ const columnToMetric: Partial<Record<LeaderboardSortColumn, LeaderboardMetric>> 
 };
 
 const formatReturnPct = (value: number): string => {
+  if (!Number.isFinite(value)) return "—";
   const normalized = Math.abs(value) < 0.05 ? 0 : value;
   const prefix = normalized > 0 ? "+" : "";
   return `${prefix}${normalized.toFixed(1)}%`;
