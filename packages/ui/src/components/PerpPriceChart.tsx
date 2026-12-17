@@ -61,7 +61,10 @@ export function PerpPriceChart({
     const formatted = formatPrice(value);
     return typeof formatted === "string" ? formatted : formatPts(value);
   };
-  const visible = useMemo(() => filterChartPointsByRange(data, timeRange), [data, timeRange]);
+  const ranges: Record<string, MarketTimeRange> = { "1h": "1H", "4h": "4H", "1d": "1D", "1w": "1W", all: "ALL" };
+  const normalizedTimeRange: MarketTimeRange =
+    (typeof timeRange === "string" ? ranges[timeRange.trim().toLowerCase()] : undefined) ?? "ALL";
+  const visible = useMemo(() => filterChartPointsByRange(data, normalizedTimeRange), [data, normalizedTimeRange]);
 
   const firstPrice = visible[0]?.price ?? currentPrice;
   const delta = currentPrice - firstPrice;
@@ -83,10 +86,10 @@ export function PerpPriceChart({
   }, [visible, positive, currentPrice]);
 
   const [settled, setSettled] = useState<{ ticker: string; timeRange: MarketTimeRange } | null>(null);
-  if (!loading && (settled?.ticker !== ticker || settled.timeRange !== timeRange)) {
-    setSettled({ ticker, timeRange });
+  if (!loading && (settled?.ticker !== ticker || settled.timeRange !== normalizedTimeRange)) {
+    setSettled({ ticker, timeRange: normalizedTimeRange });
   }
-  const settledForSelection = settled?.ticker === ticker && settled.timeRange === timeRange;
+  const settledForSelection = settled?.ticker === ticker && settled.timeRange === normalizedTimeRange;
   const showDelta = visible.length > 0 && (!loading || settledForSelection);
   const headerLeft = showHeader ? (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -99,7 +102,7 @@ export function PerpPriceChart({
           </Badge>
           <span className="font-mono text-xs whitespace-nowrap text-muted-foreground tabular-nums">
             {positive ? "+" : ""}
-            {safeFormatPrice(delta)} ({timeRange})
+            {safeFormatPrice(delta)} ({normalizedTimeRange})
           </span>
         </>
       ) : null}
@@ -110,7 +113,7 @@ export function PerpPriceChart({
     <LightweightChartBase
       ariaLabel={`$${ticker} perpetual price chart`}
       series={series}
-      timeRange={showHeader ? timeRange : undefined}
+      timeRange={showHeader ? normalizedTimeRange : undefined}
       onTimeRangeChange={showHeader ? onTimeRangeChange : undefined}
       headerLeft={headerLeft}
       formatPrice={formatPrice}
