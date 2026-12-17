@@ -145,6 +145,10 @@ function McpSetupSection({
   );
 }
 
+function normalizeRateLimitCount(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+
 /**
  * Displays the account's single connected AI agent grant with scopes, rate-limit usage, collapsible host switchers, and revoke confirmation.
  * @model spec/auth/agentGrant.md
@@ -206,7 +210,7 @@ export function AgentConnectCard({
                 <div key={item.label} className="flex flex-col gap-0.5">
                   <dt className="text-muted-foreground">{item.label}</dt>
                   <dd className="font-mono font-semibold text-foreground tabular-nums">
-                    {item.used} / {item.limit}
+                    {normalizeRateLimitCount(item.used)} / {normalizeRateLimitCount(item.limit)}
                   </dd>
                 </div>
               ))}
