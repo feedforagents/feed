@@ -1479,7 +1479,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   if (!id) return null;
   const publishedAtMs = num(rec.publishedAt ?? rec.published_at, 0);
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
-  const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
+  const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl ?? rec.authorOrgProfileImageUrl ?? rec.author_org_profile_image_url ?? rec.authorOrgProfileImage ?? rec.orgProfileImageUrl ?? rec.org_profile_image_url ?? rec.orgProfileImage);
   const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
   const ticker = optStr(rec.ticker);
   return {
@@ -1697,7 +1697,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         isAlpha,
         actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
-        actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
+        actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url ?? inv.inviterAvatarUrl ?? inv.inviter_avatar_url ?? inv.inviterProfileImageUrl ?? inv.inviter_profile_image_url ?? inv.inviterProfileImage),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
         tier: optStr(inv.tier),
         status: str(inv.status, "pending"),
