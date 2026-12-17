@@ -2026,7 +2026,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
   const world = isRecord(rec.worldState) ? rec.worldState : rec;
   const rawSpend = rec.spend ?? rec.spendStatus;
   const spendRec = isRecord(rawSpend) ? rawSpend : {};
-  const ticks = arr(rec.ticks ?? rec.tickHealth)
+  const ticks = arr(rec.ticks ?? rec.tickHealth ?? rec.tick_health)
     .map((t): AdminTickRow | null => {
       if (!isRecord(t)) return null;
       const jobName = optStr(t.jobName ?? t.job_name);
