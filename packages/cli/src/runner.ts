@@ -62,7 +62,18 @@ function buildParseConfig(flags: FlagSpecs): ParseArgsOptionsConfig {
     json: { type: "boolean" },
     help: { type: "boolean", short: "h" },
   };
+  const shortOwners = new Map<string, string>([["h", "help"]]);
   for (const [name, spec] of Object.entries(flags)) {
+    if (name === "json" || name === "help") {
+      throw new Error(`Flag "--${name}" is reserved for the global --${name} option.`);
+    }
+    if (spec.short) {
+      const owner = shortOwners.get(spec.short);
+      if (owner) {
+        throw new Error(`Short flag "-${spec.short}" is used by both "--${owner}" and "--${name}".`);
+      }
+      shortOwners.set(spec.short, name);
+    }
     config[name] = spec.short ? { type: spec.kind, short: spec.short } : { type: spec.kind };
   }
   return config;
