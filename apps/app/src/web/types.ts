@@ -833,7 +833,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const id = optStr(raw.id);
   if (!id) return null;
   const authorId = str(raw.authorId ?? raw.author_id, "");
-  const authorHandle = str(raw.authorHandle ?? raw.author_handle, "unknown");
+  const authorHandle = str(raw.authorHandle ?? raw.author_handle ?? raw.handle, "unknown");
   const authorDisplayName = str(raw.authorDisplayName ?? raw.author_display_name, authorHandle);
   const createdAtMs = num(raw.createdAt ?? raw.created_at, 0);
   const quotePostId = optStr(raw.quotePostId ?? raw.quote_post_id);
