@@ -203,19 +203,33 @@ function extractGlobalFlags(argv: readonly string[]): { readonly json: boolean; 
   return { json, help, rest };
 }
 
-function emitJson(io: CliIo, payload: unknown): void {
-  io.writeOut(`${JSON.stringify(payload, null, 2)}\n`);
+function emitJson(io: CliIo, payload: unknown): boolean {
+  try {
+    io.writeOut(`${JSON.stringify(payload, null, 2)}\n`);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function emitFailure(io: CliIo, json: boolean, command: string | undefined, message: string, data?: unknown): void {
   if (json) {
-    emitJson(io, {
+    const emitted = emitJson(io, {
       ok: false,
       ...(command !== undefined ? { command } : {}),
       error: message,
       ...(data !== undefined ? { data } : {}),
     });
-    return;
+    if (emitted) return;
+    if (
+      emitJson(io, {
+        ok: false,
+        ...(command !== undefined ? { command } : {}),
+        error: `${message} (error data was not JSON-serializable)`,
+      })
+    ) {
+      return;
+    }
   }
   io.writeErr(`error: ${message}\n`);
 }
@@ -227,7 +241,10 @@ export async function runCli(options: RunCliOptions): Promise<number> {
 
   if (first === undefined || (first === "help" && (help || tail[0] === undefined))) {
     if (json) {
-      emitJson(options.io, { ok: true, command: "help", data: { commands: options.commands.map(commandManifest) } });
+      if (!emitJson(options.io, { ok: true, command: "help", data: { commands: options.commands.map(commandManifest) } })) {
+        emitFailure(options.io, json, "help", "Help output was not JSON-serializable.");
+        return 1;
+      }
     } else {
       options.io.writeOut(formatGlobalHelp(options.commands));
     }
@@ -242,7 +259,10 @@ export async function runCli(options: RunCliOptions): Promise<number> {
       return 2;
     }
     if (json) {
-      emitJson(options.io, { ok: true, command: "help", data: commandManifest(target) });
+      if (!emitJson(options.io, { ok: true, command: "help", data: commandManifest(target) })) {
+        emitFailure(options.io, json, "help", "Help output was not JSON-serializable.");
+        return 1;
+      }
     } else {
       options.io.writeOut(formatCommandHelp(target));
     }
@@ -257,7 +277,10 @@ export async function runCli(options: RunCliOptions): Promise<number> {
 
   if (help) {
     if (json) {
-      emitJson(options.io, { ok: true, command: "help", data: commandManifest(command) });
+      if (!emitJson(options.io, { ok: true, command: "help", data: commandManifest(command) })) {
+        emitFailure(options.io, json, "help", "Help output was not JSON-serializable.");
+        return 1;
+      }
     } else {
       options.io.writeOut(formatCommandHelp(command));
     }
@@ -276,7 +299,10 @@ export async function runCli(options: RunCliOptions): Promise<number> {
     return result.exitCode ?? 1;
   }
   if (json) {
-    emitJson(options.io, { ok: true, command: command.name, data: result.data });
+    if (!emitJson(options.io, { ok: true, command: command.name, data: result.data })) {
+      emitFailure(options.io, json, command.name, "Command output was not JSON-serializable.");
+      return 1;
+    }
   } else if (result.lines) {
     options.io.writeOut(`${result.lines.join("\n")}\n`);
   }
