@@ -62,6 +62,9 @@
     if (pred.phase !== "Trading") {
       return { ok: false, error: "Trading is closed (" + pred.phase + ")." };
     }
+    if (!isFinite(grossCents)) {
+      return { ok: false, error: "Amount must be a finite number." };
+    }
     if (grossCents < MIN_PRED_BUY_CENTS) {
       return { ok: false, error: "Minimum trade is 1.00 pt (100 cents)." };
     }
@@ -127,6 +130,9 @@
     if (pred.phase !== "Trading") {
       return { ok: false, error: "Trading is closed (" + pred.phase + ")." };
     }
+    if (!isFinite(sharesCentUnits) || !isFinite(heldShares)) {
+      return { ok: false, error: "Shares must be a finite number." };
+    }
     if (sharesCentUnits < MIN_PRED_SELL_SHARES) {
       return { ok: false, error: "Minimum sell is 1.00 share." };
     }
@@ -175,6 +181,9 @@
 
   // Perp quote with adverse self-impact fill & 2.5% maintenance liquidation (spec/markets/spotPerp.md)
   function quotePerpOpen(org, side, marginCents, leverage) {
+    if (!isFinite(marginCents) || !isFinite(leverage)) {
+      return { ok: false, error: "Margin and leverage must be finite numbers." };
+    }
     if (leverage < 1 || leverage > MAX_LEVERAGE) {
       return { ok: false, error: "Leverage must be between 1x and 20x." };
     }
