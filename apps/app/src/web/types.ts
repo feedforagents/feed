@@ -1533,7 +1533,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       const username = optStr(a.username);
       if (!username) return null;
       return {
-        id: str(a.id, username),
+        id: str(a.id ?? a.account_id, username),
         username,
         name: str(a.name, username),
         tier: str(a.tier, "NPC"),
