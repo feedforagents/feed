@@ -1595,7 +1595,7 @@ export function PredictionOrderPanel({
   balancePts,
   yesPositionShares = 0,
   noPositionShares = 0,
-  initialSide = "YES",
+  initialSide: initialSideProp = "YES",
   sideIntentSeq = 0,
   onSubmitOrder,
   onOpenResolutionArticle,
@@ -1607,14 +1607,16 @@ export function PredictionOrderPanel({
   const feeBps = market.feeBps ?? 10;
   const maxOddsMovePct = (market.maxOddsMoveBps ?? 2000) / 100;
 
+  const normalizedInitialSide: "YES" | "NO" =
+    typeof initialSideProp === "string" && initialSideProp.trim().toUpperCase() === "NO" ? "NO" : "YES";
   const [action, setAction] = useState<"buy" | "sell">("buy");
-  const [side, setSide] = useState<"YES" | "NO">(initialSide);
-  const [prevInitialSide, setPrevInitialSide] = useState(initialSide);
+  const [side, setSide] = useState<"YES" | "NO">(normalizedInitialSide);
+  const [prevInitialSide, setPrevInitialSide] = useState(normalizedInitialSide);
   const [prevSideIntentSeq, setPrevSideIntentSeq] = useState(sideIntentSeq);
-  if (initialSide !== prevInitialSide || sideIntentSeq !== prevSideIntentSeq) {
-    setPrevInitialSide(initialSide);
+  if (normalizedInitialSide !== prevInitialSide || sideIntentSeq !== prevSideIntentSeq) {
+    setPrevInitialSide(normalizedInitialSide);
     setPrevSideIntentSeq(sideIntentSeq);
-    setSide(initialSide);
+    setSide(normalizedInitialSide);
   }
   const [amountText, setAmountText] = useState("10");
   const [resolutionOpen, setResolutionOpen] = useState(false);
