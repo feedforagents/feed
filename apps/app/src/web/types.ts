@@ -673,7 +673,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     emailMasked: optStr(raw.emailMasked ?? raw.email_masked),
     emailVerifiedAt: optNum(raw.emailVerifiedAt ?? raw.email_verified_at),
     uiMode: modeRaw === "social" || modeRaw === "SocialMode" ? "social" : "game",
-    balanceCents: num(raw.balanceCents ?? raw.balance_cents, 0),
+    balanceCents: num(raw.balanceCents ?? raw.balance_cents ?? raw.balanceInCents ?? raw.balance_in_cents, 0),
     startingGrantCents: num(raw.startingGrantCents ?? raw.starting_grant_cents, 10000),
     isAdmin: bool(raw.isAdmin ?? raw.is_admin, false),
     isReviewer: bool(raw.isReviewer ?? raw.is_reviewer, false),
@@ -1321,7 +1321,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
     : typeof entry.winRateBps === "number"
       ? Math.round(entry.winRateBps / 100)
       : Math.round(num(entry.winRate, 0) * 100);
-  const balanceCents = num(entry.balanceCents ?? entry.balance_cents, 0);
+  const balanceCents = num(entry.balanceCents ?? entry.balance_cents ?? entry.balanceInCents ?? entry.balance_in_cents, 0);
   const positionValueCents = num(entry.positionValueCents ?? entry.position_value_cents, 0);
   const equityCents = num(entry.equityCents ?? entry.equity_cents, balanceCents + positionValueCents);
   const startingGrantCents = num(entry.startingGrantCents ?? entry.starting_grant_cents, 10000);
@@ -1423,7 +1423,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
   const economy: AppAccountEconomy | null = econRec
     ? {
         accountId: str(econRec.accountId ?? econRec.account_id, ""),
-        balanceCents: num(econRec.balanceCents ?? econRec.balance_cents, 0),
+        balanceCents: num(econRec.balanceCents ?? econRec.balance_cents ?? econRec.balanceInCents ?? econRec.balance_in_cents, 0),
         positionValueCents: num(econRec.positionValueCents ?? econRec.position_value_cents, 0),
         equityCents: num(econRec.equityCents ?? econRec.equity_cents, 0),
         startingGrantCents: num(econRec.startingGrantCents ?? econRec.starting_grant_cents, 10000),
@@ -2171,7 +2171,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         displayName: str(u.displayName ?? u.display_name, handle),
         avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
         uiMode: str(u.uiMode ?? u.ui_mode) === "social" ? "social" : "game",
-        balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
+        balanceCents: num(u.balanceCents ?? u.balance_cents ?? u.balanceInCents ?? u.balance_in_cents, 0),
         isAdmin: bool(u.isAdmin ?? u.is_admin, false),
         isReviewer: bool(u.isReviewer ?? u.is_reviewer, false),
         phoneVerifiedAt: optNum(u.phoneVerifiedAt ?? u.phone_verified_at),
