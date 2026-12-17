@@ -39,6 +39,18 @@ export function boatTypesToTry(preferred: BoatType, available: readonly BoatType
   return types.filter((type) => type === top || (rank(type) < rank(top) && rank(type) >= rank("default"))).reverse();
 }
 
+/**
+ * The template snapshot name for a repository, at most 60 characters. A long
+ * repoKey is shortened from the middle so its trailing digest survives:
+ * slicing the whole name would cut the digest off and give two repositories
+ * whose keys share a long prefix the same template.
+ */
+export function templateName(repoKey: string): string {
+  const name = `vs-${repoKey}`;
+  if (name.length <= 60) return name;
+  return `vs-${repoKey.slice(0, 50).replace(/[-.]+$/, "")}-${repoKey.slice(-6)}`;
+}
+
 export interface BoatPlan { plan: string | null; available: BoatType[]; remainingHours: number | null; activeSandboxes: number | null; maxActiveSandboxes: number | null }
 
 /** The account's plan in `boat limits --json` output; every type counts as available when it lists none. */
@@ -280,7 +292,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     async stop(id) { await boat(["stop", id, "--yes"]); },
     async destroy(id) { await boat(["delete", id, "--yes"]); },
     async saveTemplate(box, worktree) {
-      const template = `vs-${worktree.repoKey}`.slice(0, 60);
+      const template = templateName(worktree.repoKey);
       await boat(["snapshot", box.name, template]);
       const machine = loadMachine();
       const entry = machine.providers[name];
