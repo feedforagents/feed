@@ -1723,14 +1723,18 @@ export function resourceMetadataUrl(origin: string): string {
 }
 
 /** @throws {never} */
+function quotedHeaderValue(value: string): string {
+  return value.replace(/[\\"\u0000-\u001f\u007f]/g, (ch) => (ch === "\\" || ch === '"' ? `\\${ch}` : " "))
+}
+
 export function buildWwwAuthenticateHeader(
   origin: string,
   options?: { readonly error?: string; readonly scope?: McpScope }
 ): string {
   const resourceMetadata = resourceMetadataUrl(origin)
-  const parts = [`resource_metadata="${resourceMetadata}"`]
-  if (options?.error !== undefined) parts.push(`error="${options.error}"`)
-  if (options?.scope !== undefined) parts.push(`scope="${options.scope}"`)
+  const parts = [`resource_metadata="${quotedHeaderValue(resourceMetadata)}"`]
+  if (options?.error !== undefined) parts.push(`error="${quotedHeaderValue(options.error)}"`)
+  if (options?.scope !== undefined) parts.push(`scope="${quotedHeaderValue(options.scope)}"`)
   return `Bearer ${parts.join(", ")}`
 }
 
