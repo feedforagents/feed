@@ -245,18 +245,68 @@ export function scriptOf(tool: Tool, args: readonly string[]): string | null {
   return pnpmScript(args).name;
 }
 
+const LOCAL_PROGRAM = /(?:^|\/)(?:vibestack|spec)(?:\.ts|\.js)?$/;
+const baseName = (arg: string) => arg.split("/").at(-1) ?? arg;
+
+/** The index of the program a runner invocation runs, past its own options and any `env` wrapper; -1 for a shell command string. */
+function programIndex(args: readonly string[], start: number, skipOptions: boolean): number {
+  let i = start;
+  if (skipOptions) {
+    for (; i < args.length; i++) {
+      const arg = args[i]!;
+      if (arg === "--") { i++; break; }
+      if (arg === "-c" || arg === "--call" || arg === "--shell-mode") return -1;
+      if (arg === "--package" || arg === "-p" || arg === "--node-options") i++;
+      else if (!arg.startsWith("-")) break;
+    }
+  }
+  while (i < args.length && baseName(args[i]!) === "env") {
+    i++;
+    while (i < args.length && (args[i]!.startsWith("-") || /^[A-Za-z_][A-Za-z0-9_]*=/.test(args[i]!))) {
+      if (args[i] === "-u" || args[i] === "--unset") i++;
+      i++;
+    }
+    if (args[i] === "--") i++;
+  }
+  return i < args.length ? i : -1;
+}
+
+/**
+ * Whether the program an invocation runs is this machine's own tooling (`vibestack`/`spec`, directly or as a
+ * script a runtime runs) with a command about this machine. The same words as another program's arguments
+ * (`echo vibestack clean`, `pnpm test -- vibestack clean`) are data for that program, not this tooling.
+ */
+function runsLocalProgram(args: readonly string[], start: number, skipOptions: boolean): boolean {
+  const i = programIndex(args, start, skipOptions);
+  if (i < 0) return false;
+  if (LOCAL_PROGRAM.test(args[i]!)) return LOCAL_COMMANDS.has(args[i + 1] ?? "");
+  const runner = baseName(args[i]!);
+  if (!["node", "tsx", "ts-node", "bun", "deno"].includes(runner)) return false;
+  for (let j = i + 1; j < args.length; j++) {
+    const arg = args[j]!;
+    if (arg === "--") return j + 1 < args.length && LOCAL_PROGRAM.test(args[j + 1]!) && LOCAL_COMMANDS.has(args[j + 2] ?? "");
+    if (arg === "-e" || arg === "--eval" || arg === "-p" || arg === "--print") return false;
+    if (["-r", "--require", "--import", "--loader", "--experimental-loader", "--conditions", "-C", "--tsconfig"].includes(arg)) { j++; continue; }
+    if (arg.startsWith("-") || ((runner === "bun" || runner === "deno") && arg === "run" && j === i + 1)) continue;
+    return LOCAL_PROGRAM.test(arg) && LOCAL_COMMANDS.has(args[j + 1] ?? "");
+  }
+  return false;
+}
+
 /** Pure. Decides where one shimmed invocation runs, given the project's requirements lookup. */
 export function route(tool: Tool, args: readonly string[], needsFor: (script: string | null) => Requirements): Route {
   if (tool === "pnpm") {
-    const { name } = pnpmSubcommand(args);
-    if (name === null || PNPM_LOCAL.has(name)) return { where: "local" };
+    const command = pnpmSubcommand(args);
+    if (command.name === null || PNPM_LOCAL.has(command.name)) return { where: "local" };
     const script = pnpmScript(args);
     if (LOCAL_SCRIPTS.has(`${script.name} ${pnpmSubcommand(args.slice(script.index + 1)).name}`)) return { where: "local" };
-  }
+    // Managing remote runs (`pnpm exec vibestack remote enable`) and this machine's checkouts (`worktrees`, `clean`) always happens here.
+    if (command.name === "exec" || command.name === "dlx") {
+      if (runsLocalProgram(args, command.index + 1, true)) return { where: "local" };
+    } else if ((script.name === "vibestack" || script.name === "spec") && LOCAL_COMMANDS.has(args[script.index + 1] ?? "")) return { where: "local" };
+  } else if (runsLocalProgram(args, 0, tool !== "vsr")) return { where: "local" };
   if (tool === "vsr" && args.length === 0) return { where: "local" };
   if (tool === "vsr" && isRunnerCommand(args[0])) return { where: "runner", command: args[0], args: args.slice(1) };
-  // Managing remote runs (`pnpm exec vibestack remote enable`) and this machine's checkouts (`worktrees`, `clean`) always happens here.
-  if (args.some((arg, i) => /(?:^|\/)(?:vibestack|spec)(?:\.ts|\.js)?$/.test(arg) && LOCAL_COMMANDS.has(args[i + 1] ?? ""))) return { where: "local" };
   const script = scriptOf(tool, args);
   if (needsFor(script).local) return { where: "local" };
   const argv = tool === "pnpx" ? ["pnpm", "dlx", ...args] : tool === "vsr" ? [...args] : [tool, ...args];
