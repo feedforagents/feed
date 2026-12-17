@@ -63,8 +63,9 @@ export function PerpPriceChart({
   };
   const visible = useMemo(() => filterChartPointsByRange(data, timeRange), [data, timeRange]);
 
-  const firstPrice = visible[0]?.price ?? currentPrice;
-  const delta = currentPrice - firstPrice;
+  const normalizedCurrentPrice = Number.isFinite(currentPrice) ? currentPrice : 0;
+  const firstPrice = visible[0]?.price ?? normalizedCurrentPrice;
+  const delta = normalizedCurrentPrice - firstPrice;
   const deltaPct = firstPrice > 0 ? (delta / firstPrice) * 100 : 0;
   const positive = delta >= 0;
 
@@ -76,11 +77,11 @@ export function PerpPriceChart({
         tone: positive ? "ok" : "destructive",
         data: visible.map((pt) => ({ time: pt.time, value: pt.price })),
         priceLine: Number.isFinite(currentPrice)
-          ? { price: currentPrice, title: "Mark", tone: "brand", axisLabelVisible: false }
+          ? { price: normalizedCurrentPrice, title: "Mark", tone: "brand", axisLabelVisible: false }
           : undefined,
       },
     ];
-  }, [visible, positive, currentPrice]);
+  }, [visible, positive, currentPrice, normalizedCurrentPrice]);
 
   const [settled, setSettled] = useState<{ ticker: string; timeRange: MarketTimeRange } | null>(null);
   if (!loading && (settled?.ticker !== ticker || settled.timeRange !== timeRange)) {
@@ -90,7 +91,7 @@ export function PerpPriceChart({
   const showDelta = visible.length > 0 && (!loading || settledForSelection);
   const headerLeft = showHeader ? (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <span className="font-mono text-2xl font-bold whitespace-nowrap text-foreground tabular-nums">{safeFormatPrice(currentPrice)}</span>
+      <span className="font-mono text-2xl font-bold whitespace-nowrap text-foreground tabular-nums">{safeFormatPrice(normalizedCurrentPrice)}</span>
       {showDelta ? (
         <>
           <Badge variant={positive ? "ok" : "destructive"} className="shrink-0 font-mono whitespace-nowrap tabular-nums">
