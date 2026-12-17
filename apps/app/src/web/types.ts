@@ -2111,8 +2111,8 @@ export function decodePnlHistory(raw: unknown): ReadonlyArray<LightweightChartPo
       if (time <= 0) return null;
       const value = pt.pnlCents !== undefined
         ? num(pt.pnlCents, 0) / 100
-        : pt.cumulativePnlCents !== undefined
-          ? num(pt.cumulativePnlCents, 0) / 100
+        : pt.cumulativePnlCents !== undefined || pt.cumulative_pnl_cents !== undefined
+          ? num(pt.cumulativePnlCents ?? pt.cumulative_pnl_cents, 0) / 100
           : num(pt.value, 0);
       return { time, value };
     })
