@@ -94,6 +94,29 @@ export interface TradeConfirmationDialogProps {
   submitting?: boolean;
 }
 
+const detailKinds = ["open-perp", "close-perp", "rebalance-perp", "buy-prediction", "sell-prediction"] as const;
+
+const normalizeEnum = (value: unknown, allowed: readonly string[], fallback: string): string =>
+  typeof value === "string" && allowed.includes(value.trim().toLowerCase()) ? value.trim().toLowerCase() : fallback;
+
+function normalizeDetails(details: TradeConfirmationDetails): TradeConfirmationDetails {
+  const raw = details as unknown as Record<string, unknown>;
+  const kind = normalizeEnum(raw.kind, detailKinds, "");
+  if (!kind) return details;
+  const prediction = kind === "buy-prediction" || kind === "sell-prediction";
+  const next: Record<string, unknown> = { ...raw, kind };
+  if ("side" in raw) {
+    const side = prediction
+      ? normalizeEnum(raw.side, ["yes", "no"], "yes").toUpperCase()
+      : normalizeEnum(raw.side, ["long", "short"], "long");
+    next.side = side;
+  }
+  if ("action" in raw) next.action = normalizeEnum(raw.action, ["add", "reduce", "flip"], "add");
+  if ("currentSide" in raw) next.currentSide = normalizeEnum(raw.currentSide, ["long", "short"], "long");
+  if ("nextSide" in raw) next.nextSide = normalizeEnum(raw.nextSide, ["long", "short"], "long");
+  return next as unknown as TradeConfirmationDetails;
+}
+
 function SummaryRow({ label, value, tone }: { label: string; value: string; tone?: "ok" | "destructive" | "warn" }) {
   return (
     <div className="flex items-center justify-between gap-4 text-sm">
@@ -274,9 +297,10 @@ export function TradeConfirmationDialog({
   open,
   onOpenChange,
   onConfirm,
-  details,
+  details: detailsProp,
   submitting = false,
 }: TradeConfirmationDialogProps) {
+  const details = detailsProp ? normalizeDetails(detailsProp) : null;
   if (!details) return null;
 
   const { title, description, destructive } = renderHeading(details);
