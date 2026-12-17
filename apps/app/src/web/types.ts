@@ -2071,7 +2071,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       remainingCents: num(spendRec.remainingCents, 10000),
       throttleLevel: str(spendRec.throttleLevel, "ThrottleNormal"),
       maxStepsAllowed: num(spendRec.maxStepsAllowed, 4),
-      effectiveBatchSize: num(spendRec.effectiveBatchSize, 6),
+      effectiveBatchSize: num(spendRec.effectiveBatchSize ?? spendRec.effective_batch_size, 6),
     },
     manualHolds,
   };
