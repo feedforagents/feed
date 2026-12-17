@@ -720,6 +720,8 @@ function decodeBadgeSparkline(raw: unknown): Array<{ time: number; yesProbabilit
             ? num(item.yesPrice, 0.5)
             : item.yesPriceBps !== undefined
               ? num(item.yesPriceBps, 5000) / 10000
+              : item.yes_price_bps !== undefined
+                ? num(item.yes_price_bps, 5000) / 10000
               : num(item.value, 0.5);
       const ratio = rawProb > 1 ? rawProb / 100 : rawProb;
       points.push({ time, yesProbability: Math.min(1, Math.max(0, ratio)) });
