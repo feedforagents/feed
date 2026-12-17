@@ -168,7 +168,11 @@ export function LeaderboardTable({
   className,
   ...props
 }: LeaderboardTableProps) {
-  const activeSortBy = sortBy ?? (metric ? metricToColumn[metric] : undefined);
+  const normalizedMetric =
+    typeof metric === "string"
+      ? (Object.keys(metricToColumn) as LeaderboardMetric[]).find((key) => key === metric.trim().toLowerCase())
+      : undefined;
+  const activeSortBy = sortBy ?? (normalizedMetric ? metricToColumn[normalizedMetric] : undefined);
   const canSortColumn = (col: LeaderboardSortColumn) => Boolean(onSort || (onMetricChange && columnToMetric[col]));
   const dirFor = (col: LeaderboardSortColumn) => (canSortColumn(col) ? (activeSortBy === col ? sortDir : "none") : undefined);
   const handleSort = (col: LeaderboardSortColumn) => {
