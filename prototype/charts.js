@@ -117,6 +117,9 @@
     var h = 220;
     var padX = 8;
     var padY = 18;
+    series = (series || []).filter(function (v) { return Number.isFinite(v); });
+    if (series.length === 0) return "";
+    if (!Number.isFinite(markPts)) markPts = series[series.length - 1];
     var min = Math.min.apply(null, series.concat([markPts]));
     var max = Math.max.apply(null, series.concat([markPts]));
     var span = (max - min) || (markPts * 0.02) || 1;
