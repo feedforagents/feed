@@ -8,3 +8,18 @@ it.effect('normalizeIpPrefix reads a leading-zero or trailing-dot IPv4 spelling 
   try Effect.try(() => assert.strictEqual(normalizeIpPrefix("203.0.113.7"), "203.0.113.7"))
   try Effect.try(() => assert.strictEqual(normalizeIpPrefix("999.0.113.7"), "999.0.113.7"))
 })
+
+it.effect('normalizeIpPrefix reads every inet_aton spelling of an IPv4 address as the canonical address, so per-IP rate limits share one bucket', () => effect {
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("3405803783"), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("0xcb007107"), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("203.28935"), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("203.0.28935"), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("203.0.113"), "203.0.0.113"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("0313.0.0161.07"), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("010.0.0.1"), "8.0.0.1"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("::ffff:203.0.113.7."), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("::ffff:3405803783"), "203.0.113.7"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("08.0.0.1"), "08.0.0.1"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("0x100000000"), "0x100000000"))
+  try Effect.try(() => assert.strictEqual(normalizeIpPrefix("203.0.65536"), "203.0.65536"))
+})
