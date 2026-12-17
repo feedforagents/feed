@@ -189,15 +189,15 @@ function TraderDetailInspector({
 /** Full leaderboard layout with sticky audience/timeframe header, Jump-to-My-Position, sticky viewer footer, pagination, and trader inspector. */
 export function LeaderboardPanel({
   rows,
-  audience,
+  audience: audienceProp,
   onAudienceChange,
-  timeframe,
+  timeframe: timeframeProp,
   onTimeframeChange,
   page,
   totalPages,
   onPageChange,
   sortBy,
-  sortDir = "descending",
+  sortDir: sortDirProp = "descending",
   onSort,
   viewerAccountId,
   viewerPosition,
@@ -211,6 +211,14 @@ export function LeaderboardPanel({
   className,
   ...props
 }: LeaderboardPanelProps) {
+  const audienceKey = typeof audienceProp === "string" ? audienceProp.trim().toLowerCase() : "";
+  const audience: LeaderboardAudienceFilter =
+    audienceKey === "traders" || audienceKey === "npcs" ? audienceKey : "all";
+  const timeframeKey = typeof timeframeProp === "string" ? timeframeProp.trim().toUpperCase() : "";
+  const timeframe: LeaderboardTimeframe =
+    timeframeKey === "24H" || timeframeKey === "7D" || timeframeKey === "30D" ? timeframeKey : "ALL";
+  const sortDir: "ascending" | "descending" =
+    typeof sortDirProp === "string" && sortDirProp.trim().toLowerCase() === "ascending" ? "ascending" : "descending";
   const blocked = disabled || loading;
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
