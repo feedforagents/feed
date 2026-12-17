@@ -85,6 +85,19 @@ const jobKey = (seed: string): JobKey => {
   return key;
 };
 
+describe("agentDigest", () => {
+  it("frames each file by its byte length, so one file cannot spell two", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-agent-"));
+    dirs.push(dir);
+    write(dir, "a.ts", "x");
+    write(dir, "b.ts", "y");
+    const one = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-agent-"));
+    dirs.push(one);
+    write(one, "a.ts", "x\0b.ts\0y");
+    expect(agentDigest([path.join(one, "a.ts")])).not.toBe(agentDigest([path.join(dir, "a.ts"), path.join(dir, "b.ts")]));
+  });
+});
+
 describe("snapshot", () => {
   it("captures tracked edits, untracked files and included ignored files without touching the user's index", async () => {
     const dir = repo({ "a.txt": "a\n", ".gitignore": ".env\nnode_modules/\n" });
