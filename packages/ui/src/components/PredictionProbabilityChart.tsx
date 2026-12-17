@@ -72,8 +72,8 @@ export function PredictionProbabilityChart({
   data,
   timeRange = "ALL",
   onTimeRangeChange,
-  palette = "classic",
-  unit = "ratio",
+  palette: paletteProp = "classic",
+  unit: unitProp = "ratio",
   showHeader = true,
   showLegend = false,
   showPriceScale = true,
@@ -85,6 +85,10 @@ export function PredictionProbabilityChart({
   className,
   ...props
 }: PredictionProbabilityChartProps) {
+  const palette: PredictionChartPalette =
+    typeof paletteProp === "string" && paletteProp.trim().toLowerCase() === "neutral" ? "neutral" : "classic";
+  const unit: PredictionProbabilityUnit =
+    typeof unitProp === "string" && unitProp.trim().toLowerCase() === "percent" ? "percent" : "ratio";
   const visible = useMemo(() => filterChartPointsByRange(data, timeRange), [data, timeRange]);
 
   const latest = visible[visible.length - 1];
