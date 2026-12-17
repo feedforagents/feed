@@ -41,7 +41,8 @@ export type PositionRowProps = Omit<ComponentProps<"div">, "children"> & {
 /** Displays an open prediction or perpetual position with mark-to-market P&L, liquidation level, and close control. */
 export function PositionRow({ position, onClose, loading = false, disabled = false, className, ...props }: PositionRowProps) {
   const bullish = position.side === "YES" || position.side === "Long";
-  const positivePnl = position.pnlPts >= 0;
+  const normalizedPnlPts = Number.isFinite(position.pnlPts) ? position.pnlPts : 0;
+  const positivePnl = normalizedPnlPts >= 0;
   const blocked = disabled || loading;
 
   return (
@@ -68,7 +69,7 @@ export function PositionRow({ position, onClose, loading = false, disabled = fal
 
       <div className="flex items-center justify-between gap-4 sm:justify-end">
         <span className={cn("font-mono text-sm font-semibold tabular-nums", positivePnl ? "text-ok" : "text-destructive")}>
-          {formatPts(position.pnlPts, true)}
+          {formatPts(normalizedPnlPts, true)}
         </span>
         {onClose ? (
           <Button
