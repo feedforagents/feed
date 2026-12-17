@@ -187,7 +187,14 @@ export function dispatchPreviewAction(
   step: (event: unknown, by?: unknown) => Promise<void>,
   busy = false,
 ): string {
-  const summary = `${prop}(${actionArgs.map((a) => JSON.stringify(a)).join(", ")})`;
+  const show = (a: unknown): string => {
+    try {
+      return JSON.stringify(a) ?? String(a);
+    } catch {
+      return Object.prototype.toString.call(a);
+    }
+  };
+  const summary = `${prop}(${actionArgs.map(show).join(", ")})`;
   if (!busy && prop === "onOnline" && typeof actionArgs[0] === "boolean" && sim?.available) {
     const targetName = actionArgs[0] ? "goOnline" : "goOffline";
     const ev = sim.enabledEvents?.find((e) => e.name === targetName && e.allowed);
