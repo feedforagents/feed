@@ -99,7 +99,7 @@ export function ProfileHeader({
   className,
   ...props
 }: ProfileHeaderProps) {
-  const isGame = mode === "GameMode";
+  const isGame = !(typeof mode === "string" && mode.trim().toLowerCase() === "socialmode");
   const blocked = disabled || loading;
   const hasMenu = Boolean(onCopyLink || (!profile.isOwnProfile && (onMuteToggle || onBlockToggle || onReport)));
   const handleFollowing = onOpenFollowing ?? onFollowingClick;
