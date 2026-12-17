@@ -1508,10 +1508,10 @@ export function decodeArticles(raw: unknown): ReadonlyArray<AppArticle> {
 export function decodeExplore(raw: unknown, viewerAccountId?: string | null): ExploreData {
   const rec = isRecord(raw) ? raw : {};
   const trending = decodeTrendingList(rec.trending);
-  const articles = decodeArticles(rec.articles);
+  const articles = decodeArticles(rec.articles ?? rec.exploreArticles);
 
   const searchRec = isRecord(rec.search) ? rec.search : {};
-  const posts = decodePosts(searchRec.posts, viewerAccountId);
+  const posts = decodePosts(searchRec.posts ?? searchRec.explorePosts, viewerAccountId);
   const accounts = arr(searchRec.accounts)
     .map((u): ExploreAccountHit | null => {
       if (!isRecord(u)) return null;
@@ -1544,7 +1544,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       };
     })
     .filter((a): a is ExploreActorHit => a !== null);
-  const organizations = arr(searchRec.organizations)
+  const organizations = arr(searchRec.organizations ?? searchRec.organizationItems)
     .map((o): ExploreOrgHit | null => {
       if (!isRecord(o)) return null;
       const id = optStr(o.id);
@@ -1561,7 +1561,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
     })
     .filter((o): o is ExploreOrgHit => o !== null);
 
-  const tags = arr(searchRec.tags)
+  const tags = arr(searchRec.tags ?? searchRec.tagItems)
     .map((t): SearchTagResult | null => {
       if (typeof t === "string" && t.trim() !== "") {
         const trimmed = t.trim();
@@ -1624,7 +1624,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
           ? "UserGroup"
           : "Direct";
       const createdBy = str(c.createdBy ?? c.created_by, "");
-      const members = decodeChatMembers(c.members);
+      const members = decodeChatMembers(c.members ?? c.memberItems);
       const peer = members.find((m) => m.memberId !== viewerId) ?? members[0] ?? null;
       const memberCount = num(c.memberCount, members.length);
       return {
@@ -1850,7 +1850,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
     viewerBlockedBy: bool(p.viewerBlockedBy, false),
     tradeCount: typeof p.tradeCount === "number" ? p.tradeCount : null,
     openPositionCount: typeof p.openPositionCount === "number" ? p.openPositionCount : null,
-    posts: decodePosts(raw.posts, viewerAccountId),
+    posts: decodePosts(raw.posts ?? raw.profilePosts, viewerAccountId),
     postsNextCursor: optStr(raw.nextCursor),
     positions: decodePositions(raw.positions),
     summary: {
