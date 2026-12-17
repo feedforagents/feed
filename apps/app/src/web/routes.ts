@@ -269,6 +269,17 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   if (cleanPath === "/settings") {
+    if (params.get("tab") === "moderation") {
+      const canonical = new URLSearchParams(search);
+      canonical.set("tab", "privacy");
+      return {
+        ...base,
+        route: "Settings",
+        settingsTab,
+        canonicalPath: `/settings?${canonical.toString()}`,
+        replaceCanonical: true,
+      };
+    }
     return { ...base, route: "Settings", settingsTab };
   }
 
