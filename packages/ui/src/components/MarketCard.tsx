@@ -60,16 +60,40 @@ const phaseMeta: Record<PredictionMarketPhase, { label: string; variant: "ok" | 
   Cancelled: { label: "Cancelled", variant: "destructive" },
 };
 
+const normalizeKind = (value: unknown): "prediction" | "perp" =>
+  typeof value === "string" && value.trim().toLowerCase() === "prediction" ? "prediction" : "perp";
+
+const phaseByLower: Record<string, PredictionMarketPhase> = {
+  pendingopen: "PendingOpen",
+  trading: "Trading",
+  awaitingproof: "AwaitingProof",
+  manualreviewhold: "ManualReviewHold",
+  resolved: "Resolved",
+  cancelled: "Cancelled",
+};
+
+const normalizePhase = (value: unknown): PredictionMarketPhase =>
+  typeof value === "string" ? (phaseByLower[value.trim().toLowerCase()] ?? "Trading") : "Trading";
+
+const normalizeOutcome = (value: unknown): "YES" | "NO" | "CANCELLED" | undefined => {
+  if (typeof value !== "string") return undefined;
+  const upper = value.trim().toUpperCase();
+  return upper === "YES" || upper === "NO" || upper === "CANCELLED" ? upper : undefined;
+};
+
 /** Displays either a YES/NO CPMM prediction market or an NPC-spot-indexed perpetual contract (up to 20x). */
 export function MarketCard({ market, selected = false, onSelect, disabled = false, className, ...props }: MarketCardProps) {
-  if (market.kind === "prediction") {
-    const yesPct = Math.min(98, Math.max(2, Math.round(market.yesOddsPct)));
+  if (normalizeKind(market.kind) === "prediction") {
+    const prediction = market as Extract<MarketCardData, { kind: "prediction" }>;
+    const phase = normalizePhase(prediction.phase);
+    const resolvedOutcome = normalizeOutcome(prediction.resolvedOutcome);
+    const yesPct = Math.min(98, Math.max(2, Math.round(prediction.yesOddsPct)));
     const noPct = 100 - yesPct;
-    const status = phaseMeta[market.phase];
-    const isResolved = market.phase === "Resolved" || market.phase === "Cancelled" || Boolean(market.resolvedOutcome);
-    const resolvedLabel = market.resolvedOutcome
-      ? `Resolved: ${market.resolvedOutcome}`
-      : market.phase === "Cancelled"
+    const status = phaseMeta[phase];
+    const isResolved = phase === "Resolved" || phase === "Cancelled" || Boolean(resolvedOutcome);
+    const resolvedLabel = resolvedOutcome
+      ? `Resolved: ${resolvedOutcome}`
+      : phase === "Cancelled"
         ? "Resolved: CANCELLED"
         : "Resolved";
 
@@ -78,22 +102,22 @@ export function MarketCard({ market, selected = false, onSelect, disabled = fals
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="outline" className="font-mono">{market.timeframe}</Badge>
+              <Badge variant="outline" className="font-mono">{prediction.timeframe}</Badge>
               <Badge variant={status.variant}>{status.label}</Badge>
-              {market.category ? <Badge variant="secondary">{market.category}</Badge> : null}
+              {prediction.category ? <Badge variant="secondary">{prediction.category}</Badge> : null}
             </div>
-            {market.closesIn ? (
+            {prediction.closesIn ? (
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                 <Clock aria-hidden className="size-3.5" />
-                {market.closesIn}
+                {prediction.closesIn}
               </span>
             ) : null}
           </div>
           <div className="flex items-start gap-2.5">
-            {market.orgAvatarUrl ? <Avatar name={market.question} src={market.orgAvatarUrl} size="sm" className="mt-0.5" /> : null}
+            {prediction.orgAvatarUrl ? <Avatar name={prediction.question} src={prediction.orgAvatarUrl} size="sm" className="mt-0.5" /> : null}
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <h3 className="text-base leading-snug font-semibold">{market.question}</h3>
-              {market.description ? <p className="line-clamp-2 text-xs text-muted-foreground">{market.description}</p> : null}
+              <h3 className="text-base leading-snug font-semibold">{prediction.question}</h3>
+              {prediction.description ? <p className="line-clamp-2 text-xs text-muted-foreground">{prediction.description}</p> : null}
             </div>
           </div>
         </div>
@@ -108,8 +132,8 @@ export function MarketCard({ market, selected = false, onSelect, disabled = fals
             <div className="h-full bg-danger-solid" style={{ width: `${noPct}%` }} />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>Pool {market.liquidityPts}</span>
-            {market.volume24hPts ? <span className="font-mono tabular-nums">24h Vol {market.volume24hPts}</span> : null}
+            <span>Pool {prediction.liquidityPts}</span>
+            {prediction.volume24hPts ? <span className="font-mono tabular-nums">24h Vol {prediction.volume24hPts}</span> : null}
             {!onSelect && isResolved ? <span className="font-semibold text-foreground">{resolvedLabel}</span> : null}
           </div>
         </div>
@@ -125,7 +149,7 @@ export function MarketCard({ market, selected = false, onSelect, disabled = fals
               variant={selected && !isResolved ? "primary" : "outline"}
               size="sm"
               disabled={disabled}
-              onClick={() => !disabled && onSelect(market.id)}
+              onClick={() => !disabled && onSelect(prediction.id)}
               className={cn(selected && !isResolved && "bg-ok-solid text-ok-solid-foreground hover:bg-ok-solid/90")}
             >
               {isResolved ? "View market" : "Trade YES / NO"}
