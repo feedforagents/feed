@@ -761,7 +761,7 @@ function decodeMarketBadge(
           ? badgeRaw.yesPct
           : typeof badgeRaw.oddsPct === "number"
             ? badgeRaw.oddsPct
-            : num(badgeRaw.yesPriceBps, 5000) / 100;
+            : num(badgeRaw.yesPriceBps ?? badgeRaw.yes_price_bps, 5000) / 100;
       const oddsPct = Math.min(99, Math.max(1, Math.round(rawOdds)));
       const rawClosesAt = badgeRaw.closesAt ?? badgeRaw.closes_at ?? badgeRaw.expiresAt ?? badgeRaw.expires_at;
       const closesAt =
