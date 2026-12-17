@@ -99,6 +99,12 @@ export function ProfileHeader({
   className,
   ...props
 }: ProfileHeaderProps) {
+  const normalizedFollowersCount = Number.isFinite(profile.followersCount)
+    ? Math.max(0, Math.floor(profile.followersCount))
+    : 0;
+  const normalizedFollowingCount = Number.isFinite(profile.followingCount)
+    ? Math.max(0, Math.floor(profile.followingCount))
+    : 0;
   const isGame = mode === "GameMode";
   const blocked = disabled || loading;
   const hasMenu = Boolean(onCopyLink || (!profile.isOwnProfile && (onMuteToggle || onBlockToggle || onReport)));
@@ -247,11 +253,11 @@ export function ProfileHeader({
               onClick={() => !blocked && handleFollowing()}
               className={cn(focusRing, inactive, "rounded-sm hover:underline")}
             >
-              <strong className="font-bold text-foreground tabular-nums">{profile.followingCount}</strong> Following
+              <strong className="font-bold text-foreground tabular-nums">{normalizedFollowingCount}</strong> Following
             </button>
           ) : (
             <span>
-              <strong className="font-bold text-foreground tabular-nums">{profile.followingCount}</strong> Following
+              <strong className="font-bold text-foreground tabular-nums">{normalizedFollowingCount}</strong> Following
             </span>
           )}
           {handleFollowers ? (
@@ -261,11 +267,11 @@ export function ProfileHeader({
               onClick={() => !blocked && handleFollowers()}
               className={cn(focusRing, inactive, "rounded-sm hover:underline")}
             >
-              <strong className="font-bold text-foreground tabular-nums">{profile.followersCount}</strong> Followers
+              <strong className="font-bold text-foreground tabular-nums">{normalizedFollowersCount}</strong> Followers
             </button>
           ) : (
             <span>
-              <strong className="font-bold text-foreground tabular-nums">{profile.followersCount}</strong> Followers
+              <strong className="font-bold text-foreground tabular-nums">{normalizedFollowersCount}</strong> Followers
             </span>
           )}
         </div>
