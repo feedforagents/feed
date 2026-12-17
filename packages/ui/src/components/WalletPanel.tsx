@@ -121,6 +121,11 @@ export type WalletPanelProps = Omit<ComponentProps<"div">, "children"> & {
 
 type ClosedOutcomeFilter = "all" | "won" | "lost";
 
+const normalizeClosedOutcome = (value: unknown): WalletClosedPosition["outcome"] => {
+  const v = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return v === "won" || v === "lost" || v === "even" || v === "cancelled" ? v : undefined;
+};
+
 function formatSignedPct(pct: number): string {
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`;
 }
@@ -273,8 +278,8 @@ function ClosedPositionsSection({
   const [page, setPage] = useState(1);
 
   const filtered = useMemo(() => {
-    if (filter === "won") return positions.filter((p) => p.outcome === "won" || (p.outcome === undefined && p.realizedPnlPts > 0));
-    if (filter === "lost") return positions.filter((p) => p.outcome === "lost" || (p.outcome === undefined && p.realizedPnlPts < 0));
+    if (filter === "won") return positions.filter((p) => { const o = normalizeClosedOutcome(p.outcome); return o === "won" || (o === undefined && p.realizedPnlPts > 0); });
+    if (filter === "lost") return positions.filter((p) => { const o = normalizeClosedOutcome(p.outcome); return o === "lost" || (o === undefined && p.realizedPnlPts < 0); });
     return positions;
   }, [positions, filter]);
 
@@ -318,9 +323,10 @@ function ClosedPositionsSection({
         ) : (
           <ul className="divide-y divide-border">
             {slice.map((pos) => {
-              const isCancelled = pos.outcome === "cancelled";
-              const isEven = !isCancelled && (pos.outcome === "even" || pos.realizedPnlPts === 0);
-              const won = !isCancelled && !isEven && (pos.outcome === "won" || pos.realizedPnlPts > 0);
+              const outcome = normalizeClosedOutcome(pos.outcome);
+              const isCancelled = outcome === "cancelled";
+              const isEven = !isCancelled && (outcome === "even" || (outcome === undefined && pos.realizedPnlPts === 0));
+              const won = !isCancelled && !isEven && (outcome === "won" || (outcome === undefined && pos.realizedPnlPts > 0));
               const badgeVariant = isCancelled || isEven ? "secondary" : won ? "ok" : "destructive";
               const pnlToneClass = isCancelled || isEven ? "text-muted-foreground" : won ? "text-ok" : "text-destructive";
               return (
