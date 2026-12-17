@@ -211,8 +211,10 @@
   }
 
   function renderCharRing(len, max) {
-    var rem = max - len;
-    var ratio = Math.min(1, len / max);
+    var safeLen = isFinite(len) && len > 0 ? len : 0;
+    var safeMax = isFinite(max) && max > 0 ? max : 0;
+    var rem = safeMax - safeLen;
+    var ratio = safeMax > 0 ? Math.min(1, safeLen / safeMax) : safeLen > 0 ? 1 : 0;
     var r = 10;
     var c = 2 * Math.PI * r;
     var offset = c * (1 - ratio);
@@ -220,7 +222,7 @@
     return (
       '<span class="flex items-center gap-2">' +
       (rem <= 20 ? '<span class="mono fs-12 ' + (rem < 0 ? "text-danger" : "text-warn") + '">' + rem + "</span>" : "") +
-      '<svg width="24" height="24" viewBox="0 0 24 24" aria-label="' + len + " of " + max + ' characters">' +
+      '<svg width="24" height="24" viewBox="0 0 24 24" aria-label="' + safeLen + " of " + safeMax + ' characters">' +
       '<circle cx="12" cy="12" r="' + r + '" fill="none" stroke="var(--border)" stroke-width="2.2"/>' +
       '<circle cx="12" cy="12" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="2.2" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + offset.toFixed(1) + '" transform="rotate(-90 12 12)"/>' +
       "</svg></span>"
