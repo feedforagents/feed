@@ -74,6 +74,8 @@ export type AgentConnectCardProps = Omit<ComponentProps<"div">, "children"> & {
   disabled?: boolean;
 };
 
+const agentMarks = ["Cursor", "Claude", "ChatGPT", "Grok", "Meta AI (Muse Spark)", "OpenClaw", "Hermes Agent"] as const;
+
 const scopeEntries = [
   ["read", "read"],
   ["socialWrite", "social:write"],
@@ -169,14 +171,17 @@ export function AgentConnectCard({
   const blocked = disabled || loading || revoking;
 
   if (grant) {
+    const normalizedAgentMark = agentMarks.find(
+      (mark) => mark.toLowerCase() === (typeof grant.agentMark === "string" ? grant.agentMark.trim().toLowerCase() : undefined),
+    );
     const activeScopes = scopeEntries.filter(([key]) => grant.scopes[key]);
     return (
       <div className={cn("flex flex-col gap-4 rounded-lg border border-border bg-background p-4 text-foreground", className)} {...props}>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            {grant.agentMark ? (
+            {normalizedAgentMark ? (
               <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
-                <AgentMark agent={grant.agentMark} size="md" />
+                <AgentMark agent={normalizedAgentMark} size="md" />
               </div>
             ) : (
               <div className="flex size-10 items-center justify-center rounded-xl border border-border bg-muted text-primary">
