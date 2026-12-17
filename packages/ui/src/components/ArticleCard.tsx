@@ -37,8 +37,12 @@ export type ArticleCardProps = Omit<ComponentProps<"article">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeMode = (value: unknown): UiMode =>
+  typeof value === "string" && value.trim().toLowerCase() === "socialmode" ? "SocialMode" : "GameMode";
+
 /** Flat hairline editorial news or resolution proof row with optional cover media and `SocialMode` ticker filtering. */
-export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = false, className, ...props }: ArticleCardProps) {
+export function ArticleCard({ article, mode: modeProp = "GameMode", onSelect, disabled = false, className, ...props }: ArticleCardProps) {
+  const mode = normalizeMode(modeProp);
   const isGame = mode === "GameMode";
   const clickable = Boolean(onSelect && !disabled);
 
