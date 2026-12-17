@@ -17,7 +17,7 @@ export function recordPageFiles(page: string, bundle: string[], publicDir: strin
   writeWhole(manifest(page), JSON.stringify(files));
 }
 
-function copyPage(page: string, destination: string): void {
+export function copyPage(page: string, destination: string): void {
   const files: unknown = JSON.parse(fs.readFileSync(manifest(page), "utf8"));
   const relativeFile = (file: unknown): file is string => typeof file === "string" && !path.win32.parse(file).root
     && !file.includes("\\") && file.split("/").every((part) => part && part !== "." && part !== "..");
@@ -25,9 +25,16 @@ function copyPage(page: string, destination: string): void {
     throw new Error("Invalid Studio page build manifest: " + manifest(page));
   }
   const root = fs.realpathSync(page) + path.sep;
-  for (const file of files) {
+  // Resolve and check every source before copying any of them: a manifest that
+  // names a missing or non-file entry must fail without leaving the destination
+  // holding a half-updated mix of the old and new page builds.
+  const sources = files.map((file) => {
     const source = fs.realpathSync(path.join(page, file));
     if (!source.startsWith(root)) throw new Error("Studio page file escapes its build directory: " + file);
+    if (!fs.statSync(source).isFile()) throw new Error("Studio page file is not a regular file: " + file);
+    return { file, source };
+  });
+  for (const { file, source } of sources) {
     const target = path.join(destination, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(source, target);
