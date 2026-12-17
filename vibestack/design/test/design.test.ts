@@ -246,6 +246,9 @@ test("a build rewrites only what changed and returns those files, and the ESLint
   expect(await lint("good.tsx", withSerif, 'export const S = () => <p className="font-serif">x</p>\n')).toEqual([])
   // A disable reason may sit on the line after the `--` in a block comment.
   expect(await lint("good.tsx", eslint, "/* eslint-disable-next-line design-system/no-literal-colors --\n chart series */\nexport const S = () => <p style={{ color: \"#fff\" }}>x</p>\n")).toEqual([])
+  // `--chart` is no reason (ESLint wants whitespace after the `--`), and a later directive's reason is not this one's.
+  expect((await lint("good.tsx", eslint, "/* eslint-disable-next-line design-system/no-literal-colors --chart */\nexport const S = () => <p style={{ color: \"#fff\" }}>x</p>\n")).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId])).toEqual([[1, literal]])
+  expect((await lint("good.tsx", eslint, "/* eslint-disable design-system/no-literal-colors\n eslint-disable better-tailwindcss/no-restricted-classes -- chart series */\nexport const S = () => <p style={{ color: \"#fff\" }}>x</p>\n")).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId])).toEqual([[1, literal]])
   expect((await lint("scales.tsx", withScales)).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId]))
     .toEqual(Array.from({ length: 12 }, (_, i) => [3 + i, restricted]))
 }, 60_000)
