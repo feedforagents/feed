@@ -1657,8 +1657,9 @@ export function sharesToShareUnits(shares: number): number | undefined {
 
 /** @throws {never} */
 export function parseProtocolVersion(requested: unknown): string {
-  if (typeof requested === "string" && (MCP_PROTOCOL_VERSIONS as ReadonlyArray<string>).includes(requested)) {
-    return requested
+  const trimmed = typeof requested === "string" ? requested.trim() : ""
+  if ((MCP_PROTOCOL_VERSIONS as ReadonlyArray<string>).includes(trimmed)) {
+    return trimmed
   }
   return LATEST_MCP_PROTOCOL_VERSION
 }
