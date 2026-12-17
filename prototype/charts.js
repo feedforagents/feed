@@ -71,7 +71,7 @@
 
   function iconSvg(name, size, filled) {
     var sz = size || 18;
-    var body = ICONS[name] || ICONS.help;
+    var body = Object.prototype.hasOwnProperty.call(ICONS, name) ? ICONS[name] : ICONS.help;
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="' +
       (filled ? "currentColor" : "none") +
