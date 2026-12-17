@@ -60,7 +60,15 @@ export function PriceChart({
   const span = max - min || 1;
   const first = points[0].value;
   const last = points[points.length - 1].value;
-  const resolvedTone = tone ?? (last > first ? "ok" : last < first ? "destructive" : "primary");
+  const normalizedTone = typeof tone === "string" ? tone.trim().toLowerCase() : "";
+  const resolvedTone =
+    normalizedTone === "primary" || normalizedTone === "ok" || normalizedTone === "destructive"
+      ? normalizedTone
+      : last > first
+        ? "ok"
+        : last < first
+          ? "destructive"
+          : "primary";
 
   const coords = points.map((point, index) => {
     const x = points.length === 1 ? width / 2 : padX + (index / (points.length - 1)) * (width - padX * 2);
