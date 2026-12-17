@@ -667,7 +667,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     displayName: str(raw.displayName ?? raw.display_name, handle),
     bio: str(raw.bio, ""),
     avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url),
-    bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url),
+    bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url ?? raw.bannerImageUrl ?? raw.banner_image_url ?? raw.bannerImage ?? raw.coverUrl ?? raw.cover_url ?? raw.coverImageUrl ?? raw.cover_image_url ?? raw.coverImage),
     phoneLast2: optStr(raw.phoneLast2 ?? raw.phone_last2),
     phoneVerifiedAt: optNum(raw.phoneVerifiedAt ?? raw.phone_verified_at),
     emailMasked: optStr(raw.emailMasked ?? raw.email_masked),
@@ -1823,7 +1823,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const createdAtMs = num(p.createdAt ?? p.created_at, 0);
   const joinedLabel = formatJoinedLabel(createdAtMs);
   const avatarUrl = optStr(p.avatarUrl ?? p.avatar_url);
-  const bannerUrl = optStr(p.bannerUrl ?? p.banner_url);
+  const bannerUrl = optStr(p.bannerUrl ?? p.banner_url ?? p.bannerImageUrl ?? p.banner_image_url ?? p.bannerImage ?? p.coverUrl ?? p.cover_url ?? p.coverImageUrl ?? p.cover_image_url ?? p.coverImage);
   const bio = optStr(p.bio);
   const actorMetaRaw = isRecord(p.actorMeta) ? p.actorMeta : null;
   const actorMeta: AppProfileActorMeta | null = actorMetaRaw
