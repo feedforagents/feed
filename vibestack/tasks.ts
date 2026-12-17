@@ -453,13 +453,19 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
     }
   }
   const credentials = path.join(os.homedir(), ".config", "vibestack", "turbo-cache.json");
-  if (env.TURBO_TOKEN === undefined && fs.existsSync(credentials)) {
-    const [{ cacheCredentials }, declared] = await Promise.all([
-      import("./toolchain.ts"),
-      declaredRemoteApiUrl(root),
-    ]);
-    const cache = JSON.parse(fs.readFileSync(credentials, "utf8"));
-    env = cacheCredentials(env, args, declared, cache);
+  if (env.TURBO_TOKEN === undefined) {
+    const cache = readJsonObject(credentials);
+    if (cache && typeof cache.apiUrl === "string") {
+      const [{ cacheCredentials }, declared] = await Promise.all([
+        import("./toolchain.ts"),
+        declaredRemoteApiUrl(root),
+      ]);
+      env = cacheCredentials(env, args, declared, {
+        apiUrl: cache.apiUrl,
+        ...typeof cache.writeToken === "string" && cache.writeToken.trim() !== "" ? { writeToken: cache.writeToken } : {},
+        ...typeof cache.boxToken === "string" && cache.boxToken.trim() !== "" ? { boxToken: cache.boxToken } : {},
+      });
+    }
   }
   const turboPackage = createRequire(bin("turbo", root)).resolve("turbo/package.json");
   const turboEntry = path.resolve(path.dirname(turboPackage), JSON.parse(fs.readFileSync(turboPackage, "utf8")).bin.turbo);
