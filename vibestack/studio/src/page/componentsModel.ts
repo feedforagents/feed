@@ -47,7 +47,7 @@ export function buildHierarchy(index: ComponentIndex): Hierarchy {
   for (const c of index.components) {
     if (!isLayoutContainer(c, byName)) continue;
     for (const ch of c.children ?? []) {
-      if (byName.has(ch) && !parentOf.has(ch)) parentOf.set(ch, c);
+      if (ch !== c.name && byName.has(ch) && !parentOf.has(ch)) parentOf.set(ch, c);
     }
   }
   return { byId, byName, parentOf, partsOf };
