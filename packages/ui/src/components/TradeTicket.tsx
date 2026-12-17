@@ -443,7 +443,7 @@ function computeTradeTicketQuotes({
 
 /** Order ticket for prediction YES/NO shares and 1x-20x perpetuals with cent-share precision and perp previews. */
 export function TradeTicket({
-  marketKind,
+  marketKind: marketKindProp,
   marketTitle,
   balancePts,
   yesOddsPct = 50,
@@ -472,6 +472,10 @@ export function TradeTicket({
   className,
   ...props
 }: TradeTicketProps) {
+  const marketKind: "prediction" | "perp" =
+    typeof marketKindProp === "string" && marketKindProp.trim().toLowerCase() === "prediction"
+      ? "prediction"
+      : "perp";
   const amountId = useId();
   const leverageId = useId();
   const cappedMaxLev = Math.min(20, Math.max(1, maxLeverage));
