@@ -370,7 +370,11 @@ export function MarketsDashboard({
   ...props
 }: MarketsDashboardProps) {
   const blocked = disabled || loading;
-  const [internalTab, setInternalTab] = useState<"perps" | "predictions">(defaultTab);
+  const normalizedDefaultTab =
+    (["perps", "predictions"] as const).find(
+      (tabOption) => tabOption === (typeof defaultTab === "string" ? defaultTab.trim().toLowerCase() : undefined),
+    ) ?? "perps";
+  const [internalTab, setInternalTab] = useState<"perps" | "predictions">(normalizedDefaultTab);
   const tab = controlledTab ?? internalTab;
   const setTab = (next: "perps" | "predictions") => {
     setInternalTab(next);
