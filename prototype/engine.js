@@ -31,7 +31,8 @@
   }
 
   function formatPts(cents, opts) {
-    var val = cents / CENTS_PER_PT;
+    var val = Number.isFinite(cents) ? cents / CENTS_PER_PT : 0;
+    if (Math.abs(val) < 0.005) val = 0;
     var sign = opts && opts.signed && val > 0 ? "+" : "";
     var abs = Math.abs(val);
     var formatted = abs >= 1000
