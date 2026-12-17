@@ -87,6 +87,16 @@ export const deployCommand = defineCommand({
       return { ok: false, message: "Cannot combine --dry-run and --destroy.", exitCode: 2 };
     }
 
+    if (flags.verify && (flags["dry-run"] || flags.destroy)) {
+      // Verification only runs after a deploy; with a plan or a destroy it
+      // was silently skipped and the command still reported success.
+      return {
+        ok: false,
+        message: `Cannot combine --verify with --${flags["dry-run"] ? "dry-run" : "destroy"}.`,
+        exitCode: 2,
+      };
+    }
+
     if (flags.verify && flags.url && !flags.destroy && !flags["dry-run"]) {
       const verification = await verifyFeedDeployment({
         baseUrl: flags.url,
