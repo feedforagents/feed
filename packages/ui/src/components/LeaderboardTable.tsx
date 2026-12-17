@@ -168,9 +168,18 @@ export function LeaderboardTable({
   className,
   ...props
 }: LeaderboardTableProps) {
-  const activeSortBy = sortBy ?? (metric ? metricToColumn[metric] : undefined);
+  const normalizedScope: LeaderboardScope =
+    typeof scope === "string" && scope.trim().toLowerCase() === "characters" ? "characters" : "players";
+  const normalizedSortDir: "ascending" | "descending" =
+    typeof sortDir === "string" && sortDir.trim().toLowerCase() === "ascending" ? "ascending" : "descending";
+  const sortColumns: Record<string, LeaderboardSortColumn> = {
+    rank: "rank", netprofit: "netProfit", returnpct: "returnPct", winrate: "winRate", volume: "volume",
+  };
+  const normalizedSortBy =
+    typeof sortBy === "string" ? sortColumns[sortBy.trim().toLowerCase()] : sortBy;
+  const activeSortBy = normalizedSortBy ?? (metric ? metricToColumn[metric] : undefined);
   const canSortColumn = (col: LeaderboardSortColumn) => Boolean(onSort || (onMetricChange && columnToMetric[col]));
-  const dirFor = (col: LeaderboardSortColumn) => (canSortColumn(col) ? (activeSortBy === col ? sortDir : "none") : undefined);
+  const dirFor = (col: LeaderboardSortColumn) => (canSortColumn(col) ? (activeSortBy === col ? normalizedSortDir : "none") : undefined);
   const handleSort = (col: LeaderboardSortColumn) => {
     if (disabled) return;
     const nextMetric = columnToMetric[col];
@@ -199,7 +208,7 @@ export function LeaderboardTable({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <SegmentedControl
             aria-label="Leaderboard board"
-            value={scope}
+            value={normalizedScope}
             disabled={disabled}
             onValueChange={(next) => {
               if (!disabled) onScopeChange(next === "characters" ? "characters" : "players");
@@ -212,7 +221,7 @@ export function LeaderboardTable({
           {totalCount !== undefined ? (
             <span className="font-mono text-xs text-muted-foreground tabular-nums">
               {totalCount}{" "}
-              {scope === "characters"
+              {normalizedScope === "characters"
                 ? totalCount === 1
                   ? "character"
                   : "characters"
