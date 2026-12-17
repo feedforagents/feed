@@ -67,7 +67,10 @@ const keepSaid = () => {
     if (merged.length > MAX_TOOLCHAIN_ENTRIES) {
       merged = merged.filter(([, k]) => !k.files.length || fs.existsSync(k.files[0]));
     }
-    const pinned = merged.filter(([key]) => touched.has(key));
+    const touchedOrder = new Map([...touched].map((key, index) => [key, index]));
+    const pinned = merged.filter(([key]) => touched.has(key))
+      .sort(([a], [b]) => (touchedOrder.get(b) ?? 0) - (touchedOrder.get(a) ?? 0))
+      .slice(0, MAX_TOOLCHAIN_ENTRIES);
     const others = merged.filter(([key]) => !touched.has(key)).sort(([, a], [, b]) => (b.at ?? 0) - (a.at ?? 0));
     const retained = [...pinned, ...others.slice(0, Math.max(0, MAX_TOOLCHAIN_ENTRIES - pinned.length))];
     writeWhole(LASTING, JSON.stringify(Object.fromEntries(retained)));
@@ -90,12 +93,14 @@ export function lasting(key: string, files: string[], now = stamp(files)) {
   const hit = known?.stamp === now;
   if (hit) {
     known.at = Date.now();
+    touched.delete(key);
     touched.add(key);
   }
   return {
     value: hit ? known.value : undefined,
     keep: (value: string) => {
       hookExit();
+      touched.delete(key);
       touched.add(key);
       said![key] = learned[key] = { files, stamp: now, value, at: Date.now() };
       return value;

@@ -4026,6 +4026,14 @@ function eachCheck() {
       "a preferred bundled solver is discovered, updated, and removed between checks, and otherwise the one beside Dafny is taken before the one the PATH finds first, which is taken only when Dafny has none");
     assert.equal(new Set(selected.map(([, proof]) => proof)).size, 4, "each installed solver has its own proof identity");
     assert.deepEqual(selected[0], selected[3], "removing the preferred solver restores the previous proof identity");
+    const crowded = await exec(process.execPath, ["--input-type=module", "--eval", [
+      `const { lasting } = await import(${JSON.stringify(path.join(project, "vibestack/installed.ts"))});`,
+      'for (let i = 0; i < 5000; i++) lasting(`crowded ${i}`, [], "stamp").keep("value");',
+    ].join("\n")], root, { ...process.env, XDG_CACHE_HOME: path.join(root, "cache") });
+    assert.equal(crowded.status, 0, crowded.stderr);
+    const retained = JSON.parse(fs.readFileSync(said, "utf8"));
+    assert.equal(Object.keys(retained).length, 4096, "a process that touches more entries than the toolchain cache holds still writes at most the cap");
+    assert.ok("crowded 4999" in retained && !("crowded 0" in retained), "the most recently touched entries are the ones retained");
   });
 
   test("the shared task cache restores artifacts and metadata, refuses unauthorized or oversized writes, and confines box writes to their own namespace", async () => {
