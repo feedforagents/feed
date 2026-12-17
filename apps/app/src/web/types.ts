@@ -674,7 +674,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     emailVerifiedAt: optNum(raw.emailVerifiedAt ?? raw.email_verified_at),
     uiMode: modeRaw === "social" || modeRaw === "SocialMode" ? "social" : "game",
     balanceCents: num(raw.balanceCents ?? raw.balance_cents, 0),
-    startingGrantCents: num(raw.startingGrantCents ?? raw.starting_grant_cents, 10000),
+    startingGrantCents: num(raw.startingGrantCents ?? raw.starting_grant_cents ?? raw.startingGrantInCents ?? raw.starting_grant_in_cents, 10000),
     isAdmin: bool(raw.isAdmin ?? raw.is_admin, false),
     isReviewer: bool(raw.isReviewer ?? raw.is_reviewer, false),
     agentGrant: decodeAgentGrant(raw.agentGrant ?? raw.activeGrant ?? raw.activeAgentGrant),
@@ -1324,7 +1324,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const balanceCents = num(entry.balanceCents ?? entry.balance_cents, 0);
   const positionValueCents = num(entry.positionValueCents ?? entry.position_value_cents, 0);
   const equityCents = num(entry.equityCents ?? entry.equity_cents, balanceCents + positionValueCents);
-  const startingGrantCents = num(entry.startingGrantCents ?? entry.starting_grant_cents, 10000);
+  const startingGrantCents = num(entry.startingGrantCents ?? entry.starting_grant_cents ?? entry.startingGrantInCents ?? entry.starting_grant_in_cents, 10000);
   const netProfitCents = num(entry.netProfitCents ?? entry.net_profit_cents, Math.round(num(entry.netProfitPts, 0) * 100));
   const tradeCount = num(entry.tradeCount ?? entry.trade_count, 0);
   const wins = num(entry.wins, 0);
@@ -1426,7 +1426,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         balanceCents: num(econRec.balanceCents ?? econRec.balance_cents, 0),
         positionValueCents: num(econRec.positionValueCents ?? econRec.position_value_cents, 0),
         equityCents: num(econRec.equityCents ?? econRec.equity_cents, 0),
-        startingGrantCents: num(econRec.startingGrantCents ?? econRec.starting_grant_cents, 10000),
+        startingGrantCents: num(econRec.startingGrantCents ?? econRec.starting_grant_cents ?? econRec.startingGrantInCents ?? econRec.starting_grant_in_cents, 10000),
         totalFeesPaidCents: num(econRec.totalFeesPaidCents ?? econRec.total_fees_paid_cents, 0),
         netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents, 0),
       }
