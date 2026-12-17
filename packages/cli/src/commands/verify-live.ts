@@ -31,6 +31,16 @@ function asRecord(value: unknown): Readonly<Record<string, unknown>> | undefined
   return value as Readonly<Record<string, unknown>>;
 }
 
+function isHttpUrl(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 function nonEmptyArray(value: unknown): boolean {
   return Array.isArray(value) && value.length >= 1;
 }
@@ -88,7 +98,7 @@ export function buildFeedVerificationChecks(options: {
       expectedStatus: 200,
       expectJson: (parsed) => {
         const record = asRecord(parsed);
-        return (typeof record?.authorization_endpoint === "string" && typeof record?.token_endpoint === "string")
+        return (isHttpUrl(record?.authorization_endpoint) && isHttpUrl(record?.token_endpoint))
           || "invalid OAuth authorization server metadata";
       },
     },
