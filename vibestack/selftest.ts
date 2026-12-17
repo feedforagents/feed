@@ -21,7 +21,7 @@ import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from ".
 import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "./run.ts";
-import { pendingSpecs, showPending, writeLedger } from "./review.ts";
+import { pendingSpecs, readReviewLock, showPending, writeLedger } from "./review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
 import { generateTests } from "./testing/generate.ts";
@@ -2681,6 +2681,15 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     assert.deepEqual(result.failed, ["model"], result.text);
     assert.match(result.text, /invalid review records/);
     assert.equal(fs.readFileSync(path.join(root, "spec/lock.json"), "utf8"), before);
+  });
+
+  test("a review ledger records only specs inside the spec tree", () => {
+    for (const key of ["spec/../outside.md", "spec/./index.md", "spec//index.md", "spec/child/../../outside.md"]) {
+      const root = scratch({ "spec/index.md": "", "spec/lock.json": JSON.stringify({ version: 1, specs: { [key]: {} }, contracts: {}, unproved: {} }) });
+      assert.throws(() => readReviewLock(root), /invalid review records/, key);
+    }
+    const root = scratch({ "spec/index.md": "", "spec/lock.json": JSON.stringify({ version: 1, specs: { "spec/child/index.md": {} }, contracts: {}, unproved: {} }) });
+    assert.deepEqual(Object.keys(readReviewLock(root).specs), ["spec/child/index.md"]);
   });
 
   test("the package's own test script is what runs, never the check itself, and is added where test/ has none; a citation of a heading the spec does not have is caught, in a .vibe file as in a test, and never in what the compiler wrote for one", async () => {
