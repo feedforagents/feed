@@ -463,7 +463,16 @@ export function PostCard({
   const showDelete = Boolean(onDelete) && (canDelete !== undefined ? canDelete : Boolean(post.isOwn));
   const repostHandle = post.repostedBy?.handle ?? post.repostedByHandle;
   const badge = isGame ? post.marketBadge : undefined;
-  const isPredictionBadge = Boolean(badge && (badge.kind === "prediction" || badge.marketId !== undefined || badge.oddsPct !== undefined));
+  const normalizedBadgeKind = typeof badge?.kind === "string" ? badge.kind.trim().toLowerCase() : undefined;
+  const normalizedBadgeStatus = (["active", "expired", "resolved", "cancelled"] as const).find(
+    (status) => status === (typeof badge?.status === "string" ? badge.status.trim().toLowerCase() : undefined),
+  );
+  const normalizedBadgeOutcome = (["yes", "no"] as const).find(
+    (outcome) => outcome === (typeof badge?.resolvedOutcome === "string" ? badge.resolvedOutcome.trim().toLowerCase() : undefined),
+  );
+  const isPredictionBadge = Boolean(
+    badge && (normalizedBadgeKind === "prediction" || badge.marketId !== undefined || badge.oddsPct !== undefined),
+  );
   const resolvedPredictionId = badge?.marketId ?? badge?.ticker ?? "";
   const handleOpenPrediction = (marketId: string) => {
     if (onPredictionClick) onPredictionClick(marketId);
@@ -646,8 +655,8 @@ export function PostCard({
             question={badge.label}
             yesOddsPct={badge.oddsPct ?? 50}
             closesAt={badge.closesAt}
-            status={badge.status}
-            resolvedOutcome={badge.resolvedOutcome}
+            status={normalizedBadgeStatus}
+            resolvedOutcome={normalizedBadgeOutcome ?? null}
             volumePts={badge.volumePts}
             yesShares={badge.yesShares}
             noShares={badge.noShares}
