@@ -185,6 +185,55 @@ describe("project CLI", () => {
     expect(recorded.out()).toBe("ok:HELLO WORLD\n");
   });
 
+  test("defineCommand rejects flag specs that collide with each other or the global flags", () => {
+    const run = () => ({ ok: true as const, data: {} });
+
+    expect(() =>
+      defineCommand({
+        name: "dup",
+        summary: "Two flags share one short",
+        flags: {
+          skip: { kind: "boolean", short: "s", description: "Skip" },
+          stage: { kind: "string", short: "s", description: "Stage" },
+        },
+        run,
+      }),
+    ).toThrow('Short flag "-s" is used by both "--skip" and "--stage".');
+
+    expect(() =>
+      defineCommand({
+        name: "host",
+        summary: "Reuses the reserved help short",
+        flags: {
+          host: { kind: "string", short: "h", description: "Host" },
+        },
+        run,
+      }),
+    ).toThrow('Short flag "-h" is used by both "--help" and "--host".');
+
+    expect(() =>
+      defineCommand({
+        name: "reserved-json",
+        summary: "Reuses the reserved json flag",
+        flags: {
+          json: { kind: "boolean", description: "JSON" },
+        },
+        run,
+      }),
+    ).toThrow('Flag "--json" is reserved for the global --json option.');
+
+    expect(() =>
+      defineCommand({
+        name: "reserved-help",
+        summary: "Reuses the reserved help flag",
+        flags: {
+          help: { kind: "string", description: "Help topic" },
+        },
+        run,
+      }),
+    ).toThrow('Flag "--help" is reserved for the global --help option.');
+  });
+
   test("executes directly on Node 26 via src/main.ts", () => {
     const stdout = execFileSync(process.execPath, [mainPath, "status", "--json"], {
       cwd: templateRoot,
