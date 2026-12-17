@@ -111,14 +111,14 @@ export function dirsUnder(root: string, depth: number): string[] {
   const out: string[] = [];
   const walk = (rel: string, left: number) => {
     out.push(rel);
-    if (left === 0) return;
+    if (!(left > 0)) return;
     let entries: fs.Dirent[];
     try { entries = fs.readdirSync(path.join(root, rel), { withFileTypes: true }); } catch { return; }
     for (const entry of entries) {
       if (entry.isDirectory() && entry.name !== "node_modules" && entry.name !== ".git") walk(rel ? `${rel}/${entry.name}` : entry.name, left - 1);
     }
   };
-  walk("", depth);
+  walk("", Math.floor(depth));
   return out;
 }
 
