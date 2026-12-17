@@ -126,13 +126,22 @@ function formatSignedPct(pct: number): string {
 }
 
 function WalletHeroMetrics({ summary }: { summary: WalletSummary }) {
-  const profitPositive = summary.netProfitPts >= 0;
+  const normalizedEquityPts = Number.isFinite(summary.equityPts) ? summary.equityPts : 0;
+  const normalizedCashPts = Number.isFinite(summary.cashPts) ? summary.cashPts : 0;
+  const normalizedOpenPositionsValuePts = Number.isFinite(summary.openPositionsValuePts)
+    ? summary.openPositionsValuePts
+    : 0;
+  const normalizedNetProfitPts = Number.isFinite(summary.netProfitPts) ? summary.netProfitPts : 0;
+  const normalizedRoiPct =
+    summary.roiPct !== undefined && Number.isFinite(summary.roiPct) ? summary.roiPct : undefined;
+  const normalizedFeesPaidPts = Number.isFinite(summary.feesPaidPts) ? summary.feesPaidPts : 0;
+  const profitPositive = normalizedNetProfitPts >= 0;
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1 rounded-xl border border-border bg-muted/20 p-5">
         <span className="text-xs font-medium tracking-wide text-muted-foreground">Total Portfolio Value</span>
         <span className="font-mono text-3xl font-bold tracking-tight text-foreground tabular-nums">
-          {formatPts(summary.equityPts)}
+          {formatPts(normalizedEquityPts)}
         </span>
       </div>
 
@@ -140,24 +149,24 @@ function WalletHeroMetrics({ summary }: { summary: WalletSummary }) {
         <div className="flex flex-col rounded-lg border border-border bg-background p-4">
           <span className="text-xs text-muted-foreground">Cash (Spendable)</span>
           <span className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
-            {formatPts(summary.cashPts)}
+            {formatPts(normalizedCashPts)}
           </span>
         </div>
         <div className="flex flex-col rounded-lg border border-border bg-background p-4">
           <span className="text-xs text-muted-foreground">Open Positions</span>
           <span className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
-            {formatPts(summary.openPositionsValuePts)}
+            {formatPts(normalizedOpenPositionsValuePts)}
           </span>
         </div>
         <div className="flex flex-col rounded-lg border border-border bg-background p-4">
           <span className="text-xs text-muted-foreground">Net Profit</span>
           <div className="mt-1 flex flex-wrap items-baseline gap-1.5 font-mono tabular-nums">
             <span className={cn("text-lg font-semibold", profitPositive ? "text-ok" : "text-destructive")}>
-              {formatPts(summary.netProfitPts, true)}
+              {formatPts(normalizedNetProfitPts, true)}
             </span>
-            {summary.roiPct !== undefined ? (
+            {normalizedRoiPct !== undefined ? (
               <span className={cn("text-xs font-medium", profitPositive ? "text-ok" : "text-destructive")}>
-                ({formatSignedPct(summary.roiPct)})
+                ({formatSignedPct(normalizedRoiPct)})
               </span>
             ) : null}
           </div>
@@ -165,7 +174,7 @@ function WalletHeroMetrics({ summary }: { summary: WalletSummary }) {
         <div className="flex flex-col rounded-lg border border-border bg-background p-4">
           <span className="text-xs text-muted-foreground">Fees Paid</span>
           <span className="mt-1 font-mono text-lg font-semibold text-muted-foreground tabular-nums">
-            {formatPts(summary.feesPaidPts)}
+            {formatPts(normalizedFeesPaidPts)}
           </span>
         </div>
       </div>
