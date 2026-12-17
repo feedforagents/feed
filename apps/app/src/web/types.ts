@@ -658,7 +658,7 @@ function optNum(value: unknown): number | null {
 export function decodeViewer(raw: unknown): ViewerSession | null {
   if (!isRecord(raw)) return null;
   const accountId = optStr(raw.accountId ?? raw.account_id);
-  const handle = optStr(raw.handle);
+  const handle = optStr(raw.handle ?? raw.username);
   if (!accountId || !handle) return null;
   const modeRaw = str(raw.uiMode ?? raw.playMode ?? raw.ui_mode, "game");
   return {
@@ -667,7 +667,7 @@ export function decodeViewer(raw: unknown): ViewerSession | null {
     displayName: str(raw.displayName ?? raw.display_name, handle),
     bio: str(raw.bio, ""),
     avatarUrl: optStr(raw.avatarUrl ?? raw.avatar_url),
-    bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url),
+    bannerUrl: optStr(raw.bannerUrl ?? raw.banner_url ?? raw.banner),
     phoneLast2: optStr(raw.phoneLast2 ?? raw.phone_last2),
     phoneVerifiedAt: optNum(raw.phoneVerifiedAt ?? raw.phone_verified_at),
     emailMasked: optStr(raw.emailMasked ?? raw.email_masked),
@@ -1479,7 +1479,7 @@ export function decodeArticle(raw: unknown): AppArticle | null {
   if (!id) return null;
   const publishedAtMs = num(rec.publishedAt ?? rec.published_at, 0);
   const isProof = bool(rec.isResolutionProof ?? rec.is_resolution_proof, false);
-  const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl);
+  const orgAvatarUrl = optStr(rec.authorOrgAvatarUrl ?? rec.orgAvatarUrl ?? rec.orgAvatar ?? rec.avatar);
   const coverImageUrl = optStr(rec.imageUrl ?? rec.coverImageUrl);
   const ticker = optStr(rec.ticker);
   return {
@@ -1697,7 +1697,7 @@ export function decodeAlphaInvites(raw: unknown): ReadonlyArray<AppAlphaInvite> 
         isAlpha,
         actorHandle: str(inv.inviterHandle ?? inv.actorHandle, "user"),
         actorDisplayName: str(inv.inviterDisplayName ?? inv.actorDisplayName, isAlpha ? "Character" : "Member"),
-        actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url),
+        actorAvatarUrl: optStr(inv.actorAvatarUrl ?? inv.actor_avatar_url ?? inv.avatar),
         chatTitle: str(inv.chatTitle, isAlpha ? "Alpha Group" : "Group Chat"),
         tier: optStr(inv.tier),
         status: str(inv.status, "pending"),
@@ -1815,7 +1815,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   if (!isRecord(raw) || !isRecord(raw.profile)) return null;
   const p = raw.profile;
   const id = optStr(p.id ?? p.accountId);
-  const handle = optStr(p.handle);
+  const handle = optStr(p.handle ?? p.username);
   if (!id || !handle) return null;
   const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
   const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
@@ -1823,7 +1823,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const createdAtMs = num(p.createdAt ?? p.created_at, 0);
   const joinedLabel = formatJoinedLabel(createdAtMs);
   const avatarUrl = optStr(p.avatarUrl ?? p.avatar_url);
-  const bannerUrl = optStr(p.bannerUrl ?? p.banner_url);
+  const bannerUrl = optStr(p.bannerUrl ?? p.banner_url ?? p.banner);
   const bio = optStr(p.bio);
   const actorMetaRaw = isRecord(p.actorMeta) ? p.actorMeta : null;
   const actorMeta: AppProfileActorMeta | null = actorMetaRaw
