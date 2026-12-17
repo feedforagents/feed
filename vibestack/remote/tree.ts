@@ -294,9 +294,12 @@ export async function applyDelta(worktree: string, base: Sha, target: Sha, prior
     if (step.kind !== "write") continue;
     const body = blobs.get(step.entry.blob)!;
     fs.mkdirSync(path.dirname(full), { recursive: true });
-    const scratch = `${full}.vsr-${process.pid}`;
+    const scratch = `${full}.vsr-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+    // A scratch name another process could guess must never be written
+    // through: a link planted there would take the blob into its target
+    // and then be renamed onto the file itself.
+    fs.rmSync(scratch, { force: true, recursive: true });
     if (step.entry.mode === "120000") {
-      fs.rmSync(scratch, { force: true });
       fs.symlinkSync(body.toString(), scratch);
     } else {
       fs.writeFileSync(scratch, body, { mode: step.entry.mode === "100755" ? 0o755 : 0o644 });
