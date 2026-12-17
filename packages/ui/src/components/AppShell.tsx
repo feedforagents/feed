@@ -259,10 +259,16 @@ export function AppShell({
   className,
   ...props
 }: AppShellProps) {
-  const isSocial = mode === "SocialMode";
+  const normalizeRoute = (value: AppNavRoute) =>
+    navConfig.find((item) => item.id.toLowerCase() === String(value).trim().toLowerCase())?.id ?? value;
+  const normalizedRoute = normalizeRoute(route);
+  const normalizedMode =
+    typeof mode === "string" && mode.trim().toLowerCase() === "socialmode" ? "SocialMode" : "GameMode";
+  const isSocial = normalizedMode === "SocialMode";
   const isWide = layout === "wide";
-  const highlightedRoute = activeRoute === undefined ? route : activeRoute;
-  const resolvedTitle = headerTitle ?? navConfig.find((item) => item.id === route)?.label ?? route;
+  const highlightedRoute =
+    activeRoute === undefined ? normalizedRoute : activeRoute === null ? null : normalizeRoute(activeRoute);
+  const resolvedTitle = headerTitle ?? navConfig.find((item) => item.id === normalizedRoute)?.label ?? normalizedRoute;
   const visibleItems = navConfig.filter((item) => (!item.authOnly || signedIn) && (!item.gameOnly || !isSocial));
   const mobileItems = visibleItems.filter((item) => item.mobile).slice(0, 5);
   const visibleTrending = trendingItems.filter((item) => !isSocial || !item.financial);
