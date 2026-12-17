@@ -92,6 +92,9 @@ export function sshRun(target: SshTarget, command: string, options: { input?: st
       if (timer) clearTimeout(timer);
       resolve({ code: code ?? 255, stdout: Buffer.concat(out), stderr });
     });
+    // ssh can exit before a large upload (a tar) is written; that EPIPE is the
+    // command's failure, reported by its exit code above, not a crash here.
+    child.stdin.on("error", () => {});
     child.stdin.end(options.input ?? "");
   });
 }

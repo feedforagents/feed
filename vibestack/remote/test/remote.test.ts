@@ -15,6 +15,7 @@ import { emptyLedger, type Ledger } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { providerFor } from "../provider.ts";
+import { sshRun } from "../ssh.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { around, harvest, ledgerAfter, seedPool } from "../warm.ts";
 import { decodeFromBox, decodeToBox, encode, isJobKey, lineReader, type FromBox, type JobKey, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
@@ -1290,4 +1291,25 @@ describe("depot", () => {
     expect(after).toEqual({ runsOn: `node-${FAKE_NODE}`, whole: true, strays: [], downloads: "node-9.9.8\n" });
     expect([bootstrap().status, box()]).toEqual([0, after]);
   }, 120_000);
+});
+
+describe("sshRun", () => {
+  it("resolves with ssh's exit code when ssh exits before a large input is written", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-ssh-"));
+    dirs.push(dir);
+    write(dir, "bin/ssh", "#!/bin/sh\nexit 7\n");
+    fs.chmodSync(path.join(dir, "bin", "ssh"), 0o755);
+    const oldPath = process.env.PATH;
+    const oldHome = process.env.HOME;
+    process.env.PATH = `${path.join(dir, "bin")}:${oldPath ?? ""}`;
+    process.env.HOME = dir;
+    try {
+      const target = { host: "box.test", port: null, user: null, identityFile: null, hostKeyAlias: null, knownHostsFile: null };
+      const result = await sshRun(target, "tar -x -C .vibestack/agent", { input: Buffer.alloc(5_000_000, 65) });
+      expect(result.code).toBe(7);
+    } finally {
+      process.env.PATH = oldPath;
+      process.env.HOME = oldHome;
+    }
+  });
 });
