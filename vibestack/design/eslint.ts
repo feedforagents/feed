@@ -42,7 +42,7 @@ const noLiteralColors = {
     return {
       Program() {
         for (const comment of context.sourceCode.getAllComments())
-          if (/eslint-disable.*design-system\/no-literal-colors(?![\s\S]* --\s*\S)/.test(comment.value) && comment.loc) context.report({ loc: comment.loc, messageId: "reason" })
+          if (/eslint-disable.*design-system\/no-literal-colors(?!(?:(?!\beslint-(?:disable|enable)\b)[\s\S])*? --\s+(?!\beslint-(?:disable|enable)\b)\S)/.test(comment.value) && comment.loc) context.report({ loc: comment.loc, messageId: "reason" })
       },
       Literal: (node: DesignNode & { value?: unknown }) => report(node, node.value),
       TemplateElement: (node: DesignNode & { value: { cooked?: string | null } }) => report(node, node.value.cooked),
