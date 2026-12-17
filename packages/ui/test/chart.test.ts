@@ -52,3 +52,14 @@ test("an empty history stays empty for any range", () => {
   expect(filterChartPointsByRange([], "1H")).toEqual([]);
   expect(filterChartPointsByRange([], "ALL")).toEqual([]);
 });
+
+test("a point with a non-finite time does not wipe the in-range points", () => {
+  const now = Date.now();
+  const points = [
+    { time: now - 30 * 60_000, yesPrice: 0.5 },
+    { time: now, yesPrice: 0.6 },
+    { time: Number.NaN, yesPrice: 0.7 },
+    { time: Number.POSITIVE_INFINITY, yesPrice: 0.8 },
+  ];
+  expect(filterChartPointsByRange(points, "1H").map((pt) => pt.yesPrice)).toEqual([0.5, 0.6]);
+});
