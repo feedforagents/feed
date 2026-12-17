@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boatTypesToTry, parseBoatLimits } from "../boat.ts";
+import { boatTypesToTry, parseBoatLimits, templateName } from "../boat.ts";
 
 /** `boat limits --json` on the $20/month plan, trimmed to the fields the parser reads and their neighbours. */
 const limits = {
@@ -36,5 +36,17 @@ describe("boat plan", () => {
     expect(boatTypesToTry("large", ["small"])).toEqual(["small"]);
     expect(boatTypesToTry("xlarge", ["default", "xlarge"])).toEqual(["xlarge", "default"]);
     expect(boatTypesToTry("large", [])).toEqual(["large", "default"]);
+  });
+
+  it("names a long repository's template within 60 characters without cutting off its digest", () => {
+    const slug = "acme-platform-engineering-monorepo-services-billing-api-v2";
+    const first = templateName(`${slug}-aaaaaa`);
+    const second = templateName(`${slug}-bbbbbb`);
+    expect(first).not.toBe(second);
+    expect(first.endsWith("-aaaaaa")).toBe(true);
+    expect(second.endsWith("-bbbbbb")).toBe(true);
+    expect(first.length).toBeLessThanOrEqual(60);
+    expect(second.length).toBeLessThanOrEqual(60);
+    expect(templateName("feed-abc123")).toBe("vs-feed-abc123");
   });
 });
