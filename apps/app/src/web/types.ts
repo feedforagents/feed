@@ -881,7 +881,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       authorDisplayName,
       authorHandle,
       ...(avatarUrl ? { authorAvatarUrl: avatarUrl } : {}),
-      isNpcParody: bool(raw.isParody ?? raw.isNpcParody, false),
+      isNpcParody: bool(raw.isParody ?? raw.isNpcParody ?? raw.is_npc, false),
       createdAt: typeof raw.createdAt === "string" ? raw.createdAt : formatTimeLabel(createdAtMs),
       content: str(raw.content),
       ...(viaClientName ? { viaClientName } : {}),
