@@ -61,7 +61,7 @@ function normalizeRelativeDir(value: unknown, field: string, source: string): st
     throw new Error(`${source}: ${field} must be a non-empty relative path`);
   }
   const posix = value.trim().replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "");
-  if (!posix || posix.startsWith("/") || posix.split("/").includes("..")) {
+  if (!posix || posix.startsWith("/") || /^[A-Za-z]:/.test(posix) || posix.split("/").includes("..")) {
     throw new Error(`${source}: ${field} must stay within the project root`);
   }
   return posix;
