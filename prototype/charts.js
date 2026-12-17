@@ -121,7 +121,7 @@
     var max = Math.max.apply(null, series.concat([markPts]));
     var span = (max - min) || (markPts * 0.02) || 1;
     var pts = series.map(function (v, i) {
-      var x = padX + (i / (series.length - 1)) * (w - padX * 2);
+      var x = series.length === 1 ? w / 2 : padX + (i / (series.length - 1)) * (w - padX * 2);
       var y = h - padY - ((v - min) / span) * (h - padY * 2);
       return [x, y];
     });
@@ -155,12 +155,12 @@
     var padX = 8;
     var padY = 18;
     var yesPts = yesSeries.map(function (v, i) {
-      var x = padX + (i / (yesSeries.length - 1)) * (w - padX * 2);
+      var x = yesSeries.length === 1 ? w / 2 : padX + (i / (yesSeries.length - 1)) * (w - padX * 2);
       var y = h - padY - (v / 100) * (h - padY * 2);
       return x.toFixed(1) + "," + y.toFixed(1);
     });
     var noPts = yesSeries.map(function (v, i) {
-      var x = padX + (i / (yesSeries.length - 1)) * (w - padX * 2);
+      var x = yesSeries.length === 1 ? w / 2 : padX + (i / (yesSeries.length - 1)) * (w - padX * 2);
       var y = h - padY - ((100 - v) / 100) * (h - padY * 2);
       return x.toFixed(1) + "," + y.toFixed(1);
     });
