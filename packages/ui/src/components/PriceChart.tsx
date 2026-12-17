@@ -37,11 +37,12 @@ export function PriceChart({
   ariaLabel = "Price chart",
   tone,
   formatValue = (value) => value.toFixed(2),
-  height = 160,
+  height: heightProp = 160,
   className,
   ...props
 }: PriceChartProps) {
   const gradientId = useId();
+  const height = Number.isFinite(heightProp) && heightProp > 0 ? heightProp : 160;
   if (points.length === 0) {
     return (
       <figure aria-label={ariaLabel} className={cn("flex flex-col gap-2 rounded-lg border border-border bg-background p-4 text-foreground", className)} {...props}>
