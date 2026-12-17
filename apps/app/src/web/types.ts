@@ -1148,8 +1148,8 @@ export function decodePerpPreview(raw: unknown): AppPerpPreview | null {
 
 export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
   const rec = isRecord(raw) ? raw : {};
-  const predRaw = arr(rec.predictionPositions ?? rec.predictions);
-  const perpRaw = arr(rec.perpPositions ?? rec.perps);
+  const predRaw = arr(rec.predictionPositions ?? rec.predictions ?? rec.predictionPositionItems);
+  const perpRaw = arr(rec.perpPositions ?? rec.perps ?? rec.perpPositionItems);
   const predPositions: AppPosition[] = predRaw
     .map((entry): AppPosition | null => {
       if (!isRecord(entry)) return null;
@@ -1257,8 +1257,8 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
 
 export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedPosition> {
   const rec = isRecord(raw) ? raw : {};
-  const predRaw = arr(rec.predictionPositions ?? rec.predictions);
-  const perpRaw = arr(rec.perpPositions ?? rec.perps);
+  const predRaw = arr(rec.predictionPositions ?? rec.predictions ?? rec.predictionPositionItems);
+  const perpRaw = arr(rec.perpPositions ?? rec.perps ?? rec.perpPositionItems);
   const closedPreds = predRaw
     .map((entry, idx): { readonly item: WalletClosedPosition; readonly closedAt: number } | null => {
       if (!isRecord(entry)) return null;
@@ -2005,7 +2005,7 @@ export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
   const clientId = optStr(raw.clientId ?? raw.client_id);
   const clientName = optStr(raw.clientName ?? raw.client_name);
   if (!clientId && !clientName) return null;
-  const scopes = decodeScopeList(raw.scopes ?? raw.scope);
+  const scopes = decodeScopeList(raw.scopes ?? raw.scope ?? raw.scopeItems);
   return {
     clientId: clientId ?? "",
     clientName: clientName ?? clientId ?? "MCP Client",
@@ -2125,7 +2125,7 @@ export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
   const clientId = optStr(raw.clientId ?? raw.client_id);
   const clientName = optStr(raw.clientName ?? raw.client_name);
   if (!userCode && !clientName) return null;
-  const scopes = decodeScopeList(raw.scopes ?? raw.scope);
+  const scopes = decodeScopeList(raw.scopes ?? raw.scope ?? raw.scopeItems);
   return {
     userCode: userCode ?? "",
     clientId: clientId ?? "",
