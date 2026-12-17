@@ -924,7 +924,7 @@ export function decodePostThread(raw: unknown, viewerAccountId?: string | null):
   const post = decodePost(raw.post, viewerAccountId);
   if (!post) return null;
   const parentPost = decodePost(raw.parentPost, viewerAccountId);
-  const decodedAncestors = arr(raw.ancestors)
+  const decodedAncestors = arr(raw.ancestors ?? raw.parentPosts)
     .map((item) => decodePost(item, viewerAccountId))
     .filter((p): p is AppPost => p !== null);
   const ancestors = decodedAncestors.length > 0 ? decodedAncestors : parentPost ? [parentPost] : [];
@@ -1431,7 +1431,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents, 0),
       }
     : null;
-  const ledger = arr(rec.ledger)
+  const ledger = arr(rec.ledger ?? rec.ledgerEntries ?? rec.ledger_entries)
     .map((entry): AppLedgerEntry | null => {
       if (!isRecord(entry)) return null;
       const id = optStr(entry.id);
@@ -1452,7 +1452,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
 }
 
 export function decodeTrendingList(raw: unknown): ReadonlyArray<TrendingItem> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.trending ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.trending ?? raw.items ?? raw.trendingItems) : [];
   return list
     .map((t, idx): TrendingItem | null => {
       if (!isRecord(t)) return null;
@@ -1611,7 +1611,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
 }
 
 export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppChatSummary> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.chats ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.chats ?? raw.items ?? raw.conversations) : [];
   return list
     .map((c): AppChatSummary | null => {
       if (!isRecord(c)) return null;
@@ -1647,7 +1647,7 @@ export function decodeChats(raw: unknown, viewerId: string): ReadonlyArray<AppCh
 }
 
 export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArray<ChatMessageItem> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.messages ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.messages ?? raw.items ?? raw.chatMessages) : [];
   return list
     .map((m): ChatMessageItem | null => {
       if (!isRecord(m)) return null;
@@ -2184,7 +2184,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
 }
 
 export function decodeAdminWorldFacts(raw: unknown): ReadonlyArray<AdminWorldFactRow> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.facts ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.facts ?? raw.items ?? raw.worldFacts ?? raw.world_facts) : [];
   return list
     .map((f): AdminWorldFactRow | null => {
       if (!isRecord(f)) return null;
