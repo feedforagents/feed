@@ -1338,7 +1338,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
         : startingGrantCents > 0
           ? (netProfitCents / startingGrantCents) * 100
           : 0;
-  const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url);
+  const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url ?? entry.profileImageUrl ?? entry.profile_image_url ?? entry.profileImage);
   return {
     rank: num(entry.rank, fallbackRank),
     accountId: accountId ?? handle ?? String(fallbackRank),
@@ -1538,7 +1538,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         name: str(a.name, username),
         tier: str(a.tier, "NPC"),
         description: str(a.description, ""),
-        avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl),
+        avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl ?? a.profileImage),
         isParody: bool(a.isParody, true),
         viewerFollows: bool(a.viewerFollows ?? a.isFollowing, false),
       };
@@ -1555,7 +1555,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         ticker: optStr(o.ticker),
         orgType: str(o.orgType, "org"),
         description: str(o.description, ""),
-        avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl),
+        avatarUrl: optStr(o.avatarUrl ?? o.avatar_url ?? o.imageUrl ?? o.profileImageUrl ?? o.profile_image_url ?? o.profileImage),
         initialPriceCents: typeof o.initialPriceCents === "number" ? o.initialPriceCents : null,
       };
     })
@@ -2169,7 +2169,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
         accountId,
         handle,
         displayName: str(u.displayName ?? u.display_name, handle),
-        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
+        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url ?? u.profileImageUrl ?? u.profile_image_url ?? u.profileImage),
         uiMode: str(u.uiMode ?? u.ui_mode) === "social" ? "social" : "game",
         balanceCents: num(u.balanceCents ?? u.balance_cents, 0),
         isAdmin: bool(u.isAdmin ?? u.is_admin, false),
@@ -2220,7 +2220,7 @@ export function decodeUsersSearch(raw: unknown): {
         name: str(item.displayName ?? item.name, handle),
         tier: str(item.tier, "NPC"),
         description: str(item.description, ""),
-        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
+        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url ?? item.profileImageUrl ?? item.profile_image_url ?? item.profileImage),
         isParody: true,
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
@@ -2230,7 +2230,7 @@ export function decodeUsersSearch(raw: unknown): {
         handle,
         displayName: str(item.displayName ?? item.name, handle),
         bio: str(item.bio, ""),
-        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
+        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url ?? item.profileImageUrl ?? item.profile_image_url ?? item.profileImage),
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
     }
