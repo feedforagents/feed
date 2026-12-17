@@ -7,6 +7,9 @@ export const cnFor = (groups: Record<string, unknown>) => {
   const twMerge = extendTailwindMerge({
     extend: {
       theme: {
+        // The design generator always emits --spacing-safe-<side> (defaults merged in), so
+        // *-safe-* spacing utilities exist even when the tokens omit `safe`.
+        spacing: [...new Set(["safe-top", "safe-bottom", "safe-left", "safe-right", ...names("safe").map((side) => `safe-${side}`)])],
         text: names("text"),
         radius: names("rounded"),
         shadow: names("shadow"),
