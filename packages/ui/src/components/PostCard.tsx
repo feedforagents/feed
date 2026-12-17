@@ -455,8 +455,16 @@ export function PostCard({
   className,
   ...props
 }: PostCardProps) {
-  const isGame = mode === "GameMode";
-  const isDetail = variant === "detail";
+  const normalizedMode =
+    typeof mode === "string" && mode.trim().toLowerCase() === "gamemode"
+      ? "GameMode"
+      : typeof mode === "string" && mode.trim().toLowerCase() === "socialmode"
+        ? "SocialMode"
+        : mode;
+  const normalizedVariant =
+    typeof variant === "string" && variant.trim().toLowerCase() === "detail" ? "detail" : "feed";
+  const isGame = normalizedMode === "GameMode";
+  const isDetail = normalizedVariant === "detail";
   const clickableRow = Boolean(onOpen && !disabled && !isDetail);
   const resolvedMention = onSelectHandle ?? onMentionClick ?? onAuthorClick;
   const resolvedHashtag = onSelectTag ?? onHashtagClick;
