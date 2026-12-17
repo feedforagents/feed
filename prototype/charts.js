@@ -70,7 +70,7 @@
   };
 
   function iconSvg(name, size, filled) {
-    var sz = size || 18;
+    var sz = Number.isFinite(Number(size)) && Number(size) > 0 ? Number(size) : 18;
     var body = ICONS[name] || ICONS.help;
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="' +
