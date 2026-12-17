@@ -1098,7 +1098,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const notionalCents = num(entry.notionalCents ?? entry.notional_cents, 0);
       const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
       const sharesOrSize = num(entry.sharesOrSize ?? entry.shares_or_size, 0);
-      const createdAt = num(entry.createdAt ?? entry.created_at, 0);
+      const createdAt = num(entry.createdAt ?? entry.created_at ?? entry.timestampMs ?? entry.timestamp_ms ?? entry.created_at_ms ?? entry.epochMs ?? entry.epoch_ms, 0);
       const bullish = rawSide.includes("long") || rawSide.includes("yes") || rawSide === "buy";
       const actionLabel = rawSide.replace(/_/gu, " ").toUpperCase();
       const priceLabel = marketKind === "prediction"
@@ -1820,7 +1820,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
   const activeClient = optStr(p.activeAgentClientName ?? p.connectedClient);
   const balanceCents = typeof p.balanceCents === "number" ? p.balanceCents : null;
   const isOwnProfile = viewerAccountId !== null && viewerAccountId === id;
-  const createdAtMs = num(p.createdAt ?? p.created_at, 0);
+  const createdAtMs = num(p.createdAt ?? p.created_at ?? p.timestampMs ?? p.timestamp_ms ?? p.created_at_ms ?? p.epochMs ?? p.epoch_ms, 0);
   const joinedLabel = formatJoinedLabel(createdAtMs);
   const avatarUrl = optStr(p.avatarUrl ?? p.avatar_url);
   const bannerUrl = optStr(p.bannerUrl ?? p.banner_url);
@@ -2164,7 +2164,7 @@ export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
       const accountId = optStr(u.accountId ?? u.account_id);
       const handle = optStr(u.handle);
       if (!accountId || !handle) return null;
-      const createdAtMs = num(u.createdAt ?? u.created_at, 0);
+      const createdAtMs = num(u.createdAt ?? u.created_at ?? u.timestampMs ?? u.timestamp_ms ?? u.created_at_ms ?? u.epochMs ?? u.epoch_ms, 0);
       return {
         accountId,
         handle,
