@@ -248,7 +248,10 @@ function QuoteEmbed({
   readonly onHashtagClick?: (tag: string) => void;
   readonly onMarketClick?: (ticker: string) => void;
 }) {
-  if (quote.deleted) {
+  const normalizedQuoteDeleted =
+    quote.deleted === true ||
+    (typeof quote.deleted === "string" && quote.deleted.trim().toLowerCase() === "true");
+  if (normalizedQuoteDeleted) {
     return (
       <div className="rounded-xl border border-border bg-muted/40 px-3.5 py-3 text-sm text-muted-foreground">
         This post is unavailable.
