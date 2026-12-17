@@ -18,7 +18,7 @@ export default defineConfig({
         bypass(req) {
           if (
             req.method === "GET" &&
-            req.url?.startsWith("/oauth/authorize") &&
+            /^\/oauth\/authorize\/?(?:[?#]|$)/.test(req.url ?? "") &&
             req.headers.accept?.includes("text/html")
           ) {
             return "/index.html";
