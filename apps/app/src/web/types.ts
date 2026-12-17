@@ -2070,7 +2070,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       committedCents: num(spendRec.committedCents, 0),
       remainingCents: num(spendRec.remainingCents, 10000),
       throttleLevel: str(spendRec.throttleLevel, "ThrottleNormal"),
-      maxStepsAllowed: num(spendRec.maxStepsAllowed, 4),
+      maxStepsAllowed: num(spendRec.maxStepsAllowed ?? spendRec.max_steps_allowed, 4),
       effectiveBatchSize: num(spendRec.effectiveBatchSize, 6),
     },
     manualHolds,
