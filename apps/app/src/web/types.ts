@@ -1338,7 +1338,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
         : startingGrantCents > 0
           ? (netProfitCents / startingGrantCents) * 100
           : 0;
-  const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url);
+  const avatarUrl = optStr(entry.avatarUrl ?? entry.avatar_url ?? entry.avatar);
   return {
     rank: num(entry.rank, fallbackRank),
     accountId: accountId ?? handle ?? String(fallbackRank),
@@ -1522,7 +1522,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         handle,
         displayName: str(u.displayName, handle),
         bio: str(u.bio, ""),
-        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url),
+        avatarUrl: optStr(u.avatarUrl ?? u.avatar_url ?? u.avatar),
         viewerFollows: bool(u.viewerFollows ?? u.isFollowing, false),
       };
     })
@@ -1538,7 +1538,7 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         name: str(a.name, username),
         tier: str(a.tier, "NPC"),
         description: str(a.description, ""),
-        avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl),
+        avatarUrl: optStr(a.avatarUrl ?? a.avatar_url ?? a.profileImageUrl ?? a.avatar),
         isParody: bool(a.isParody, true),
         viewerFollows: bool(a.viewerFollows ?? a.isFollowing, false),
       };
@@ -1603,7 +1603,7 @@ function decodeChatMembers(raw: unknown): ReadonlyArray<AppChatMember> {
         memberKind: str(m.memberKind ?? m.member_kind) === "npc" ? "npc" : "user",
         handle: handle ?? memberId ?? "user",
         displayName: str(m.displayName ?? m.display_name, handle ?? memberId ?? "User"),
-        avatarUrl: optStr(m.avatarUrl ?? m.avatar_url),
+        avatarUrl: optStr(m.avatarUrl ?? m.avatar_url ?? m.avatar),
         role,
       };
     })
@@ -2220,7 +2220,7 @@ export function decodeUsersSearch(raw: unknown): {
         name: str(item.displayName ?? item.name, handle),
         tier: str(item.tier, "NPC"),
         description: str(item.description, ""),
-        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
+        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url ?? item.avatar),
         isParody: true,
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
@@ -2230,7 +2230,7 @@ export function decodeUsersSearch(raw: unknown): {
         handle,
         displayName: str(item.displayName ?? item.name, handle),
         bio: str(item.bio, ""),
-        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url),
+        avatarUrl: optStr(item.avatarUrl ?? item.avatar_url ?? item.avatar),
         viewerFollows: bool(item.viewerFollows ?? item.isFollowing, false),
       });
     }
