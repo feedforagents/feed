@@ -109,6 +109,7 @@ export function PostComposer({
 }: PostComposerProps) {
   const [internal, setInternal] = useState(defaultValue);
   const text = value ?? internal;
+  const normalizedViaClientName = typeof viaClientName === "string" ? viaClientName.trim() : "";
   const blocked = disabled || loading;
   const trimmed = text.trim();
   const length = trimmed.length;
@@ -185,7 +186,7 @@ export function PostComposer({
         {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
 
         <div className="flex items-center justify-between gap-3 border-t border-border pt-2.5">
-          <div className="text-xs text-muted-foreground">{viaClientName ? `via ${viaClientName}` : null}</div>
+          <div className="text-xs text-muted-foreground">{normalizedViaClientName ? `via ${normalizedViaClientName}` : null}</div>
           <div className="flex items-center gap-3">
             {length > 0 ? <CharProgressRing length={length} maxLength={maxLength} /> : null}
             <Button type="submit" size="sm" shape="pill" loading={loading} disabled={!canSubmit} className="px-4 font-bold">
