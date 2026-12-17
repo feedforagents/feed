@@ -111,6 +111,19 @@ const countryAllowlist = [
   { code: "FI", label: "Finland (+358)" },
 ];
 
+const normalizeJoinTab = (value: unknown, fallback: JoinTab): JoinTab => {
+  const v = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return v === "email" || v === "phone" || v === "agent" || v === "reviewer" ? v : fallback;
+};
+const normalizeJoinEmailStep = (value: unknown): JoinEmailStep => {
+  const v = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return v === "sent" || v === "profile" ? v : "entry";
+};
+const normalizeJoinPhoneStep = (value: unknown): JoinPhoneStep => {
+  const v = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return v === "verify" || v === "profile" ? v : "entry";
+};
+
 function isThenable(value: unknown): value is PromiseLike<unknown> {
   return value !== null && typeof value === "object" && "then" in value && typeof value.then === "function";
 }
@@ -683,10 +696,10 @@ export function JoinSheet({
   const [internalPhoneStep, setInternalPhoneStep] = useState<JoinPhoneStep>("entry");
   const [formResetKey, setFormResetKey] = useState(0);
 
-  const rawTab = activeTab ?? internalTab;
+  const rawTab = normalizeJoinTab(activeTab ?? internalTab, defaultDoor);
   const currentTab: JoinTab = !emailAuthEnabled && rawTab === "email" ? "phone" : rawTab;
-  const currentEmailStep = emailStep ?? internalEmailStep;
-  const currentPhoneStep = phoneStep ?? internalPhoneStep;
+  const currentEmailStep = normalizeJoinEmailStep(emailStep ?? internalEmailStep);
+  const currentPhoneStep = normalizeJoinPhoneStep(phoneStep ?? internalPhoneStep);
   const blocked = disabled || loading;
 
   const setTab = (next: JoinTab) => {
