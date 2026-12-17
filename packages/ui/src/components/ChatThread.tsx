@@ -109,6 +109,10 @@ const chatTypeBadge: Record<ChatKind, { label: string; variant: "outline" | "sec
   NpcAlpha: { label: "Alpha", variant: "info" },
 };
 
+function normalizeReactionCount(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+}
+
 function ChatMessageRow({
   message,
   blocked,
@@ -149,7 +153,7 @@ function ChatMessageRow({
               )}
             >
               <span>{reaction.emoji}</span>
-              <span className="tabular-nums">{reaction.count}</span>
+              <span className="tabular-nums">{normalizeReactionCount(reaction.count)}</span>
             </button>
           ))}
           {onReact ? (
