@@ -319,13 +319,42 @@ function extractLast2(phoneE164: string): string {
   return phoneE164.length >= 2 ? phoneE164.slice(-2) : declassifyPhoneLast2(phoneE164)
 }
 
+// Every inet_aton spelling of one IPv4 address names the same client, so
+// they must share one rate-limit bucket: 1-4 dot parts, a part is hex with
+// a 0x prefix, octal with a leading 0, decimal otherwise, and the last
+// part fills the remaining bytes (203.28935 and 3405803783 are both
+// 203.0.113.7). Leading-zero parts are octal (010 -> 8), matching
+// inet_aton and WHATWG URL parsers. One trailing dot is tolerated.
+// Anything else is not an IPv4 spelling and yields undefined.
+function parseIpv4Aton(value: string): string | undefined {
+  const parts = value.replace(/\.$/, "").split(".")
+  if (parts.length > 4) return undefined
+  const numbers: Array<number> = []
+  for (const part of parts) {
+    const radix = /^0[xX]/.test(part) ? 16 : part.length > 1 && part.startsWith("0") ? 8 : 10
+    const digits = radix === 16 ? part.slice(2) : part
+    if (digits === "" || ![...digits].every((digit) => "0123456789abcdefABCDEF".slice(0, radix).includes(digit))) return undefined
+    numbers.push(Number.parseInt(digits, radix))
+  }
+  const last = numbers[numbers.length - 1] ?? 0
+  if (numbers.slice(0, -1).some((part) => part > 255) || last >= 256 ** (5 - numbers.length)) return undefined
+  let address = last
+  numbers.slice(0, -1).forEach((part, index) => { address += part * 256 ** (3 - index) })
+  return [24, 16, 8, 0].map((shift) => Math.floor(address / 2 ** shift) % 256).join(".")
+}
+
 export function normalizeIpPrefix(ipAddress: string): string {
   const trimmed = ipAddress.trim()
-  if (!trimmed.includes(":")) return trimmed
+  if (!trimmed.includes(":")) return parseIpv4Aton(trimmed) ?? trimmed
   const address = trimmed.split("%")[0] ?? ""
-  const dottedAt = address.includes(".") ? address.lastIndexOf(":") + 1 : address.length
-  const [a = 0, b = 0, c = 0, d = 0] = address.slice(dottedAt).split(".").map(Number)
-  const hex = dottedAt === address.length ? address : `${address.slice(0, dottedAt)}${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`
+  const ipv4Tail = address.slice(address.lastIndexOf(":") + 1)
+  const hasIpv4Tail = ipv4Tail.includes(".") || /^0[xX]/.test(ipv4Tail) || /^\d{5,}$/.test(ipv4Tail)
+  if (address.includes(".") && !hasIpv4Tail) return trimmed
+  const dottedAt = hasIpv4Tail ? address.lastIndexOf(":") + 1 : address.length
+  const dotted = hasIpv4Tail ? parseIpv4Aton(ipv4Tail) : undefined
+  if (hasIpv4Tail && dotted === undefined) return trimmed
+  const [a = 0, b = 0, c = 0, d = 0] = (dotted ?? "").split(".").map(Number)
+  const hex = dotted === undefined ? address : `${address.slice(0, dottedAt)}${(a * 256 + b).toString(16)}:${(c * 256 + d).toString(16)}`
   const [head = "", tail] = hex.split("::")
   const headGroups = head === "" ? [] : head.split(":")
   const tailGroups = tail === undefined || tail === "" ? [] : tail.split(":")
