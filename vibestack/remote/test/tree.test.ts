@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { expandInclude, snapshot } from "../tree.ts";
+import { applyDelta, expandInclude, snapshot } from "../tree.ts";
 import { writeFiles } from "./files.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-tree-"));
@@ -58,5 +58,23 @@ describe("expandInclude", () => {
     expect(git(wt, "ls-tree", "-r", "--name-only", result.tree).split("\n").filter((file) => file.endsWith(".env"))).toEqual([
       ".env", "dist/.env", "packages/a/.env",
     ]);
+  });
+});
+
+describe("applyDelta", () => {
+  it("never writes a file through a link planted at its scratch name", async () => {
+    const dir = repo("apply", { "file.txt": "before" });
+    const base = git(dir, "rev-parse", "HEAD");
+    fs.writeFileSync(path.join(dir, "file.txt"), "after");
+    git(dir, "commit", "-qam", "after");
+    const target = git(dir, "rev-parse", "HEAD");
+    git(dir, "reset", "-q", "--hard", base);
+    const outside = path.join(root, "outside.txt");
+    fs.writeFileSync(outside, "original");
+    fs.symlinkSync(outside, path.join(dir, `file.txt.vsr-${process.pid}`));
+    await applyDelta(dir, base as never, target as never, "target-wins");
+    expect(fs.readFileSync(outside, "utf8")).toBe("original");
+    expect(fs.lstatSync(path.join(dir, "file.txt")).isSymbolicLink()).toBe(false);
+    expect(fs.readFileSync(path.join(dir, "file.txt"), "utf8")).toBe("after");
   });
 });
