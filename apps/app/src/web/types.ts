@@ -2042,7 +2042,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       };
     })
     .filter((t): t is AdminTickRow => t !== null);
-  const manualHolds = arr(rec.manualHolds ?? rec.holds)
+  const manualHolds = arr(rec.manualHolds ?? rec.manual_holds ?? rec.holds)
     .map((h): AdminHoldMarket | null => {
       if (!isRecord(h)) return null;
       const id = optStr(h.id);
