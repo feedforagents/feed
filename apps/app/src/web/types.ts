@@ -755,7 +755,7 @@ function decodeMarketBadge(
     const kind = optStr(badgeRaw.kind);
     if (kind === "prediction") {
       const marketId = optStr(badgeRaw.marketId ?? badgeRaw.market_id) ?? postMarketId ?? undefined;
-      const question = str(badgeRaw.question ?? badgeRaw.label, "Prediction market");
+      const question = str(badgeRaw.question ?? badgeRaw.label ?? badgeRaw.title ?? badgeRaw.name, "Prediction market");
       const rawOdds =
         typeof badgeRaw.yesPct === "number"
           ? badgeRaw.yesPct
@@ -992,7 +992,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
     card: {
       kind: "prediction",
       id,
-      question: str(raw.question, id),
+      question: str(raw.question ?? raw.title ?? raw.name, id),
       timeframe: str(raw.timeframe, "1d"),
       phase: toPredictionPhase(status),
       yesOddsPct: Math.min(98, Math.max(2, Math.round(yesPriceBps / 100))),
@@ -1040,7 +1040,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
       kind: "perp",
       id: ticker,
       ticker,
-      name: str(raw.name, ticker),
+      name: str(raw.name ?? raw.title ?? raw.marketTitle, ticker),
       indexPricePts: formatPts(indexCents / 100),
       markPricePts: formatPts(markCents / 100),
       fundingRatePct: `${(fundingRateBps / 100).toFixed(2)}%`,
@@ -1188,7 +1188,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
         row: {
           id: `pred:${marketId}:${rawSide}`,
           kind: "prediction",
-          marketLabel: str(entry.question, marketId),
+          marketLabel: str(entry.question ?? entry.title ?? entry.name, marketId),
           side: rawSide === "yes" ? "YES" : "NO",
           quantityLabel: `${wholeShares.toFixed(2)} shares`,
           entryLabel: `${Math.round(avgPricePct)}%`,
@@ -1272,7 +1272,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
         item: {
           id: `closed-pred:${marketId}:${rawSide}:${settledAt}:${idx}`,
           kind: "prediction",
-          marketLabel: str(entry.question, marketId),
+          marketLabel: str(entry.question ?? entry.title ?? entry.name, marketId),
           side: rawSide,
           realizedPnlPts: realizedPnlCents / 100,
           realizedPnlPct: costCents > 0 ? (realizedPnlCents / costCents) * 100 : 0,
@@ -2049,7 +2049,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       if (!id) return null;
       return {
         id,
-        question: str(h.question, id),
+        question: str(h.question ?? h.title ?? h.name, id),
         timeframe: str(h.timeframe, "1h"),
         expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
       };
