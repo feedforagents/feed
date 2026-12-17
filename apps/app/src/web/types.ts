@@ -2107,7 +2107,7 @@ export function decodePnlHistory(raw: unknown): ReadonlyArray<LightweightChartPo
   return list
     .map((pt): LightweightChartPoint | null => {
       if (!isRecord(pt)) return null;
-      const time = num(pt.timestamp ?? pt.time, 0);
+      const time = num(pt.timestamp ?? pt.time ?? pt.recorded_at, 0);
       if (time <= 0) return null;
       const value = pt.pnlCents !== undefined
         ? num(pt.pnlCents, 0) / 100
