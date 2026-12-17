@@ -836,7 +836,7 @@ export function buildInitialPriceHistoryRows(
         : Math.max(1, Math.round((item.priceCents * (10_000 + driftBps)) / 10_000))
       const premBps = idx === INITIAL_HISTORY_POINTS - 1
         ? 0
-        : (((seed >> (idx % 8)) % 25) - 12)
+        : (((seed >>> (idx % 8)) % 25) - 12)
       const markPriceCents = idx === INITIAL_HISTORY_POINTS - 1
         ? item.priceCents
         : Math.max(1, Math.round((indexPriceCents * (10_000 + premBps)) / 10_000))
