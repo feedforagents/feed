@@ -328,8 +328,11 @@ export function ChatThread({
   const trimmed = draft.trim();
   const overLimit = draft.length > maxMessageChars;
   const canSend = !blocked && trimmed.length > 0 && !overLimit && Boolean(onSendMessage);
-  const badge = chatTypeBadge[chatType];
-  const showOwnerMenu = chatType === "UserGroup" && isGroupOwner && Boolean(onRenameGroup || onRemoveMember || onDeleteGroup);
+  const chatKinds: Record<string, ChatKind> = { direct: "Direct", usergroup: "UserGroup", npcalpha: "NpcAlpha" };
+  const normalizedChatType: ChatKind =
+    (typeof chatType === "string" ? chatKinds[chatType.trim().toLowerCase()] : undefined) ?? "Direct";
+  const badge = chatTypeBadge[normalizedChatType];
+  const showOwnerMenu = normalizedChatType === "UserGroup" && isGroupOwner && Boolean(onRenameGroup || onRemoveMember || onDeleteGroup);
 
   const commitSend = () => {
     if (!canSend || !onSendMessage) return;
@@ -391,7 +394,7 @@ export function ChatThread({
 
   const headerTitle = (
     <div className="flex min-w-0 items-center gap-2.5">
-      {peerAvatarUrl || chatType === "Direct" ? <Avatar name={title} src={peerAvatarUrl} seed={title} size="sm" /> : null}
+      {peerAvatarUrl || normalizedChatType === "Direct" ? <Avatar name={title} src={peerAvatarUrl} seed={title} size="sm" /> : null}
       <div className="flex min-w-0 flex-col gap-0.5 text-left">
         <div className="flex items-center gap-2">
           <h2 className="truncate text-base font-bold text-foreground">{title}</h2>
@@ -438,7 +441,7 @@ export function ChatThread({
               Mark read
             </Button>
           ) : null}
-          {chatType === "UserGroup" && onInvite ? (
+          {normalizedChatType === "UserGroup" && onInvite ? (
             <Button variant="outline" size="sm" disabled={blocked} onClick={() => !blocked && onInvite()}>
               <UserPlus aria-hidden className="size-4" />
               Invite
@@ -482,7 +485,7 @@ export function ChatThread({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
-          {chatType !== "Direct" && onLeave ? (
+          {normalizedChatType !== "Direct" && onLeave ? (
             <Button variant="ghost" size="sm" disabled={blocked} onClick={() => !blocked && onLeave()}>
               <LogOut aria-hidden className="size-4" />
               Leave
