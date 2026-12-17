@@ -164,6 +164,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   const postMatch = /^\/(?:post|comment)\/([^/]+)$/u.exec(cleanPath);
   if (postMatch?.[1]) {
     const postId = decodePart(postMatch[1]);
+    if (!postId) return { ...base, route: "Home", canonicalPath: "/", replaceCanonical: true };
     return {
       ...base,
       route: "PostDetail",
@@ -176,6 +177,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   const articleMatch = /^\/article\/([^/]+)$/u.exec(cleanPath);
   if (articleMatch?.[1]) {
     const articleId = decodePart(articleMatch[1]);
+    if (!articleId) return { ...base, route: "Home", canonicalPath: "/", replaceCanonical: true };
     return {
       ...base,
       route: "Explore",
@@ -187,6 +189,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   const trendingMatch = /^\/trending\/([^/]+)$/u.exec(cleanPath);
   if (trendingMatch?.[1]) {
     const tag = decodePart(trendingMatch[1]);
+    if (!tag) return { ...base, route: "Home", canonicalPath: "/", replaceCanonical: true };
     return {
       ...base,
       route: "Explore",
@@ -215,6 +218,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   const perpMatch = /^\/markets\/perps\/([^/]+)$/u.exec(cleanPath);
   if (perpMatch?.[1]) {
     const ticker = decodePart(perpMatch[1]).toUpperCase();
+    if (!ticker) return { ...base, route: "Home", canonicalPath: "/", replaceCanonical: true };
     return {
       ...base,
       route: "Markets",
@@ -227,6 +231,7 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   const predMatch = /^\/markets\/predictions\/([^/]+)$/u.exec(cleanPath);
   if (predMatch?.[1]) {
     const marketId = decodePart(predMatch[1]);
+    if (!marketId) return { ...base, route: "Home", canonicalPath: "/", replaceCanonical: true };
     const rawSide = params.get("side")?.trim().toLowerCase();
     return {
       ...base,
