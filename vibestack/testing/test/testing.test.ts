@@ -408,6 +408,12 @@ it.effect("uses the selected profile", () => Effect.gen(function* () {
     expect(run.said).toMatch(/Tests {2}15 passed \(15\)/);
   }, 120_000);
 
+  it("refuses two sources that generate the same test file instead of dropping one module's tests", async () => {
+    const dir = fixture("duplicate-output");
+    fs.writeFileSync(path.join(dir, "src/point.schema.vibe"), `import { Schema } from "effect"\n\nexport const Extra = Schema.Int\n`);
+    await expect(generateTests(dir)).rejects.toThrow(/src\/point\.schema\.ts and src\/point\.schema\.vibe both generate src\/point\.schema\.test\.ts/);
+  });
+
   it("does not record a passing receipt for positional file filters or unmatched filters", async () => {
     const dir = fixture("positional-filter");
     const receipt = testReceipt(dir);
