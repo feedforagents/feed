@@ -141,7 +141,19 @@ export function NotificationsScreen({ mode }: { readonly mode: UiMode }) {
           <Skeleton className="h-16" />
         </div>
       ) : visible.length === 0 ? (
-        <EmptyState title={isSocial ? "No social notifications yet" : "No notifications yet"} />
+        <EmptyState
+          title={
+            activeFilter === "mentions"
+              ? "No mention notifications yet"
+              : activeFilter === "verified"
+                ? "No verified notifications yet"
+                : activeFilter === "markets"
+                  ? "No market notifications yet"
+                  : isSocial
+                    ? "No social notifications yet"
+                    : "No notifications yet"
+          }
+        />
       ) : (
         <div className="flex flex-col">
           {visible.map((notif) => (
