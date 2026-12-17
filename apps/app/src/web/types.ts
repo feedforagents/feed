@@ -1056,7 +1056,7 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
   return list
     .map((entry, idx): AppMarketHistoryPoint | null => {
       if (!isRecord(entry)) return null;
-      const recordedAt = num(entry.recordedAt ?? entry.recorded_at ?? entry.time, 0);
+      const recordedAt = num(entry.recordedAt ?? entry.recorded_at ?? entry.time ?? entry.timeMs ?? entry.time_ms, 0);
       if (recordedAt <= 0) return null;
       const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
       const yesPriceBps = entry.yesPriceBps !== undefined && entry.yesPriceBps !== null
@@ -2031,7 +2031,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
       if (!isRecord(t)) return null;
       const jobName = optStr(t.jobName ?? t.job_name);
       if (!jobName) return null;
-      const successAt = num(t.lastSuccessAt ?? t.last_success_at, 0);
+      const successAt = num(t.lastSuccessAt ?? t.last_success_at ?? t.timeMs ?? t.time_ms, 0);
       return {
         jobName,
         lastStatus: str(t.lastStatus ?? t.last_status, "unknown"),
@@ -2051,7 +2051,7 @@ export function decodeAdminStatus(raw: unknown): AdminStatusData {
         id,
         question: str(h.question, id),
         timeframe: str(h.timeframe, "1h"),
-        expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at, 0)),
+        expiresLabel: formatTimeLabel(num(h.expiresAt ?? h.expires_at ?? h.timeMs ?? h.time_ms, 0)),
       };
     })
     .filter((h): h is AdminHoldMarket => h !== null);
@@ -2095,7 +2095,7 @@ export function decodeWorldStatus(raw: unknown): AppWorldStatus | null {
     currentHour: Math.max(0, num(raw.currentHour ?? raw.current_hour, 0)),
     phase: str(raw.phase, "active"),
     gameRunning: bool(raw.gameRunning ?? raw.game_running, true),
-    lastTickAt: Math.max(0, num(raw.lastTickAt ?? raw.last_tick_at, 0)),
+    lastTickAt: Math.max(0, num(raw.lastTickAt ?? raw.last_tick_at ?? raw.timeMs ?? raw.time_ms, 0)),
     activeMarketsCount: Math.max(0, num(raw.activeMarketsCount ?? raw.active_markets_count, 0)),
     totalPostsCount: Math.max(0, num(raw.totalPostsCount ?? raw.total_posts_count, 0)),
     activeActorsCount: Math.max(0, num(raw.activeActorsCount ?? raw.active_actors_count, 0)),
@@ -2131,7 +2131,7 @@ export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
     clientId: clientId ?? "",
     clientName: clientName ?? clientId ?? "AI Agent",
     scopes,
-    expiresAt: num(raw.expiresAt ?? raw.expires_at, 0),
+    expiresAt: num(raw.expiresAt ?? raw.expires_at ?? raw.timeMs ?? raw.time_ms, 0),
   };
 }
 
