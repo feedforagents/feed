@@ -100,7 +100,12 @@ export class OrderBookDO extends DurableObject {
 const parseOrderPath = (pathname: string): { id: string; events: boolean } | undefined => {
   const match = /^\/api\/orders\/([^/]+)(\/events)?$/.exec(pathname);
   if (!match) return undefined;
-  const id = decodeURIComponent(match[1]);
+  let id: string;
+  try {
+    id = decodeURIComponent(match[1]);
+  } catch {
+    return undefined;
+  }
   if (id.length === 0) return undefined;
   return { id, events: match[2] === "/events" };
 };

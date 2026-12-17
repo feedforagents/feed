@@ -26,6 +26,8 @@ test(
     const health = yield* HttpClient.get(`${url}/api/health`);
     expect(health.status).toBe(200);
     expect(yield* health.json).toEqual({ ok: true, example: "order" });
+    const malformed = yield* HttpClient.get(`${url.replace(/\/$/, "")}/api/orders/%E0%A4%A`);
+    expect(malformed.status).toBe(404);
   }),
 );
 
