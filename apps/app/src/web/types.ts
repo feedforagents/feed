@@ -842,7 +842,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
   const quotePost = isRecord(quoteRaw) && (optStr(quoteRaw.id) || bool(quoteRaw.deleted, false))
     ? {
         id: str(quoteRaw.id, quotePostId ?? "deleted"),
-        authorDisplayName: str(quoteRaw.authorDisplayName ?? quoteRaw.author_display_name, str(quoteRaw.authorHandle, "")),
+        authorDisplayName: str(quoteRaw.authorDisplayName ?? quoteRaw.author_display_name ?? quoteRaw.display_name, str(quoteRaw.authorHandle, "")),
         authorHandle: str(quoteRaw.authorHandle ?? quoteRaw.author_handle, ""),
         ...(quoteAvatar ? { authorAvatarUrl: quoteAvatar } : {}),
         isNpcParody: bool(quoteRaw.isParody ?? quoteRaw.isNpcParody, false),
