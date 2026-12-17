@@ -798,8 +798,8 @@ function decodeMarketBadge(
       if (!perpTicker) return undefined;
       const markCents = num(badgeRaw.markPriceCents, 0);
       const label = markCents > 0
-        ? `${str(badgeRaw.name, perpTicker)} · ${formatPts(markCents / 100)}`
-        : str(badgeRaw.name, perpTicker);
+        ? `${str(badgeRaw.name ?? badgeRaw.title ?? badgeRaw.marketTitle, perpTicker)} · ${formatPts(markCents / 100)}`
+        : str(badgeRaw.name ?? badgeRaw.title ?? badgeRaw.marketTitle, perpTicker);
       return {
         kind: "perp",
         ticker: perpTicker,
@@ -812,7 +812,7 @@ function decodeMarketBadge(
       return {
         kind: "perp",
         ticker: badgeTicker,
-        label: str(badgeRaw.label, `Trade $${badgeTicker}`),
+        label: str(badgeRaw.label ?? badgeRaw.name ?? badgeRaw.title, `Trade $${badgeTicker}`),
         ...(typeof badgeRaw.oddsPct === "number" ? { oddsPct: badgeRaw.oddsPct } : {}),
         ...(typeof badgeRaw.changePct === "number" ? { changePct: badgeRaw.changePct } : {}),
       };
@@ -1020,7 +1020,7 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   const volume24hCents = num(raw.volume24hCents ?? raw.volume_24h_cents, 0);
   const rawHistory = arr(raw.history ?? raw.priceHistory);
   const history = rawHistory
-    .map((pt) => (isRecord(pt) ? { label: str(pt.label, ""), value: num(pt.value, markCents / 100) } : null))
+    .map((pt) => (isRecord(pt) ? { label: str(pt.label ?? pt.name ?? pt.title, ""), value: num(pt.value, markCents / 100) } : null))
     .filter((pt): pt is { label: string; value: number } => pt !== null);
   return {
     ticker,
@@ -1486,9 +1486,9 @@ export function decodeArticle(raw: unknown): AppArticle | null {
     id,
     authorOrgId: optStr(rec.authorOrgId ?? rec.author_org_id),
     title: str(rec.title, "Dispatch"),
-    summary: str(rec.summary, ""),
+    summary: str(rec.summary ?? rec.description ?? rec.excerpt, ""),
     body: str(rec.body, str(rec.summary, "")),
-    source: str(rec.authorOrgName ?? rec.source, "Feed Wire"),
+    source: str(rec.authorOrgName ?? rec.source ?? rec.sourceName ?? rec.source_name, "Feed Wire"),
     ...(orgAvatarUrl ? { orgAvatarUrl } : {}),
     ...(coverImageUrl ? { coverImageUrl } : {}),
     category: isProof ? "Resolution Proof" : optStr(rec.category) ?? undefined,
@@ -1960,7 +1960,7 @@ export function decodeSkillHosts(raw: unknown): AppSkillsPayload {
     parsedHosts.push({
       launcher: {
         id: uiId,
-        label: str(entry.label, base?.label ?? uiId),
+        label: str(entry.label ?? entry.name ?? entry.title, base?.label ?? uiId),
         ...(base?.mark ? { mark: base.mark } : {}),
         launchKind,
         ...(href ? { href } : {}),
