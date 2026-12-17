@@ -1654,7 +1654,7 @@ export function decodeChatMessages(raw: unknown, viewerId: string): ReadonlyArra
       const id = optStr(m.id);
       if (!id) return null;
       const senderId = str(m.senderId ?? m.sender_id, "");
-      const senderHandle = str(m.senderHandle ?? m.sender_handle, senderId);
+      const senderHandle = str(m.senderHandle ?? m.sender_handle ?? m.handle, senderId);
       const createdAtMs = num(m.createdAt ?? m.created_at, 0);
       const senderAvatarUrl = optStr(m.senderAvatarUrl ?? m.sender_avatar_url);
       const reactions = arr(m.reactions)
