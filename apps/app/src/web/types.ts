@@ -2023,7 +2023,8 @@ export function decodeOAuthConsent(raw: unknown): OAuthConsentInfo | null {
 
 export function decodeAdminStatus(raw: unknown): AdminStatusData {
   const rec = isRecord(raw) ? raw : {};
-  const world = isRecord(rec.worldState) ? rec.worldState : rec;
+  const worldRaw = rec.worldState ?? rec.world_state;
+  const world = isRecord(worldRaw) ? worldRaw : rec;
   const rawSpend = rec.spend ?? rec.spendStatus;
   const spendRec = isRecord(rawSpend) ? rawSpend : {};
   const ticks = arr(rec.ticks ?? rec.tickHealth)
