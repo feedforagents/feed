@@ -392,6 +392,14 @@ it("rewrites only what a change touches, and removes what a deleted component le
     "Tag: @model spec/views.md has no state to show: views.ts exports no `initial`; name the spec whose model holds what it shows",
   ]);
 
+  // A spread at the top level of `meta` may carry the args too, so it is open the same way.
+  writeFileSync(join(root, "src/Table.meta.ts"), 'const base = { args: { rows: [{ id: 1 }], sort: { by: "id" } } };\nexport const meta = { ...base };\n');
+  expect(run().diagnostics).toEqual([
+    'Meter: `bounds` of "value" must be written out as two numbers, `[least, greatest]`, in Meter.meta.ts',
+    "Meter: `snapshot` is no field of ComponentMeta (vibestack/stories/meta.ts) and is not read; remove it from Meter.meta.ts",
+    "Tag: @model spec/views.md has no state to show: views.ts exports no `initial`; name the spec whose model holds what it shows",
+  ]);
+
   rmSync(join(root, "src/Chip.tsx"));
   const gone = run();
   expect(gone).toMatchObject({ removed: ["kit-chip.stories.tsx"], analyzed: 0 });

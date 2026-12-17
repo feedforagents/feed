@@ -337,7 +337,7 @@ function readMeta(ts: typeof TS, checker: TS.TypeChecker, file: TS.SourceFile): 
     examples: records(meta.examples),
     states: records(meta.states),
     bounds: record(meta.bounds),
-    open: meta.args === dynamic || dynamic in record(meta.args),
+    open: meta.args === dynamic || dynamic in record(meta.args) || dynamic in meta,
     schema: schema && (covered ? checker.getTypeOfSymbol(covered).getProperties().map((p) => p.name) : []),
     decorator: "decorator" in meta,
     play: Object.keys(record(meta.play)),
