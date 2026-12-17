@@ -187,7 +187,7 @@
     var h = 180;
     var padX = 10;
     var padY = 18;
-    var endPts = netProfitCents / 100;
+    var endPts = isFinite(netProfitCents) ? netProfitCents / 100 : 0;
     var vals = [0, 3.2, -4.5, 8.1, 14.2, 11.0, 22.8, 19.4, 29.1, 35.6, endPts];
     var min = Math.min(-10, Math.min.apply(null, vals));
     var max = Math.max(10, Math.max.apply(null, vals));
