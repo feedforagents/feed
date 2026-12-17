@@ -55,7 +55,18 @@ export async function requestJson<T>(
       const err = extractApiError(parsed, response.status);
       return { ok: false, status: response.status, code: err.code, message: err.message };
     }
-    return { ok: true, status: response.status, data: options.parse(parsed) };
+    let data: T;
+    try {
+      data = options.parse(parsed);
+    } catch (err) {
+      return {
+        ok: false,
+        status: response.status,
+        code: "invalid_response",
+        message: err instanceof Error ? err.message : "Invalid response payload",
+      };
+    }
+    return { ok: true, status: response.status, data };
   } catch (err) {
     return {
       ok: false,
