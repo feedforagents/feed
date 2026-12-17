@@ -48,6 +48,12 @@ export type FeedMarketCardProps = Omit<ComponentProps<"div">, "children"> & {
   disabled?: boolean;
 };
 
+const normalizeEnum = <T extends string>(value: unknown, allowed: readonly T[], fallback: T | null): T | null => {
+  if (typeof value !== "string") return fallback;
+  const key = value.trim().toLowerCase();
+  return allowed.find((option) => option === key) ?? fallback;
+};
+
 function clampPct(value: number): number {
   if (!Number.isFinite(value)) return 50;
   return Math.min(100, Math.max(0, value));
@@ -119,20 +125,23 @@ export function FeedMarketCard({
   question,
   yesOddsPct,
   closesAt,
-  status = "active",
-  resolvedOutcome = null,
+  status: statusProp = "active",
+  resolvedOutcome: resolvedOutcomeProp = null,
   volumePts,
   yesShares,
   noShares,
   sparkline,
   category,
-  variant = "standalone",
+  variant: variantProp = "standalone",
   onOpen,
   onQuickTrade,
   disabled = false,
   className,
   ...props
 }: FeedMarketCardProps) {
+  const status = normalizeEnum(statusProp, ["active", "expired", "resolved", "cancelled"] as const, "active") ?? "active";
+  const resolvedOutcome = normalizeEnum(resolvedOutcomeProp, ["yes", "no"] as const, null);
+  const variant = normalizeEnum(variantProp, ["standalone", "embedded"] as const, "standalone") ?? "standalone";
   const derivedOdds =
     Number.isFinite(yesOddsPct)
       ? clampPct(yesOddsPct)
