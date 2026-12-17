@@ -99,6 +99,13 @@ export function ProfileHeader({
   className,
   ...props
 }: ProfileHeaderProps) {
+  const normalizedConnectedAgentMark = (
+    ["ChatGPT", "Claude", "Cursor", "Grok", "Hermes Agent", "Meta AI (Muse Spark)", "OpenClaw"] as const
+  ).find(
+    (mark) =>
+      mark.toLowerCase() ===
+      (typeof profile.connectedAgentMark === "string" ? profile.connectedAgentMark.trim().toLowerCase() : undefined),
+  );
   const isGame = mode === "GameMode";
   const blocked = disabled || loading;
   const hasMenu = Boolean(onCopyLink || (!profile.isOwnProfile && (onMuteToggle || onBlockToggle || onReport)));
@@ -200,7 +207,7 @@ export function ProfileHeader({
             {profile.isNpcParody ? <VerifiedBadge size="md" /> : null}
             {profile.connectedClient ? (
               <Badge variant="outline">
-                {profile.connectedAgentMark ? <AgentMark agent={profile.connectedAgentMark} size="sm" /> : null}
+                {normalizedConnectedAgentMark ? <AgentMark agent={normalizedConnectedAgentMark} size="sm" /> : null}
                 <span>{profile.connectedClient}</span>
               </Badge>
             ) : null}
