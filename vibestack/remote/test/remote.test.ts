@@ -1243,6 +1243,22 @@ describe("depot", () => {
     expect((JSON.parse(read(paths.pool, "ledger.json")) as Ledger).fresh).toEqual([`.spec-cache/${path.basename(entry)}`]);
   });
 
+  it("replaces a copied pool entry the worktree made again at the same size, instead of only touching the pool's", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-copied-again-"));
+    dirs.push(root);
+    const paths = depotPaths({ root: path.join(root, "depot"), store: "copied" }, "r");
+    const entry = ".spec-cache/action-0123456789abcdef01234567.json.zst";
+    const worktree = path.join(root, "wt");
+    write(paths.pool, entry, "resulX");
+    write(worktree, entry, "result");
+    const older = new Date(Date.now() - 60_000);
+    fs.utimesSync(path.join(paths.pool, entry), older, older);
+
+    expect(await harvest(paths, worktree, "copied")).toBe(1);
+    expect(read(paths.pool, entry)).toBe("result");
+    expect((JSON.parse(read(paths.pool, "ledger.json")) as Ledger).fresh).toEqual([`.spec-cache/${path.basename(entry)}`]);
+  });
+
   it("shares what a command has computed while it still runs, so a run that is killed later loses none of it", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-around-"));
     dirs.push(root);
