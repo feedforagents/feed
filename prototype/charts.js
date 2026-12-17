@@ -93,12 +93,13 @@
   function renderSparkline(values, width, height, colorVar) {
     var w = width || 360;
     var h = height || 68;
-    if (!values || values.length < 2) return "";
-    var min = Math.min.apply(null, values);
-    var max = Math.max.apply(null, values);
+    var finite = (values || []).filter(function (v) { return Number.isFinite(v); });
+    if (finite.length < 2) return "";
+    var min = Math.min.apply(null, finite);
+    var max = Math.max.apply(null, finite);
     var span = max - min || 1;
-    var pts = values.map(function (v, idx) {
-      var x = (idx / (values.length - 1)) * w;
+    var pts = finite.map(function (v, idx) {
+      var x = (idx / (finite.length - 1)) * w;
       var y = h - 6 - ((v - min) / span) * (h - 12);
       return x.toFixed(1) + "," + y.toFixed(1);
     });
