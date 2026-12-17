@@ -306,4 +306,25 @@ describe("project CLI", () => {
     expect(seen).toContain("POST /api/cron/minute-tick");
     expect(seen).toContain("POST /api/cron/npc-tick");
   });
+
+  test("unserializable command data is a structured JSON failure, not a throw", async () => {
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    for (const data of [circular, { count: 1n }]) {
+      const command = defineCommand({
+        name: "echo",
+        summary: "Echo unserializable data",
+        run: () => ({ ok: true, data }),
+      });
+      const recorded = createRecorder();
+      expect(
+        await runCli({ argv: ["echo", "--json"], commands: [command], rootDir: templateRoot, cwd: templateRoot, io: recorded.io }),
+      ).toBe(1);
+      expect(parseJson(recorded.out())).toEqual({
+        ok: false,
+        command: "echo",
+        error: "Command output was not JSON-serializable.",
+      });
+    }
+  });
 });
