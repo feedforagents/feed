@@ -1351,7 +1351,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
     returnPct,
     roiPct: returnPct,
     winRatePct,
-    volumePts: num(entry.volumePts, num(entry.volumeCents, 0) / 100),
+    volumePts: num(entry.volumePts ?? entry.volume_pts, num(entry.volumeCents, 0) / 100),
     equityPts: equityCents / 100,
     tradeCount,
     balanceCents,
