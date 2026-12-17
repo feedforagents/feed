@@ -1364,7 +1364,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
 }
 
 export function decodeLeaderboard(raw: unknown): ReadonlyArray<AppLeaderboardEntry> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.entries ?? raw.leaderboard ?? raw.rows) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.entries ?? raw.leaderboard ?? raw.rows ?? raw.leaderboardEntries) : [];
   return list
     .map((entry, idx) => decodeLeaderboardEntry(entry, idx + 1))
     .filter((e): e is AppLeaderboardEntry => e !== null);
@@ -1874,7 +1874,7 @@ export function decodeProfileBundle(raw: unknown, viewerAccountId: string | null
 }
 
 export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.followers ?? raw.following) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.followers ?? raw.following ?? raw.followEntries) : [];
   return list
     .map((entry): AppFollowListEntry | null => {
       if (!isRecord(entry)) return null;
@@ -1895,7 +1895,7 @@ export function decodeFollowList(raw: unknown): ReadonlyArray<AppFollowListEntry
 }
 
 export function decodeModerationList(raw: unknown): ReadonlyArray<AppModerationEntry> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.moderationItems) : [];
   return list
     .map((entry): AppModerationEntry | null => {
       if (!isRecord(entry)) return null;
@@ -2136,7 +2136,7 @@ export function decodeDeviceLookup(raw: unknown): DeviceLookupInfo | null {
 }
 
 export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.reports ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.reports ?? raw.items ?? raw.reportRows) : [];
   return list
     .map((r): AdminReportRow | null => {
       if (!isRecord(r)) return null;
@@ -2157,7 +2157,7 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
 }
 
 export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.users ?? raw.items) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.users ?? raw.items ?? raw.adminUsers) : [];
   return list
     .map((u): AdminUserRow | null => {
       if (!isRecord(u)) return null;
@@ -2205,7 +2205,7 @@ export function decodeUsersSearch(raw: unknown): {
   readonly accounts: ReadonlyArray<ExploreAccountHit>;
   readonly actors: ReadonlyArray<ExploreActorHit>;
 } {
-  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.users) : [];
+  const list = Array.isArray(raw) ? raw : isRecord(raw) ? arr(raw.items ?? raw.users ?? raw.searchResults) : [];
   const accounts: ExploreAccountHit[] = [];
   const actors: ExploreActorHit[] = [];
   for (const item of list) {
