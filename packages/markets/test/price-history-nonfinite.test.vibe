@@ -1,0 +1,35 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { it, assert } from "@effect/vitest"
+import { migrateFeedSchema, Store, toInt } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { insertPriceHistory } from "../src/shared.vibe"
+
+it.effect(
+  "insertPriceHistory stores finite clamped values instead of NaN or Infinity",
+  () => effect {
+    provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+      try migrateFeedSchema()
+      const db = try Store
+      const rows = try orDie(db.transaction(effect (tx) => {
+        try insertPriceHistory(tx, {
+          marketKind: "prediction",
+          marketRef: "nonfinite-market",
+          priceCents: Number.NaN,
+          yesPriceBps: 12_345,
+          markPriceCents: Number.POSITIVE_INFINITY,
+          volumeCents: Number.NaN,
+          recordedAt: 1_761_300_000_000
+        })
+        return try tx.query(
+          "SELECT price_cents, yes_price_bps, mark_price_cents, volume_cents FROM feed_market_price_history WHERE market_ref = $1",
+          ["nonfinite-market"]
+        )
+      }))
+      assert.strictEqual(rows.length, 1)
+      assert.strictEqual(toInt(rows[0]?.price_cents), 0)
+      assert.strictEqual(toInt(rows[0]?.yes_price_bps), 10_000)
+      assert.strictEqual(rows[0]?.mark_price_cents ?? null, null)
+      assert.strictEqual(toInt(rows[0]?.volume_cents), 0)
+    }
+  }
+)
