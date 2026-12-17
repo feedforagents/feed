@@ -1342,7 +1342,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   return {
     rank: num(entry.rank, fallbackRank),
     accountId: accountId ?? handle ?? String(fallbackRank),
-    displayName: str(entry.displayName ?? entry.display_name, handle ?? accountId ?? "Trader"),
+    displayName: str(entry.displayName ?? entry.display_name ?? entry.name, handle ?? accountId ?? "Trader"),
     handle: handle ?? accountId ?? "trader",
     ...(avatarUrl ? { avatarUrl } : {}),
     isNpc: bool(entry.isNpc, false),
