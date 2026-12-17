@@ -83,8 +83,19 @@ function TraderDetailInspector({
     );
   }
 
-  const positive = trader.netProfitPts >= 0;
-  const roiPositive = (trader.roiPct ?? 0) >= 0;
+  const normalizedNetProfitPts = Number.isFinite(trader.netProfitPts) ? trader.netProfitPts : 0;
+  const normalizedRoiPct =
+    trader.roiPct !== undefined && Number.isFinite(trader.roiPct) ? trader.roiPct : undefined;
+  const normalizedEquityPts =
+    trader.equityPts !== undefined && Number.isFinite(trader.equityPts) ? trader.equityPts : undefined;
+  const normalizedWinRatePct = Number.isFinite(trader.winRatePct) ? trader.winRatePct : 0;
+  const normalizedTradeCount =
+    trader.tradeCount !== undefined && Number.isFinite(trader.tradeCount)
+      ? Math.max(0, Math.floor(trader.tradeCount))
+      : undefined;
+  const normalizedVolumePts = Number.isFinite(trader.volumePts) ? trader.volumePts : 0;
+  const positive = normalizedNetProfitPts >= 0;
+  const roiPositive = (normalizedRoiPct ?? 0) >= 0;
 
   return (
     <div className="flex flex-col gap-4 border-t border-border bg-background p-4 text-foreground xl:border-t-0 xl:border-l xl:p-5">
@@ -144,7 +155,7 @@ function TraderDetailInspector({
           <div className="rounded-lg border border-border bg-background p-3">
             <dt className="text-xs text-muted-foreground">Net Profit</dt>
             <dd className={cn("mt-1 font-mono text-sm font-bold tabular-nums", positive ? "text-ok" : "text-destructive")}>
-              {formatPts(trader.netProfitPts, true)}
+              {formatPts(normalizedNetProfitPts, true)}
             </dd>
           </div>
           <div className="rounded-lg border border-border bg-background p-3">
@@ -152,32 +163,32 @@ function TraderDetailInspector({
             <dd
               className={cn(
                 "mt-1 font-mono text-sm font-bold tabular-nums",
-                trader.roiPct === undefined ? "text-muted-foreground" : roiPositive ? "text-ok" : "text-destructive",
+                normalizedRoiPct === undefined ? "text-muted-foreground" : roiPositive ? "text-ok" : "text-destructive",
               )}
             >
-              {trader.roiPct !== undefined ? `${trader.roiPct >= 0 ? "+" : ""}${trader.roiPct.toFixed(1)}%` : "—"}
+              {normalizedRoiPct !== undefined ? `${normalizedRoiPct >= 0 ? "+" : ""}${normalizedRoiPct.toFixed(1)}%` : "—"}
             </dd>
           </div>
           <div className="rounded-lg border border-border bg-background p-3">
             <dt className="text-xs text-muted-foreground">Equity</dt>
             <dd className="mt-1 font-mono text-sm font-semibold text-foreground tabular-nums">
-              {trader.equityPts !== undefined ? formatPts(trader.equityPts) : "—"}
+              {normalizedEquityPts !== undefined ? formatPts(normalizedEquityPts) : "—"}
             </dd>
           </div>
           <div className="rounded-lg border border-border bg-background p-3">
             <dt className="text-xs text-muted-foreground">Win Rate</dt>
-            <dd className="mt-1 font-mono text-sm font-semibold text-foreground tabular-nums">{trader.winRatePct}%</dd>
+            <dd className="mt-1 font-mono text-sm font-semibold text-foreground tabular-nums">{normalizedWinRatePct}%</dd>
           </div>
           <div className="rounded-lg border border-border bg-background p-3">
             <dt className="text-xs text-muted-foreground">Trades</dt>
             <dd className="mt-1 font-mono text-sm font-semibold text-foreground tabular-nums">
-              {trader.tradeCount !== undefined ? trader.tradeCount : "—"}
+              {normalizedTradeCount !== undefined ? normalizedTradeCount : "—"}
             </dd>
           </div>
           <div className="rounded-lg border border-border bg-background p-3">
             <dt className="text-xs text-muted-foreground">Volume</dt>
             <dd className="mt-1 font-mono text-sm font-semibold text-foreground tabular-nums">
-              {formatPts(trader.volumePts)}
+              {formatPts(normalizedVolumePts)}
             </dd>
           </div>
         </dl>
@@ -220,6 +231,12 @@ export function LeaderboardPanel({
     viewerPosition ??
     null;
 
+  const normalizedViewerNetProfitPts =
+    viewerPosition && Number.isFinite(viewerPosition.netProfitPts) ? viewerPosition.netProfitPts : 0;
+  const normalizedViewerRoiPct =
+    viewerPosition?.roiPct !== undefined && Number.isFinite(viewerPosition.roiPct)
+      ? viewerPosition.roiPct
+      : undefined;
   const safeTotalPages = Math.max(1, totalPages);
   const safePage = Math.min(Math.max(1, page), safeTotalPages);
 
@@ -324,13 +341,13 @@ export function LeaderboardPanel({
               <span className="font-mono text-xs text-muted-foreground">@{viewerPosition.handle}</span>
             </div>
             <div className="flex items-center gap-4 font-mono text-sm tabular-nums">
-              <span className={cn("font-bold", viewerPosition.netProfitPts >= 0 ? "text-ok" : "text-destructive")}>
-                {formatPts(viewerPosition.netProfitPts, true)}
+              <span className={cn("font-bold", normalizedViewerNetProfitPts >= 0 ? "text-ok" : "text-destructive")}>
+                {formatPts(normalizedViewerNetProfitPts, true)}
               </span>
-              {viewerPosition.roiPct !== undefined ? (
+              {normalizedViewerRoiPct !== undefined ? (
                 <span className="text-xs text-muted-foreground">
-                  {viewerPosition.roiPct >= 0 ? "+" : ""}
-                  {viewerPosition.roiPct.toFixed(1)}% ROI
+                  {normalizedViewerRoiPct >= 0 ? "+" : ""}
+                  {normalizedViewerRoiPct.toFixed(1)}% ROI
                 </span>
               ) : null}
             </div>
