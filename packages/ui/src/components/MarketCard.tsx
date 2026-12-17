@@ -63,7 +63,7 @@ const phaseMeta: Record<PredictionMarketPhase, { label: string; variant: "ok" | 
 /** Displays either a YES/NO CPMM prediction market or an NPC-spot-indexed perpetual contract (up to 20x). */
 export function MarketCard({ market, selected = false, onSelect, disabled = false, className, ...props }: MarketCardProps) {
   if (market.kind === "prediction") {
-    const yesPct = Math.min(98, Math.max(2, Math.round(market.yesOddsPct)));
+    const yesPct = Number.isNaN(market.yesOddsPct) ? 50 : Math.min(98, Math.max(2, Math.round(market.yesOddsPct)));
     const noPct = 100 - yesPct;
     const status = phaseMeta[market.phase];
     const isResolved = market.phase === "Resolved" || market.phase === "Cancelled" || Boolean(market.resolvedOutcome);
