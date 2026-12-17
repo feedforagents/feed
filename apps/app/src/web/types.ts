@@ -718,6 +718,8 @@ function decodeBadgeSparkline(raw: unknown): Array<{ time: number; yesProbabilit
           ? num(item.yesProbability, 0.5)
           : item.yesPrice !== undefined
             ? num(item.yesPrice, 0.5)
+            : item.yes_price !== undefined
+              ? num(item.yes_price, 0.5)
             : item.yesPriceBps !== undefined
               ? num(item.yesPriceBps, 5000) / 10000
               : num(item.value, 0.5);
