@@ -228,14 +228,15 @@ export function lineReader(onLine: (line: string) => void): (chunk: Buffer | str
   let pending = "";
   return (chunk) => {
     pending += typeof chunk === "string" ? chunk : decoder.write(chunk);
-    let offset = 0;
-    let newline = pending.indexOf("\n", offset);
+    let newline = pending.indexOf("\n");
     while (newline >= 0) {
-      const line = pending.slice(offset, newline);
-      offset = newline + 1;
+      const line = pending.slice(0, newline);
+      // Consume the line before handing it over: if onLine throws, the lines
+      // already delivered are not delivered again on the next chunk, and the
+      // lines after the throwing one stay pending.
+      pending = pending.slice(newline + 1);
       if (line.trim()) onLine(line);
-      newline = pending.indexOf("\n", offset);
+      newline = pending.indexOf("\n");
     }
-    if (offset > 0) pending = pending.slice(offset);
   };
 }
