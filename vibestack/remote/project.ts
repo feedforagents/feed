@@ -285,8 +285,8 @@ function runsLocalProgram(args: readonly string[], start: number, skipOptions: b
   for (let j = i + 1; j < args.length; j++) {
     const arg = args[j]!;
     if (arg === "--") return j + 1 < args.length && LOCAL_PROGRAM.test(args[j + 1]!) && LOCAL_COMMANDS.has(args[j + 2] ?? "");
-    if (arg === "-e" || arg === "--eval" || arg === "-p" || arg === "--print") return false;
-    if (["-r", "--require", "--import", "--loader", "--experimental-loader", "--conditions", "-C", "--tsconfig"].includes(arg)) { j++; continue; }
+    if (arg === "-e" || arg === "--eval" || arg.startsWith("--eval=") || arg === "-p" || arg === "--print" || arg.startsWith("--print=") || (runner === "bun" && arg.startsWith("-e"))) return false;
+    if (["-r", "--require", "--import", "--loader", "--experimental-loader", "--conditions", "-C", "--tsconfig", "--env-file", "--cwd", "--config", "--import-map", "--lock", "-P", "--project", "--compiler-options"].includes(arg)) { j++; continue; }
     if (arg.startsWith("-") || ((runner === "bun" || runner === "deno") && arg === "run" && j === i + 1)) continue;
     return LOCAL_PROGRAM.test(arg) && LOCAL_COMMANDS.has(args[j + 1] ?? "");
   }

@@ -266,6 +266,10 @@ describe("project", () => {
     expect(route("pnpm", ["test", "--", "vibestack", "clean"], needs)).toMatchObject({ where: "remote" });
     expect(route("pnpm", ["exec", "node", "vibestack/spec.ts", "clean", "--apply"], needs)).toEqual({ where: "local" });
     expect(route("npx", ["vibestack", "worktrees"], needs)).toEqual({ where: "local" });
+    expect(route("pnpm", ["exec", "node", "--eval=console.log(1)", "vibestack/spec.ts", "clean"], needs)).toMatchObject({ where: "remote" });
+    expect(route("pnpm", ["exec", "bun", "-econsole.log(1)", "vibestack/spec.ts", "clean"], needs)).toMatchObject({ where: "remote" });
+    expect(route("pnpm", ["exec", "node", "--env-file", ".env", "vibestack/spec.ts", "clean"], needs)).toEqual({ where: "local" });
+    expect(route("pnpm", ["exec", "deno", "run", "--config", "deno.json", "vibestack/spec.ts", "clean"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["cli", "device", "--port", "5174"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["--filter", "cli", "run", "cli", "device"], needs)).toEqual({ where: "local" });
     expect(route("pnpm", ["cli", "status"], needs)).toEqual({ where: "remote", argv: ["pnpm", "cli", "status"], script: "cli" });
