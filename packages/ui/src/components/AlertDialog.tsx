@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { cn } from "../lib/cn.ts";
 import { description, heading, overlay, panel } from "../lib/overlay.ts";
@@ -43,9 +43,19 @@ export function AlertDialogTitle({ className, ...props }: AlertDialogTitleProps)
   return <AlertDialogPrimitive.Title className={cn(heading, className)} {...props} />;
 }
 
+function hasContent(children: ReactNode): boolean {
+  if (Array.isArray(children)) return children.some(hasContent);
+  return children !== null && children !== undefined && typeof children !== "boolean" && !(typeof children === "string" && children.trim() === "");
+}
+
 /** Concise explanation of the consequence of confirming. */
-export function AlertDialogDescription({ className, ...props }: AlertDialogDescriptionProps) {
-  return <AlertDialogPrimitive.Description className={cn(description, className)} {...props} />;
+export function AlertDialogDescription({ children, className, ...props }: AlertDialogDescriptionProps) {
+  if (!hasContent(children)) return null;
+  return (
+    <AlertDialogPrimitive.Description className={cn(description, className)} {...props}>
+      {children}
+    </AlertDialogPrimitive.Description>
+  );
 }
 
 /** Primary confirmation button inside an alert dialog. */
