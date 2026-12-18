@@ -158,6 +158,32 @@ describe("project CLI", () => {
     });
   });
 
+  test("a duplicate command name is refused instead of shadowing the first registration", async () => {
+    const first = defineCommand({
+      name: "echo",
+      summary: "First",
+      run: () => ({ ok: true, data: { which: "first" }, lines: ["first"] }),
+    });
+    const second = defineCommand({
+      name: "echo",
+      summary: "Second",
+      run: () => ({ ok: true, data: { which: "second" }, lines: ["second"] }),
+    });
+
+    const recorded = createRecorder();
+    expect(await runCli({
+      argv: ["echo", "--json"],
+      commands: [first, second],
+      rootDir: templateRoot,
+      cwd: templateRoot,
+      io: recorded.io,
+    })).toBe(2);
+    expect(parseJson(recorded.out())).toEqual({
+      ok: false,
+      error: 'Duplicate command "echo". Each command name may be registered once.',
+    });
+  });
+
   test("defineCommand parses typed flags and positionals for custom levers", async () => {
     const custom = defineCommand({
       name: "echo",
