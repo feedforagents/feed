@@ -4,9 +4,13 @@
   var FEED_MARK_PATH =
     "M27 17H73Q90 17 90 34V64Q90 80 73 80H43L23 93V79Q10 76 10 63V34Q10 17 27 17Z M32 42A5 5 0 0 1 42 42V55A5 5 0 0 1 32 55Z M58 42A5 5 0 0 1 68 42V55A5 5 0 0 1 58 55Z";
 
+  function classAttr(cls) {
+    return String(cls || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+
   function feedIconSvg(cls) {
     return (
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="' + (cls || "") + '" aria-hidden="true">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="' + classAttr(cls) + '" aria-hidden="true">' +
       '<path d="' + FEED_MARK_PATH + '" fill="currentColor" fill-rule="evenodd"/>' +
       "</svg>"
     );
@@ -14,7 +18,7 @@
 
   function feedFullLogoSvg(cls) {
     return (
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 353 108" class="' + (cls || "") + '" aria-hidden="true">' +
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 353 108" class="' + classAttr(cls) + '" aria-hidden="true">' +
       '<g class="brand-mark-accent" transform="translate(4 9) scale(.88)"><path d="' + FEED_MARK_PATH + '" fill="currentColor" fill-rule="evenodd"/></g>' +
       '<g transform="translate(110 8)" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round">' +
       '<path d="M43 13C26 8 22 19 22 33V80M8 36H43"/>' +
