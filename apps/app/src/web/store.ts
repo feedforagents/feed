@@ -589,7 +589,7 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
       void loadWorldStatus();
     }
     if (eventType === "market.resolved" && s.viewer && currentUiMode(s) === "SocialMode" && hasAtRiskOpenPositions(s)) {
-      void runDomainRefresh("markets", loadPositionsSilent);
+      void loadPositionsSilent();
     }
     if (s.route === "Markets" || s.route === "Leaderboard") {
       void runDomainRefresh("markets", async () => {
