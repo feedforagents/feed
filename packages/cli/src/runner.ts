@@ -190,12 +190,12 @@ function extractGlobalFlags(argv: readonly string[]): { readonly json: boolean; 
       rest.push(token);
       continue;
     }
-    if (token === "--json") {
-      json = true;
+    if (token === "--json" || token === "--json=true" || token === "--json=false") {
+      json = token !== "--json=false";
       continue;
     }
-    if (token === "-h" || token === "--help") {
-      help = true;
+    if (token === "-h" || token === "--help" || token === "--help=true" || token === "--help=false") {
+      help = token !== "--help=false";
       continue;
     }
     rest.push(token);
