@@ -3,9 +3,9 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { localStoreLayer } from "@repo/db/node"
 import { migrateFeedSchema, parseStoreLocation, seedFeedWorld, type Store, type StoreFailure } from "@repo/db"
-import { realtimeBusLayer, type RealtimeBus } from "@repo/social"
+import { realtimeBusLayer } from "@repo/social"
 import { assertAppServerConfig, parseAppServerConfig, processEnvRecord } from "./config.vibe"
-import { resolveOptionalRouteResponse, runScheduledTicks } from "./router.vibe"
+import { repeatEachMinute, resolveOptionalRouteResponse, runScheduledTicks } from "./router.vibe"
 
 const SERVER_DIR = import.meta.dirname
 
@@ -240,17 +240,6 @@ effect function bootstrapWorld(): void!StoreFailure!Store {
   try seedFeedWorld()
 }
 
-effect function tickDaemonLoop(): void!!(Store | RealtimeBus) {
-  try repeat(
-    effect {
-      const now = try Clock.currentTimeMillis
-      const cycle = Math.max(1, Math.floor(now / 60_000))
-      try runScheduledTicks(cycle)
-    },
-    Schedule.spaced("60 seconds")
-  )
-}
-
 effect function startLocalFeedServer() {
   const config = parseAppServerConfig(processEnvRecord())
   try assertAppServerConfig(config)
@@ -269,7 +258,7 @@ effect function startLocalFeedServer() {
   try promise(() => runtime.runPromise(bootstrapWorld()))
   if (config.gameStart === "run") {
     try acquireRelease(
-      sync(() => runtime.runFork(tickDaemonLoop())),
+      sync(() => runtime.runFork(repeatEachMinute((cycle) => runScheduledTicks(cycle)))),
       (fiber) => Fiber.interrupt(fiber)
     )
   }
