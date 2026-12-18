@@ -120,6 +120,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function dispatchChatUpdated(action: string): void {
+  StubEventSource.latest?.dispatchEvent(
+    new MessageEvent("chat.updated", {
+      data: JSON.stringify({ type: "chat.updated", chatId: "chat-1", action, actorId: "bob" }),
+    }),
+  );
+}
+
 async function waitForMemberCount(count: number): Promise<void> {
   for (let round = 0; round < 200; round += 1) {
     if (getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.memberCount === count) return;
@@ -157,11 +165,7 @@ it("shows the surviving chat's messages, not the removed chat's, when the viewer
       },
     ],
   });
-  StubEventSource.latest?.dispatchEvent(
-    new MessageEvent("chat.updated", {
-      data: JSON.stringify({ type: "chat.updated", chatId: "chat-1", action: "member_removed", actorId: "bob" }),
-    }),
-  );
+  dispatchChatUpdated("member_removed");
   for (let round = 0; round < 200; round += 1) {
     const s = getStoreSnapshot();
     if (s.selectedChatId === "chat-2" && s.chatMessages.length > 0 && s.chatMessages[0]?.id === "m2") break;
@@ -187,11 +191,7 @@ it.each([
     notifications: seeded.items,
     unreadNotifications: seeded.unreadCount,
   });
-  StubEventSource.latest?.dispatchEvent(
-    new MessageEvent("chat.updated", {
-      data: JSON.stringify({ type: "chat.updated", chatId: "chat-1", action, actorId: "bob" }),
-    }),
-  );
+  dispatchChatUpdated(action);
   for (let round = 0; round < 300; round += 1) await Promise.resolve();
   const s = getStoreSnapshot();
   expect({ chatIds: s.chats.map((c) => c.id), ids: s.notifications.map((n) => n.item.id), unread: s.unreadNotifications, loads: notificationLoads }).toEqual({
@@ -208,11 +208,7 @@ it("drops the removed group's notifications when the removal arrives while the f
   const firstLoad = loadNotifications();
   for (let round = 0; round < 50 && !releaseHeldNotifications; round += 1) await Promise.resolve();
   removedFromOpenChat = true;
-  StubEventSource.latest?.dispatchEvent(
-    new MessageEvent("chat.updated", {
-      data: JSON.stringify({ type: "chat.updated", chatId: "chat-1", action: "member_removed", actorId: "bob" }),
-    }),
-  );
+  dispatchChatUpdated("member_removed");
   for (let round = 0; round < 300; round += 1) await Promise.resolve();
   releaseHeldNotifications?.();
   await firstLoad;
