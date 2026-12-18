@@ -623,7 +623,6 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
     if (
       eventType === "chat.updated"
       && (action === "deleted" || action === "member_removed" || action === "member_left")
-      && s.notifications.some((n) => n.chatId === chatId)
     ) {
       void runDomainRefresh("notifications", () => loadNotifications());
     }
