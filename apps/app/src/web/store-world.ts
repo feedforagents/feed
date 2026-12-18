@@ -574,7 +574,8 @@ export function removePostAcrossStore(
           }
       : null,
   });
-  dropNotifications((n) => n.postId === postId);
+  const needsServerSync = hasUnreadPastLoadedPage(getStoreSnapshot());
+  if (dropNotifications((n) => n.postId === postId) && needsServerSync) void loadNotifications();
 }
 
 function filterAuthorOutOfFeeds(handle: string, clearTraderActivity = false): void {
@@ -1974,9 +1975,7 @@ export async function markChatRead(chatId: string): Promise<void> {
       chats: s.chats.map((c) => (c.id === chatId ? { ...c, unreadCount: 0 } : c)),
     });
   }
-  const mode = currentUiMode(s);
-  const loadedUnread = s.notifications.filter((n) => isNotificationVisibleInMode(n, mode) && !n.item.read).length;
-  const needsServerSync = s.unreadNotifications > loadedUnread;
+  const needsServerSync = hasUnreadPastLoadedPage(s);
   if (chatNotificationIds.size > 0) {
     let cleared = 0;
     const notifications = s.notifications.map((n) => {
@@ -2442,6 +2441,11 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
     unreadNotifications: merged.filter((n) => isNotificationVisibleInMode(n, mode) && !n.item.read).length,
   });
   return true;
+}
+
+function hasUnreadPastLoadedPage(s: StoreState): boolean {
+  const mode = currentUiMode(s);
+  return s.unreadNotifications > s.notifications.filter((n) => isNotificationVisibleInMode(n, mode) && !n.item.read).length;
 }
 
 function dropNotifications(isDropped: (n: AppNotification) => boolean): boolean {

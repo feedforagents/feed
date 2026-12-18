@@ -58,7 +58,7 @@ const mockState = {
   notificationsOverride: null as { notifications: unknown[]; unreadCount: number } | null,
   markReadCalls: 0,
   server: null as { rows: ServerRow[]; bobBlocked: boolean } | null,
-  postDelete: null as { status: number; deleted: Set<string> } | null,
+  postDelete: null as { status: number; deleted: Set<string>; pastPage: number; loads: number } | null,
 };
 
 interface ServerRow {
@@ -113,8 +113,10 @@ function respondPostDelete(path: string, method: string): unknown {
   const postDelete = mockState.postDelete;
   if (!postDelete) return undefined;
   if (path === "/api/notifications") {
+    postDelete.loads += 1;
     const visible = postNotifications.filter((n) => !n.postId || !postDelete.deleted.has(n.postId));
-    return { notifications: visible, unreadCount: visible.filter((n) => !n.read).length };
+    const pastPage = postDelete.deleted.has("post-gone") ? 0 : postDelete.pastPage;
+    return { notifications: visible, unreadCount: visible.filter((n) => !n.read).length + pastPage };
   }
   if (method !== "DELETE" || !path.startsWith("/api/posts/")) return undefined;
   if (postDelete.status !== 200) return Response.json({ error: "unavailable" }, { status: postDelete.status });
@@ -264,17 +266,19 @@ async function seedNotificationsRoute(raw: unknown): Promise<void> {
 }
 
 it.each([
-  { name: "the viewer deletes a liked post", postId: "post-gone", via: "delete", status: 200, ids: ["reply-gone", "like-kept", "follow-kept"], unread: 3 },
-  { name: "a live event says another account deleted its reply", postId: "reply-gone", via: "event", status: 200, ids: ["like-gone", "like-gone-read", "like-kept", "follow-kept"], unread: 3 },
-  { name: "the delete request fails", postId: "post-gone", via: "delete", status: 500, ids: allPostNotificationIds, unread: 4 },
-  { name: "a live event deletes a post no notification points at", postId: "post-other", via: "event", status: 200, ids: allPostNotificationIds, unread: 4 },
-])('notifications about a deleted post leave the list and the badge when $name (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async ({ postId, via, status, ids, unread }) => {
-  mockState.postDelete = { status, deleted: new Set() };
+  { name: "the viewer deletes a liked post", postId: "post-gone", via: "delete", status: 200, pastPage: 0, ids: ["reply-gone", "like-kept", "follow-kept"], unread: 3, loads: 0 },
+  { name: "more unread likes on the deleted post sit past the loaded page", postId: "post-gone", via: "delete", status: 200, pastPage: 10, ids: ["reply-gone", "like-kept", "follow-kept"], unread: 3, loads: 1 },
+  { name: "a live event says another account deleted its reply", postId: "reply-gone", via: "event", status: 200, pastPage: 0, ids: ["like-gone", "like-gone-read", "like-kept", "follow-kept"], unread: 3, loads: 0 },
+  { name: "the delete request fails", postId: "post-gone", via: "delete", status: 500, pastPage: 0, ids: allPostNotificationIds, unread: 4, loads: 0 },
+  { name: "a live event deletes a post no notification points at", postId: "post-other", via: "event", status: 200, pastPage: 10, ids: allPostNotificationIds, unread: 14, loads: 0 },
+])('notifications about a deleted post leave the list and the badge when $name (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async ({ postId, via, status, pastPage, ids, unread, loads }) => {
+  mockState.postDelete = { status, deleted: new Set(), pastPage, loads: 0 };
   installMockNetwork(respond);
   const { container } = await mountApp(opened);
   await flush();
-  await seedNotificationsRoute({ notifications: postNotifications, unreadCount: 4 });
-  expect(notificationBadgeText(container)).toBe("4");
+  await seedNotificationsRoute({ notifications: postNotifications, unreadCount: 4 + pastPage });
+  mockState.postDelete.loads = 0;
+  expect(notificationBadgeText(container)).toBe(String(4 + pastPage));
   expect(unreadRowCount(container)).toBe(4);
 
   if (via === "delete") {
@@ -293,7 +297,8 @@ it.each([
     unread: getStoreSnapshot().unreadNotifications,
     badge: notificationBadgeText(container),
     unreadRows: unreadRowCount(container),
-  }).toEqual({ ids, unread, badge: String(unread), unreadRows: unread });
+    loads: mockState.postDelete.loads,
+  }).toEqual({ ids, unread, badge: String(unread), unreadRows: Math.min(unread, 4), loads });
 });
 
 it('mark all read stays available while an unread notification sits past the loaded page (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
