@@ -793,8 +793,10 @@ export function buildInitialPriceHistoryRows(
 ): ReadonlyArray<ReadonlyArray<unknown>> {
   const rows: Array<ReadonlyArray<unknown>> = []
   for (const market of markets) {
-    const totalShares = market.yesShares + market.noShares
-    const finalYesBps = totalShares > 0 ? Math.floor((market.noShares * 10_000) / totalShares) : 5000
+    const yesShares = Number.isFinite(market.yesShares) ? Math.max(0, market.yesShares) : 0
+    const noShares = Number.isFinite(market.noShares) ? Math.max(0, market.noShares) : 0
+    const totalShares = yesShares + noShares
+    const finalYesBps = totalShares > 0 ? Math.floor((noShares * 10_000) / totalShares) : 5000
     const spanMs = Math.max(7 * MINUTE, market.createdAgoMs)
     const seed = deterministicHash(market.id)
     const startYesBps = 5000 + ((seed % 401) - 200)
@@ -822,6 +824,7 @@ export function buildInitialPriceHistoryRows(
     }
   }
   for (const item of tradeableOrgs) {
+    if (!Number.isFinite(item.priceCents) || item.priceCents <= 0) continue
     const seed = deterministicHash(item.ticker)
     const startOffsetBps = ((seed % 501) - 250)
     for (let idx = 0; idx < INITIAL_HISTORY_POINTS; idx++) {
