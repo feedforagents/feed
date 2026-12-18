@@ -743,9 +743,12 @@ export function buildNpcSpotHoldingRows(
   tradeableOrgs: ReadonlyArray<TradeableOrgSeed>,
   now: number
 ): ReadonlyArray<ReadonlyArray<unknown>> {
+  const pricedOrgs = tradeableOrgs.filter(
+    (item) => Number.isFinite(item.priceCents) && item.priceCents > 0
+  )
   const orgById = new Map<string, TradeableOrgSeed>()
   const orgByTicker = new Map<string, TradeableOrgSeed>()
-  for (const item of tradeableOrgs) {
+  for (const item of pricedOrgs) {
     orgById.set(item.org.id, item)
     orgByTicker.set(item.ticker, item)
   }
@@ -769,9 +772,9 @@ export function buildNpcSpotHoldingRows(
         holdings.set(item.ticker, units)
       }
     }
-    if (tradeableOrgs.length > 0) {
+    if (pricedOrgs.length > 0) {
       for (const offset of [0, 7]) {
-        const picked = tradeableOrgs[(actorIndex + offset) % tradeableOrgs.length]
+        const picked = pricedOrgs[(actorIndex + offset) % pricedOrgs.length]
         if (picked !== undefined && !holdings.has(picked.ticker)) {
           const units = Math.max(100, Math.ceil((STARTER_HOLDING_NOTIONAL_CENTS * SPOT_BASE_SCALE) / picked.priceCents))
           holdings.set(picked.ticker, units)
