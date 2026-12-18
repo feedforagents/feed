@@ -14,9 +14,10 @@
   }
 
   function initials(name) {
-    var parts = String(name || "?").trim().split(/\s+/);
+    var clean = String(name || "?").trim() || "?";
+    var parts = clean.split(/\s+/);
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return String(name || "?").slice(0, 2).toUpperCase();
+    return clean.slice(0, 2).toUpperCase();
   }
 
   function avatarHtml(acct, sizeCls) {
