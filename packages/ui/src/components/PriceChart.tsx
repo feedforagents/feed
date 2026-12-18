@@ -33,7 +33,7 @@ const toneClasses = {
 /** Accessible SVG line and area chart using semantic `currentColor` tokens. */
 export function PriceChart({
   points,
-  title,
+  title: titleProp,
   ariaLabel = "Price chart",
   tone,
   formatValue = (value) => value.toFixed(2),
@@ -42,6 +42,7 @@ export function PriceChart({
   ...props
 }: PriceChartProps) {
   const gradientId = useId();
+  const title = titleProp?.trim() || undefined;
   if (points.length === 0) {
     return (
       <figure aria-label={ariaLabel} className={cn("flex flex-col gap-2 rounded-lg border border-border bg-background p-4 text-foreground", className)} {...props}>
