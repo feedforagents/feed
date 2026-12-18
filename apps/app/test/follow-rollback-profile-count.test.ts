@@ -1,9 +1,9 @@
 // spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
 import { afterEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { loadProfile, toggleFollow } from "../src/web/store-world.ts";
+import { loadProfile, selectFeedTab, toggleFollow } from "../src/web/store-world.ts";
 import type { AppProfileBundle } from "../src/web/types.ts";
-import { aliceViewer, bobPostRaw, makeProfileBundle, resetModerationStore, stubFetchUrl } from "./moderation-fixtures.ts";
+import { aliceViewer, bobPostRaw, decodedPost, makeProfileBundle, resetModerationStore, stubFetchUrl } from "./moderation-fixtures.ts";
 
 const bobBundle = () => makeProfileBundle("bob", "Bob Trader", 6, 4, false);
 const aliceBundle = () => makeProfileBundle("alice", "Alice Player", 2, 4, true);
@@ -224,6 +224,37 @@ it('A follow that succeeds after the same profile refreshes resyncs the follower
   follow.resolve(Response.json({ following: true }));
   await pending;
   await expectProfileFollowing(7);
+});
+
+it.each([
+  { action: "unfollow", route: "Home", feedTab: "following", during: null, after: null, following: true, before: [bobPostRaw], server: [], loads: ["following"], shows: "server" },
+  { action: "follow", route: "Home", feedTab: "following", during: null, after: null, following: false, before: [], server: [bobPostRaw], loads: ["following"], shows: "server" },
+  { action: "unfollow", route: "Home", feedTab: "latest", during: null, after: null, following: true, before: [bobPostRaw], server: [], loads: [], shows: "before" },
+  { action: "follow", route: "Profile", feedTab: "following", during: null, after: null, following: false, before: [], server: [bobPostRaw], loads: ["following"], shows: "server" },
+  { action: "follow", route: "Leaderboard", feedTab: "following", during: null, after: null, following: false, before: [], server: [bobPostRaw], loads: ["following"], shows: "server" },
+  { action: "follow", route: "Home", feedTab: "latest", during: "following", after: null, following: false, before: [], server: [bobPostRaw], loads: ["following", "following"], shows: "server" },
+  { action: "unfollow", route: "Home", feedTab: "following", during: "latest", after: null, following: true, before: [bobPostRaw], server: [], loads: ["latest"], shows: "before" },
+  { action: "unfollow", route: "Home", feedTab: "following", during: "latest", after: "following", following: true, before: [bobPostRaw], server: [], loads: ["latest", "following"], shows: "server" },
+] as const)('A committed $action on the $route route with the $feedTab tab (tab selected during the request: $during, after it: $after) leaves the Home feed equal to what the server lists for the selected tab (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async ({ route, feedTab, during, after, following, before, server, loads, shows }) => {
+  setStoreState({ viewer: aliceViewer, route, feedTab, feedPosts: before.map(decodedPost), profileBundle: route === "Profile" ? bobBundle() : null });
+  const follow = pendingResponse();
+  let committed = false;
+  const feedTabs: string[] = [];
+  stubFetchUrl((url) => {
+    if (!url.includes("/api/feed")) return follow.promise;
+    const tab = new URL(url, "https://feed.local").searchParams.get("tab") ?? "";
+    feedTabs.push(tab);
+    return Promise.resolve(Response.json({ items: committed && tab === "following" ? server : before, nextCursor: null }));
+  });
+  const pending = toggleFollow("bob", following);
+  if (during) await selectFeedTab(during);
+  committed = true;
+  follow.resolve(Response.json({ following: !following }));
+  await pending;
+  if (after) await selectFeedTab(after);
+  await vi.waitFor(() => expect(feedTabs).toEqual(loads));
+  const expected = shows === "server" ? server : before;
+  await vi.waitFor(() => expect(getStoreSnapshot().feedPosts.map((p) => p.card.id)).toEqual(expected.map((p) => p.id)));
 });
 
 function bobFollowingBundle() {
