@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process"
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
+import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { expect, onTestFinished, test } from "vitest"
@@ -247,3 +248,17 @@ test("a build rewrites only what changed and returns those files, and the ESLint
   expect((await lint("scales.tsx", withScales)).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId]))
     .toEqual(Array.from({ length: 12 }, (_, i) => [3 + i, restricted]))
 }, 60_000)
+
+test("the design CLI refuses arguments its command does not take instead of ignoring a typo", () => {
+  const empty = mkdtempSync(join(tmpdir(), "design-cli-"))
+  onTestFinished(() => rmSync(empty, { recursive: true, force: true }))
+  for (const argv of [["build", "--bogus"], ["check", "extra"], ["apply", "changes.json", "--wriet"], ["apply", "a.json", "b.json", "--write"]]) {
+    let stderr = ""
+    try {
+      execFileSync("node", [here("../cli.ts"), ...argv], { cwd: empty, encoding: "utf8" })
+    } catch (error) {
+      stderr = String((error as { stderr?: unknown }).stderr ?? "")
+    }
+    expect(stderr).toContain("usage: cli.ts")
+  }
+})
