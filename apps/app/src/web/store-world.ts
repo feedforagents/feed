@@ -1682,6 +1682,10 @@ export async function loadMarkets(): Promise<void> {
   setErrorNotice(outcome.message ?? "Markets unavailable");
 }
 
+export async function reloadMarketsQuietly(): Promise<void> {
+  await startMarketsLoad();
+}
+
 export function selectMarket(kind: "prediction" | "perp", id: string): void {
   recordPublicView("Markets");
   setStoreState({

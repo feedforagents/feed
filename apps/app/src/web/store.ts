@@ -88,7 +88,7 @@ import {
   subscribeStore,
   toggleWatchlistItem,
 } from "./store-core.ts";
-import type { ExploreBrowseTab, ExploreSearchTab } from "./store-core.ts";
+import type { ExploreBrowseTab, ExploreSearchTab, StoreState } from "./store-core.ts";
 import {
   clearNotifications,
   closeFollowList,
@@ -120,6 +120,7 @@ import {
   loadNotifications,
   loadPnlHistory,
   loadPositionsSilent,
+  reloadMarketsQuietly,
   loadProfile,
   loadProfileLikes,
   loadProfileReplies,
@@ -166,7 +167,7 @@ import {
 } from "./store-world.ts";
 import { isRecord, num, optStr } from "./types.ts";
 
-type SseDomain = "feed" | "markets" | "explore" | "profile" | "chats" | "notifications" | "auth";
+type SseDomain = "feed" | "markets" | "rail" | "explore" | "profile" | "chats" | "notifications" | "auth";
 
 let booted = false;
 let activeEventSource: EventSource | null = null;
@@ -483,12 +484,17 @@ function parseSseData(raw: unknown): Record<string, unknown> | null {
   }
 }
 
+function showsRailMarkets(s: StoreState): boolean {
+  return s.route !== "Markets" && currentUiMode(s) === "GameMode";
+}
+
 function refreshActiveRouteIfStale(minGapMs: number): void {
   const now = Date.now();
   if (now - lastFallbackRefreshAt < minGapMs) return;
   lastFallbackRefreshAt = now;
   const s = getStoreSnapshot();
   if (s.route === "AuthEmail") return;
+  if (showsRailMarkets(s)) void runDomainRefresh("rail", reloadMarketsQuietly);
   void runDomainRefresh("feed", async () => {
     await loadWorldStatus();
     if (s.route === "Home") {
@@ -603,6 +609,9 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
           }
         }
       });
+    }
+    if (eventType === "market.resolved" && showsRailMarkets(s)) {
+      void runDomainRefresh("rail", reloadMarketsQuietly);
     }
     if (s.route === "Explore") {
       void runDomainRefresh("explore", refreshExploreFromRealtime);
