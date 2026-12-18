@@ -1008,10 +1008,10 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   if (!isRecord(raw)) return null;
   const ticker = optStr(raw.ticker ?? raw.id);
   if (!ticker) return null;
-  const indexCents = num(raw.indexPriceCents ?? raw.index_price_cents, 10000);
-  const markCents = num(raw.markPriceCents ?? raw.mark_price_cents, indexCents);
+  const indexCents = num(raw.indexPriceCents ?? raw.index_price_cents ?? raw.indexPriceInCents ?? raw.index_price_in_cents, 10000);
+  const markCents = num(raw.markPriceCents ?? raw.mark_price_cents ?? raw.markPriceInCents ?? raw.mark_price_in_cents, indexCents);
   const fundingRateBps = num(raw.fundingRateBps ?? raw.funding_rate_bps, 0);
-  const longOiCents = num(raw.longOiCents ?? raw.long_oi_cents, 0);
+  const longOiCents = num(raw.longOiCents ?? raw.long_oi_cents ?? raw.longOiInCents ?? raw.long_oi_in_cents, 0);
   const shortOiCents = num(raw.shortOiCents ?? raw.short_oi_cents, 0);
   const openInterestCents = num(raw.openInterestCents, longOiCents + shortOiCents);
   const rawOrderLimitCents = raw.orderLimitCents ?? raw.order_limit_cents;
