@@ -501,7 +501,10 @@ function refreshActiveRouteIfStale(minGapMs: number): void {
     } else if (s.route === "Leaderboard") {
       await loadLeaderboard();
     } else if (s.route === "PostDetail" && s.activePostId) {
-      await openThread(s.activePostId, s.threadSort);
+      const current = getStoreSnapshot();
+      if (current.route === "PostDetail" && current.activePostId === s.activePostId) {
+        await openThread(current.activePostId, current.threadSort);
+      }
     } else if (s.route === "Chats" && s.viewer) {
       await loadChats(false);
       if (s.selectedChatId) await loadChatMessages(s.selectedChatId);
