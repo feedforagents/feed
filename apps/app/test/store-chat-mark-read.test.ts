@@ -191,11 +191,14 @@ it("keeps the first room unread when the chat list loads without opening its thr
   restoreViewport();
 });
 
-it("shows the list and keeps another room unread when a linked chat is not in the viewer's list on a narrow screen (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+it.each([
+  { source: "a linked chat", selectedChatId: null, preferredChatId: "group-invited" },
+  { source: "the selected chat", selectedChatId: "chat-2", preferredChatId: undefined },
+])("shows the list and keeps another room unread when $source is not in the viewer's list on a narrow screen (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async ({ selectedChatId, preferredChatId }) => {
   stubNarrowViewport();
   stubBobChatList(2);
-  setStoreState({ viewer, chats: [], selectedChatId: null, chatThreadOpen: true, chatMessages: [] });
-  await loadChats(true, "group-invited");
+  setStoreState({ viewer, chats: [], selectedChatId, chatThreadOpen: true, chatMessages: [] });
+  await loadChats(true, preferredChatId);
   const s = getStoreSnapshot();
   expect(s.chatThreadOpen).toBe(false);
   expect(readPosts).toEqual([]);

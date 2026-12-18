@@ -2018,7 +2018,7 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
     chatsLoading: false,
     chats: nextChats,
     selectedChatId: selectedId,
-    ...(preferredChatId && !listedPreferred ? { chatThreadOpen: false } : {}),
+    ...(preferred && !listedPreferred ? { chatThreadOpen: false } : {}),
     ...(selectedId !== s.selectedChatId ? { chatMessages: [] } : {}),
     alphaInvites: invitesRes.ok ? invitesRes.data : s.alphaInvites,
   });
