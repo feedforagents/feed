@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/cn.ts";
@@ -24,8 +24,18 @@ export type BadgeProps = ComponentProps<"span"> &
     asChild?: boolean;
   };
 
+function hasContent(children: ReactNode): boolean {
+  if (Array.isArray(children)) return children.some(hasContent);
+  return children !== null && children !== undefined && typeof children !== "boolean" && !(typeof children === "string" && children.trim() === "");
+}
+
 /** Compact label for status, client attribution, or NPC parody disclosure. */
-export function Badge({ variant, asChild = false, className, ...props }: BadgeProps) {
+export function Badge({ variant, asChild = false, className, children, ...props }: BadgeProps) {
+  if (!hasContent(children)) return null;
   const Comp = asChild ? Slot : "span";
-  return <Comp className={cn(badgeVariants({ variant }), className)} {...props} />;
+  return (
+    <Comp className={cn(badgeVariants({ variant }), className)} {...props}>
+      {children}
+    </Comp>
+  );
 }
