@@ -876,10 +876,12 @@ export async function openThread(postId: string, sortOverride?: ThreadReplySort)
     threadLoadedPostId = postId;
     return;
   }
+  const postMissing = res.ok || res.status === 404;
   setStoreState({
     threadLoading: false,
     threadSort: displayedSortAtStart ?? prevSort,
-    threadLoadFailed: !res.ok && res.status !== 404 && getStoreSnapshot().activeThread === null,
+    ...(postMissing ? { activeThread: null } : {}),
+    threadLoadFailed: !postMissing && getStoreSnapshot().activeThread === null,
   });
   setErrorNotice(res.ok ? "Post not found" : res.message);
 }
