@@ -3,9 +3,17 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { reconnectRealtime } from "../src/web/store.ts";
-import { loadChatMessages, loadChats, selectChat, sendChatMessage, startDirectChat } from "../src/web/store-world.ts";
+import {
+  deleteGroupChat,
+  leaveGroupChat,
+  loadChatMessages,
+  loadChats,
+  selectChat,
+  sendChatMessage,
+  startDirectChat,
+} from "../src/web/store-world.ts";
 import { decodeNotifications, type AppChatSummary } from "../src/web/types.ts";
-import { makeRawDirectChat, makeViewerSession, stubFetchByUrl } from "./app-test-helpers.tsx";
+import { makeRawDirectChat, makeSeedGroupChat, makeViewerSession, stubFetchByUrl } from "./app-test-helpers.tsx";
 
 const viewer = makeViewerSession({ displayName: "Alice" });
 
@@ -193,6 +201,36 @@ it("marks the room read when it is opened from the list on a narrow screen (spec
   await selectChat("chat-1");
   expect(readPosts).toEqual(["/api/chats/chat-1/read"]);
   expect(getStoreSnapshot().chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(0);
+  restoreViewport();
+});
+
+it.each([
+  ["leaves", leaveGroupChat, "POST /api/chats/group-1/leave"],
+  ["deletes", deleteGroupChat, "DELETE /api/chats/group-1"],
+] as const)("shows the list and keeps another room unread when the viewer %s the open group on a narrow screen (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async (_verb, removeGroup, removeRoute) => {
+  stubNarrowViewport();
+  const routes: Record<string, () => Response> = {
+    [removeRoute]: () => Response.json({ ok: true }),
+    "GET /api/chats": () => bobChatsResponse(2),
+    "GET /api/chats/invites": () => Response.json({ invites: [] }),
+    "GET /api/chats/chat-1/messages": () => Response.json({ messages: roomMessages }),
+  };
+  stubFetchByUrl((url, init) => {
+    const method = init?.method ?? "GET";
+    const route = routes[`${method} ${url.pathname}`];
+    return route ? Promise.resolve(route()) : fallbackReadOrNotFound(url, method, readPosts);
+  }, "http://localhost");
+  setStoreState({
+    chats: [{ ...makeSeedGroupChat(), id: "group-1" }, seedChat(2)],
+    selectedChatId: "group-1",
+    chatThreadOpen: true,
+    chatMessages: [],
+  });
+  await removeGroup("group-1");
+  const s = getStoreSnapshot();
+  expect(readPosts).toEqual([]);
+  expect(s.chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(2);
+  expect(s.chatThreadOpen).toBe(false);
   restoreViewport();
 });
 
