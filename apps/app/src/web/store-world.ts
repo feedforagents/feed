@@ -574,6 +574,7 @@ export function removePostAcrossStore(
           }
       : null,
   });
+  dropNotifications((n) => n.postId === postId);
 }
 
 function filterAuthorOutOfFeeds(handle: string, clearTraderActivity = false): void {
@@ -2443,21 +2444,26 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
   return true;
 }
 
-function dropActorNotifications(handle: string): void {
-  const lower = handle.toLowerCase();
+function dropNotifications(isDropped: (n: AppNotification) => boolean): boolean {
   const cur = getStoreSnapshot();
-  const isActor = (n: AppNotification): boolean => n.item.actorHandle?.toLowerCase() === lower;
-  const kept = cur.notifications.filter((n) => !isActor(n));
-  if (kept.length === cur.notifications.length) return;
+  const kept = cur.notifications.filter((n) => !isDropped(n));
+  if (kept.length === cur.notifications.length) return false;
   captureNotificationIdsBeforeMutation();
   invalidateNotificationsLoads();
-  notificationsDroppedActors.set(lower, notificationsMutationCount);
   const mode = currentUiMode(cur);
-  const removedUnread = cur.notifications.filter((n) => isActor(n) && !n.item.read && isNotificationVisibleInMode(n, mode)).length;
+  const removedUnread = cur.notifications.filter((n) => isDropped(n) && !n.item.read && isNotificationVisibleInMode(n, mode)).length;
   setStoreState({
     notifications: kept,
     unreadNotifications: Math.max(0, cur.unreadNotifications - removedUnread),
   });
+  return true;
+}
+
+function dropActorNotifications(handle: string): void {
+  const lower = handle.toLowerCase();
+  if (dropNotifications((n) => n.item.actorHandle?.toLowerCase() === lower)) {
+    notificationsDroppedActors.set(lower, notificationsMutationCount);
+  }
 }
 
 export async function loadNotifications(): Promise<void> {
