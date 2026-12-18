@@ -50,9 +50,12 @@ export type AgentHostGridProps = {
 
 /** Responsive launcher grid for the nine supported Feed MCP agent hosts. */
 export function AgentHostGrid({ launchers = defaultAgentLaunchers, onSelectHost, disabled = false }: AgentHostGridProps) {
+  const visibleLaunchers = launchers.filter(
+    (host, index) => host.label.trim() !== "" && launchers.findIndex((other) => other.id === host.id && other.label.trim() !== "") === index,
+  );
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {launchers.map((host) => (
+      {visibleLaunchers.map((host) => (
         <Button
           key={host.id}
           variant="outline"
@@ -68,7 +71,7 @@ export function AgentHostGrid({ launchers = defaultAgentLaunchers, onSelectHost,
           ) : (
             <Search aria-hidden className="size-4 shrink-0" />
           )}
-          <span className="truncate">{host.label}</span>
+          <span className="truncate">{host.label.trim()}</span>
         </Button>
       ))}
     </div>
