@@ -7,7 +7,7 @@ import { Readable } from "node:stream";
 import { gzipSync, zstdCompressSync } from "node:zlib";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { fetch as worker, type CacheBucket, type CacheEnvironment } from "../../remote-cache.ts";
-import { admit, emptyLedger, exchange, pack, platformClass, poolPath, refused, slotKey, slotOf, unpack, type Ledger, type PackRef, type PackRemote } from "../packs.ts";
+import { admit, boxCache, emptyLedger, exchange, pack, platformClass, poolPath, refused, slotKey, slotOf, unpack, type Ledger, type PackRef, type PackRemote } from "../packs.ts";
 
 const TOKENS = { read: "reader-".padEnd(48, "r"), write: "writer-".padEnd(48, "w"), box: "boxer-".padEnd(48, "b") };
 const dirs: string[] = [];
@@ -456,5 +456,21 @@ describe("packs", () => {
     cache.intercept = () => 503;
     expect(await refused({ apiUrl: cache.url, token: TOKENS.box })).toBe(false);
     expect(await refused({ apiUrl: "http://127.0.0.1:9", token: TOKENS.box })).toBe(false);
+  });
+});
+
+describe("boxCache", () => {
+  const homeWith = (cache: unknown) => {
+    const home = temp();
+    fs.mkdirSync(path.join(home, ".config", "vibestack"), { recursive: true });
+    fs.writeFileSync(path.join(home, ".config", "vibestack", "turbo-cache.json"), JSON.stringify(cache));
+    return home;
+  };
+
+  it("a blank box token is absent, so the write token beside it is used", () => {
+    expect(boxCache(homeWith({ apiUrl: "https://cache.test", boxToken: "  ", writeToken: "writer" })))
+      .toEqual({ apiUrl: "https://cache.test", token: "writer", role: "write" });
+    expect(boxCache(homeWith({ apiUrl: "https://cache.test", boxToken: "", writeToken: "" }))).toBeNull();
+    expect(boxCache(homeWith({ apiUrl: " ", boxToken: "boxer" }))).toBeNull();
   });
 });
