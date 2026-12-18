@@ -3,6 +3,7 @@ import { assert, it } from "@effect/vitest"
 import { TestClock } from "effect/testing"
 import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
 import { localStoreLayer } from "@repo/db/node"
+import { resolvePredictionMarket } from "@repo/markets"
 import {
   DEFAULT_ALLOWED_COUNTRIES,
   approveDeviceAuthorization,
@@ -1459,6 +1460,20 @@ it.effect(
     try check(() => {
       assert.strictEqual(articles.some((a) => a.id === "buried-article-1"), true)
       assert.strictEqual(articles.length, 1)
+    })
+  })
+)
+
+it.effect('list_markets with status resolved lists the newest resolutions first, whatever their slot', () =>
+  withSeededWorld(effect (authConfig) => {
+    for (const marketId of ["seed-market-1", "seed-market-9", "seed-market-10"]) {
+      try resolvePredictionMarket({ marketId })
+      try TestClock.adjust("15 minutes")
+    }
+    const newestTwo = unwrapToolPayload(try callMcpTool(205, "list_markets", { kind: "prediction", status: "resolved", limit: 2 }, authConfig))
+    const ids = (newestTwo.predictionMarkets as ReadonlyArray<{ readonly id: string }>).map((market) => market.id)
+    try check(() => {
+      assert.deepStrictEqual(ids, ["seed-market-10", "seed-market-9"])
     })
   })
 )
