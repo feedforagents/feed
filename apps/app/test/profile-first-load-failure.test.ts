@@ -93,12 +93,16 @@ it('Retrying after a failed first profile load clears the failure and shows the 
   expect(s.profileBundle?.summary.handle).toBe("bob");
 });
 
-it('A failed refresh of the displayed profile keeps it and is not a first-load failure (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
-  openProfileRoute("bob");
-  setStoreState({ profileBundle: makeProfileBundle("bob", "Bob Trader", 6, 4, false) });
+it.each([
+  { route: "handle", key: "bob", identity: {} },
+  { route: "account id", key: "bob-id", identity: { id: "bob-id" } },
+  { route: "org ticker", key: "BOBX", identity: { orgMeta: { ticker: "BOBX", orgType: "company" } } },
+])('A failed refresh of the displayed profile opened by $route keeps it and is not a first-load failure (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async ({ key, identity }) => {
+  openProfileRoute(key);
+  setStoreState({ profileBundle: { ...makeProfileBundle("bob", "Bob Trader", 6, 4, false), ...identity } });
   stubFetchUrl(() => Promise.resolve(Response.json({ message: "Profile unavailable" }, { status: 500 })));
 
-  await loadProfile("bob");
+  await loadProfile(key);
 
   const s = getStoreSnapshot();
   expect(s.profileBundle?.summary.handle).toBe("bob");

@@ -25,6 +25,7 @@ import {
 } from "@repo/ui";
 import { BackHeader, FlatPostList } from "../PostList.tsx";
 import { storeActions, useAppStore } from "../store.ts";
+import { profileBundleMatches } from "../types.ts";
 
 const PRESET_AVATARS = [
   "/assets/user-pfps/pfp-001.jpg",
@@ -281,7 +282,7 @@ export function ProfileScreen({ mode }: { readonly mode: UiMode }) {
   const bundle = s.profileBundle;
   const requestedHandle = (s.profileHandle ?? s.viewer?.handle ?? "").toLowerCase();
   const bundleMatchesRequest = Boolean(
-    bundle && (!requestedHandle || bundle.summary.handle.toLowerCase() === requestedHandle),
+    bundle && (!requestedHandle || profileBundleMatches(bundle, requestedHandle)),
   );
 
   if (!s.viewer && !s.profileHandle && !bundle) {
