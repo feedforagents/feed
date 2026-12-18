@@ -50,7 +50,7 @@ export function PerpPriceChart({
   onTimeRangeChange,
   showHeader = true,
   fillHeight = false,
-  height = 340,
+  height: heightProp = 340,
   loading = false,
   error,
   formatPrice = formatPts,
@@ -61,6 +61,7 @@ export function PerpPriceChart({
     const formatted = formatPrice(value);
     return typeof formatted === "string" ? formatted : formatPts(value);
   };
+  const height = Number.isFinite(heightProp) && heightProp > 0 ? heightProp : 340;
   const visible = useMemo(() => filterChartPointsByRange(data, timeRange), [data, timeRange]);
 
   const firstPrice = visible[0]?.price ?? currentPrice;
