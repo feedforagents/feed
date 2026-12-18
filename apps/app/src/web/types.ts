@@ -775,7 +775,7 @@ function decodeMarketBadge(
       const yesShares = optNum(badgeRaw.yesShares ?? badgeRaw.yes_shares);
       const noShares = optNum(badgeRaw.noShares ?? badgeRaw.no_shares);
       const rawVolPts = optNum(badgeRaw.volumePts ?? badgeRaw.volume_pts);
-      const rawVolCents = optNum(badgeRaw.volumeCents ?? badgeRaw.volume_cents);
+      const rawVolCents = optNum(badgeRaw.volumeCents ?? badgeRaw.volume_cents ?? badgeRaw.volumeInCents ?? badgeRaw.volume_in_cents);
       const volumePts = rawVolPts ?? (rawVolCents !== null ? rawVolCents / 100 : null);
       const sparkline = decodeBadgeSparkline(badgeRaw.sparkline ?? badgeRaw.history);
       return {
@@ -970,7 +970,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const yesShares = num(raw.yesShares ?? raw.yes_shares, 0);
   const noShares = num(raw.noShares ?? raw.no_shares, 0);
   const liquidityCents = num(raw.liquidityCents ?? raw.liquidity_cents, 0);
-  const volumeCents = num(raw.volumeCents ?? raw.volume_cents, 0);
+  const volumeCents = num(raw.volumeCents ?? raw.volume_cents ?? raw.volumeInCents ?? raw.volume_in_cents, 0);
   const outcomeRaw = typeof raw.resolvedOutcome === "boolean"
     ? (raw.resolvedOutcome ? "YES" : "NO")
     : str(raw.resolvedOutcome ?? raw.resolved_outcome).toUpperCase();
@@ -1075,7 +1075,7 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
         priceCents,
         yesPriceBps,
         markPriceCents,
-        volumeCents: num(entry.volumeCents ?? entry.volume_cents, 0),
+        volumeCents: num(entry.volumeCents ?? entry.volume_cents ?? entry.volumeInCents ?? entry.volume_in_cents, 0),
       };
     })
     .filter((pt): pt is AppMarketHistoryPoint => pt !== null)
