@@ -480,10 +480,13 @@
     if (committed >= world.budgetCapCents) {
       return { label: "Paused", tone: "danger", batch: 0, maxSteps: 0, pct: 100, committed: committed, remaining: 0 };
     }
-    if (pct >= 90) {
+    // Tier on the exact ratio, not the rounded display pct: 89.5% of cap
+    // displays as 90 but has not reached the 90% Minimal threshold.
+    var ratioPct = (committed / world.budgetCapCents) * 100;
+    if (ratioPct >= 90) {
       return { label: "Minimal", tone: "warn", batch: 5, maxSteps: 2, pct: pct, committed: committed, remaining: world.budgetCapCents - committed };
     }
-    if (pct >= 80) {
+    if (ratioPct >= 80) {
       return { label: "Reduced", tone: "warn", batch: 5, maxSteps: 4, pct: pct, committed: committed, remaining: world.budgetCapCents - committed };
     }
     return { label: "Normal", tone: "ok", batch: 10, maxSteps: 4, pct: pct, committed: committed, remaining: world.budgetCapCents - committed };
