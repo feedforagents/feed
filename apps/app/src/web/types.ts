@@ -1207,7 +1207,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       if (!id || !ticker) return null;
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "short" : "long";
       const sizeCents = num(entry.sizeCents ?? entry.size_cents, 0);
-      const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
+      const marginCents = num(entry.marginCents ?? entry.margin_cents ?? entry.marginInCents ?? entry.margin_in_cents, 0);
       const leverage = num(entry.leverage, 1);
       const entryCents = num(entry.entryPriceCents ?? entry.entry_price_cents, 0);
       const markCents = num(entry.markPriceCents ?? entry.mark_price_cents, entryCents);
@@ -1288,7 +1288,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       const id = optStr(entry.id) ?? `closed-perp-${idx}`;
       const ticker = optStr(entry.ticker) ?? "PERP";
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "Short" : "Long";
-      const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
+      const marginCents = num(entry.marginCents ?? entry.margin_cents ?? entry.marginInCents ?? entry.margin_in_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, 0);
       const closedAt = num(entry.closedAt ?? entry.closed_at, 0);
       return {
