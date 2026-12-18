@@ -205,12 +205,13 @@ export function LeaderboardPanel({
   onFollow,
   onViewProfile,
   loading = false,
-  error,
+  error: errorProp,
   disabled = false,
   onClick,
   className,
   ...props
 }: LeaderboardPanelProps) {
+  const error = errorProp?.trim() || undefined;
   const blocked = disabled || loading;
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
