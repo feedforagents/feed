@@ -91,8 +91,8 @@
   }
 
   function renderSparkline(values, width, height, colorVar) {
-    var w = width || 360;
-    var h = height || 68;
+    var w = Number.isFinite(width) && width > 0 ? width : 360;
+    var h = Number.isFinite(height) && height > 0 ? height : 68;
     if (!values || values.length < 2) return "";
     var min = Math.min.apply(null, values);
     var max = Math.max.apply(null, values);
