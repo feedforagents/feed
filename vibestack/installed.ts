@@ -123,6 +123,10 @@ const digestFile = lastingFile("sha256", (bytes) => createHash("sha256").update(
 export const executableDigest = (file: string, knownStamp?: string): string => digestFile(file, knownStamp)!;
 
 export function packageLocation(name: string, from: string, exists: (file: string) => boolean = fs.existsSync): string | undefined {
+  // A package name is one segment, or a scope and one segment. Anything else
+  // (`../..`, `a/b/c`, an absolute path) would join outside node_modules and
+  // name some other directory that happens to hold a package.json.
+  if (!/^(?:@[^/\\]+\/)?[^/\\]+$/.test(name) || name.split("/").some((segment) => segment === "." || segment === "..")) return undefined;
   for (let dir = from; ; dir = path.dirname(dir)) {
     const candidate = path.join(dir, "node_modules", name);
     if (path.basename(dir) !== "node_modules" && exists(path.join(candidate, "package.json"))) {
