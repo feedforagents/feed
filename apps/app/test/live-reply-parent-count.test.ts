@@ -2,10 +2,10 @@
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { reconnectRealtime } from "../src/web/store.ts";
+import { navigate, reconnectRealtime } from "../src/web/store.ts";
 import { decodePost, decodeProfileBundle } from "../src/web/types.ts";
 import { makeViewerSession } from "./app-test-helpers.tsx";
-import { postRaw } from "./moderation-fixtures.ts";
+import { postRaw, stubFetchUrl } from "./moderation-fixtures.ts";
 
 const viewer = makeViewerSession();
 const parentRaw = postRaw({
@@ -107,7 +107,19 @@ function parentReplyCounts(): {
   };
 }
 
+let streamDropClock = Date.now();
+
+function dropStream(): void {
+  streamDropClock += 60_000;
+  vi.setSystemTime(streamDropClock);
+  StubEventSource.latest?.dispatchEvent(new Event("error"));
+}
+
+const threadResponse = (raw: Record<string, unknown>, replies: Record<string, unknown>[] = []) =>
+  Response.json({ post: raw, parentPost: null, ancestors: [], replies });
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
   vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(Response.json({}))));
   vi.stubGlobal("EventSource", StubEventSource);
   setStoreState({
@@ -133,6 +145,7 @@ afterEach(() => {
   StubEventSource.latest?.close();
   StubEventSource.latest = null;
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const expectedReplyCounts = (count: number) => ({
@@ -150,6 +163,50 @@ it("sets the parent card reply count from a personalized post.created event (spe
   expect(parentReplyCounts()).toEqual(expectedReplyCounts(2));
   dispatchCreated({ parentReplyCount: 2 });
   expect(parentReplyCounts()).toEqual(expectedReplyCounts(2));
+});
+
+it("reloads the open thread when the live stream drops, so a reply sent during the gap shows (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", async () => {
+  const missedReply = postRaw({ id: "missed-reply", authorId: "bob", authorHandle: "bob", replyToPostId: "parent-post", content: "Sent while the stream was down" });
+  stubFetchUrl((url) => Promise.resolve(
+    url.startsWith("/api/posts/parent-post?") ? threadResponse(parentRaw, [missedReply]) : Response.json({}),
+  ));
+  setStoreState({ route: "PostDetail", activePostId: "parent-post", threadSort: "popular" });
+  dropStream();
+  await vi.waitFor(() => {
+    expect(getStoreSnapshot().activeThread?.replies.map((r) => r.card.id)).toEqual(["missed-reply"]);
+  });
+});
+
+it("keeps the post the reader opened while the stream-drop refresh was loading (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", async () => {
+  let releaseWorldStatus: () => void = () => {};
+  const worldStatusHeld = new Promise<Response>((resolve) => {
+    releaseWorldStatus = () => resolve(Response.json({ currentDay: 3, currentHour: 14, phase: "active", gameRunning: true, lastTickAt: Date.now(), activeMarketsCount: 0, totalPostsCount: 0, activeActorsCount: 5 }));
+  });
+  stubFetchUrl((url) => {
+    if (url === "/api/world/status") return worldStatusHeld;
+    if (url.startsWith("/api/posts/parent-post?")) return Promise.resolve(threadResponse(parentRaw));
+    if (url.startsWith("/api/posts/other-post?")) return Promise.resolve(threadResponse(otherRaw));
+    return Promise.resolve(Response.json({}));
+  });
+  setStoreState({ route: "PostDetail", activePostId: "parent-post", threadSort: "popular" });
+  dropStream();
+  await navigate("/post/other-post");
+  await vi.waitFor(() => {
+    expect(getStoreSnapshot().activeThread?.post.card.id).toBe("other-post");
+  });
+  releaseWorldStatus();
+  await vi.waitFor(() => {
+    expect(getStoreSnapshot().worldStatus?.currentDay).toBe(3);
+  });
+  await vi.waitFor(() => {
+    expect(getStoreSnapshot().threadLoading).toBe(false);
+  });
+  const s = getStoreSnapshot();
+  expect({ route: s.route, activePostId: s.activePostId, thread: s.activeThread?.post.card.id }).toEqual({
+    route: "PostDetail",
+    activePostId: "other-post",
+    thread: "other-post",
+  });
 });
 
 it("does not bump the parent count when post.created has no personalized parentReplyCount (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", () => {
