@@ -67,6 +67,74 @@ const BASE_CLUE_ENV: Readonly<Record<string, string>> = {
   FEED_CLOCK_MODE: "simulated",
 }
 
+const WORD_TICKER_QUESTIONS: ReadonlyArray<readonly [string, string]> = [
+  ["seed-market-1", "Will blue-chip AI stocks close higher before Friday?"],
+  ["seed-market-2", "Will MAIcrosoft help schools adopt copilots this week?"],
+  ["seed-market-3", "Will $help rally before the weekend?"],
+]
+
+it.effect(
+  'A clue on a market whose prose spells a ticker as an ordinary word is not tagged with that ticker or written by that org insider (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Phase helpers and secret proof preparation")',
+  () => scoped(effect {
+    try acquireRelease(sync(() => swapClueEnv(BASE_CLUE_ENV)), (saved) => sync(() => resetClueEnv(saved)))
+    const tickMs = Date.UTC(2026, 11, 18, 12, 10, 0)
+    try TestClock.setTime(tickMs)
+
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      const store = try Store
+      const targetIds = WORD_TICKER_QUESTIONS.map(([id]) => id)
+      try store.transaction(effect (tx: Tx) => {
+        try tx.query(
+          `UPDATE feed_prediction_markets
+           SET phase = 'opening', created_at = $1, expires_at = $2,
+               status = CASE WHEN id = ANY($3) THEN 'open' ELSE 'expired' END`,
+          [tickMs - 60_000, tickMs + 12 * 3_600_000, targetIds],
+        )
+        for (const [id, question] of WORD_TICKER_QUESTIONS) {
+          try tx.query(
+            "UPDATE feed_prediction_markets SET question = $2, description = 'Word ticker check', category = 'culture' WHERE id = $1",
+            [id, question],
+          )
+        }
+      })
+
+      const tick = try runMarketsTick(tickMs)
+      const clues = try store.transaction((tx: Tx) =>
+        tx.query(
+          `SELECT c.market_id, c.actor_id, p.ticker
+           FROM feed_posts p
+           JOIN feed_npc_market_clues c ON c.post_id = p.id
+           ORDER BY c.market_id ASC`,
+        ),
+      )
+
+      try Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            published: tick.cluesPublished,
+            clues: clues.map((r) => ({
+              marketId: toText(r.market_id),
+              ticker: toText(r.ticker) ?? null,
+              writtenByBlueOrigainInsider: toText(r.actor_id) === "jeff-baizos",
+            })),
+          },
+          {
+            published: 3,
+            clues: [
+              { marketId: "seed-market-1", ticker: null, writtenByBlueOrigainInsider: false },
+              { marketId: "seed-market-2", ticker: "MSFT", writtenByBlueOrigainInsider: false },
+              { marketId: "seed-market-3", ticker: "HELP", writtenByBlueOrigainInsider: false },
+            ],
+          },
+        )
+      })
+    }
+  }),
+  60_000,
+)
+
 it.effect(
   'Markets tick defers clues whose post write hits hourly rate limits or sanitizes empty without poisoning clue keys (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Clues require a matching active phase and a persisted unique clue key"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP")',
   () => scoped(effect {
