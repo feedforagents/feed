@@ -120,6 +120,7 @@ import {
   loadNotifications,
   loadPnlHistory,
   loadPositionsSilent,
+  reloadMarketsQuietly,
   loadProfile,
   loadProfileLikes,
   loadProfileReplies,
@@ -166,7 +167,7 @@ import {
 } from "./store-world.ts";
 import { isRecord, num, optStr } from "./types.ts";
 
-type SseDomain = "feed" | "markets" | "explore" | "profile" | "chats" | "notifications" | "auth";
+type SseDomain = "feed" | "markets" | "rail" | "explore" | "profile" | "chats" | "notifications" | "auth";
 
 let booted = false;
 let activeEventSource: EventSource | null = null;
@@ -603,6 +604,9 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
           }
         }
       });
+    }
+    if (eventType === "market.resolved" && s.route !== "Markets" && currentUiMode(s) === "GameMode") {
+      void runDomainRefresh("rail", reloadMarketsQuietly);
     }
     if (s.route === "Explore") {
       void runDomainRefresh("explore", refreshExploreFromRealtime);
