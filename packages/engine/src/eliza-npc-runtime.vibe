@@ -952,13 +952,12 @@ effect function runSingleNpcTurn(actor: DbActorRow, maxSteps: number, nowMs: num
   let postedInTurn = hasRecentPost
   let repliedInTurn = false
   let actionsExecuted = 0
-  const actedAtMs = nowMs + Math.max(0, (try Clock.currentTimeMillis) - wallStartMs)
-  const actionMap = new Map(buildNpcActions(actor, runWithStore, actedAtMs).map((act) => [act.name, act]))
   for (const decision of decisions) {
     if (actionsExecuted >= maxSteps) break
     if (decision.kind === "CREATE_POST" && postedInTurn) continue
     if (decision.kind === "CREATE_REPLY" && repliedInTurn) continue
-    const action = actionMap.get(decision.kind)
+    const actedAtMs = nowMs + Math.max(0, (try Clock.currentTimeMillis) - wallStartMs)
+    const action = buildNpcActions(actor, runWithStore, actedAtMs).find((act) => act.name === decision.kind)
     if (!action) continue
     const result = try executeNpcAction(runtime, agentUuid, action, decision, composedState)
     if (result?.success) {

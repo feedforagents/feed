@@ -50,6 +50,7 @@ import {
   validateNpcTradingDecision,
 } from "../src/index.vibe"
 import { actors as packActors } from "@repo/pack-default"
+import { RealtimeBus } from "@repo/social"
 
 module nodeEnv {
   import process from "node:process"
@@ -1200,17 +1201,31 @@ it.live('A provider that stalls mid-body times out within one 25 s deadline and 
   }))
 }), 60_000)
 
-it.effect('An NPC trade decided during a slow model reply is refused once its market expires before the trade runs, also when the game clock leads the wall clock (spec/markets/prediction.md, "Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact"; spec/markets/prediction.md, "Time advances monotonically, and expiry closes trading into pending proof generation"; spec/engine/npcLoop.md, "Each NPC tick starts with a budget-enforced step cap and loops ObserveFeed -> Decide -> Act")', () => scoped(effect {
+it.effect('An NPC trade decided during a slow model reply is refused once its market expires before the trade runs, also when an earlier trade in the same turn runs past the expiry and when the game clock leads the wall clock (spec/markets/prediction.md, "Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact"; spec/markets/prediction.md, "Time advances monotonically, and expiry closes trading into pending proof generation"; spec/engine/npcLoop.md, "Each NPC tick starts with a budget-enforced step cap and loops ObserveFeed -> Decide -> Act")', () => scoped(effect {
   const nowMs = Date.UTC(2026, 10, 23, 12, 0, 0)
   const gameNowMs = nowMs + 3_600_000
   const expiringMarketId = "seed-market-1"
   const openMarketId = "seed-market-2"
+  const lateMarketId = "seed-market-3"
   const provider = try acquireStalledProvider()
+  const tradePublished = try Deferred.make<void>()
+  const tradeGate = try Deferred.make<void>()
+  const bus: RealtimeBus.Shape = {
+    publish: (event) => effect {
+      if (event.type === "market.prediction") {
+        try Deferred.succeed(tradePublished, undefined)
+        try Deferred.await(tradeGate)
+      }
+      return true
+    },
+    subscribe: () => Stream.empty,
+  }
   try withSeededEngine(nowMs, withEnvOverrides({ SURPLUS_BASE_URL: provider.url }, effect {
     try queryRows("UPDATE feed_world_state SET last_tick_at = $1 WHERE singleton = true", [gameNowMs])
     try queryRows("UPDATE feed_prediction_markets SET status = 'open', expires_at = $2 WHERE id = $1", [expiringMarketId, gameNowMs + 10_000])
     try queryRows("UPDATE feed_prediction_markets SET status = 'open', expires_at = $2 WHERE id = $1", [openMarketId, gameNowMs + 3_600_000])
-    const tick = fork runNpcTick()
+    try queryRows("UPDATE feed_prediction_markets SET status = 'open', expires_at = $2 WHERE id = $1", [lateMarketId, gameNowMs + 25_000])
+    const tick = fork Effect.provideService(runNpcTick(), RealtimeBus, bus)
     try promise(() => provider.requested)
     try TestClock.adjust("20 seconds")
     try sync(() => provider.release(JSON.stringify({
@@ -1220,11 +1235,15 @@ it.effect('An NPC trade decided during a slow model reply is refused once its ma
             actions: [
               { kind: "PREDICTION_TRADE", marketId: expiringMarketId, side: "yes", amountCents: 1_500 },
               { kind: "PREDICTION_TRADE", marketId: openMarketId, side: "yes", amountCents: 1_500 },
+              { kind: "PREDICTION_TRADE", marketId: lateMarketId, side: "yes", amountCents: 1_500 },
             ],
           }),
         },
       }],
     })))
+    try Deferred.await(tradePublished)
+    try TestClock.adjust("10 seconds")
+    try Deferred.succeed(tradeGate, undefined)
     const summary = join tick
     const trades = try queryRows(
       `SELECT market_ref, COUNT(*) AS trade_count, MIN(created_at) AS first_at
@@ -1238,6 +1257,8 @@ it.effect('An NPC trade decided during a slow model reply is refused once its ma
       assert.deepStrictEqual(byMarket.get(expiringMarketId), undefined)
       assert.isAbove(byMarket.get(openMarketId)?.count ?? 0, 0)
       assert.isAtLeast(byMarket.get(openMarketId)?.firstAt ?? 0, gameNowMs + 20_000)
+      assert.isBelow(byMarket.get(openMarketId)?.firstAt ?? 0, gameNowMs + 25_000)
+      assert.deepStrictEqual(byMarket.get(lateMarketId), undefined)
     })
   }))
 }))
