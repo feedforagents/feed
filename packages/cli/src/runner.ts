@@ -222,7 +222,14 @@ function emitFailure(io: CliIo, json: boolean, command: string | undefined, mess
 
 export async function runCli(options: RunCliOptions): Promise<number> {
   const { json, help, rest } = extractGlobalFlags(options.argv);
-  const byName = new Map(options.commands.map((cmd) => [cmd.name, cmd]));
+  const byName = new Map<string, RegisteredCommand>();
+  for (const cmd of options.commands) {
+    if (byName.has(cmd.name)) {
+      emitFailure(options.io, json, undefined, `Duplicate command "${cmd.name}". Each command name may be registered once.`);
+      return 2;
+    }
+    byName.set(cmd.name, cmd);
+  }
   const [first, ...tail] = rest;
 
   if (first === undefined || (first === "help" && (help || tail[0] === undefined))) {
