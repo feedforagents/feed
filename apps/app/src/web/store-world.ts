@@ -640,7 +640,7 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
-  setStoreState({ feedLoading: true, feedLoadingMore: false });
+  setStoreState({ feedLoading: true, feedLoadingMore: false, feedLoadFailed: false });
   const url = appendAnonymousModeParam(`/api/feed?tab=${encodeURIComponent(tab)}`, s);
   const res = await requestJson(url, {
     parse: (raw) => decodeFeedPage(raw, viewerId),
@@ -657,6 +657,7 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
       ),
       feedNextCursor: res.data.nextCursor,
       feedLoading: false,
+      feedLoadFailed: false,
       pendingNewPostCount: 0,
     });
     return;
@@ -687,6 +688,7 @@ export async function loadFeed(tabOverride?: UiFeedTab): Promise<void> {
         : {}),
     });
   }
+  setStoreState({ feedLoadFailed: getStoreSnapshot().feedPosts.length === 0 });
   setErrorNotice(res.message);
 }
 
@@ -898,6 +900,7 @@ export async function loadArticle(articleId: string): Promise<void> {
     activeArticleId: articleId,
     activeArticle: cached,
     articleLoading: true,
+    articleLoadFailed: false,
   });
   recordPublicView("Explore");
   const res = await requestJson(appendAnonymousModeParam(`/api/articles/${encodeURIComponent(articleId)}`, s), {
@@ -905,10 +908,13 @@ export async function loadArticle(articleId: string): Promise<void> {
   });
   if (getStoreSnapshot().activeArticleId !== articleId) return;
   if (res.ok && res.data) {
-    setStoreState({ activeArticle: res.data, articleLoading: false });
+    setStoreState({ activeArticle: res.data, articleLoading: false, articleLoadFailed: false });
     return;
   }
-  setStoreState({ articleLoading: false });
+  setStoreState({
+    articleLoading: false,
+    articleLoadFailed: !res.ok && res.status !== 404 && getStoreSnapshot().activeArticle === null,
+  });
   setErrorNotice(res.ok ? "Article not found" : res.message);
 }
 
@@ -1168,6 +1174,7 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
   exploreLoadedQuery = loadedQuery;
   setStoreState({
     exploreLoading: true,
+    exploreLoadFailed: false,
     exploreQuery: q,
     ...(queryChanged
       ? { explore: { ...s.explore, posts: [], accounts: [], actors: [], organizations: [], tags: [] } }
@@ -1215,13 +1222,25 @@ export async function loadExplore(queryOverride?: string): Promise<void> {
       ...(isBrowse && res.data.trending.length > 0 ? { rightRailTrending: res.data.trending } : {}),
       ...(isBrowse && res.data.articles.length > 0 ? { rightRailArticles: res.data.articles } : {}),
       exploreLoading: false,
+      exploreLoadFailed: false,
       trendingLoading: false,
       ...marketPatch,
       ...(isBrowse ? {} : { rightRailTrending: cur.rightRailTrending, rightRailArticles: cur.rightRailArticles }),
     });
     return;
   }
-  setStoreState({ exploreLoading: false, trendingLoading: false, ...marketPatch });
+  const afterExplore = getStoreSnapshot().explore;
+  setStoreState({
+    exploreLoading: false,
+    trendingLoading: false,
+    exploreLoadFailed:
+      afterExplore.trending.length === 0 &&
+      afterExplore.articles.length === 0 &&
+      afterExplore.posts.length === 0 &&
+      afterExplore.accounts.length === 0 &&
+      afterExplore.tags.length === 0,
+    ...marketPatch,
+  });
   setErrorNotice(res.message);
 }
 
@@ -1234,7 +1253,7 @@ export async function loadTrendingTag(tag: string): Promise<void> {
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
-  setStoreState({ activeTrendingTag: cleanTag, exploreQuery: cleanTag, exploreLoading: true });
+  setStoreState({ activeTrendingTag: cleanTag, exploreQuery: cleanTag, exploreLoading: true, exploreLoadFailed: false });
   const url = appendAnonymousModeParam(`/api/trending/${encodeURIComponent(cleanTag)}`, s);
   const res = await requestJson(url, {
     parse: (raw) => decodeFeedPage(raw, viewerId),
@@ -1256,15 +1275,23 @@ export async function loadTrendingTag(tag: string): Promise<void> {
         tags: [],
       },
       exploreLoading: false,
+      exploreLoadFailed: false,
     });
     return;
   }
   const cur = getStoreSnapshot();
+  const keptExplore = exploreLoadedTag === loadedTag
+    ? cur.explore
+    : { ...cur.explore, posts: [], accounts: [], actors: [], organizations: [], tags: [] };
   setStoreState({
     exploreLoading: false,
-    ...(exploreLoadedTag === loadedTag
-      ? {}
-      : { explore: { ...cur.explore, posts: [], accounts: [], actors: [], organizations: [], tags: [] } }),
+    exploreLoadFailed:
+      keptExplore.trending.length === 0 &&
+      keptExplore.articles.length === 0 &&
+      keptExplore.posts.length === 0 &&
+      keptExplore.accounts.length === 0 &&
+      keptExplore.tags.length === 0,
+    ...(exploreLoadedTag === loadedTag ? {} : { explore: keptExplore }),
   });
   setErrorNotice(res.message);
 }
@@ -1327,6 +1354,7 @@ export async function loadLeaderboard(options?: {
   const reqSeq = ++leaderboardRequestSeq;
   setStoreState({
     leaderboardLoading: true,
+    leaderboardLoadFailed: false,
     leaderboardAudience: audience,
     leaderboardTimeframe: timeframe,
     leaderboardScope: scope,
@@ -1366,11 +1394,13 @@ export async function loadLeaderboard(options?: {
       leaderboardTotalCount: res.data.totalCount,
       leaderboardCurrentUser: res.data.currentUser,
       leaderboardLoading: false,
+      leaderboardLoadFailed: false,
     });
     return;
   }
   setStoreState({
     leaderboardLoading: false,
+    leaderboardLoadFailed: getStoreSnapshot().leaderboard.length === 0,
     leaderboardAudience: leaderboardLoadedControls.audience,
     leaderboardTimeframe: leaderboardLoadedControls.timeframe,
     leaderboardScope: leaderboardLoadedControls.scope,
@@ -1478,16 +1508,19 @@ export async function loadPnlHistory(rangeOverride?: MarketTimeRange): Promise<v
 export async function loadClosedPositions(): Promise<void> {
   if (!getStoreSnapshot().viewer) return;
   const loadId = ++closedPositionsLoadCount;
-  setStoreState({ closedPositionsLoading: true });
+  setStoreState({ closedPositionsLoading: true, closedPositionsLoadFailed: false });
   const res = await requestJson("/api/markets/positions/closed?limit=50", {
     parse: decodeClosedPositions,
   });
   if (loadId !== closedPositionsLoadCount) return;
   if (res.ok) {
-    setStoreState({ closedPositions: res.data, closedPositionsLoading: false });
+    setStoreState({ closedPositions: res.data, closedPositionsLoading: false, closedPositionsLoadFailed: false });
     return;
   }
-  setStoreState({ closedPositionsLoading: false });
+  setStoreState({
+    closedPositionsLoading: false,
+    closedPositionsLoadFailed: getStoreSnapshot().closedPositions.length === 0,
+  });
   setErrorNotice(res.message);
 }
 
@@ -2002,7 +2035,7 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
   const viewerId = getStoreSnapshot().viewer?.accountId ?? "";
   if (!viewerId) return false;
   const loadId = ++chatsLoadCount;
-  if (loadMessages) setStoreState({ chatsLoading: true });
+  if (loadMessages) setStoreState({ chatsLoading: true, chatsLoadFailed: false });
   const [chatsRes, invitesRes] = await Promise.all([
     requestJson("/api/chats", { parse: (raw) => decodeChats(raw, viewerId) }),
     requestJson("/api/chats/invites", { parse: decodeAlphaInvites }),
@@ -2018,8 +2051,9 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
   setStoreState({
     chatsLoading: false,
     chats: nextChats,
+    chatsLoadFailed: !chatsRes.ok && nextChats.length === 0,
     selectedChatId: selectedId,
-    ...(selectedId !== s.selectedChatId ? { chatMessages: [] } : {}),
+    ...(selectedId !== s.selectedChatId ? { chatMessages: [], chatMessagesLoadFailed: false } : {}),
     alphaInvites: invitesRes.ok ? invitesRes.data : s.alphaInvites,
   });
   if (!chatsRes.ok && loadMessages) {
@@ -2055,9 +2089,14 @@ export async function loadChatMessages(chatId: string): Promise<boolean> {
     parse: (raw) => decodeChatMessages(raw, viewerId),
   });
   if (loadId !== chatMessagesLoadCount) return true;
-  if (!res.ok) return false;
+  if (!res.ok) {
+    if (getStoreSnapshot().selectedChatId === chatId) {
+      setStoreState({ chatMessagesLoadFailed: getStoreSnapshot().chatMessages.length === 0 });
+    }
+    return false;
+  }
   if (getStoreSnapshot().selectedChatId === chatId) {
-    setStoreState({ chatMessages: res.data });
+    setStoreState({ chatMessages: res.data, chatMessagesLoadFailed: false });
     if (res.data.length > 0 && isChatThreadVisible()) {
       await markChatRead(chatId);
     }
@@ -2070,6 +2109,7 @@ export async function selectChat(chatId: string): Promise<void> {
   setStoreState({
     selectedChatId: chatId,
     chatThreadOpen: true,
+    chatMessagesLoadFailed: false,
     ...(s.selectedChatId !== chatId ? { chatMessages: [] } : {}),
   });
   const loaded = await loadChatMessages(chatId);
@@ -2466,7 +2506,7 @@ export async function loadNotifications(): Promise<void> {
   const loadId = ++notificationsLoadCount;
   const mutationCount = notificationsMutationCount;
   const resetsAtStart = accountResetSeq;
-  setStoreState({ notificationsLoading: true });
+  setStoreState({ notificationsLoading: true, notificationsLoadFailed: false });
   const res = await requestJson("/api/notifications", { parse: decodeNotifications });
   if (resetsAtStart !== accountResetSeq) return;
   if (loadId !== notificationsLoadCount) {
@@ -2482,10 +2522,14 @@ export async function loadNotifications(): Promise<void> {
       notifications: res.data.items,
       unreadNotifications: res.data.unreadCount,
       notificationsLoading: false,
+      notificationsLoadFailed: false,
     });
     return;
   }
-  setStoreState({ notificationsLoading: false });
+  setStoreState({
+    notificationsLoading: false,
+    notificationsLoadFailed: getStoreSnapshot().notifications.length === 0,
+  });
   setErrorNotice(res.message);
 }
 
@@ -2862,7 +2906,7 @@ export async function loadModerationLists(): Promise<void> {
   if (!viewer) return;
   const loadId = ++moderationLoadCount;
   const changeSeqAtStart = moderationChangeSeq;
-  setStoreState({ moderationLoading: true });
+  setStoreState({ moderationLoading: true, blockedAccountsLoadFailed: false, mutedAccountsLoadFailed: false });
   const [blockedRes, mutedRes] = await Promise.all([
     requestJson("/api/moderation/blocks", { parse: decodeModerationList }),
     requestJson("/api/moderation/mutes", { parse: decodeModerationList }),
@@ -2873,10 +2917,14 @@ export async function loadModerationLists(): Promise<void> {
     return;
   }
   const cur = getStoreSnapshot();
+  const nextBlocked = blockedRes.ok ? blockedRes.data : cur.blockedAccounts;
+  const nextMuted = mutedRes.ok ? mutedRes.data : cur.mutedAccounts;
   setStoreState({
     moderationLoading: false,
-    blockedAccounts: blockedRes.ok ? blockedRes.data : cur.blockedAccounts,
-    mutedAccounts: mutedRes.ok ? mutedRes.data : cur.mutedAccounts,
+    blockedAccounts: nextBlocked,
+    mutedAccounts: nextMuted,
+    blockedAccountsLoadFailed: !blockedRes.ok && nextBlocked.length === 0,
+    mutedAccountsLoadFailed: !mutedRes.ok && nextMuted.length === 0,
   });
   const failed = !blockedRes.ok ? blockedRes : !mutedRes.ok ? mutedRes : null;
   if (failed) {

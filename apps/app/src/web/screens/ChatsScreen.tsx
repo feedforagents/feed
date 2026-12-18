@@ -10,6 +10,8 @@ import {
   DialogDescription,
   DialogTitle,
   EmptyState,
+  LoadFailedState,
+  shouldShowFirstLoadRetry,
   Input,
   Label,
   Skeleton,
@@ -494,6 +496,17 @@ export function ChatsScreen() {
               <Skeleton className="h-14" />
               <Skeleton className="h-14" />
             </div>
+          ) : shouldShowFirstLoadRetry({
+              loadFailed: s.chatsLoadFailed,
+              loading: s.chatsLoading,
+              hasContent: s.chats.length > 0,
+            }) ? (
+            <div className="p-6">
+              <LoadFailedState
+                title="Couldn't load conversations"
+                onRetry={() => { void storeActions.loadChats(); }}
+              />
+            </div>
           ) : filteredChats.length === 0 ? (
             <EmptyState title="No conversations" />
           ) : (
@@ -545,6 +558,8 @@ export function ChatsScreen() {
             memberCount={activeChat.memberCount}
             unreadCount={activeChat.unreadCount}
             messages={[...s.chatMessages]}
+            messagesLoadFailed={s.chatMessagesLoadFailed}
+            onRetryMessages={() => { void storeActions.selectChat(activeChat.id); }}
             isGroupOwner={activeChat.chatType === "UserGroup" && activeChat.isOwner}
             members={activeChat.members.map((m) => ({
               accountId: m.memberId,

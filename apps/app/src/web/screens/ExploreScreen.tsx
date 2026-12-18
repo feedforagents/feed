@@ -6,6 +6,8 @@ import {
   Badge,
   Button,
   EmptyState,
+  LoadFailedState,
+  shouldShowFirstLoadRetry,
   Input,
   MarketCard,
   Skeleton,
@@ -346,6 +348,17 @@ function ExploreBrowseScreen({ mode, browseTab, setBrowseTab, searchTab, setSear
     ? s.predictions.filter((m) => m.card.question.toLowerCase().includes(qLower) || m.category.toLowerCase().includes(qLower)).length
       + s.perps.filter((p) => p.ticker.toLowerCase().includes(qLower) || p.card.name.toLowerCase().includes(qLower)).length
     : 0;
+  // Content means results actually loaded for this surface, not merely a
+  // non-empty query: a failed first search with no results must still get
+  // the retry state instead of the empty search branch.
+  const hasExploreContent =
+    visibleTrending.length > 0 ||
+    s.explore.articles.length > 0 ||
+    s.explore.posts.length > 0 ||
+    peopleCount > 0 ||
+    searchOrgCount > 0 ||
+    visibleTags.length > 0 ||
+    matchingMarketCount > 0;
 
   const showLoadingSkeleton =
     s.exploreLoading &&
@@ -418,6 +431,23 @@ function ExploreBrowseScreen({ mode, browseTab, setBrowseTab, searchTab, setSear
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
           <Skeleton className="h-24" />
+        </div>
+      ) : shouldShowFirstLoadRetry({
+          loadFailed: s.exploreLoadFailed,
+          loading: s.exploreLoading || s.trendingLoading,
+          hasContent: hasExploreContent,
+        }) ? (
+        <div className="p-6">
+          <LoadFailedState
+            title="Couldn't load Explore"
+            onRetry={() => {
+              if (s.activeTrendingTag) {
+                void storeActions.loadTrendingTag(s.activeTrendingTag);
+              } else {
+                void storeActions.loadExplore();
+              }
+            }}
+          />
         </div>
       ) : hasSearch ? (
         activeSearchTab === "top" ? (

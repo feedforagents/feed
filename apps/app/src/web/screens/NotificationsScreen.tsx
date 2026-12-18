@@ -3,6 +3,8 @@ import { useState } from "react";
 import {
   Button,
   EmptyState,
+  LoadFailedState,
+  shouldShowFirstLoadRetry,
   NotificationRow,
   Skeleton,
   Tabs,
@@ -139,6 +141,17 @@ export function NotificationsScreen({ mode }: { readonly mode: UiMode }) {
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
           <Skeleton className="h-16" />
+        </div>
+      ) : shouldShowFirstLoadRetry({
+          loadFailed: s.notificationsLoadFailed,
+          loading: s.notificationsLoading,
+          hasContent: s.notifications.length > 0,
+        }) ? (
+        <div className="p-6">
+          <LoadFailedState
+            title="Couldn't load notifications"
+            onRetry={() => { void storeActions.loadNotifications(); }}
+          />
         </div>
       ) : visible.length === 0 ? (
         <EmptyState title={isSocial ? "No social notifications yet" : "No notifications yet"} />

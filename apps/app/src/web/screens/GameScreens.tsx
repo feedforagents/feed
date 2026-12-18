@@ -5,6 +5,8 @@ import {
   EmptyState,
   formatPts,
   LeaderboardPanel,
+  LoadFailedState,
+  shouldShowFirstLoadRetry,
   TradeConfirmationDialog,
   WalletPanel,
   type LeaderboardMetric,
@@ -113,6 +115,18 @@ export function LeaderboardScreen() {
         </Button>
       </header>
 
+      {shouldShowFirstLoadRetry({
+        loadFailed: s.leaderboardLoadFailed,
+        loading: s.leaderboardLoading,
+        hasContent: s.leaderboard.length > 0,
+      }) ? (
+        <div className="p-6">
+          <LoadFailedState
+            title="Couldn't load leaderboard"
+            onRetry={() => { void storeActions.loadLeaderboard(); }}
+          />
+        </div>
+      ) : (
       <LeaderboardPanel
         rows={[...s.leaderboard]}
         audience={s.leaderboardAudience}
@@ -147,6 +161,7 @@ export function LeaderboardScreen() {
         }}
         loading={s.leaderboardLoading && s.leaderboard.length === 0}
       />
+      )}
     </div>
   );
 }
@@ -302,6 +317,8 @@ export function WalletScreen() {
             onPnlTimeRangeChange={(range) => { void storeActions.loadPnlHistory(range); }}
             openPositions={walletOpenPositions}
             closedPositions={s.closedPositions}
+            closedPositionsLoadFailed={s.closedPositionsLoadFailed}
+            onRetryClosedPositions={() => { void storeActions.loadClosedPositions(); }}
             ledgerEntries={ledgerEntries}
             loading={s.economyLoading && s.economy === null}
             submitting={s.tradeLoading}

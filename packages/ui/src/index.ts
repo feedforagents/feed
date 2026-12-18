@@ -29,6 +29,7 @@ export * from "./components/JoinSheet.tsx";
 export * from "./components/Label.tsx";
 export * from "./components/LeaderboardPanel.tsx";
 export * from "./components/LeaderboardTable.tsx";
+export * from "./components/LoadFailedState.tsx";
 export * from "./components/LightweightChartBase.tsx";
 export * from "./components/MarketCard.tsx";
 export * from "./components/MarketsDashboard.tsx";

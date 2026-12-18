@@ -3,6 +3,8 @@ import { Fragment, useState } from "react";
 import {
   Button,
   EmptyState,
+  LoadFailedState,
+  shouldShowFirstLoadRetry,
   FeedMarketCard,
   PostCardSkeleton,
   PostComposer,
@@ -115,6 +117,16 @@ export function HomeScreen({ mode }: HomeScreenProps) {
           <PostCardSkeleton />
           <PostCardSkeleton />
         </div>
+      ) : shouldShowFirstLoadRetry({
+          loadFailed: s.feedLoadFailed,
+          loading: s.feedLoading,
+          hasContent: s.feedPosts.length > 0,
+        }) ? (
+        <LoadFailedState
+          title="Couldn't load posts"
+          buttonShape="pill"
+          onRetry={() => { void storeActions.loadFeed(); }}
+        />
       ) : s.feedPosts.length === 0 ? (
         <EmptyState title="No posts in this feed yet">
           {s.viewer ? null : (
