@@ -3,8 +3,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { reconnectRealtime } from "../src/web/store.ts";
-import { respondGroupInvite } from "../src/web/store-world.ts";
-import type { AppAlphaInvite, AppChatSummary } from "../src/web/types.ts";
+import { loadNotifications, respondGroupInvite } from "../src/web/store-world.ts";
+import { type AppAlphaInvite, type AppChatSummary, decodeNotifications } from "../src/web/types.ts";
 import {
   makeGroupMember,
   makeSeedGroupChat,
@@ -41,6 +41,15 @@ function seedSecondChat(): AppChatSummary {
 
 let removedFromOpenChat = false;
 let listsBothChats = false;
+let notificationLoads = 0;
+let holdNextNotifications = false;
+let releaseHeldNotifications: (() => void) | null = null;
+
+const chatNotifications = [
+  { id: "msg-1", kind: "chat_message", actorHandle: "bob", actorName: "Bob", chatId: "chat-1", title: "New chat message", read: false, createdAt: 3 },
+  { id: "msg-2", kind: "chat_message", actorHandle: "bob", actorName: "Bob", chatId: "chat-1", title: "New chat message", read: false, createdAt: 2 },
+  { id: "follow-1", kind: "follow", actorHandle: "carol", actorName: "Carol", title: "Carol followed you", read: false, createdAt: 1 },
+];
 
 class StubEventSource extends EventTarget {
   static latest: StubEventSource | null = null;
@@ -54,6 +63,9 @@ class StubEventSource extends EventTarget {
 beforeEach(() => {
   removedFromOpenChat = false;
   listsBothChats = false;
+  notificationLoads = 0;
+  holdNextNotifications = false;
+  releaseHeldNotifications = null;
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL): Promise<Response> => {
@@ -68,6 +80,18 @@ beforeEach(() => {
                 : [serverChatAfterLeave],
           }),);
       if (url.pathname === "/api/chats/invites") return Promise.resolve(Response.json({ invites: [] }));
+      if (url.pathname === "/api/notifications") {
+        notificationLoads += 1;
+        const visible = chatNotifications.filter((n) => !removedFromOpenChat || n.chatId !== "chat-1");
+        const body = { notifications: visible, unreadCount: visible.length };
+        if (holdNextNotifications) {
+          holdNextNotifications = false;
+          return new Promise((resolve) => {
+            releaseHeldNotifications = () => resolve(Response.json(body));
+          });
+        }
+        return Promise.resolve(Response.json(body));
+      }
       if (url.pathname === "/api/chats/chat-1/messages")
         return Promise.resolve(
           removedFromOpenChat ? Response.json({}, { status: 403 }) : Response.json({ messages: [] }),
@@ -95,6 +119,14 @@ afterEach(() => {
   StubEventSource.latest = null;
   vi.unstubAllGlobals();
 });
+
+function dispatchChatUpdated(action: string): void {
+  StubEventSource.latest?.dispatchEvent(
+    new MessageEvent("chat.updated", {
+      data: JSON.stringify({ type: "chat.updated", chatId: "chat-1", action, actorId: "bob" }),
+    }),
+  );
+}
 
 async function waitForMemberCount(count: number): Promise<void> {
   for (let round = 0; round < 200; round += 1) {
@@ -133,11 +165,7 @@ it("shows the surviving chat's messages, not the removed chat's, when the viewer
       },
     ],
   });
-  StubEventSource.latest?.dispatchEvent(
-    new MessageEvent("chat.updated", {
-      data: JSON.stringify({ type: "chat.updated", chatId: "chat-1", action: "member_removed", actorId: "bob" }),
-    }),
-  );
+  dispatchChatUpdated("member_removed");
   for (let round = 0; round < 200; round += 1) {
     const s = getStoreSnapshot();
     if (s.selectedChatId === "chat-2" && s.chatMessages.length > 0 && s.chatMessages[0]?.id === "m2") break;
@@ -146,6 +174,52 @@ it("shows the surviving chat's messages, not the removed chat's, when the viewer
   const s = getStoreSnapshot();
   expect(s.selectedChatId).toBe("chat-2");
   expect(s.chatMessages.map((m) => m.content)).toEqual(["second chat hello"]);
+});
+
+it.each([
+  { name: "the viewer is removed from the group", action: "member_removed", removed: true, ids: ["follow-1"], unread: 1, loads: 1 },
+  { name: "the owner deletes the group", action: "deleted", removed: true, ids: ["follow-1"], unread: 1, loads: 1 },
+  { name: "the group is renamed", action: "renamed", removed: false, ids: ["msg-1", "msg-2", "follow-1"], unread: 3, loads: 0 },
+  { name: "the viewer is removed from a group with no loaded notifications", action: "member_removed", removed: true, seed: ["follow-1"], ids: ["follow-1"], unread: 1, loads: 1 },
+])("reloads notifications for a group the viewer was removed from or that was deleted, not for other group changes, when $name (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async ({ action, removed, seed, ids, unread, loads }) => {
+  removedFromOpenChat = removed;
+  const seededRows = chatNotifications.filter((n) => !seed || seed.includes(n.id));
+  const seeded = decodeNotifications({ notifications: seededRows, unreadCount: seededRows.length });
+  setStoreState({
+    route: "Home",
+    chats: [makeSeedGroupChat(), seedSecondChat()],
+    notifications: seeded.items,
+    unreadNotifications: seeded.unreadCount,
+  });
+  dispatchChatUpdated(action);
+  for (let round = 0; round < 300; round += 1) await Promise.resolve();
+  const s = getStoreSnapshot();
+  expect({ chatIds: s.chats.map((c) => c.id), ids: s.notifications.map((n) => n.item.id), unread: s.unreadNotifications, loads: notificationLoads }).toEqual({
+    chatIds: removed ? ["chat-2"] : ["chat-1"],
+    ids,
+    unread,
+    loads,
+  });
+});
+
+it("drops the removed group's notifications when the removal arrives while the first notifications load is still pending (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
+  setStoreState({ route: "Home", chats: [makeSeedGroupChat(), seedSecondChat()], notifications: [], unreadNotifications: 0 });
+  holdNextNotifications = true;
+  const firstLoad = loadNotifications();
+  for (let round = 0; round < 50 && !releaseHeldNotifications; round += 1) await Promise.resolve();
+  removedFromOpenChat = true;
+  dispatchChatUpdated("member_removed");
+  for (let round = 0; round < 300; round += 1) await Promise.resolve();
+  releaseHeldNotifications?.();
+  await firstLoad;
+  for (let round = 0; round < 300; round += 1) await Promise.resolve();
+  const s = getStoreSnapshot();
+  expect({ chatIds: s.chats.map((c) => c.id), ids: s.notifications.map((n) => n.item.id), unread: s.unreadNotifications, loads: notificationLoads }).toEqual({
+    chatIds: ["chat-2"],
+    ids: ["follow-1"],
+    unread: 1,
+    loads: 2,
+  });
 });
 
 it("still reloads chats on a chat.message event (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async () => {
