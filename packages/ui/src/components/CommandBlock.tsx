@@ -34,6 +34,7 @@ export function CommandBlock({
   className,
   ...props
 }: CommandBlockProps) {
+  if (command.trim() === "") return null;
   if (layout === "inline") {
     return (
       <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-lg border border-border bg-muted/40 p-4", className)} {...props}>
