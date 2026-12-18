@@ -54,6 +54,14 @@ it("keeps a missing post as not-found, not a load failure (spec/app/navigation.m
   expect(s.threadLoadFailed).toBe(false);
 });
 
+it("drops the shown thread when a refresh finds the post gone (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", async () => {
+  await openThread("post-1");
+  expect(getStoreSnapshot().activeThread?.post.card.id).toBe("post-1");
+  threadStatus = 404;
+  await openThread("post-1", "newest");
+  expect(getStoreSnapshot()).toMatchObject({ activeThread: null, threadLoadFailed: false, errorMessage: "Post not found" });
+});
+
 it("clears the load failure when a retry succeeds (spec/app/navigation.md, \"Story: Browse public world content without a login wall\")", async () => {
   threadStatus = 500;
   await openThread("post-1");
