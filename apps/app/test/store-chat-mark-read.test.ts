@@ -164,12 +164,11 @@ function stubNarrowViewport(): void {
   });
 }
 
-it("keeps the first room unread when the chat list loads without opening its thread (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
-  stubNarrowViewport();
+function stubBobChatList(unreadCount: number): void {
   stubFetchByUrl((url, init) => {
     const method = init?.method ?? "GET";
     if (url.pathname === "/api/chats" && method === "GET") {
-      return Promise.resolve(bobChatsResponse(1));
+      return Promise.resolve(bobChatsResponse(unreadCount));
     }
     if (url.pathname === "/api/chats/invites") return Promise.resolve(Response.json({ invites: [] }));
     if (url.pathname === "/api/chats/chat-1/messages" && method === "GET") {
@@ -177,6 +176,11 @@ it("keeps the first room unread when the chat list loads without opening its thr
     }
     return fallbackReadOrNotFound(url, method, readPosts);
   }, "http://localhost");
+}
+
+it("keeps the first room unread when the chat list loads without opening its thread (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async () => {
+  stubNarrowViewport();
+  stubBobChatList(1);
   setStoreState({ viewer, chats: [], selectedChatId: null, chatThreadOpen: false, chatMessages: [] });
   await loadChats(true);
   const s = getStoreSnapshot();
@@ -184,6 +188,21 @@ it("keeps the first room unread when the chat list loads without opening its thr
   expect(s.chatMessages.map((m) => m.content)).toEqual(["hello"]);
   expect(readPosts).toEqual([]);
   expect(s.chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(1);
+  restoreViewport();
+});
+
+it.each([
+  { source: "a linked chat", selectedChatId: null, preferredChatId: "group-invited" },
+  { source: "the selected chat", selectedChatId: "chat-2", preferredChatId: undefined },
+])("shows the list and keeps another room unread when $source is not in the viewer's list on a narrow screen (spec/social/messaging.md, \"Story: Direct messages, chat messages, and reactions\")", async ({ selectedChatId, preferredChatId }) => {
+  stubNarrowViewport();
+  stubBobChatList(2);
+  setStoreState({ viewer, chats: [], selectedChatId, chatThreadOpen: true, chatMessages: [] });
+  await loadChats(true, preferredChatId);
+  const s = getStoreSnapshot();
+  expect(s.chatThreadOpen).toBe(false);
+  expect(readPosts).toEqual([]);
+  expect(s.chats.find((c) => c.id === "chat-1")?.unreadCount).toBe(2);
   restoreViewport();
 });
 

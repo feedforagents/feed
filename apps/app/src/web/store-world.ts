@@ -2012,13 +2012,13 @@ export async function loadChats(loadMessages = true, preferredChatId?: string | 
   const s = getStoreSnapshot();
   const nextChats = chatsRes.ok ? chatsRes.data : s.chats;
   const preferred = preferredChatId ?? s.selectedChatId;
-  const selectedId = preferred && nextChats.some((c) => c.id === preferred)
-    ? preferred
-    : (nextChats[0]?.id ?? null);
+  const listedPreferred = preferred && nextChats.some((c) => c.id === preferred) ? preferred : null;
+  const selectedId = listedPreferred ?? nextChats[0]?.id ?? null;
   setStoreState({
     chatsLoading: false,
     chats: nextChats,
     selectedChatId: selectedId,
+    ...(preferred && !listedPreferred ? { chatThreadOpen: false } : {}),
     ...(selectedId !== s.selectedChatId ? { chatMessages: [] } : {}),
     alphaInvites: invitesRes.ok ? invitesRes.data : s.alphaInvites,
   });
