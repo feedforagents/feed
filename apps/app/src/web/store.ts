@@ -506,6 +506,10 @@ function refreshActiveRouteIfStale(minGapMs: number): void {
     } else if (s.route === "Notifications" && s.viewer) {
       await loadNotifications();
     }
+    const tagView = getStoreSnapshot();
+    if (s.route === "Explore" && s.activeTrendingTag && tagView.route === "Explore" && tagView.activeTrendingTag === s.activeTrendingTag) {
+      await loadTrendingTag(s.activeTrendingTag);
+    }
   });
 }
 
