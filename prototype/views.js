@@ -22,7 +22,7 @@
   function avatarHtml(acct, sizeCls) {
     var bg = acct && acct.avatarBg ? acct.avatarBg : D.avatarBg(acct ? acct.handle : "u");
     var txt = initials(acct ? acct.displayName : "?");
-    return '<span class="avatar ' + (sizeCls || "avatar-md") + '" style="background:' + bg + '" aria-hidden="true">' + esc(txt) + "</span>";
+    return '<span class="avatar ' + esc(sizeCls || "avatar-md") + '" style="background:' + esc(bg) + '" aria-hidden="true">' + esc(txt) + "</span>";
   }
 
   function renderTaggedText(text, isGame) {
