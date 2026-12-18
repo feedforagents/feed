@@ -1157,7 +1157,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const shares = num(entry.shares, 0);
       if (!marketId || shares <= 0) return null;
       const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "no" : "yes";
-      const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
+      const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents ?? entry.costBasisInCents ?? entry.cost_basis_in_cents, 0);
       const estCents = num(entry.estimatedValueCents, costCents);
       const grossCents = num(entry.grossEstimatedValueCents, estCents > 0 ? estCents + Math.ceil(estCents / 999) : estCents);
       const sidePriceBps = rawSide === "yes" ? num(entry.yesPriceBps, 5000) : num(entry.noPriceBps, 5000);
@@ -1264,7 +1264,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       if (!isRecord(entry)) return null;
       const marketId = optStr(entry.marketId ?? entry.market_id) ?? `pred-${idx}`;
       const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "NO" : "YES";
-      const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
+      const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents ?? entry.costBasisInCents ?? entry.cost_basis_in_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, num(entry.payoutCents, 0) - costCents);
       const settledAt = num(entry.settledAt ?? entry.settled_at, 0);
       return {
