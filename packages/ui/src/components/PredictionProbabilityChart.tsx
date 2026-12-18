@@ -79,12 +79,13 @@ export function PredictionProbabilityChart({
   showPriceScale = true,
   showTimeScale = true,
   fillHeight = false,
-  height = 340,
+  height: heightProp = 340,
   loading = false,
   error,
   className,
   ...props
 }: PredictionProbabilityChartProps) {
+  const height = Number.isFinite(heightProp) && heightProp > 0 ? heightProp : 340;
   const visible = useMemo(() => filterChartPointsByRange(data, timeRange), [data, timeRange]);
 
   const latest = visible[visible.length - 1];
