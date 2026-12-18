@@ -1058,7 +1058,7 @@ export function decodeMarketPriceHistory(raw: unknown): ReadonlyArray<AppMarketH
       if (!isRecord(entry)) return null;
       const recordedAt = num(entry.recordedAt ?? entry.recorded_at ?? entry.time, 0);
       if (recordedAt <= 0) return null;
-      const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
+      const priceCents = num(entry.priceCents ?? entry.price_cents ?? entry.priceInCents ?? entry.price_in_cents, 0);
       const yesPriceBps = entry.yesPriceBps !== undefined && entry.yesPriceBps !== null
         ? num(entry.yesPriceBps, 5000)
         : entry.yes_price_bps !== undefined && entry.yes_price_bps !== null
@@ -1096,7 +1096,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const avatarUrl = optStr(entry.traderAvatarUrl ?? entry.avatarUrl);
       const isNpc = str(entry.traderKind ?? entry.trader_kind) === "npc" || bool(entry.isNpc, false);
       const notionalCents = num(entry.notionalCents ?? entry.notional_cents, 0);
-      const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
+      const priceCents = num(entry.priceCents ?? entry.price_cents ?? entry.priceInCents ?? entry.price_in_cents, 0);
       const sharesOrSize = num(entry.sharesOrSize ?? entry.shares_or_size, 0);
       const createdAt = num(entry.createdAt ?? entry.created_at, 0);
       const bullish = rawSide.includes("long") || rawSide.includes("yes") || rawSide === "buy";
