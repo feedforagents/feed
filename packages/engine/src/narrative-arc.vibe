@@ -144,7 +144,7 @@ function describeClueSignalGuidance(signal: ClueSignal, phaseSlug: string): stri
 function orgTextMatch(text: string, value: string): boolean {
   if (value.length < 3) return false
   const escaped = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-  return new RegExp(`(?:^|[^a-zA-Z0-9])${escaped}(?:$|[^a-zA-Z0-9])`, "i").test(text)
+  return new RegExp(`(?:^|[^a-zA-Z0-9_])${escaped}(?:$|[^a-zA-Z0-9_])`, "i").test(text)
 }
 
 export function findMatchedOrgIds(text: string): ReadonlySet<string> {
