@@ -23,6 +23,13 @@ function readJsonRecord(filePath: string): Record<string, unknown> | undefined {
   return parsed as Record<string, unknown>;
 }
 
+function manifestName(value: unknown, fallback: string): string {
+  // A whitespace-only name is no name: it would print a blank project/package
+  // label (and never match a --package filter), so fall back like a missing name.
+  const name = typeof value === "string" ? value.trim() : "";
+  return name.length > 0 ? name : fallback;
+}
+
 function readScriptNames(manifest: Record<string, unknown>): readonly string[] {
   const scripts = manifest.scripts;
   if (typeof scripts !== "object" || scripts === null || Array.isArray(scripts)) return [];
@@ -52,7 +59,7 @@ function listWorkspacePackages(rootDir: string): readonly PackageSummary[] {
       const manifest = readJsonRecord(path.join(pkgDir, "package.json"));
       if (!manifest) continue;
       const relPath = `${container}/${entry.name}`;
-      const name = typeof manifest.name === "string" && manifest.name.length > 0 ? manifest.name : relPath;
+      const name = manifestName(manifest.name, relPath);
       results.push({
         name,
         path: relPath,
@@ -90,7 +97,7 @@ export const statusCommand = defineCommand({
   },
   run: ({ flags }, ctx) => {
     const rootManifest = readJsonRecord(path.join(ctx.rootDir, "package.json"));
-    const project = typeof rootManifest?.name === "string" ? rootManifest.name : path.basename(ctx.rootDir);
+    const project = manifestName(rootManifest?.name, path.basename(ctx.rootDir));
     const allPackages = listWorkspacePackages(ctx.rootDir);
     const packages = flags.package
       ? allPackages.filter((pkg) => pkg.name === flags.package || pkg.path === flags.package)
