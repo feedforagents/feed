@@ -68,6 +68,7 @@ import {
   isRecord,
   arr,
   optStr,
+  profileBundleMatches,
   str,
 } from "./types.ts";
 
@@ -2618,11 +2619,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   const blocksAtStart = captureAuthorBlocks();
   const lower = handle.toLowerCase();
   const bundle = s.profileBundle;
-  const sameProfile =
-    bundle !== null &&
-    (bundle.summary.handle.toLowerCase() === lower ||
-      bundle.id.toLowerCase() === lower ||
-      bundle.orgMeta?.ticker?.toLowerCase() === lower);
+  const sameProfile = bundle !== null && profileBundleMatches(bundle, lower);
   const followSeqAtStart = followSeqSnapshot(bundle && sameProfile ? profileIdentityKeys(bundle) : [lower]);
   const followCommitAtStart = followCommitSeq;
   setStoreState({
@@ -2674,7 +2671,7 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
     return;
   }
   const cur = getStoreSnapshot().profileBundle;
-  if (!res.ok && res.status !== 404 && cur !== null && cur.summary.handle.toLowerCase() === handle.toLowerCase()) {
+  if (!res.ok && res.status !== 404 && cur !== null && profileBundleMatches(cur, handle)) {
     setStoreState({ profileLoading: false, profileLoadFailed: false });
     setErrorNotice(res.message);
     return;
@@ -2719,10 +2716,7 @@ function isProfileHandleCurrent(handle: string): boolean {
   const cur = getStoreSnapshot();
   const lower = handle.toLowerCase();
   const bundle = cur.profileBundle;
-  const bundleMatches = (key: string | null) =>
-    bundle !== null &&
-    key !== null &&
-    (bundle.summary.handle.toLowerCase() === key || bundle.id.toLowerCase() === key || bundle.orgMeta?.ticker?.toLowerCase() === key);
+  const bundleMatches = (key: string | null) => bundle !== null && key !== null && profileBundleMatches(bundle, key);
   return (
     cur.route === "Profile" &&
     (cur.profileHandle?.toLowerCase() === lower || (bundleMatches(lower) && (cur.profileHandle === null || bundleMatches(cur.profileHandle.toLowerCase()))))

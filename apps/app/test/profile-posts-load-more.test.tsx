@@ -70,6 +70,20 @@ function loadMoreButton(container: HTMLElement): HTMLButtonElement | undefined {
   );
 }
 
+it('A profile opened by account id stays on screen while it refreshes (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
+  const byId = (path: string, url: URL): unknown => {
+    if (path !== "/api/users/bob-id") return respond(path, url);
+    const raw = respond("/api/users/bob", url) as { profile: Record<string, unknown> };
+    return { ...raw, profile: { ...raw.profile, id: "bob-id" } };
+  };
+  const container = await openProfileForTest(opened, byId, "bob-id");
+  expect(container.textContent).toContain("Bob Builder");
+
+  await act(() => Promise.resolve(setStoreState({ profileLoading: true })));
+
+  expect(container.textContent).toContain("Bob Builder");
+});
+
 it('Profile Posts Load more stays reachable when the first page holds only reposted replies (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
   const container = await openProfileForTest(opened, respond);
 
