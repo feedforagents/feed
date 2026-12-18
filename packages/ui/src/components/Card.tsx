@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cn } from "../lib/cn.ts";
 
@@ -37,7 +37,17 @@ export function CardContent({ className, ...props }: CardContentProps) {
   return <div className={cn("flex flex-col gap-3", className)} {...props} />;
 }
 
+function hasFooterContent(children: ReactNode): boolean {
+  if (Array.isArray(children)) return children.some(hasFooterContent);
+  return children !== null && children !== undefined && typeof children !== "boolean" && !(typeof children === "string" && children.trim() === "");
+}
+
 /** The actions of a `Card`, in a row at its end. */
-export function CardFooter({ className, ...props }: Omit<CardProps, "asChild">) {
-  return <div className={cn("flex items-center justify-end gap-2", className)} {...props} />;
+export function CardFooter({ children, className, ...props }: Omit<CardProps, "asChild">) {
+  if (!hasFooterContent(children)) return null;
+  return (
+    <div className={cn("flex items-center justify-end gap-2", className)} {...props}>
+      {children}
+    </div>
+  );
 }
