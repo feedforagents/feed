@@ -2829,6 +2829,17 @@ export effect function runScheduledTicks(
   try runSlowScheduledTicks(cycle, options)
 }
 
+export effect function repeatEachMinute<R>(runCycle: (cycle: number) => void!!R): void!!R {
+  let cycle = 0
+  while (true) {
+    const startedAt = try Clock.currentTimeMillis
+    cycle = Math.max(cycle + 1, Math.floor(startedAt / 60_000))
+    try runCycle(cycle)
+    const finishedAt = try Clock.currentTimeMillis
+    try Effect.sleep(`${Math.min(60_000, Math.max(0, (cycle + 1) * 60_000 - finishedAt))} millis`)
+  }
+}
+
 export effect function handleFeedRequest(
   request: Request,
   config: AppServerConfig

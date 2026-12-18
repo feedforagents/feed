@@ -1,0 +1,36 @@
+// spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes"
+import { assert, it } from "@effect/vitest"
+import { TestClock } from "effect/testing"
+import { repeatEachMinute } from "../src/server/router.vibe"
+
+function check(run: () => void): void!! {
+  return orDie(Effect.try(run))
+}
+
+effect function loopCycles(start: number, runSeconds: (run: number) => number): ReadonlyArray<number>!! {
+  try TestClock.setTime(start)
+  const cycles: number[] = []
+  const loop = try Effect.forkChild(repeatEachMinute((cycle: number): void!! => effect {
+    cycles.push(cycle)
+    try Effect.sleep(`${runSeconds(cycles.length - 1)} seconds`)
+  }))
+  try TestClock.adjust("30 minutes")
+  try Fiber.interrupt(loop)
+  return cycles
+}
+
+it.effect('The local tick loop runs every minute index once when each run takes time, and moves to the current minute after a stall (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', effect () => {
+  const start = Date.UTC(2026, 11, 18, 10, 0, 30)
+  const first = Math.floor(start / 60_000)
+  const everyMinute = Array.from({ length: 31 }, (_, i) => first + i)
+  const steady = try loopCycles(start, () => 20)
+  const oneLongRun = try loopCycles(start, (run) => (run === 2 ? 70 : 20))
+  const stall = try loopCycles(start, (run) => (run === 2 ? 130 : 20))
+  const afterStall = everyMinute.filter((cycle) => cycle !== first + 3)
+  try check(() =>
+    assert.deepStrictEqual(
+      { steady, oneLongRun, stall },
+      { steady: everyMinute, oneLongRun: everyMinute, stall: afterStall }
+    )
+  )
+})
