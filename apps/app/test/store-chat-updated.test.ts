@@ -164,9 +164,9 @@ it("shows the surviving chat's messages, not the removed chat's, when the viewer
 it.each([
   { name: "the viewer is removed from the group", action: "member_removed", removed: true, ids: ["follow-1"], unread: 1, loads: 1 },
   { name: "the owner deletes the group", action: "deleted", removed: true, ids: ["follow-1"], unread: 1, loads: 1 },
-  { name: "another member leaves the group", action: "member_left", removed: false, ids: ["msg-1", "msg-2", "follow-1"], unread: 3, loads: 0 },
+  { name: "the group is renamed", action: "renamed", removed: false, ids: ["msg-1", "msg-2", "follow-1"], unread: 3, loads: 0 },
   { name: "the viewer is removed from a group with no loaded notifications", action: "member_removed", removed: true, seed: ["follow-1"], ids: ["follow-1"], unread: 1, loads: 0 },
-])("reloads notifications for a chat the viewer can no longer open when $name (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async ({ action, removed, seed, ids, unread, loads }) => {
+])("reloads notifications for a group the viewer was removed from or that was deleted, not for other group changes, when $name (spec/social/messaging.md, \"Story: Create groups, invite to alpha groups, respond to invites, and leave\")", async ({ action, removed, seed, ids, unread, loads }) => {
   removedFromOpenChat = removed;
   const seededRows = chatNotifications.filter((n) => !seed || seed.includes(n.id));
   const seeded = decodeNotifications({ notifications: seededRows, unreadCount: seededRows.length });

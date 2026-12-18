@@ -619,14 +619,18 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
   if (eventType.startsWith("chat.") || eventType === "alpha.invite") {
     if (!s.viewer) return;
     const chatId = data ? optStr(data.chatId) : null;
+    const action = data ? optStr(data.action) : null;
+    if (
+      eventType === "chat.updated"
+      && (action === "deleted" || action === "member_removed" || action === "member_left")
+      && s.notifications.some((n) => n.chatId === chatId)
+    ) {
+      void runDomainRefresh("notifications", () => loadNotifications());
+    }
     void runDomainRefresh("chats", async () => {
       const live = getStoreSnapshot();
       if (eventType === "chat.updated") {
         await loadChats(live.route === "Chats");
-        const after = getStoreSnapshot();
-        if (chatId && !after.chats.some((c) => c.id === chatId) && after.notifications.some((n) => n.chatId === chatId)) {
-          await loadNotifications();
-        }
         return;
       }
       if (live.route === "Chats" && chatId && chatId === live.selectedChatId) {
