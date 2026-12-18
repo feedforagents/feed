@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn, focusRing } from "../lib/cn.ts";
@@ -70,7 +70,17 @@ export function SheetTitle({ className, ...props }: SheetTitleProps) {
   return <DialogPrimitive.Title className={cn(heading, className)} {...props} />;
 }
 
+function hasContent(children: ReactNode): boolean {
+  if (Array.isArray(children)) return children.some(hasContent);
+  return children !== null && children !== undefined && typeof children !== "boolean" && !(typeof children === "string" && children.trim() === "");
+}
+
 /** Supporting description text inside a sheet drawer. */
-export function SheetDescription({ className, ...props }: SheetDescriptionProps) {
-  return <DialogPrimitive.Description className={cn(description, className)} {...props} />;
+export function SheetDescription({ children, className, ...props }: SheetDescriptionProps) {
+  if (!hasContent(children)) return null;
+  return (
+    <DialogPrimitive.Description className={cn(description, className)} {...props}>
+      {children}
+    </DialogPrimitive.Description>
+  );
 }
