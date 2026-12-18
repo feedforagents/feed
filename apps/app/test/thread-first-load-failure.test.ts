@@ -6,14 +6,17 @@ import { openThread } from "../src/web/store-world.ts";
 import { jsonPayload, postRaw, resetWorldFeedStore, stubFetchUrl } from "./moderation-fixtures.ts";
 
 let threadStatus = 200;
+let threadEmpty = false;
 
 beforeEach(() => {
   threadStatus = 200;
+  threadEmpty = false;
   stubFetchUrl((url) => {
     if (url.includes("/api/posts/post-1?")) {
       if (threadStatus !== 200) {
         return Promise.resolve(jsonPayload({ message: threadStatus === 404 ? "Post not found" : "Thread failed" }, threadStatus));
       }
+      if (threadEmpty) return Promise.resolve(jsonPayload({}));
       return Promise.resolve(jsonPayload({
         post: postRaw({ id: "post-1" }),
         parentPost: null,
@@ -54,10 +57,14 @@ it("keeps a missing post as not-found, not a load failure (spec/app/navigation.m
   expect(s.threadLoadFailed).toBe(false);
 });
 
-it("drops the shown thread when a refresh finds the post gone (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", async () => {
+it.each([
+  { answer: "a 404", status: 404, empty: false },
+  { answer: "an OK answer with no thread", status: 200, empty: true },
+])("drops the shown thread when a refresh gets $answer (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", async ({ status, empty }) => {
   await openThread("post-1");
   expect(getStoreSnapshot().activeThread?.post.card.id).toBe("post-1");
-  threadStatus = 404;
+  threadStatus = status;
+  threadEmpty = empty;
   await openThread("post-1", "newest");
   expect(getStoreSnapshot()).toMatchObject({ activeThread: null, threadLoadFailed: false, errorMessage: "Post not found" });
 });
