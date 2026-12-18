@@ -35,7 +35,9 @@ export type ButtonProps = ComponentProps<"button"> &
   };
 
 /** An action a person can take. Give one without text, such as an icon, an `aria-label`. */
-export function Button({ variant, size, shape, loading = false, asChild = false, type = "button", disabled, className, children, ...props }: ButtonProps) {
+export function Button({ variant, size, shape, loading = false, asChild = false, type: typeProp = "button", disabled, className, children, ...props }: ButtonProps) {
+  const normalizedType = typeof typeProp === "string" ? typeProp.trim().toLowerCase() : "";
+  const type = normalizedType === "submit" || normalizedType === "reset" ? normalizedType : "button";
   const Comp = asChild ? Slot : "button";
   const off = disabled || loading;
   const state = asChild
