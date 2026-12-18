@@ -88,7 +88,7 @@ import {
   subscribeStore,
   toggleWatchlistItem,
 } from "./store-core.ts";
-import type { ExploreBrowseTab, ExploreSearchTab } from "./store-core.ts";
+import type { ExploreBrowseTab, ExploreSearchTab, StoreState } from "./store-core.ts";
 import {
   clearNotifications,
   closeFollowList,
@@ -484,12 +484,17 @@ function parseSseData(raw: unknown): Record<string, unknown> | null {
   }
 }
 
+function showsRailMarkets(s: StoreState): boolean {
+  return s.route !== "Markets" && currentUiMode(s) === "GameMode";
+}
+
 function refreshActiveRouteIfStale(minGapMs: number): void {
   const now = Date.now();
   if (now - lastFallbackRefreshAt < minGapMs) return;
   lastFallbackRefreshAt = now;
   const s = getStoreSnapshot();
   if (s.route === "AuthEmail") return;
+  if (showsRailMarkets(s)) void runDomainRefresh("rail", reloadMarketsQuietly);
   void runDomainRefresh("feed", async () => {
     await loadWorldStatus();
     if (s.route === "Home") {
@@ -605,7 +610,7 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
         }
       });
     }
-    if (eventType === "market.resolved" && s.route !== "Markets" && currentUiMode(s) === "GameMode") {
+    if (eventType === "market.resolved" && showsRailMarkets(s)) {
       void runDomainRefresh("rail", reloadMarketsQuietly);
     }
     if (s.route === "Explore") {

@@ -7,6 +7,7 @@ import { loadMarkets } from "../src/web/store-world.ts";
 import { installFetch, marketsResponse, unexpectedResponse } from "./deferred-fetch.ts";
 
 let marketsStatus = 200;
+let sseClock = Date.now();
 
 function installMarketsFetch(): void {
   marketsStatus = 200;
@@ -30,6 +31,7 @@ function seedMarkets(): void {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -62,7 +64,13 @@ describe("markets load failure", () => {
     { route: "Home", mode: "game", eventType: "market.resolved", status: 500, loads: 1 },
     { route: "Home", mode: "social", eventType: "market.resolved", status: 200, loads: 0 },
     { route: "Home", mode: "game", eventType: "market.prediction", status: 200, loads: 0 },
-  ] as const)('reloads the right rail markets quietly on $eventType on $route in $mode mode (status $status) (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async ({ route, mode, eventType, status, loads }) => {
+    { route: "Home", mode: "game", eventType: "error", status: 200, loads: 1 },
+    { route: "Leaderboard", mode: "game", eventType: "error", status: 200, loads: 1 },
+    { route: "Home", mode: "social", eventType: "error", status: 200, loads: 0 },
+    { route: "Markets", mode: "game", eventType: "error", status: 200, loads: 1 },
+  ] as const)('reloads the right rail markets quietly on SSE $eventType on $route in $mode mode (status $status) (spec/markets/prediction.md, "Story: Open and trade a prediction market")', async ({ route, mode, eventType, status, loads }) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime((sseClock += 60_000));
     installStubEventSource();
     let marketLoads = 0;
     installFetch((url, method) => {
@@ -76,6 +84,7 @@ describe("markets load failure", () => {
     setStoreState({ route, viewer: null, localUiMode: mode });
     reconnectRealtime();
     eventSources.at(-1)?.dispatchEvent(new MessageEvent(eventType, { data: JSON.stringify({ type: eventType, marketId: "pred-a" }) }));
+    await vi.waitFor(() => expect(marketLoads).toBe(loads));
     await vi.waitFor(() => expect(getStoreSnapshot().marketsLoading).toBe(false));
     await Promise.resolve();
     const s = getStoreSnapshot();
