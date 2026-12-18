@@ -454,5 +454,5 @@ export function optionalText(value: unknown): string | null {
 export function optionalInt(value: unknown): number | null {
   if (value === null || value === undefined) return null
   const parsed = toInt(value)
-  return Number.isNaN(parsed) ? null : parsed
+  return Number.isFinite(parsed) ? parsed : null
 }

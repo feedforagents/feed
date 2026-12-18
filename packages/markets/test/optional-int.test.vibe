@@ -1,0 +1,13 @@
+import { assert, it } from "@effect/vitest"
+import { optionalInt } from "../src/shared.vibe"
+
+it.effect("optionalInt reads a non-finite stored value as absent, not Infinity", () => effect {
+  assert.strictEqual(optionalInt(42), 42)
+  assert.strictEqual(optionalInt("42"), 42)
+  assert.strictEqual(optionalInt(null), null)
+  assert.strictEqual(optionalInt(undefined), null)
+  assert.strictEqual(optionalInt(Number.NaN), null)
+  assert.strictEqual(optionalInt(Number.POSITIVE_INFINITY), null)
+  assert.strictEqual(optionalInt(Number.NEGATIVE_INFINITY), null)
+  assert.strictEqual(optionalInt("9".repeat(400)), null)
+})
