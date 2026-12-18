@@ -1200,14 +1200,16 @@ it.live('A provider that stalls mid-body times out within one 25 s deadline and 
   }))
 }), 60_000)
 
-it.effect('An NPC trade decided during a slow model reply is refused once its market expires before the trade runs (spec/markets/prediction.md, "Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact"; spec/markets/prediction.md, "Time advances monotonically, and expiry closes trading into pending proof generation"; spec/engine/npcLoop.md, "Each NPC tick starts with a budget-enforced step cap and loops ObserveFeed -> Decide -> Act")', () => scoped(effect {
+it.effect('An NPC trade decided during a slow model reply is refused once its market expires before the trade runs, also when the game clock leads the wall clock (spec/markets/prediction.md, "Buying YES or NO shares requires an open non-expired market, sufficient balance, and bounded odds impact"; spec/markets/prediction.md, "Time advances monotonically, and expiry closes trading into pending proof generation"; spec/engine/npcLoop.md, "Each NPC tick starts with a budget-enforced step cap and loops ObserveFeed -> Decide -> Act")', () => scoped(effect {
   const nowMs = Date.UTC(2026, 10, 23, 12, 0, 0)
+  const gameNowMs = nowMs + 3_600_000
   const expiringMarketId = "seed-market-1"
   const openMarketId = "seed-market-2"
   const provider = try acquireStalledProvider()
   try withSeededEngine(nowMs, withEnvOverrides({ SURPLUS_BASE_URL: provider.url }, effect {
-    try queryRows("UPDATE feed_prediction_markets SET status = 'open', expires_at = $2 WHERE id = $1", [expiringMarketId, nowMs + 10_000])
-    try queryRows("UPDATE feed_prediction_markets SET status = 'open', expires_at = $2 WHERE id = $1", [openMarketId, nowMs + 3_600_000])
+    try queryRows("UPDATE feed_world_state SET last_tick_at = $1 WHERE singleton = true", [gameNowMs])
+    try queryRows("UPDATE feed_prediction_markets SET status = 'open', expires_at = $2 WHERE id = $1", [expiringMarketId, gameNowMs + 10_000])
+    try queryRows("UPDATE feed_prediction_markets SET status = 'open', expires_at = $2 WHERE id = $1", [openMarketId, gameNowMs + 3_600_000])
     const tick = fork runNpcTick()
     try promise(() => provider.requested)
     try TestClock.adjust("20 seconds")
@@ -1235,7 +1237,7 @@ it.effect('An NPC trade decided during a slow model reply is refused once its ma
       assert.isAbove(summary.actorsCompleted, 0)
       assert.deepStrictEqual(byMarket.get(expiringMarketId), undefined)
       assert.isAbove(byMarket.get(openMarketId)?.count ?? 0, 0)
-      assert.isAtLeast(byMarket.get(openMarketId)?.firstAt ?? 0, nowMs + 20_000)
+      assert.isAtLeast(byMarket.get(openMarketId)?.firstAt ?? 0, gameNowMs + 20_000)
     })
   }))
 }))
