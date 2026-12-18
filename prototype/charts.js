@@ -103,7 +103,7 @@
       return x.toFixed(1) + "," + y.toFixed(1);
     });
     var area = "0," + h + " " + pts.join(" ") + " " + w + "," + h;
-    var col = colorVar || "var(--ok)";
+    var col = String(colorVar || "var(--ok)").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     return (
       '<svg viewBox="0 0 ' + w + " " + h + '" style="width:100%;height:' + h + 'px;display:block" aria-hidden="true">' +
       '<polygon points="' + area + '" fill="' + col + '" fill-opacity="0.14"/>' +
