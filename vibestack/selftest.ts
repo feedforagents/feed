@@ -3920,6 +3920,8 @@ function eachCheck() {
     assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, boxCopy), { TURBO_API: credentials.apiUrl, TURBO_TOKEN: boxCopy.boxToken }, "a box's copy of the credentials holds a box token and no write token");
     assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { ...credentials, ...boxCopy }), trusted, "the machine that holds the write token publishes with it");
     assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { apiUrl: credentials.apiUrl }), {}, "credentials without a token supply none");
+    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { apiUrl: credentials.apiUrl, writeToken: "  ", ...boxCopy }), { TURBO_API: credentials.apiUrl, TURBO_TOKEN: boxCopy.boxToken }, "a blank write token is absent, so the box token beside it is used");
+    assert.deepEqual(cacheCredentials({}, [], credentials.apiUrl, { apiUrl: credentials.apiUrl, writeToken: "", boxToken: " " }), {}, "blank tokens supply none");
     const root = scratch({});
     const names = ["first", "moved", "changed", "assemblies"];
     for (const name of names) {
