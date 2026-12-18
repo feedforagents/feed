@@ -3105,7 +3105,10 @@ async function toggleModeration(
     }
   }
   void loadNotifications();
-  void loadChats(false);
+  const verb = isBlock ? (active ? "Unblocked" : "Blocked") : (active ? "Unmuted" : "Muted");
+  void loadChats(false).then((refreshed) => {
+    if (!refreshed) setErrorNotice(`${verb} @${handle}, but the chat list failed to refresh.`);
+  });
   const cur = getStoreSnapshot();
   if (cur.profileBundle && cur.profileBundle.summary.handle.toLowerCase() === lower) {
     setStoreState({
@@ -3150,7 +3153,6 @@ async function toggleModeration(
   } else if (cur.route === "Settings") {
     void loadModerationLists();
   }
-  const verb = isBlock ? (active ? "Unblocked" : "Blocked") : (active ? "Unmuted" : "Muted");
   setStatusNotice(`${verb} @${handle}.`);
   if (active) {
     await loadFeed();

@@ -182,3 +182,20 @@ it.each([
   await (kind === "block" ? toggleBlock : toggleMute)("bob", active);
   await vi.waitFor(() => expect(getStoreSnapshot().chats.map((c) => c.unreadCount)).toEqual([after]));
 });
+
+it.each([
+  { kind: "block", active: false, verb: "Blocked" },
+  { kind: "mute", active: false, verb: "Muted" },
+] as const)(`A $kind change shows an error notice when the chat list reload fails (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")`, async ({ kind, active, verb }) => {
+  stubFetchUrl((url) => {
+    if (url.includes(`/api/users/bob/${kind}`)) return Promise.resolve(jsonPayload({}));
+    if (url === "/api/chats") return Promise.resolve(jsonPayload({ error: "unavailable" }, 500));
+    if (url === "/api/chats/invites") return Promise.resolve(jsonPayload({ invites: [] }));
+    if (url.startsWith("/api/notifications")) return Promise.resolve(jsonPayload(seededPayload));
+    return Promise.resolve(jsonPayload({}, 404));
+  });
+  seedNotifications();
+  setStoreState({ chats: decodeChats({ chats: [groupWithBob(2)] }, "alice") });
+  await (kind === "block" ? toggleBlock : toggleMute)("bob", active);
+  await vi.waitFor(() => expect(getStoreSnapshot().errorMessage).toBe(`${verb} @bob, but the chat list failed to refresh.`));
+});
