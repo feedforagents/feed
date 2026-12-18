@@ -57,16 +57,25 @@ it.effect('resolveLlmProviderKind honors LLM_PROVIDER instead of always preferri
     } finally {
       resetEnv(prior)
     }
-    // No selection (or an unknown one) keeps the historical precedence.
+    // Trimmed/cased spelling of a known provider still selects it.
+    prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: " Ollama " })
+    try {
+      assert.strictEqual(resolveLlmProviderKind(), "ollama")
+    } finally {
+      resetEnv(prior)
+    }
+    // No selection keeps the historical precedence.
     prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: "" })
     try {
       assert.strictEqual(resolveLlmProviderKind(), "surplus")
     } finally {
       resetEnv(prior)
     }
-    prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: "unknown-provider" })
+    // A non-empty unknown value (a typo) must not fall through to the
+    // paid-first precedence; it resolves to offline-fallback.
+    prior = swapEnv({ ...ALL_PROVIDERS, LLM_PROVIDER: "ollma" })
     try {
-      assert.strictEqual(resolveLlmProviderKind(), "surplus")
+      assert.strictEqual(resolveLlmProviderKind(), "offline-fallback")
     } finally {
       resetEnv(prior)
     }

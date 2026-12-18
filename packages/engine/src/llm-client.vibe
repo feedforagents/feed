@@ -53,14 +53,13 @@ function resolveLlmProviderConfig(): LlmProviderConfig {
   // LLM_PROVIDER (.env.example) selects one provider explicitly. When it
   // names a known provider, only that branch may run, so copying
   // .env.example with LLM_PROVIDER=ollama cannot silently spend through a
-  // paid provider whose keys are also present. An empty or unknown value
-  // keeps the historical precedence below.
+  // paid provider whose keys are also present. Only an unset or empty
+  // value keeps the historical precedence below; a non-empty unknown
+  // value (e.g. a typo) selects no branch and resolves to
+  // offline-fallback instead of silently spending through a paid provider.
   const selectedProvider = readEnv("LLM_PROVIDER")?.trim().toLowerCase()
   const providerSelected = (provider: LlmProviderKind): boolean =>
-    selectedProvider !== "surplus" &&
-    selectedProvider !== "openrouter" &&
-    selectedProvider !== "openai" &&
-    selectedProvider !== "ollama"
+    selectedProvider === undefined || selectedProvider === ""
       ? true
       : selectedProvider === provider
   const surplusUrl = readEnv("SURPLUS_BASE_URL")?.trim()
