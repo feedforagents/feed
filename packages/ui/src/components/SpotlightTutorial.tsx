@@ -72,6 +72,7 @@ export function SpotlightTutorial({
 
   const boundedIndex = Math.min(Math.max(stepIndex, 0), safeSteps.length - 1);
   const current = safeSteps[boundedIndex] ?? safeSteps[0];
+  const highlightLabel = current.highlightLabel?.trim() || undefined;
   const isFirst = boundedIndex === 0;
   const isLast = boundedIndex === safeSteps.length - 1;
   const StepIcon = STEP_ICONS[boundedIndex % STEP_ICONS.length] ?? Compass;
@@ -104,7 +105,7 @@ export function SpotlightTutorial({
               <span className="font-mono text-xs text-muted-foreground tabular-nums">
                 {boundedIndex + 1} / {safeSteps.length}
               </span>
-              {current.highlightLabel ? <Badge variant="info">{current.highlightLabel}</Badge> : null}
+              {highlightLabel ? <Badge variant="info">{highlightLabel}</Badge> : null}
             </div>
             <DialogTitle>{current.title}</DialogTitle>
           </div>
