@@ -774,7 +774,7 @@ function decodeMarketBadge(
       const resolvedOutcome = decodeBadgeResolvedOutcome(badgeRaw.resolvedOutcome ?? badgeRaw.resolved_outcome);
       const yesShares = optNum(badgeRaw.yesShares ?? badgeRaw.yes_shares);
       const noShares = optNum(badgeRaw.noShares ?? badgeRaw.no_shares);
-      const rawVolPts = optNum(badgeRaw.volumePts ?? badgeRaw.volume_pts);
+      const rawVolPts = optNum(badgeRaw.volumePts ?? badgeRaw.volume_pts ?? badgeRaw.volumePoints ?? badgeRaw.volume_points);
       const rawVolCents = optNum(badgeRaw.volumeCents ?? badgeRaw.volume_cents);
       const volumePts = rawVolPts ?? (rawVolCents !== null ? rawVolCents / 100 : null);
       const sparkline = decodeBadgeSparkline(badgeRaw.sparkline ?? badgeRaw.history);
@@ -896,7 +896,7 @@ export function decodePost(raw: unknown, viewerAccountId?: string | null): AppPo
       ...(marketBadge ? { marketBadge } : {}),
       likeCount: num(raw.likeCount ?? raw.like_count, 0),
       repostCount: num(raw.repostCount ?? raw.repost_count, 0),
-      replyCount: num(raw.replyCount ?? raw.reply_count, 0),
+      replyCount: num(raw.replyCount ?? raw.reply_count ?? raw.repliesCount ?? raw.replies_count, 0),
       liked: bool(raw.likedByViewer ?? raw.liked, false),
       reposted: bool(raw.repostedByViewer ?? raw.reposted, false),
       isOwn: Boolean(viewerAccountId && authorId && viewerAccountId === authorId),
@@ -1097,7 +1097,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const isNpc = str(entry.traderKind ?? entry.trader_kind) === "npc" || bool(entry.isNpc, false);
       const notionalCents = num(entry.notionalCents ?? entry.notional_cents, 0);
       const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
-      const sharesOrSize = num(entry.sharesOrSize ?? entry.shares_or_size, 0);
+      const sharesOrSize = num(entry.sharesOrSize ?? entry.shares_or_size ?? entry.sizeOrShares ?? entry.size_or_shares, 0);
       const createdAt = num(entry.createdAt ?? entry.created_at, 0);
       const bullish = rawSide.includes("long") || rawSide.includes("yes") || rawSide === "buy";
       const actionLabel = rawSide.replace(/_/gu, " ").toUpperCase();
