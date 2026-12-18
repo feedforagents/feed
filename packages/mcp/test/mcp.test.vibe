@@ -1307,6 +1307,20 @@ effect function runSeededTx<E, R>(run: (tx: Tx, now: number) => Effect.Effect<vo
   })
 }
 
+it.effect('list_markets with status all lists live prediction markets before resolved and cancelled ones', () =>
+  withSeededWorld(effect (authConfig) => {
+    try runSeededTx(effect (tx, now) => {
+      try tx.query("UPDATE feed_prediction_markets SET status = 'resolved', resolved_outcome = 'YES', resolved_at = $1 WHERE id = 'seed-market-1'", [now])
+      try tx.query("UPDATE feed_prediction_markets SET status = 'cancelled', resolved_at = $1 WHERE id = 'seed-market-2'", [now])
+    })
+    const page = unwrapToolPayload(try callMcpTool(206, "list_markets", { kind: "prediction", status: "all", limit: 2 }, authConfig))
+    const markets = page.predictionMarkets as ReadonlyArray<{ readonly id: string; readonly status: string }>
+    try check(() => {
+      assert.deepStrictEqual(markets.map((market) => [market.id, market.status]), [["seed-market-3", "open"], ["seed-market-4", "open"]])
+    })
+  })
+)
+
 it.effect(
   'get_market returns related articles for a perp ticker (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
   () => withSeededWorld(effect (authConfig) => {
