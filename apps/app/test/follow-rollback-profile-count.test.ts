@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadProfile, toggleFollow } from "../src/web/store-world.ts";
 import type { AppProfileBundle } from "../src/web/types.ts";
-import { aliceViewer, bobPostRaw, makeProfileBundle, resetModerationStore, stubFetchUrl } from "./moderation-fixtures.ts";
+import { aliceViewer, bobPostRaw, decodedPost, makeProfileBundle, resetModerationStore, stubFetchUrl } from "./moderation-fixtures.ts";
 
 const bobBundle = () => makeProfileBundle("bob", "Bob Trader", 6, 4, false);
 const aliceBundle = () => makeProfileBundle("alice", "Alice Player", 2, 4, true);
@@ -224,6 +224,27 @@ it('A follow that succeeds after the same profile refreshes resyncs the follower
   follow.resolve(Response.json({ following: true }));
   await pending;
   await expectProfileFollowing(7);
+});
+
+it.each([
+  { action: "unfollow", feedTab: "following", following: true, before: [bobPostRaw], server: [], feedLoads: 1 },
+  { action: "follow", feedTab: "following", following: false, before: [], server: [bobPostRaw], feedLoads: 1 },
+  { action: "unfollow", feedTab: "latest", following: true, before: [bobPostRaw], server: [], feedLoads: 0 },
+] as const)('A committed $action on the $feedTab tab leaves the Home feed equal to what the server lists for that tab (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")', async ({ feedTab, following, before, server, feedLoads }) => {
+  setStoreState({ viewer: aliceViewer, route: "Home", feedTab, feedPosts: before.map(decodedPost) });
+  const feedUrls: string[] = [];
+  stubFetchUrl((url) => {
+    if (url.includes("/api/feed")) {
+      feedUrls.push(url);
+      return Promise.resolve(Response.json({ items: server, nextCursor: null }));
+    }
+    return Promise.resolve(Response.json({ following: !following }));
+  });
+  await toggleFollow("bob", following);
+  await vi.waitFor(() => expect(feedUrls).toHaveLength(feedLoads));
+  const expected = feedLoads > 0 ? server : before;
+  await vi.waitFor(() => expect(getStoreSnapshot().feedPosts.map((p) => p.card.id)).toEqual(expected.map((p) => p.id)));
+  expect(feedUrls.every((url) => url.includes("tab=following"))).toBe(true);
 });
 
 function bobFollowingBundle() {

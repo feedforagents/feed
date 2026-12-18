@@ -3060,6 +3060,9 @@ export async function toggleFollow(handle: string, currentlyFollowing?: boolean)
     if (cur.route === "Profile" && curBundleHandle !== null && (curBundleHandle !== optimisticBundleHandle || targetStateStale || profileBundleGen !== optimisticBundleGen)) {
       void loadProfile(cur.profileBundle?.summary.handle);
     }
+    if (cur.feedTab === "following") {
+      void loadFeed();
+    }
     setStatusNotice(nextFollowing ? `Following @${handle}.` : `Unfollowed @${handle}.`);
   } finally {
     followInFlight.delete(lower);
