@@ -1325,7 +1325,7 @@ export function decodeLeaderboardEntry(entry: unknown, fallbackRank = 1): AppLea
   const positionValueCents = num(entry.positionValueCents ?? entry.position_value_cents, 0);
   const equityCents = num(entry.equityCents ?? entry.equity_cents, balanceCents + positionValueCents);
   const startingGrantCents = num(entry.startingGrantCents ?? entry.starting_grant_cents, 10000);
-  const netProfitCents = num(entry.netProfitCents ?? entry.net_profit_cents, Math.round(num(entry.netProfitPts, 0) * 100));
+  const netProfitCents = num(entry.netProfitCents ?? entry.net_profit_cents ?? entry.netProfitInCents ?? entry.net_profit_in_cents, Math.round(num(entry.netProfitPts, 0) * 100));
   const tradeCount = num(entry.tradeCount ?? entry.trade_count, 0);
   const wins = num(entry.wins, 0);
   const settledCount = num(entry.settledCount ?? entry.settled_count, 0);
@@ -1428,7 +1428,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         equityCents: num(econRec.equityCents ?? econRec.equity_cents, 0),
         startingGrantCents: num(econRec.startingGrantCents ?? econRec.starting_grant_cents, 10000),
         totalFeesPaidCents: num(econRec.totalFeesPaidCents ?? econRec.total_fees_paid_cents, 0),
-        netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents, 0),
+        netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents ?? econRec.netProfitInCents ?? econRec.net_profit_in_cents, 0),
       }
     : null;
   const ledger = arr(rec.ledger)
