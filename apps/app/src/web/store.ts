@@ -67,6 +67,7 @@ import {
   decrementSpaNavDepth,
   dismissToast,
   getStoreSnapshot,
+  hasAtRiskOpenPositions,
   hasInternalBackHistory,
   incrementSpaNavDepth,
   navRuntime,
@@ -586,6 +587,9 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
   if (eventType.startsWith("market.") || eventType === "world.tick") {
     if (eventType === "world.tick") {
       void loadWorldStatus();
+    }
+    if (eventType === "market.resolved" && s.viewer && currentUiMode(s) === "SocialMode" && hasAtRiskOpenPositions(s)) {
+      void runDomainRefresh("markets", loadPositionsSilent);
     }
     if (s.route === "Markets" || s.route === "Leaderboard") {
       void runDomainRefresh("markets", async () => {
