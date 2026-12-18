@@ -858,6 +858,11 @@ effect function listRelatedPerpArticles(perp: PerpMarketView, mode: PlayMode) {
   return try listArticlesForMarkets(marketIds, mode)
 }
 
+function liveMarketsFirst(markets: ReadonlyArray<PredictionMarketView>): ReadonlyArray<PredictionMarketView> {
+  const settled = (market: PredictionMarketView) => market.status === "resolved" || market.status === "cancelled"
+  return [...markets.filter((market) => !settled(market)), ...markets.filter(settled)]
+}
+
 effect function executePublicMarketTool(
   toolName: "list_markets" | "get_market" | "get_leaderboard",
   args: Record<string, unknown>,
@@ -880,7 +885,7 @@ effect function executePublicMarketTool(
       const limit = clampCount(asOptionalInt(args.limit), 25, 100)
       const statusParam = rawStatus === "open" ? "open" : rawStatus === "resolved" ? "resolved" : undefined
       const prediction = kind === "all" || kind === "prediction"
-        ? (try listPredictionMarkets(statusParam)).slice(0, limit).map(formatPredictionMarketForMcp)
+        ? liveMarketsFirst(try listPredictionMarkets(statusParam)).slice(0, limit).map(formatPredictionMarketForMcp)
         : []
       const perp = (kind === "all" || kind === "perp") && statusParam !== "resolved"
         ? (try listPerpMarkets()).slice(0, limit).map(formatPerpMarketForMcp)
