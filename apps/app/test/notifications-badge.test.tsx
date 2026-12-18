@@ -5,7 +5,7 @@ import type { Root } from "react-dom/client";
 import { expect, it } from "vitest";
 import { reconnectRealtime } from "../src/web/store.ts";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
-import { deletePost, loadChatMessages, toggleBlock } from "../src/web/store-world.ts";
+import { deletePost, loadChatMessages, loadNotifications, toggleBlock } from "../src/web/store-world.ts";
 import { decodeNotifications } from "../src/web/types.ts";
 import { eventSources, flush, installAppTestLifecycle, installMockNetwork, makeViewerSession, mountApp } from "./app-test-helpers.tsx";
 
@@ -58,7 +58,7 @@ const mockState = {
   notificationsOverride: null as { notifications: unknown[]; unreadCount: number } | null,
   markReadCalls: 0,
   server: null as { rows: ServerRow[]; bobBlocked: boolean } | null,
-  postDelete: null as { status: number; deleted: Set<string>; pastPage: number; loads: number } | null,
+  postDelete: null as { status: number; deleted: Set<string>; pastPage: number; loads: number; failLoadsAfter?: number } | null,
 };
 
 interface ServerRow {
@@ -114,6 +114,7 @@ function respondPostDelete(path: string, method: string): unknown {
   if (!postDelete) return undefined;
   if (path === "/api/notifications") {
     postDelete.loads += 1;
+    if (postDelete.failLoadsAfter !== undefined && postDelete.loads > postDelete.failLoadsAfter) return Response.json({ error: "unavailable" }, { status: 500 });
     const visible = postNotifications.filter((n) => !n.postId || !postDelete.deleted.has(n.postId));
     const pastPage = postDelete.deleted.has("post-gone") ? 0 : postDelete.pastPage;
     return { notifications: visible, unreadCount: visible.filter((n) => !n.read).length + pastPage };
@@ -299,6 +300,42 @@ it.each([
     unreadRows: unreadRowCount(container),
     loads: mockState.postDelete.loads,
   }).toEqual({ ids, unread, badge: String(unread), unreadRows: Math.min(unread, 4), loads });
+});
+
+it.each([
+  { name: "the viewer deletes the post", via: "delete", seed: ["follow-kept"], deletes: ["post-gone"], failReload: false, ids: ["reply-gone", "like-kept", "follow-kept"], unread: 3 },
+  { name: "a live event deletes the post", via: "event", seed: ["follow-kept"], deletes: ["post-gone"], failReload: false, ids: ["reply-gone", "like-kept", "follow-kept"], unread: 3 },
+  { name: "a second delete discards the load and the reload fails", via: "event", seed: ["reply-gone", "follow-kept"], deletes: ["post-gone", "reply-gone"], failReload: true, ids: ["like-kept", "follow-kept"], unread: 2 },
+])('a notifications load that started before a post was deleted does not bring back its notifications when $name (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async ({ via, seed, deletes, failReload, ids, unread }) => {
+  mockState.postDelete = { status: 200, deleted: new Set(), pastPage: 0, loads: 0 };
+  installMockNetwork(respond);
+  const { container } = await mountApp(opened);
+  await flush();
+  const seeded = postNotifications.filter((n) => seed.includes(n.id));
+  await seedNotificationsRoute({ notifications: seeded, unreadCount: seeded.length });
+  mockState.postDelete.loads = 0;
+  if (failReload) mockState.postDelete.failLoadsAfter = 1;
+
+  const inFlight = loadNotifications();
+  for (const postId of deletes) {
+    if (via === "delete") {
+      await act(() => deletePost(postId).then(() => undefined));
+    } else {
+      mockState.postDelete.deleted.add(postId);
+      act(() => {
+        if (eventSources.length === 0) reconnectRealtime();
+        eventSources.at(-1)?.dispatchEvent(new MessageEvent("post.deleted", { data: JSON.stringify({ postId, authorId: "alice" }) }));
+      });
+    }
+  }
+  await act(() => inFlight);
+  await flush();
+
+  expect({
+    ids: getStoreSnapshot().notifications.map((n) => n.item.id),
+    unread: getStoreSnapshot().unreadNotifications,
+    badge: notificationBadgeText(container),
+  }).toEqual({ ids, unread, badge: String(unread) });
 });
 
 it('mark all read stays available while an unread notification sits past the loaded page (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
