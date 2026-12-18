@@ -5,7 +5,7 @@ import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { reconnectRealtime } from "../src/web/store.ts";
 import { decodePost, decodeProfileBundle } from "../src/web/types.ts";
 import { makeViewerSession } from "./app-test-helpers.tsx";
-import { postRaw } from "./moderation-fixtures.ts";
+import { postRaw, stubFetchUrl } from "./moderation-fixtures.ts";
 
 const viewer = makeViewerSession();
 const parentRaw = postRaw({
@@ -150,6 +150,18 @@ it("sets the parent card reply count from a personalized post.created event (spe
   expect(parentReplyCounts()).toEqual(expectedReplyCounts(2));
   dispatchCreated({ parentReplyCount: 2 });
   expect(parentReplyCounts()).toEqual(expectedReplyCounts(2));
+});
+
+it("reloads the open thread when the live stream drops, so a reply sent during the gap shows (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", async () => {
+  const missedReply = postRaw({ id: "missed-reply", authorId: "bob", authorHandle: "bob", replyToPostId: "parent-post", content: "Sent while the stream was down" });
+  stubFetchUrl((url) => Promise.resolve(Response.json(
+    url.startsWith("/api/posts/parent-post?") ? { post: parentRaw, parentPost: null, ancestors: [], replies: [missedReply] } : {},
+  )));
+  setStoreState({ route: "PostDetail", activePostId: "parent-post", threadSort: "popular" });
+  StubEventSource.latest?.dispatchEvent(new Event("error"));
+  await vi.waitFor(() => {
+    expect(getStoreSnapshot().activeThread?.replies.map((r) => r.card.id)).toEqual(["missed-reply"]);
+  });
 });
 
 it("does not bump the parent count when post.created has no personalized parentReplyCount (spec/social/posts.md, \"Story: Create and delete posts with unified replies and attribution\")", () => {
