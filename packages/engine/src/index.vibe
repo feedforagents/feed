@@ -62,6 +62,7 @@ export {
 export {
   generateCompletion,
   hasLiveLlmProvider,
+  resolveLlmProviderKind,
   type CompletionRequest,
   type CompletionResult,
   type LlmProviderKind,
