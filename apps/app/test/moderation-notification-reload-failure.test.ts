@@ -2,7 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { loadNotifications, toggleBlock, toggleMute } from "../src/web/store-world.ts";
-import { decodeNotifications } from "../src/web/types.ts";
+import { decodeChats, decodeNotifications } from "../src/web/types.ts";
 import { aliceViewer, jsonPayload, resetModerationStore, stubFetchUrl } from "./moderation-fixtures.ts";
 
 const seededPayload = {
@@ -70,7 +70,7 @@ function gatedFirstNotifications(firstPayload: unknown) {
 afterEach(() => {
   vi.unstubAllGlobals();
   resetModerationStore();
-  setStoreState({ notifications: [], unreadNotifications: 0, notificationsLoading: false, mutedAccounts: [], errorMessage: null });
+  setStoreState({ notifications: [], unreadNotifications: 0, notificationsLoading: false, mutedAccounts: [], errorMessage: null, chats: [] });
 });
 
 it(`Muting an author hides their loaded notifications and badge count when the notifications reload fails (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")`, async () => {
@@ -161,4 +161,24 @@ it(`A mute response that returns after another account signs in does not remove 
   await pending;
   await vi.waitFor(() => expect(getStoreSnapshot().notificationsLoading).toBe(false));
   expectNotifications(["erin-bob", "erin-carol"], 2);
+});
+
+const groupWithBob = (unreadCount: number) => ({ id: "group-1", kind: "group", title: "Desk", memberCount: 3, unreadCount, lastMessageAt: Date.now() });
+
+it.each([
+  { kind: "block", active: false, before: 2, after: 0 },
+  { kind: "mute", active: false, before: 2, after: 0 },
+  { kind: "block", active: true, before: 0, after: 2 },
+  { kind: "mute", active: true, before: 0, after: 2 },
+] as const)(`A $kind change (was active: $active) reloads the chat list so the chat unread badge equals the server count (spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts")`, async ({ kind, active, before, after }) => {
+  stubFetchUrl((url) => {
+    if (url.includes(`/api/users/bob/${kind}`)) return Promise.resolve(jsonPayload({}));
+    if (url === "/api/chats") return Promise.resolve(jsonPayload({ chats: [groupWithBob(after)] }));
+    if (url === "/api/chats/invites") return Promise.resolve(jsonPayload({ invites: [] }));
+    return notificationsUnavailable();
+  });
+  seedNotifications();
+  setStoreState({ chats: decodeChats({ chats: [groupWithBob(before)] }, "alice") });
+  await (kind === "block" ? toggleBlock : toggleMute)("bob", active);
+  await vi.waitFor(() => expect(getStoreSnapshot().chats.map((c) => c.unreadCount)).toEqual([after]));
 });

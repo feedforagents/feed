@@ -3105,6 +3105,7 @@ async function toggleModeration(
     }
   }
   void loadNotifications();
+  void loadChats(false);
   const cur = getStoreSnapshot();
   if (cur.profileBundle && cur.profileBundle.summary.handle.toLowerCase() === lower) {
     setStoreState({
