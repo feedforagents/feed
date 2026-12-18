@@ -623,6 +623,10 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
       const live = getStoreSnapshot();
       if (eventType === "chat.updated") {
         await loadChats(live.route === "Chats");
+        const after = getStoreSnapshot();
+        if (chatId && !after.chats.some((c) => c.id === chatId) && after.notifications.some((n) => n.chatId === chatId)) {
+          await loadNotifications();
+        }
         return;
       }
       if (live.route === "Chats" && chatId && chatId === live.selectedChatId) {
