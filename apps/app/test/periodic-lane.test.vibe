@@ -1,0 +1,133 @@
+// spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes"
+import { assert, it } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld, Store, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { realtimeBusLayer } from "@repo/social"
+import { TestClock } from "effect/testing"
+import { runWorkerCronLane } from "../src/server/router.vibe"
+
+module slowModel {
+  import http from "node:http"
+  import type { AddressInfo } from "node:net"
+  import process from "node:process"
+
+  export interface SlowModel {
+    readonly url: string
+    whenHeld(count: number): Promise<void>
+    close(): void
+  }
+
+  const JSON_REPLY = JSON.stringify({
+    choices: [{
+      message: {
+        content: JSON.stringify({
+          title: "Wire desk sees calm open",
+          summary: "Traders watch rolling markets before the next window.",
+          body: "Desk notes on the rolling markets and the perp book.",
+          facts: [{ factText: "Port talks stalled harbor cranes for a second day.", category: "markets" }]
+        })
+      }
+    }]
+  })
+
+  const RSS_XML = "<rss><channel><item><title>Harbor cranes stall as port talks drag on</title></item></channel></rss>"
+
+  /** @throws {never} */
+  export function startSlowModel(): Promise<SlowModel> {
+    return new Promise((resolve, reject) => {
+      let held = 0
+      const waiters: Array<{ readonly count: number; readonly done: () => void }> = []
+      const wake = () => {
+        for (const waiter of waiters.filter((entry) => entry.count <= held)) {
+          waiters.splice(waiters.indexOf(waiter), 1)
+          waiter.done()
+        }
+      }
+      const server = http.createServer((request, response) => {
+        if (request.url === "/rss") {
+          response.writeHead(200, { "content-type": "application/rss+xml" })
+          response.end(RSS_XML)
+          return
+        }
+        let body = ""
+        request.on("data", (chunk: Buffer) => { body += chunk.toString("utf8") })
+        request.on("end", () => {
+          if (body.includes("\"response_format\"")) {
+            response.writeHead(200, { "content-type": "application/json" })
+            response.end(JSON_REPLY)
+            return
+          }
+          held += 1
+          wake()
+        })
+      })
+      server.on("listening", () => {
+        const bound = server.address() as AddressInfo
+        const url = `http://${bound.address}:${bound.port}`
+        process.env.SURPLUS_BASE_URL = url
+        process.env.FEED_RSS_URLS = `${url}/rss`
+        resolve({
+          url,
+          whenHeld: (count) => new Promise<void>((done) => {
+            waiters.push({ count, done })
+            wake()
+          }),
+          close: () => {
+            process.env.SURPLUS_BASE_URL = ""
+            process.env.FEED_RSS_URLS = "none"
+            server.closeAllConnections()
+            server.close()
+          }
+        })
+      })
+      server.on("error", reject)
+      server.listen(0, "127.0.0.1")
+    })
+  }
+}
+import { startSlowModel, type SlowModel } from slowModel
+
+function check(run: () => void): void!! {
+  return orDie(Effect.try(run))
+}
+
+effect function heldCalls(model: SlowModel, count: number): void!! {
+  try orDie(Effect.promise(() => model.whenHeld(count)))
+}
+
+it.effect('A midnight periodic lane still runs world facts and the article when the organization and RSS jobs use up the slow budget (spec/engine/worldClock.md, "Story: Schedule core world jobs and exclude retired routes")', effect () => {
+  provide Layer.merge(Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })), Layer.fresh(realtimeBusLayer)) {
+    const start = Date.UTC(2026, 11, 18, 0, 0, 0)
+    try TestClock.setTime(start)
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    const store = try Store
+    const model = try orDie(Effect.promise(() => startSlowModel()))
+    const lane = try Effect.forkChild(runWorkerCronLane("periodic-slow", Math.floor(start / 60_000)))
+    try heldCalls(model, 1)
+    try TestClock.adjust("25 seconds")
+    try heldCalls(model, 2)
+    try TestClock.adjust("20 seconds")
+    try Fiber.join(lane)
+    try sync(() => model.close())
+    const articles = try store.transaction((tx: Tx) => tx.query("SELECT title FROM feed_articles WHERE published_at >= $1 ORDER BY title", [start]))
+    const facts = try store.transaction((tx: Tx) => tx.query("SELECT fact_text FROM feed_world_facts WHERE created_at >= $1", [start]))
+    const health = try store.transaction((tx: Tx) => tx.query("SELECT job_name, last_status FROM feed_tick_health ORDER BY job_name"))
+    try runWorkerCronLane("periodic-slow", Math.floor(start / 60_000) + 5)
+    const nextRun = try store.transaction((tx: Tx) => tx.query("SELECT job_name, last_status FROM feed_tick_health ORDER BY job_name"))
+    try check(() => assert.deepStrictEqual(
+      {
+        articles: articles.map((row) => String(row.title)),
+        facts: facts.map((row) => String(row.fact_text)),
+        health: health.map((row) => `${String(row.job_name)}:${String(row.last_status)}`),
+        nextRun: nextRun.map((row) => `${String(row.job_name)}:${String(row.last_status)}`)
+      },
+      {
+        articles: ["Wire desk sees calm open"],
+        facts: ["Port talks stalled harbor cranes for a second day."],
+        health: ["article-tick:ok", "world-facts:ok"],
+        nextRun: ["article-tick:ok", "organization-tick:ok", "rss-refresh:ok", "world-facts:ok"]
+      }
+    ))
+  }
+}, 60_000)
