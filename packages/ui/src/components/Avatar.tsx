@@ -107,7 +107,8 @@ const groupOuterSizes = {
 
 /** Overlapping circular avatar stack for group chat threads. */
 export function GroupAvatar({ members, size = "md", className }: GroupAvatarProps) {
-  const [first, second] = members;
+  const visibleMembers = members.filter((member) => member.name.trim() || member.src?.trim());
+  const [first, second] = visibleMembers;
   if (!first) {
     return <Avatar name="Group" size={size === "lg" ? "md" : size} className={className} />;
   }
