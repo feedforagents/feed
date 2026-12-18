@@ -48,7 +48,7 @@ function ToastIcon({ tone }: { tone: ToastTone }) {
 
 /** Floating status banner styled with design tokens to report results without layout shift. */
 export function ToastBanner({
-  message,
+  message: messageProp,
   description,
   tone = "default",
   actionLabel,
@@ -57,6 +57,9 @@ export function ToastBanner({
   className,
   ...props
 }: ToastBannerProps) {
+  const normalizedMessage = messageProp.trim() || description?.trim() || "";
+  const normalizedDescription = messageProp.trim() ? description : undefined;
+  if (!normalizedMessage) return null;
   return (
     <div
       role={tone === "destructive" ? "alert" : "status"}
@@ -70,8 +73,8 @@ export function ToastBanner({
     >
       <ToastIcon tone={tone} />
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-foreground">{message}</p>
-        {description ? <p className="mt-0.5 text-xs text-muted-foreground">{description}</p> : null}
+        <p className="font-medium text-foreground">{normalizedMessage}</p>
+        {normalizedDescription ? <p className="mt-0.5 text-xs text-muted-foreground">{normalizedDescription}</p> : null}
       </div>
       {actionLabel && onAction ? (
         <button
