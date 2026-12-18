@@ -2183,6 +2183,7 @@ async function mutateAndClearGroupChat(
   setStoreState({
     selectedChatId: s.selectedChatId === chatId ? null : s.selectedChatId,
     chatMessages: s.selectedChatId === chatId ? [] : s.chatMessages,
+    chatThreadOpen: s.selectedChatId === chatId ? false : s.chatThreadOpen,
   });
   setStatusNotice(notice);
   await loadChats();
