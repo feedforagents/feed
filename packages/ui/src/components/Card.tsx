@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { cn } from "../lib/cn.ts";
 
@@ -17,9 +17,19 @@ export function Card({ asChild = false, className, ...props }: CardProps) {
   return <Comp className={cn("flex flex-col gap-4 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-sm", className)} {...props} />;
 }
 
+function hasContent(children: ReactNode): boolean {
+  if (Array.isArray(children)) return children.some(hasContent);
+  return children !== null && children !== undefined && typeof children !== "boolean" && !(typeof children === "string" && children.trim() === "");
+}
+
 /** The top header section of a `Card`. */
-export function CardHeader({ className, ...props }: CardHeaderProps) {
-  return <div className={cn("flex flex-col gap-1.5", className)} {...props} />;
+export function CardHeader({ children, className, ...props }: CardHeaderProps) {
+  if (!hasContent(children)) return null;
+  return (
+    <div className={cn("flex flex-col gap-1.5", className)} {...props}>
+      {children}
+    </div>
+  );
 }
 
 /** The name of what a `Card` holds. */
