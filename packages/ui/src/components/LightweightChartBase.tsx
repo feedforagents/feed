@@ -294,7 +294,7 @@ const DEFAULT_SCALE_MARGINS = { top: 0.1, bottom: 0.1 };
 export function LightweightChartBase({
   series,
   ariaLabel = "Interactive market chart",
-  height = 320,
+  height: heightProp = 320,
   fillHeight = false,
   timeRange,
   onTimeRangeChange,
@@ -314,6 +314,7 @@ export function LightweightChartBase({
   className,
   ...props
 }: LightweightChartBaseProps) {
+  const height = Number.isFinite(heightProp) && heightProp > 0 ? heightProp : 320;
   const hasAnyPoints = series.some((item) => item.data.length > 0);
 
   const mountChart = useCallback(
