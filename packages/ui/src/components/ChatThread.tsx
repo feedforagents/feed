@@ -312,7 +312,7 @@ export function ChatThread({
   onLeave,
   onBack,
   onPeerClick,
-  maxMessageChars = 500,
+  maxMessageChars: maxMessageCharsProp = 500,
   loading = false,
   disabled = false,
   className,
@@ -326,7 +326,9 @@ export function ChatThread({
 
   const blocked = disabled || loading || sending;
   const trimmed = draft.trim();
-  const overLimit = draft.length > maxMessageChars;
+  const normalizedMaxMessageChars =
+    Number.isFinite(maxMessageCharsProp) && maxMessageCharsProp > 0 ? Math.floor(maxMessageCharsProp) : 500;
+  const overLimit = draft.length > normalizedMaxMessageChars;
   const canSend = !blocked && trimmed.length > 0 && !overLimit && Boolean(onSendMessage);
   const badge = chatTypeBadge[chatType];
   const showOwnerMenu = chatType === "UserGroup" && isGroupOwner && Boolean(onRenameGroup || onRemoveMember || onDeleteGroup);
