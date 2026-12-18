@@ -1240,6 +1240,10 @@ export async function loadTrendingTag(tag: string): Promise<void> {
     parse: (raw) => decodeFeedPage(raw, viewerId),
   });
   if (reqSeq !== exploreRequestSeq) return;
+  if (getStoreSnapshot().activeTrendingTag !== cleanTag) {
+    setStoreState({ exploreLoading: false });
+    return;
+  }
   if (res.ok) {
     exploreLoadedTag = loadedTag;
     const cur = getStoreSnapshot();

@@ -9,6 +9,7 @@ import { makeExploreSearchPayload, stubFetchUrl } from "./moderation-fixtures.ts
 const deletedPostIds = new Set<string>();
 const tagRequests: string[] = [];
 let worldStatusGate: Promise<void> = Promise.resolve();
+let trendingGate: Promise<void> = Promise.resolve();
 
 function post(id: string, content: string) {
   return { id, authorId: "acct-alice", authorHandle: "alice", authorDisplayName: "Alice", content, createdAt: "2026-11-28T00:00:00.000Z" };
@@ -34,7 +35,7 @@ function stubTagLoads(failingTags: ReadonlySet<string>) {
     if (trending?.[1]) {
       const tag = decodeURIComponent(trending[1]);
       tagRequests.push(tag);
-      return failingTags.has(tag) ? errorResponse("Trending unavailable") : trendingResponse(tag, `${tag}-1`);
+      return trendingGate.then(() => (failingTags.has(tag) ? errorResponse("Trending unavailable") : trendingResponse(tag, `${tag}-1`)));
     }
     const explore = /\/api\/explore\?q=([^&]*)/.exec(url);
     if (explore) {
@@ -45,7 +46,7 @@ function stubTagLoads(failingTags: ReadonlySet<string>) {
   });
 }
 
-function expectTagView(tag: string, postIds: ReadonlyArray<string>, errorMessage: string | null) {
+function expectTagView(tag: string | null, postIds: ReadonlyArray<string>, errorMessage: string | null) {
   const s = getStoreSnapshot();
   expect(s.activeTrendingTag).toBe(tag);
   expect(s.explore.posts.map((p) => p.card.id)).toEqual(postIds);
@@ -60,6 +61,7 @@ afterEach(() => {
   deletedPostIds.clear();
   tagRequests.length = 0;
   worldStatusGate = Promise.resolve();
+  trendingGate = Promise.resolve();
   eventSources.length = 0;
   setStoreState({
     route: "Home",
@@ -87,22 +89,33 @@ describe("trending tag load failure", () => {
   });
 
   it.each([
-    { view: "stays on the tag", hour: 1, openDuringRefresh: null, tag: "gardens", postIds: [], gardensLoads: 2 },
-    { view: "opens another tag during the refresh", hour: 2, openDuringRefresh: "orchards", tag: "orchards", postIds: ["orchards-1"], gardensLoads: 1 },
-  ])('a dropped live connection reloads the open tag only while the viewer $view (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async ({ hour, openDuringRefresh, tag, postIds, gardensLoads }) => {
+    { view: "stays on the tag", hour: 1, openDuringRefresh: null, leaveTo: null, tagFails: false, tag: "gardens", postIds: [], gardensLoads: 2 },
+    { view: "opens another tag during the refresh", hour: 2, openDuringRefresh: "orchards", leaveTo: null, tagFails: false, tag: "orchards", postIds: ["orchards-1"], gardensLoads: 1 },
+    { view: "goes Home while the tag reload fails", hour: 3, openDuringRefresh: null, leaveTo: "Home", tagFails: true, tag: null, postIds: ["gardens-1"], gardensLoads: 2 },
+    { view: "opens a post while the tag reload runs", hour: 4, openDuringRefresh: null, leaveTo: "PostDetail", tagFails: false, tag: null, postIds: ["gardens-1"], gardensLoads: 2 },
+  ] as const)('a dropped live connection reloads the open tag only while the viewer $view (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async ({ hour, openDuringRefresh, leaveTo, tagFails, tag, postIds, gardensLoads }) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.UTC(2026, 11, 18, hour));
-    stubTagLoads(new Set());
+    const failingTags = new Set<string>();
+    stubTagLoads(failingTags);
     installStubEventSource(eventSources);
     setStoreState({ route: "Explore" });
     await loadTrendingTag("gardens");
     reconnectRealtime();
     deletedPostIds.add("gardens-1");
+    if (tagFails) failingTags.add("gardens");
     let releaseWorldStatus = () => {};
     worldStatusGate = new Promise((resolve) => { releaseWorldStatus = resolve; });
+    let releaseTrending = () => {};
+    if (leaveTo) trendingGate = new Promise((resolve) => { releaseTrending = resolve; });
     eventSources.at(-1)?.dispatchEvent(new Event("error"));
     if (openDuringRefresh) await loadTrendingTag(openDuringRefresh);
     releaseWorldStatus();
+    if (leaveTo) {
+      await vi.waitFor(() => expect(tagRequests).toHaveLength(2));
+      setStoreState({ route: leaveTo, activeTrendingTag: null });
+      releaseTrending();
+    }
     await vi.waitFor(() => expectTagView(tag, postIds, null));
     for (let i = 0; i < 50; i += 1) await Promise.resolve();
     expectTagView(tag, postIds, null);
