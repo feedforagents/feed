@@ -94,11 +94,12 @@ it('Retrying after a failed first profile load clears the failure and shows the 
 });
 
 it.each([
-  { route: "handle", key: "bob" },
-  { route: "account id", key: "bob-id" },
-])('A failed refresh of the displayed profile opened by $route keeps it and is not a first-load failure (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async ({ key }) => {
+  { route: "handle", key: "bob", identity: {} },
+  { route: "account id", key: "bob-id", identity: { id: "bob-id" } },
+  { route: "org ticker", key: "BOBX", identity: { orgMeta: { ticker: "BOBX", orgType: "company" } } },
+])('A failed refresh of the displayed profile opened by $route keeps it and is not a first-load failure (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async ({ key, identity }) => {
   openProfileRoute(key);
-  setStoreState({ profileBundle: { ...makeProfileBundle("bob", "Bob Trader", 6, 4, false), id: key } });
+  setStoreState({ profileBundle: { ...makeProfileBundle("bob", "Bob Trader", 6, 4, false), ...identity } });
   stubFetchUrl(() => Promise.resolve(Response.json({ message: "Profile unavailable" }, { status: 500 })));
 
   await loadProfile(key);

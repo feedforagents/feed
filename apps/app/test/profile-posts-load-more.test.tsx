@@ -70,13 +70,16 @@ function loadMoreButton(container: HTMLElement): HTMLButtonElement | undefined {
   );
 }
 
-it('A profile opened by account id stays on screen while it refreshes (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async () => {
-  const byId = (path: string, url: URL): unknown => {
-    if (path !== "/api/users/bob-id") return respond(path, url);
+it.each([
+  { route: "account id", key: "bob-id", identity: { id: "bob-id" } },
+  { route: "org ticker", key: "BOBX", identity: { kind: "org", orgMeta: { ticker: "BOBX", orgType: "company" } } },
+])('A profile opened by $route stays on screen while it refreshes (spec/app/navigation.md, "Story: Browse public world content without a login wall")', async ({ key, identity }) => {
+  const byKey = (path: string, url: URL): unknown => {
+    if (path !== `/api/users/${key}`) return respond(path, url);
     const raw = respond("/api/users/bob", url) as { profile: Record<string, unknown> };
-    return { ...raw, profile: { ...raw.profile, id: "bob-id" } };
+    return { ...raw, profile: { ...raw.profile, ...identity } };
   };
-  const container = await openProfileForTest(opened, byId, "bob-id");
+  const container = await openProfileForTest(opened, byKey, key);
   expect(container.textContent).toContain("Bob Builder");
 
   await act(() => Promise.resolve(setStoreState({ profileLoading: true })));
