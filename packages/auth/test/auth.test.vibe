@@ -52,6 +52,7 @@ import {
   type CloudflareEmailMessage
 } from "../src/index.vibe"
 import { insertCloudAccountTx } from "../src/phone-auth.vibe"
+import { consumeRateLimitWindowInTx } from "../src/rate-limit.vibe"
 
 module node {
   import { createHash, createHmac } from "node:crypto"
@@ -1917,3 +1918,42 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('A zero rate limit admits nothing, on the first consume or a window rollover (spec/shared/limits.md, "Web and MCP always see identical capacity, and consuming via one reduces the other")', () => effect {
+  const nowMs = Math.floor(Date.now() / 3_600_000) * 3_600_000
+  try TestClock.setTime(nowMs)
+  try withFeedStore(effect {
+    const store = try Store
+    const consumeZero = (scopeKey: string, now: number) => store.transaction((tx: Tx) =>
+      consumeRateLimitWindowInTx(tx, {
+        scopeKey,
+        limit: 0,
+        windowMs: 3_600_000,
+        action: "post",
+        message: "Hourly post rate limit exceeded.",
+        now
+      })
+    )
+    const first = try expectRateLimited(consumeZero("zero-limit:first", nowMs))
+    const rowsAfterFirst = try sqlQuery(
+      "SELECT count FROM feed_rate_limits WHERE scope_key = $1",
+      ["zero-limit:first"]
+    )
+    try sqlQuery(
+      "INSERT INTO feed_rate_limits (scope_key, window_start, count) VALUES ($1, $2, 1)",
+      ["zero-limit:rollover", nowMs - 3_600_000]
+    )
+    const rollover = try expectRateLimited(consumeZero("zero-limit:rollover", nowMs))
+    const rowsAfterRollover = try sqlQuery(
+      "SELECT window_start, count FROM feed_rate_limits WHERE scope_key = $1",
+      ["zero-limit:rollover"]
+    )
+    try check(() => {
+      assert.strictEqual(first.tag, "RateLimited")
+      assert.strictEqual(rollover.tag, "RateLimited")
+      assert.strictEqual(rowsAfterFirst.length, 0)
+      assert.strictEqual(toInt(rowsAfterRollover[0]?.window_start), nowMs - 3_600_000)
+      assert.strictEqual(toInt(rowsAfterRollover[0]?.count), 1)
+    })
+  })
+})
