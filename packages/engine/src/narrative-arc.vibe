@@ -147,7 +147,8 @@ function findMatchedOrgIds(text: string): ReadonlySet<string> {
   for (const org of organizations) {
     const idMatch = org.id.length >= 3 && lower.includes(org.id.toLowerCase())
     const nameMatch = org.name.length >= 3 && lower.includes(org.name.toLowerCase())
-    const tickerMatch = Boolean(org.ticker && new RegExp(`\\b${org.ticker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text))
+    const ticker = org.ticker?.toUpperCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const tickerMatch = Boolean(ticker && (new RegExp(`\\$${ticker}\\b`, "i").test(text) || new RegExp(`\\b${ticker}\\b`).test(text)))
     if (idMatch || nameMatch || tickerMatch) {
       matched.add(org.id)
     }
