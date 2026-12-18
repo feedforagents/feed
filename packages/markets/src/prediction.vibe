@@ -473,7 +473,7 @@ export effect function listPredictionMarkets(status?: "open" | "resolved" | "can
             [now]
           )
         : try tx.query(
-            `${publicMarketWithVolumeSql} WHERE m.status = $1 ORDER BY m.resolved_at DESC NULLS LAST, m.created_at DESC`,
+            `${publicMarketWithVolumeSql} WHERE m.status = $1 ORDER BY m.resolved_at DESC NULLS LAST, m.created_at DESC, m.id DESC`,
             [status]
           )
     return rows.map((row) => toPredictionMarketView(row))
