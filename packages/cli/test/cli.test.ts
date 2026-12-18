@@ -73,6 +73,16 @@ describe("project CLI", () => {
     });
   });
 
+  test("global boolean flags accept an explicit true or false value", async () => {
+    const structured = createRecorder();
+    expect(await runCli({ argv: ["--json=true", "help"], commands, rootDir: templateRoot, cwd: templateRoot, io: structured.io })).toBe(0);
+    expect((parseJson(structured.out()) as { readonly ok: boolean }).ok).toBe(true);
+
+    const human = createRecorder();
+    expect(await runCli({ argv: ["status", "--json=false", "--help=false"], commands, rootDir: templateRoot, cwd: templateRoot, io: human.io })).toBe(0);
+    expect(human.out()).not.toContain('"ok"');
+  });
+
   test("status inspects workspace packages and specs and supports filtering", async () => {
     const all = createRecorder();
     expect(await runCli({ argv: ["status", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: all.io })).toBe(0);
