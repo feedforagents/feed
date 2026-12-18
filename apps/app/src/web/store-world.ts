@@ -574,6 +574,9 @@ export function removePostAcrossStore(
           }
       : null,
   });
+  notificationsDroppedPosts.set(postId, ++notificationsPostDropSeq);
+  const needsServerSync = hasUnreadPastLoadedPage(getStoreSnapshot());
+  if (dropNotifications((n) => n.postId === postId) && needsServerSync) void loadNotifications();
 }
 
 function filterAuthorOutOfFeeds(handle: string, clearTraderActivity = false): void {
@@ -1450,6 +1453,7 @@ export function resetAccountLoads(): void {
   feedLoadedTab = "latest";
   authorHiddenAtSeq.clear();
   notificationsDroppedActors.clear();
+  notificationsDroppedPosts.clear();
   authorBlockedAtSeq.clear();
 }
 
@@ -1973,9 +1977,7 @@ export async function markChatRead(chatId: string): Promise<void> {
       chats: s.chats.map((c) => (c.id === chatId ? { ...c, unreadCount: 0 } : c)),
     });
   }
-  const mode = currentUiMode(s);
-  const loadedUnread = s.notifications.filter((n) => isNotificationVisibleInMode(n, mode) && !n.item.read).length;
-  const needsServerSync = s.unreadNotifications > loadedUnread;
+  const needsServerSync = hasUnreadPastLoadedPage(s);
   if (chatNotificationIds.size > 0) {
     let cleared = 0;
     const notifications = s.notifications.map((n) => {
@@ -2404,6 +2406,8 @@ let notificationsLoadCount = 0;
 let notificationsMutationCount = 0;
 let notificationsIdsBeforeMutation = new Set<string>();
 const notificationsDroppedActors = new Map<string, number>();
+let notificationsPostDropSeq = 0;
+const notificationsDroppedPosts = new Map<string, number>();
 
 function invalidateNotificationsLoads(): void {
   notificationsLoadCount += 1;
@@ -2419,7 +2423,15 @@ function actorDroppedSince(n: AppNotification, mutationCountAtStart: number): bo
   return actor !== undefined && (notificationsDroppedActors.get(actor) ?? 0) > mutationCountAtStart;
 }
 
-function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[], mutationCountAtStart: number): boolean {
+function postDroppedSince(n: AppNotification, postDropsAtStart: number): boolean {
+  return n.postId !== null && (notificationsDroppedPosts.get(n.postId) ?? 0) > postDropsAtStart;
+}
+
+function unreadVisibleCount(list: readonly AppNotification[], mode: ReturnType<typeof currentUiMode>): number {
+  return list.filter((n) => isNotificationVisibleInMode(n, mode) && !n.item.read).length;
+}
+
+function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[], mutationCountAtStart: number, postDropsAtStart: number): boolean {
   const s = getStoreSnapshot();
   const payloadIds = new Set(items.map((n) => n.item.id));
   const merged: AppNotification[] = [];
@@ -2427,7 +2439,7 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
     const local = s.notifications.find((l) => l.item.id === n.item.id);
     if (local) {
       merged.push(local);
-    } else if (!notificationsIdsBeforeMutation.has(n.item.id) && !actorDroppedSince(n, mutationCountAtStart)) {
+    } else if (!notificationsIdsBeforeMutation.has(n.item.id) && !actorDroppedSince(n, mutationCountAtStart) && !postDroppedSince(n, postDropsAtStart)) {
       merged.push(n);
     }
   }
@@ -2443,21 +2455,30 @@ function mergeNotificationsFromDiscardedRefetch(items: readonly AppNotification[
   return true;
 }
 
-function dropActorNotifications(handle: string): void {
-  const lower = handle.toLowerCase();
+function hasUnreadPastLoadedPage(s: StoreState): boolean {
+  return s.unreadNotifications > unreadVisibleCount(s.notifications, currentUiMode(s));
+}
+
+function dropNotifications(isDropped: (n: AppNotification) => boolean): boolean {
   const cur = getStoreSnapshot();
-  const isActor = (n: AppNotification): boolean => n.item.actorHandle?.toLowerCase() === lower;
-  const kept = cur.notifications.filter((n) => !isActor(n));
-  if (kept.length === cur.notifications.length) return;
+  const kept = cur.notifications.filter((n) => !isDropped(n));
+  if (kept.length === cur.notifications.length) return false;
   captureNotificationIdsBeforeMutation();
   invalidateNotificationsLoads();
-  notificationsDroppedActors.set(lower, notificationsMutationCount);
   const mode = currentUiMode(cur);
-  const removedUnread = cur.notifications.filter((n) => isActor(n) && !n.item.read && isNotificationVisibleInMode(n, mode)).length;
+  const removedUnread = unreadVisibleCount(cur.notifications, mode) - unreadVisibleCount(kept, mode);
   setStoreState({
     notifications: kept,
     unreadNotifications: Math.max(0, cur.unreadNotifications - removedUnread),
   });
+  return true;
+}
+
+function dropActorNotifications(handle: string): void {
+  const lower = handle.toLowerCase();
+  if (dropNotifications((n) => n.item.actorHandle?.toLowerCase() === lower)) {
+    notificationsDroppedActors.set(lower, notificationsMutationCount);
+  }
 }
 
 export async function loadNotifications(): Promise<void> {
@@ -2465,6 +2486,7 @@ export async function loadNotifications(): Promise<void> {
   if (!viewerId) return;
   const loadId = ++notificationsLoadCount;
   const mutationCount = notificationsMutationCount;
+  const postDropsAtStart = notificationsPostDropSeq;
   const resetsAtStart = accountResetSeq;
   setStoreState({ notificationsLoading: true });
   const res = await requestJson("/api/notifications", { parse: decodeNotifications });
@@ -2472,15 +2494,18 @@ export async function loadNotifications(): Promise<void> {
   if (loadId !== notificationsLoadCount) {
     if (getStoreSnapshot().viewer?.accountId !== viewerId) return;
     setStoreState({ notificationsLoading: false });
-    if (mutationCount !== notificationsMutationCount && res.ok && mergeNotificationsFromDiscardedRefetch(res.data.items, mutationCount)) {
+    if (mutationCount !== notificationsMutationCount && res.ok && mergeNotificationsFromDiscardedRefetch(res.data.items, mutationCount, postDropsAtStart)) {
       void loadNotifications();
     }
     return;
   }
   if (res.ok) {
+    const items = res.data.items.filter((n) => !postDroppedSince(n, postDropsAtStart));
+    const mode = currentUiMode(getStoreSnapshot());
+    const droppedUnread = unreadVisibleCount(res.data.items, mode) - unreadVisibleCount(items, mode);
     setStoreState({
-      notifications: res.data.items,
-      unreadNotifications: res.data.unreadCount,
+      notifications: items,
+      unreadNotifications: Math.max(0, res.data.unreadCount - droppedUnread),
       notificationsLoading: false,
     });
     return;
