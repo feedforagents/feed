@@ -27,18 +27,18 @@
 
   function renderTaggedText(text, isGame) {
     var safe = esc(text);
-    return safe.replace(/(\$[A-Z]{2,8}|@[a-zA-Z0-9_]+|#[a-zA-Z0-9_]+)/g, function (tok) {
+    return safe.replace(/(^|[^\w@#$])(\$[A-Z]{2,8}|@[a-zA-Z0-9_]+|#[a-zA-Z0-9_]+)(?!\w)/g, function (match, prefix, tok) {
       if (tok[0] === "$") {
         var ticker = tok.slice(1);
-        if (!isGame) return '<span class="tag-plain">' + tok + "</span>";
-        return '<button type="button" class="tag-link mono" data-act="open-perp" data-ticker="' + ticker + '">' + tok + "</button>";
+        if (!isGame) return prefix + '<span class="tag-plain">' + tok + "</span>";
+        return prefix + '<button type="button" class="tag-link mono" data-act="open-perp" data-ticker="' + ticker + '">' + tok + "</button>";
       }
       if (tok[0] === "@") {
         var h = tok.slice(1).toLowerCase();
-        return '<button type="button" class="tag-link" data-act="open-profile" data-handle="' + h + '">' + tok + "</button>";
+        return prefix + '<button type="button" class="tag-link" data-act="open-profile" data-handle="' + h + '">' + tok + "</button>";
       }
       var tag = tok.slice(1);
-      return '<button type="button" class="tag-link" data-act="open-tag" data-tag="' + tag + '">' + tok + "</button>";
+      return prefix + '<button type="button" class="tag-link" data-act="open-tag" data-tag="' + tag + '">' + tok + "</button>";
     });
   }
 
