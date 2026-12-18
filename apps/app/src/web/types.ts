@@ -969,7 +969,7 @@ export function decodePredictionMarket(raw: unknown): AppPredictionMarket | null
   const noPriceBps = num(raw.noPriceBps ?? raw.noProbabilityBps, 10000 - yesPriceBps);
   const yesShares = num(raw.yesShares ?? raw.yes_shares, 0);
   const noShares = num(raw.noShares ?? raw.no_shares, 0);
-  const liquidityCents = num(raw.liquidityCents ?? raw.liquidity_cents, 0);
+  const liquidityCents = num(raw.liquidityCents ?? raw.liquidity_cents ?? raw.liquidityInCents ?? raw.liquidity_in_cents, 0);
   const volumeCents = num(raw.volumeCents ?? raw.volume_cents, 0);
   const outcomeRaw = typeof raw.resolvedOutcome === "boolean"
     ? (raw.resolvedOutcome ? "YES" : "NO")
@@ -1095,7 +1095,7 @@ export function decodeMarketTrades(raw: unknown): ReadonlyArray<AssetTradeEntry>
       const displayName = optStr(entry.traderDisplayName ?? entry.displayName) ?? handle;
       const avatarUrl = optStr(entry.traderAvatarUrl ?? entry.avatarUrl);
       const isNpc = str(entry.traderKind ?? entry.trader_kind) === "npc" || bool(entry.isNpc, false);
-      const notionalCents = num(entry.notionalCents ?? entry.notional_cents, 0);
+      const notionalCents = num(entry.notionalCents ?? entry.notional_cents ?? entry.notionalInCents ?? entry.notional_in_cents, 0);
       const priceCents = num(entry.priceCents ?? entry.price_cents, 0);
       const sharesOrSize = num(entry.sharesOrSize ?? entry.shares_or_size, 0);
       const createdAt = num(entry.createdAt ?? entry.created_at, 0);
@@ -1206,7 +1206,7 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const ticker = optStr(entry.ticker);
       if (!id || !ticker) return null;
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "short" : "long";
-      const sizeCents = num(entry.sizeCents ?? entry.size_cents, 0);
+      const sizeCents = num(entry.sizeCents ?? entry.size_cents ?? entry.sizeInCents ?? entry.size_in_cents, 0);
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const leverage = num(entry.leverage, 1);
       const entryCents = num(entry.entryPriceCents ?? entry.entry_price_cents, 0);
@@ -1289,7 +1289,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       const ticker = optStr(entry.ticker) ?? "PERP";
       const rawSide = str(entry.side, "long").toLowerCase() === "short" ? "Short" : "Long";
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
-      const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, 0);
+      const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents ?? entry.realizedPnlInCents ?? entry.realized_pnl_in_cents, 0);
       const closedAt = num(entry.closedAt ?? entry.closed_at, 0);
       return {
         closedAt,
