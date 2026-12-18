@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Check, Circle } from "lucide-react";
 import { cn } from "../lib/cn.ts";
@@ -74,9 +74,19 @@ export function DropdownMenuRadioItem({ children, className, ...props }: Dropdow
   );
 }
 
+function hasContent(children: ReactNode): boolean {
+  if (Array.isArray(children)) return children.some(hasContent);
+  return children !== null && children !== undefined && typeof children !== "boolean" && !(typeof children === "string" && children.trim() === "");
+}
+
 /** Non-interactive section label inside a dropdown menu. */
-export function DropdownMenuLabel({ className, ...props }: DropdownMenuLabelProps) {
-  return <DropdownMenuPrimitive.Label className={cn("px-2.5 py-1.5 text-xs font-semibold text-muted-foreground", className)} {...props} />;
+export function DropdownMenuLabel({ children, className, ...props }: DropdownMenuLabelProps) {
+  if (!hasContent(children)) return null;
+  return (
+    <DropdownMenuPrimitive.Label className={cn("px-2.5 py-1.5 text-xs font-semibold text-muted-foreground", className)} {...props}>
+      {children}
+    </DropdownMenuPrimitive.Label>
+  );
 }
 
 /** Horizontal divider inside a dropdown menu. */
