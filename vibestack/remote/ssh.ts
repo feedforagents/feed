@@ -2,6 +2,7 @@
 // reaches a machine, whatever created it.
 import { execFile, spawn } from "node:child_process";
 import path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { controlDir, ensureDir, type Worktree } from "./machine.ts";
 import type { StayOn } from "./wire.ts";
 
@@ -83,14 +84,17 @@ export function sshRun(target: SshTarget, command: string, options: { input?: st
   return new Promise((resolve) => {
     const child = spawn("ssh", [...sshOptions(target), destination(target), command], { stdio: ["pipe", "pipe", "pipe"] });
     const out: Buffer[] = [];
+    // A multibyte character can straddle two stderr chunks; decoding each
+    // chunk on its own turns both halves into replacement characters.
+    const decoder = new StringDecoder("utf8");
     let stderr = "";
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-    child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
+    child.stderr.on("data", (chunk: Buffer) => { stderr += decoder.write(chunk); });
     const timer = options.timeoutMs ? setTimeout(() => child.kill("SIGTERM"), options.timeoutMs) : null;
     child.on("error", (error) => resolve({ code: 255, stdout: Buffer.alloc(0), stderr: error.message }));
     child.on("close", (code) => {
       if (timer) clearTimeout(timer);
-      resolve({ code: code ?? 255, stdout: Buffer.concat(out), stderr });
+      resolve({ code: code ?? 255, stdout: Buffer.concat(out), stderr: stderr + decoder.end() });
     });
     child.stdin.end(options.input ?? "");
   });
