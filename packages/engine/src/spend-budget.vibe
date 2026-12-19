@@ -200,6 +200,22 @@ export effect function reserveLlmBudget(input: ReserveBudgetInput): BudgetReserv
   return try store.transaction(effect (tx: Tx) => {
     try tx.query("SELECT pg_advisory_xact_lock(2525001)")
     try reconcileStaleUncertainSpendTx(tx, resolvedNow, UNCERTAIN_RESERVATION_TTL_MS)
+    // attempt_id is the table primary key, so reusing one (a caller retry
+    // with its own id, or an id already settled) used to surface as a raw
+    // store unique-violation instead of an EngineFailure -- or, when the
+    // estimate also bust the budget, as a misleading BUDGET_EXCEEDED.
+    // Refuse it up front, under the same advisory lock that serializes
+    // reservations, so the refusal cannot race another insert.
+    const existing = try tx.query(
+      `SELECT attempt_id FROM feed_llm_spend_reservations WHERE attempt_id = $1`,
+      [attemptId],
+    )
+    if (existing[0] !== undefined) {
+      throw new EngineFailure({
+        code: "INVALID_ARGUMENT",
+        message: `reserveLlmBudget attemptId ${attemptId} already has a spend reservation; attemptIds are single-use.`,
+      })
+    }
     const status = try querySpendStatusTx(tx, utcDay)
     if (status.committedMicros + estimatedMicros > status.budgetMicros) {
       throw new EngineFailure({
