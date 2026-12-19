@@ -10,6 +10,7 @@ import { addressOf, boatProvider, boatTypeFor, findKey, jsonValues } from "../bo
 import { jobKey as jobKeyOf } from "../client.ts";
 import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
+import { withLock } from "../lock.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
@@ -1081,6 +1082,21 @@ describe("lock", () => {
     await Promise.all([closed(first), closed(holder("b", 600)), closed(holder("c", 600))]);
     expect(fs.readFileSync(log, "utf8")).toMatch(/^a in\na out\n(?:b in\nb out\nc in\nc out|c in\nc out\nb in\nb out)\n$/);
   }, 90_000);
+
+  it("releasing a lock a successor has taken over does not remove the successor's lock", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-lock-"));
+    dirs.push(dir);
+    const lock = path.join(dir, "lock");
+    await withLock(lock, async () => {
+      // The holder was suspended past the stale window: its lock was
+      // broken and a successor acquired the same path.
+      fs.rmSync(lock, { recursive: true, force: true });
+      fs.mkdirSync(lock);
+      fs.writeFileSync(path.join(lock, "pid"), String(process.pid));
+      fs.writeFileSync(path.join(lock, "owner"), "successor");
+    });
+    expect(fs.readFileSync(path.join(lock, "owner"), "utf8")).toBe("successor");
+  });
 });
 
 describe("providers", () => {

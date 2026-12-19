@@ -23,6 +23,19 @@ function remove(lock: string) {
   fs.rmSync(aside, { recursive: true, force: true });
 }
 
+/** Removes the lock only while it is still the one `owner` acquired. */
+function removeIfOwned(lock: string, owner: string) {
+  // A holder suspended past `staleMs` (laptop sleep, a long GC pause)
+  // can wake to find its lock broken and re-acquired by a successor:
+  // removing by path then deletes the successor's lock and admits a
+  // third holder beside it.  The pid cannot tell the two apart when
+  // one process re-acquires, so each acquisition carries its own
+  // token.  An unreadable token leaves the lock to go stale rather
+  // than risk removing somebody else's.
+  try { if (fs.readFileSync(path.join(lock, "owner"), "utf8") !== owner) return; } catch { return; }
+  remove(lock);
+}
+
 function isStale(lock: string, staleMs: number): boolean | null {
   try {
     const holder = Number(fs.readFileSync(path.join(lock, "pid"), "utf8"));
@@ -33,8 +46,10 @@ function isStale(lock: string, staleMs: number): boolean | null {
 export async function withLock<T>(lock: string, body: () => T | Promise<T>, staleMs = 60 * 60_000): Promise<T> {
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   const scratch = unique(lock);
+  const owner = unique("owner");
   fs.mkdirSync(scratch);
   fs.writeFileSync(path.join(scratch, "pid"), String(process.pid));
+  fs.writeFileSync(path.join(scratch, "owner"), owner);
   let acquired = false;
   let waitMs = 25;
   try {
@@ -75,6 +90,6 @@ export async function withLock<T>(lock: string, body: () => T | Promise<T>, stal
   heartbeat.unref();
   try { return await body(); } finally {
     clearInterval(heartbeat);
-    remove(lock);
+    removeIfOwned(lock, owner);
   }
 }
