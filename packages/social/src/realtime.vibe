@@ -1,6 +1,6 @@
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
 import { Store, toInt, toText, type Tx } from "@repo/db"
-import { viewerAuthorVisibilitySql, viewerBlockVisibilitySql } from "./visibility.vibe"
+import { socialModeMarketExclusionSql, viewerAuthorVisibilitySql, viewerBlockVisibilitySql } from "./visibility.vibe"
 
 export type FeedRealtimeEvent =
   | {
@@ -411,6 +411,11 @@ effect function isPostCreatedDeliverableInStore(
 ): boolean!! {
   if (store === undefined) return false
   return try runFailClosedLookup(store.transaction(effect (tx: Tx) => {
+    const socialHiddenRows = try tx.query(
+      `SELECT 1 FROM feed_accounts a INNER JOIN feed_posts p ON p.id = $2 WHERE a.account_id = $1 AND a.ui_mode = 'social' AND NOT ${socialModeMarketExclusionSql("p")} LIMIT 1`,
+      [viewerId, event.postId]
+    )
+    if (socialHiddenRows.length > 0) return false
     if (event.authorId !== "" && event.authorId !== viewerId) {
       const authorRows = try tx.query(
         "SELECT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $1 AND b.blocked_id = $2) OR (b.blocker_id = $2 AND b.blocked_id = $1)) AS is_blocked, EXISTS (SELECT 1 FROM feed_mutes m WHERE m.muter_id = $1 AND m.muted_id = $2) AS is_muted",
