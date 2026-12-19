@@ -53,7 +53,7 @@ export function PriceChart({
 
   const width = 400;
   const padX = 8;
-  const padY = 12;
+  const padY = Math.min(12, height / 4);
   const values = points.map((point) => point.value);
   const min = Math.min(...values);
   const max = Math.max(...values);
