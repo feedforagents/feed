@@ -1,0 +1,25 @@
+// spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { getRateLimitStatus, rateLimitScopeKey } from "../src/index.vibe"
+
+it.effect('a rate-limit row stamped in a future window is not usage in the current hour (spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP")', () => effect {
+  provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    const store = try Store
+    const now = try Clock.currentTimeMillis
+    const futureWindowStart = Math.floor(now / 3_600_000) * 3_600_000 + 3_600_000
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query(
+        "INSERT INTO feed_rate_limits (scope_key, window_start, count) VALUES ($1, $2, $3)",
+        [rateLimitScopeKey("future-window-acct", "post"), futureWindowStart, 7]
+      )
+    })
+    const status = try getRateLimitStatus("future-window-acct")
+    try check(() => {
+      assert.strictEqual(status.post.used, 0)
+    })
+  }
+})
