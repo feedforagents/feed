@@ -148,7 +148,10 @@ export function FeedMarketCard({
   const yesRounded = Math.round(effectiveYesPct);
   const noRounded = 100 - yesRounded;
 
-  const chartPoints = (sparkline ?? []).map((pt) => ({
+  const orderedSparkline = [...(sparkline ?? [])].sort(
+    (a, b) => (a.time > 1e11 ? a.time : a.time * 1000) - (b.time > 1e11 ? b.time : b.time * 1000),
+  );
+  const chartPoints = orderedSparkline.map((pt) => ({
     time: pt.time,
     yesPrice: pt.yesProbability <= 1 ? pt.yesProbability : pt.yesProbability / 100,
   }));
@@ -232,7 +235,7 @@ export function FeedMarketCard({
               height={88}
             />
           ) : (
-            <SparklineFallback points={sparkline ?? []} yesPct={effectiveYesPct} tone={sparklineTone} />
+            <SparklineFallback points={orderedSparkline} yesPct={effectiveYesPct} tone={sparklineTone} />
           )}
 
           <div className="flex flex-col gap-1">
