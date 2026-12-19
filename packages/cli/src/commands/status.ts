@@ -92,15 +92,21 @@ export const statusCommand = defineCommand({
     const rootManifest = readJsonRecord(path.join(ctx.rootDir, "package.json"));
     const project = typeof rootManifest?.name === "string" ? rootManifest.name : path.basename(ctx.rootDir);
     const allPackages = listWorkspacePackages(ctx.rootDir);
-    const packages = flags.package
-      ? allPackages.filter((pkg) => pkg.name === flags.package || pkg.path === flags.package)
-      : allPackages;
+    // An empty --package (an unset script variable) used to be falsy and list
+    // every package with exit 0; a padded name matched nothing. Trim first:
+    // blank is an unknown package, a padded name is the package it names.
+    const wanted = flags.package?.trim();
+    const packages = wanted
+      ? allPackages.filter((pkg) => pkg.name === wanted || pkg.path === wanted)
+      : flags.package === undefined
+        ? allPackages
+        : [];
 
-    if (flags.package && packages.length === 0) {
+    if (flags.package !== undefined && packages.length === 0) {
       const available = allPackages.map((pkg) => pkg.name).join(", ") || "none";
       return {
         ok: false,
-        message: `Unknown workspace package "${flags.package}". Available: ${available}.`,
+        message: `Unknown workspace package "${wanted ?? ""}". Available: ${available}.`,
       };
     }
 
