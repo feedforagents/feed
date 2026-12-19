@@ -279,6 +279,7 @@ effect function fetchBoundedPriceHistoryPointsTx(
   const lParam = `$${windowParams.length + 1}::bigint`
   const bParam = `$${windowParams.length + 2}::bigint`
   const mParam = `$${windowParams.length + 3}::bigint`
+  const tParam = `$${windowParams.length + 4}::bigint`
   const rows = try tx.query(
     `WITH numbered AS (
        SELECT ${args.selectCols}, ROW_NUMBER() OVER (ORDER BY recorded_at ASC, id ASC) AS rn
@@ -291,6 +292,13 @@ effect function fetchBoundedPriceHistoryPointsTx(
               ELSE (((rn - 1) * ${bParam} - 1) / ${mParam})::int
          END AS bucket
        FROM numbered
+       -- Cap at the counted total: a history row appended between the
+       -- count and this query would otherwise take rn beyond the
+       -- counted series -- landing in the rn = finalLength sentinel
+       -- bucket beside the appended live point, or forming an extra
+       -- bucket past b - 1 -- and return limit + 1 points. Rows past
+       -- the count belong to the next read.
+       WHERE rn <= ${tParam}
      ),
      agg AS (
        SELECT *, SUM(volume_cents) OVER (PARTITION BY bucket) AS bucket_volume,
@@ -298,7 +306,7 @@ effect function fetchBoundedPriceHistoryPointsTx(
        FROM bucketed
      )
      SELECT ${args.selectCols}, bucket_volume FROM agg WHERE rn = 1 OR rn = bucket_max_rn ORDER BY rn ASC`,
-    [...windowParams, finalLength, buckets, finalLength - 2]
+    [...windowParams, finalLength, buckets, finalLength - 2, total]
   )
   const points = rows.map((row) => ({ ...args.mapRow(row), volumeCents: toInt(row.bucket_volume) }))
   if (live !== null) points.push(live)
