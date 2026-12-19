@@ -220,7 +220,11 @@ function workerJsonError(status: number, code: string, message: string): Respons
 function redactWorkerErrorText(text: string): string {
   return text
     .replace(/:\/\/[^\s]*/g, "://***")
-    .replace(/password(["']?\s*[:=]\s*["']?)[^\s&;"']*/gi, "password$1<redacted>")
+    // Quoted values first, consuming through the closing quote so a
+    // quoted credential containing spaces does not leak its tail;
+    // token/secret fields redact like password.
+    .replace(/(password|token|secret)(["']?\s*[:=]\s*)(["'])(?:(?!\3).)*\3/gi, "$1$2$3<redacted>$3")
+    .replace(/(password|token|secret)(["']?\s*[:=]\s*["']?)[^\s&;"']*/gi, "$1$2<redacted>")
 }
 
 export function describeWorkerFetchError(err: unknown): string {
