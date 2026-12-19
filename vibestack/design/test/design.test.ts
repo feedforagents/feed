@@ -186,6 +186,16 @@ test("check passes on the project's tokens and design.md, and detects a stale de
   const next = applyChanges(tokens, [primary]).tokens
   expect(check(next, doc)).toEqual([expect.stringContaining("design.md: the token table is stale")])
   expect(check(next, syncDoc(doc, next))).toEqual([])
+  expect(check(tokens, "# no token markers\n")).toEqual([expect.stringContaining("design.md: needs")])
+})
+
+test("check reports a missing design.md as an issue, where build simply skips syncing it", () => {
+  mkdirSync(join(dir, ".cache"), { recursive: true })
+  const copy = mkdtempSync(join(dir, ".cache/design-test-"))
+  onTestFinished(() => rmSync(copy, { recursive: true, force: true }))
+  cpSync(join(dir, "tokens.json"), join(copy, "tokens.json"))
+  expect(checkTokenProject(copy)).toEqual(["design.md: missing"])
+  expect(buildTokenProject(copy)).toEqual(["generated/tokens.css", "generated/theme.css"].map((file) => join(copy, file)))
 })
 
 test("a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes", async () => {
