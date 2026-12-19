@@ -303,7 +303,14 @@ export function computeLiquidationPriceCents(pos: PerpPosition): number {
   const raw = pos.perpSide === "Long"
     ? Math.floor((pos.entryPriceCents * (pos.sizeCents - netBuffer + 1) - 1) / pos.sizeCents)
     : Math.floor((pos.entryPriceCents * (pos.sizeCents + netBuffer - 1)) / pos.sizeCents) + 1
-  return Math.max(1, raw)
+  // A long whose exact boundary is at or below zero cannot liquidate at any
+  // reachable mark: computeMarkPriceCents floors the mark at one cent, and
+  // equity at that floor is still above maintenance. Report 0 ("no
+  // liquidation price", the same value a full-close preview uses) instead of
+  // clamping to 1, which would claim the sweep liquidates at one cent. A
+  // short boundary below one still liquidates at the one-cent floor, so its
+  // displayed boundary stays 1.
+  return pos.perpSide === "Long" ? Math.max(0, raw) : Math.max(1, raw)
 }
 
 interface Perp24hStats {
