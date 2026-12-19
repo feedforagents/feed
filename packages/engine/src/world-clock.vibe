@@ -233,10 +233,15 @@ effect function advanceWorldClockTx(tx: Tx, nowMs: number): {
   readonly fundingCutoverPeriod: number
 }!StoreFailure {
   try ensureWorldStateTx(tx, nowMs)
+  // Lock the singleton row for the whole read-modify-write: a concurrent
+  // fast-forward or tick must not compute from this read and then overwrite
+  // a newer committed clock (spec/engine/worldClock.md, "clock time never
+  // moves backward").
   const rows = try tx.query(
     `SELECT current_day, current_hour, game_running, funding_cutover_period, last_tick_at
      FROM feed_world_state
-     WHERE singleton = true`,
+     WHERE singleton = true
+     FOR UPDATE`,
   )
   const row = rows[0] ?? {}
   const prevTickAt = safeNonNegInt(row.last_tick_at, 0)
@@ -916,7 +921,10 @@ export effect function runPerpFundingTick(nowMs?: number): {
       const store = try Store
       const state = try store.transaction(effect (tx: Tx) => {
         try ensureWorldStateTx(tx, resolvedNow)
-        const rows = try tx.query("SELECT game_running, funding_cutover_period FROM feed_world_state WHERE singleton = true")
+        // Same singleton-row lock as the clock writers: arming the funding
+        // cutover is a read-modify-write and must not act on a stale
+        // cutover another writer has already armed.
+        const rows = try tx.query("SELECT game_running, funding_cutover_period FROM feed_world_state WHERE singleton = true FOR UPDATE")
         const gameRunning = rows[0]?.game_running !== false
         const cutover = try armFundingCutoverTx(tx, gameRunning, safeNonNegInt(rows[0]?.funding_cutover_period, 0), resolvedNow)
         return { gameRunning, cutover }
@@ -1153,7 +1161,10 @@ export effect function fastForwardSimulatedHours(hours: number): FastForwardResu
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     try ensureWorldStateTx(tx, wallNow)
-    const rows = try tx.query("SELECT current_day, last_tick_at, game_running FROM feed_world_state WHERE singleton = true")
+    // Lock the singleton row so concurrent fast-forwards and minute ticks
+    // serialize: each jump must add its delta to the latest committed
+    // clock, not to a stale read another writer has already advanced.
+    const rows = try tx.query("SELECT current_day, last_tick_at, game_running FROM feed_world_state WHERE singleton = true FOR UPDATE")
     if (rows[0]?.game_running === false) {
       throw new EngineFailure({ code: "CLOCK_MODE_INVALID", message: "fastForwardSimulatedHours requires the world to be running." })
     }

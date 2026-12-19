@@ -1281,3 +1281,25 @@ it.effect('Failed live LLM calls the provider answers stay uncertain until recon
     }, { location: "http://127.0.0.1:1/v1/chat/completions" })
   })
 }))
+
+it.effect('Concurrent fast-forwards and minute ticks never lose or regress committed clock time (spec/engine/worldClock.md, "Minute ticks never invoke LLM inference and clock time never moves backward"; spec/engine/worldClock.md, "Simulated clock fast-forward is restricted to simulated mode")', () => scoped(effect {
+  const startMs = Date.UTC(2026, 10, 23, 10, 30, 0)
+  try withSeededEngine(startMs, effect {
+    try runMinuteTick()
+    const jumps = try Effect.all([fastForwardSimulatedHours(24), fastForwardSimulatedHours(24)], { concurrency: 2 })
+    const afterJumps = (try queryRows("SELECT current_day, last_tick_at FROM feed_world_state WHERE singleton = true"))[0] ?? {}
+    const race = try Effect.all([runMinuteTick(), fastForwardSimulatedHours(24)], { concurrency: 2 })
+    const afterRace = (try queryRows("SELECT current_day, last_tick_at FROM feed_world_state WHERE singleton = true"))[0] ?? {}
+    try check(() => {
+      assert.deepStrictEqual(
+        jumps.map((jump) => jump.currentMs).sort((a, b) => a - b),
+        [startMs + 24 * 3_600_000, startMs + 48 * 3_600_000],
+      )
+      assert.strictEqual(toInt(afterJumps.last_tick_at), startMs + 48 * 3_600_000)
+      assert.strictEqual(toInt(afterJumps.current_day), 3)
+      assert.strictEqual(toInt(afterRace.last_tick_at), startMs + 72 * 3_600_000)
+      assert.strictEqual(toInt(afterRace.current_day), 4)
+      assert.isTrue(race[0].nowMs === startMs + 48 * 3_600_000 || race[0].nowMs === startMs + 72 * 3_600_000)
+    })
+  })
+}))
