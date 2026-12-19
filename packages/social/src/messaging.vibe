@@ -271,6 +271,13 @@ effect function loadChatMembersTx(tx: Tx, chatId: string): ReadonlyArray<Row>!St
   return try tx.query("SELECT member_id, member_kind, role FROM feed_chat_members WHERE chat_id = $1", [chatId])
 }
 
+// Serializes per-chat writers (sends and membership removals) so a send's
+// membership read and MAX(created_at)+1 stamp cannot interleave with a
+// concurrent remove/leave/delete or another sender's stamp.
+effect function lockChatRowTx(tx: Tx, chatId: string): void!StoreFailure {
+  try tx.query("SELECT id FROM feed_chats WHERE id = $1 FOR UPDATE", [chatId])
+}
+
 function toSpecAccounts(memberRows: ReadonlyArray<Row>): SpecAccount[] {
   return memberRows.map((m) => ({
     id: toText(m.member_id) ?? "",
@@ -607,6 +614,7 @@ effect function loadUserGroupActionContextTx(
   nonGroupMessage: string
 ) {
   const actor = try resolveUserOrNpcTx(tx, accountId)
+  try lockChatRowTx(tx, chatId)
   const chat = try loadChatHeaderTx(tx, chatId)
   if (chat.kind !== "user_group") {
     throw new SocialFailure({ code: "Forbidden", message: nonGroupMessage })
@@ -753,6 +761,7 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
       }
       try consumeHourlyRateLimitTx(tx, `${sender.id}:dm`, DMS_PER_HOUR_LIMIT, now)
     }
+    try lockChatRowTx(tx, input.chatId)
     const chat = try loadChatHeaderTx(tx, input.chatId)
     const kind = chat.kind
     const memberRows = try loadChatMembersTx(tx, input.chatId)
@@ -1553,6 +1562,7 @@ export effect function leaveGroupChat(accountId: string, chatId: string): LeaveG
   const store = try Store
   const committed = try store.transaction(effect (tx: Tx) => {
     const account = try resolveUserOrNpcTx(tx, accountId)
+    try lockChatRowTx(tx, chatId)
     const chat = try loadChatHeaderTx(tx, chatId)
     const memberRows = try loadChatMembersTx(tx, chatId)
     const specAccounts: SpecAccount[] = [{ id: account.id, role: account.kind === "npc" ? "NpcActor" : "HumanUser" }]

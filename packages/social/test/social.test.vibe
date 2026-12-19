@@ -2337,3 +2337,56 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'concurrent chat sends stamp distinct increasing timestamps and a send racing member removal never lands from a non-member (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => withSocialWorld(effect {
+    try seedChatParticipants()
+
+    const dm = try createDirectChat("alice", "bob")
+    const [aliceSend, bobSend] = try.all([
+      sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "Alice concurrent" }),
+      sendChatMessage({ senderId: "bob", senderKind: "user", chatId: dm.id, content: "Bob concurrent" })
+    ])
+    const dmMsgs = try getChatMessages("alice", dm.id)
+    const dmStamps = dmMsgs.map((m) => m.createdAt)
+
+    const group = try createUserGroupChat("alice", "Race Desk", ["bob", "carol"])
+    for (const memberId of ["bob", "carol"]) {
+      const pending = try listPendingGroupInvites(memberId, "user_group")
+      const invite = pending.find((i) => i.chatId === group.id)
+      if (invite !== undefined) {
+        try respondGroupInvite({ accountId: memberId, inviteId: invite.id, accept: true })
+      }
+    }
+    const [sendRace, removeRace] = try.all([
+      expectSocialCode(sendChatMessage({ senderId: "bob", senderKind: "user", chatId: group.id, content: "Bob racing removal" })),
+      expectSocialCode(removeGroupMember("alice", group.id, "bob"))
+    ])
+    const groupMsgs = try getChatMessages("alice", group.id)
+    const racingLanded = groupMsgs.some((m) => m.content === "Bob racing removal")
+    const groupAfter = try getChat("alice", group.id)
+    const bobSendAfterRemoval = try expectSocialCode(sendChatMessage({ senderId: "bob", senderKind: "user", chatId: group.id, content: "Bob after removal" }))
+    const carolSendAfterRemoval = try expectSocialCode(sendChatMessage({ senderId: "carol", senderKind: "user", chatId: group.id, content: "Carol after removal" }))
+
+    try check(() => assert.deepStrictEqual({
+      distinctStamps: aliceSend.createdAt !== bobSend.createdAt,
+      dmStampsStrictlyIncreasing: dmStamps.every((ts, i) => i === 0 || ts > (dmStamps[i - 1] ?? 0)),
+      dmContents: dmMsgs.map((m) => m.content).sort(),
+      removeRace,
+      sendConsistentWithLanding: (sendRace === "accepted") === racingLanded,
+      bobRemoved: !groupAfter.members.some((m) => m.memberId === "bob"),
+      bobSendAfterRemoval,
+      carolSendAfterRemoval
+    }, {
+      distinctStamps: true,
+      dmStampsStrictlyIncreasing: true,
+      dmContents: ["Alice concurrent", "Bob concurrent"],
+      removeRace: "accepted",
+      sendConsistentWithLanding: true,
+      bobRemoved: true,
+      bobSendAfterRemoval: "Forbidden",
+      carolSendAfterRemoval: "accepted"
+    }))
+  })
+)
