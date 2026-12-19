@@ -1,5 +1,5 @@
 // spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Clues require a matching active phase and a persisted unique clue key"; spec/engine/narrativeArc.md, "Story: Prepare private proofs and settle expired markets safely"; spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP"
-import { runMarketsTick } from "../src/index.vibe"
+import { publishPhaseClues, runMarketsTick } from "../src/index.vibe"
 import { it, assert } from "@effect/vitest"
 import { TestClock } from "effect/testing"
 import { localStoreLayer } from "@repo/db/node"
@@ -35,6 +35,53 @@ module clueWriteTestNode {
     }
   }
 
+  export interface GatedCompletionStub {
+    readonly baseUrl: string
+    readonly requested: Promise<void>
+    release(): void
+    close(): Promise<void>
+  }
+
+  /** @throws {unknown} */
+  export function serveGatedChatContent(content: string): Promise<GatedCompletionStub> {
+    return new Promise((resolve, reject) => {
+      const payload = JSON.stringify({ choices: [{ message: { content } }] })
+      let released = false
+      let pending: import("node:http").ServerResponse | null = null
+      let markRequested: () => void = () => undefined
+      const requested = new Promise<void>((done) => {
+        markRequested = done
+      })
+      const srv = http.createServer((_req, res) => {
+        markRequested()
+        if (released) {
+          res.writeHead(200, { "content-type": "application/json" })
+          res.end(payload)
+        } else {
+          pending = res
+        }
+      })
+      srv.once("error", reject)
+      srv.listen(0, "127.0.0.1", () => {
+        const addr = srv.address()
+        const port = typeof addr === "object" && addr !== null ? addr.port : 0
+        resolve({
+          baseUrl: `http://127.0.0.1:${port}`,
+          requested,
+          release: () => {
+            released = true
+            if (pending !== null) {
+              pending.writeHead(200, { "content-type": "application/json" })
+              pending.end(payload)
+              pending = null
+            }
+          },
+          close: () => new Promise((done) => srv.close(() => done())),
+        })
+      })
+    })
+  }
+
   /** @throws {unknown} */
   export function serveStaticChatContent(content: string): Promise<OneShotCompletionStub> {
     return new Promise((resolve, reject) => {
@@ -55,7 +102,7 @@ module clueWriteTestNode {
     })
   }
 }
-import { resetClueEnv, serveStaticChatContent, swapClueEnv } from clueWriteTestNode
+import { resetClueEnv, serveGatedChatContent, serveStaticChatContent, swapClueEnv } from clueWriteTestNode
 
 const BASE_CLUE_ENV: Readonly<Record<string, string>> = {
   SURPLUS_BASE_URL: "",
@@ -194,6 +241,97 @@ it.effect(
             afterEmptyMarket1Count: 0,
             tickHour2Skipped: false,
             afterHour2Market1: ["seed-market-1:opening", "ailon-musk", true],
+          },
+        )
+      })
+    }
+  }),
+  60_000,
+)
+
+it.live(
+  'A phase flip committing during the clue claim refuses the stale opening clue (spec/engine/narrativeArc.md, "Story: Advance rolling arcs and publish phase-aware clues"; spec/engine/narrativeArc.md, "Clues require a matching active phase and a persisted unique clue key")',
+  () => scoped(effect {
+    const hour1Ms = Date.UTC(2026, 10, 28, 12, 10, 0)
+
+    try acquireRelease(
+      sync(() => swapClueEnv(BASE_CLUE_ENV)),
+      (saved) => sync(() => resetClueEnv(saved)),
+    )
+
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      const store = try Store
+
+      try store.transaction(effect (tx: Tx) => {
+        try tx.query(
+          `UPDATE feed_prediction_markets
+           SET status = 'open', phase = 'opening', created_at = $1, expires_at = $2`,
+          [hour1Ms - 60_000, hour1Ms + 12 * 3_600_000],
+        )
+        try tx.query(
+          `UPDATE feed_prediction_markets
+           SET question = 'Will AIlon Musk host a midnight orbital stream?',
+               description = 'Solo creator timing check',
+               category = 'culture',
+               expires_at = $1
+           WHERE id = 'seed-market-1'`,
+          [hour1Ms + 6 * 3_600_000],
+        )
+        try tx.query(
+          `INSERT INTO feed_npc_market_clues (clue_key, market_id, actor_id, phase, post_id, created_at)
+           SELECT id || ':opening', id, 'sam-ailtman', 'opening', 'seed-post-1', $1
+           FROM feed_prediction_markets
+           WHERE id <> 'seed-market-1'`,
+          [hour1Ms - 30_000],
+        )
+      })
+
+      const stub = try acquireRelease(
+        Effect.tryPromise(() => serveGatedChatContent("Orbital stream chatter is heating up across the tape.")),
+        (srv) => Effect.ignore(Effect.tryPromise(() => srv.close())),
+      )
+      try acquireRelease(
+        sync(() => swapClueEnv({ SURPLUS_BASE_URL: stub.baseUrl, SURPLUS_API_KEY: "stub-key" })),
+        (saved) => sync(() => resetClueEnv(saved)),
+      )
+
+      const lockedGate = try Deferred.make<void>()
+      const releaseGate = try Deferred.make<void>()
+      const flipFiber = fork store.transaction(effect (tx: Tx) => {
+        try tx.query("UPDATE feed_prediction_markets SET phase = 'climax' WHERE id = 'seed-market-1'")
+        try Deferred.succeed(lockedGate, undefined)
+        const _gate = Effect.timeout(Deferred.await(releaseGate), "10 seconds") catch effect () => undefined
+      })
+      try Deferred.await(lockedGate)
+
+      const publishFiber = fork publishPhaseClues(hour1Ms)
+      const _requested = Effect.timeout(Effect.tryPromise(() => stub.requested), "5 seconds") catch effect () => undefined
+      try sync(() => stub.release())
+      try Effect.sleep("1 second")
+      try Deferred.succeed(releaseGate, undefined)
+      join flipFiber
+      const published = join publishFiber
+
+      const openingClues = try store.transaction((tx: Tx) =>
+        tx.query("SELECT clue_key FROM feed_npc_market_clues WHERE clue_key = 'seed-market-1:opening'"),
+      )
+      const marketRows = try store.transaction((tx: Tx) =>
+        tx.query("SELECT phase FROM feed_prediction_markets WHERE id = 'seed-market-1'"),
+      )
+
+      try Effect.try(() => {
+        assert.deepStrictEqual(
+          {
+            openingClueCount: openingClues.length,
+            marketPhase: toText(marketRows[0]?.phase),
+            publishedWithinCap: published >= 0 && published <= 1,
+          },
+          {
+            openingClueCount: 0,
+            marketPhase: "climax",
+            publishedWithinCap: true,
           },
         )
       })
