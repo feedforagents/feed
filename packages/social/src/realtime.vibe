@@ -1,6 +1,6 @@
 // spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"
 import { Store, toInt, toText, type Tx } from "@repo/db"
-import { viewerAuthorVisibilitySql, viewerBlockVisibilitySql } from "./visibility.vibe"
+import { socialModeMarketExclusionSql, viewerAuthorVisibilitySql, viewerBlockVisibilitySql } from "./visibility.vibe"
 
 export type FeedRealtimeEvent =
   | {
@@ -132,6 +132,7 @@ export type FeedRealtimeEvent =
       readonly type: "org.posted"
       readonly organizationId: string
       readonly ticker: string
+      readonly postId: string
     }
   | {
       readonly type: "article.published"
@@ -384,6 +385,13 @@ effect function isAuthorVisibleInStore(
   }))
 }
 
+const socialModeHiddenPostSql = `SELECT 1 FROM feed_accounts a INNER JOIN feed_posts p ON p.id = $2 WHERE a.account_id = $1 AND a.ui_mode = 'social' AND NOT ${socialModeMarketExclusionSql("p")} LIMIT 1`
+
+effect function isPostShownInViewerModeInStore(store: Store.Shape | undefined, viewerId: string, postId: string): boolean!! {
+  if (store === undefined) return false
+  return try runFailClosedLookup(store.transaction(effect (tx: Tx) => (try tx.query(socialModeHiddenPostSql, [viewerId, postId])).length === 0))
+}
+
 // spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
 effect function traderActivityDeliveryInStore(
   store: Store.Shape | undefined,
@@ -411,6 +419,8 @@ effect function isPostCreatedDeliverableInStore(
 ): boolean!! {
   if (store === undefined) return false
   return try runFailClosedLookup(store.transaction(effect (tx: Tx) => {
+    const socialHiddenRows = try tx.query(socialModeHiddenPostSql, [viewerId, event.postId])
+    if (socialHiddenRows.length > 0) return false
     if (event.authorId !== "" && event.authorId !== viewerId) {
       const authorRows = try tx.query(
         "SELECT EXISTS (SELECT 1 FROM feed_blocks b WHERE (b.blocker_id = $1 AND b.blocked_id = $2) OR (b.blocker_id = $2 AND b.blocked_id = $1)) AS is_blocked, EXISTS (SELECT 1 FROM feed_mutes m WHERE m.muter_id = $1 AND m.muted_id = $2) AS is_muted",
@@ -542,7 +552,9 @@ export effect function canDeliverRealtimeEventToViewer(
     case "article.published":
       return true
     case "org.posted":
-      return viewerId === undefined ? true : try isAuthorVisibleInStore(store, viewerId, event.organizationId)
+      if (viewerId === undefined) return true
+      if (!(try isPostShownInViewerModeInStore(store, viewerId, event.postId))) return false
+      return try isAuthorVisibleInStore(store, viewerId, event.organizationId)
     case "market.clue":
       return viewerId === undefined ? true : try isAuthorVisibleInStore(store, viewerId, event.actorId)
     case "market.spot":

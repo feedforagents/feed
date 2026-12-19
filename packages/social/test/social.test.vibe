@@ -1048,7 +1048,7 @@ it.effect(
       brokenStore: try realtimeEventForViewer(brokenStore, npcSpotEvent, "bob")
     }
     // spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"; spec/social/moderation.md, "Muting hides an author's feed content without removing follows"
-    const orgPostedEvent: FeedRealtimeEvent = { type: "org.posted", organizationId: "openagi", ticker: "OPENAGI" }
+    const orgPostedEvent: FeedRealtimeEvent = { type: "org.posted", organizationId: "openagi", ticker: "OPENAGI", postId: "org-live-post" }
     const orgPostCreatedEvent: FeedRealtimeEvent = {
       type: "post.created",
       postId: "org-live-post",
