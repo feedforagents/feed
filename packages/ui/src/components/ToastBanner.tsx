@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { Children, type ComponentProps, ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from "lucide-react";
 import { cn, focusRing } from "../lib/cn.ts";
 
@@ -105,7 +105,7 @@ export type ToastViewportProps = {
 
 /** Fixed bottom-corner stack that positions floating toasts without shifting page layout. */
 export function ToastViewport({ children, className }: ToastViewportProps) {
-  if (!children) return null;
+  if (Children.toArray(children).length === 0) return null;
   return (
     <div
       aria-label="Notifications"
