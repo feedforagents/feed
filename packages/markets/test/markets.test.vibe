@@ -1974,3 +1974,68 @@ it.effect('Mark-to-market refuses an unreadable side instead of valuing it as ye
     }
   ))
 )
+
+it.effect('Unreadable prediction status and side fail closed instead of reading as open/yes (spec/markets/prediction.md, "Story: Close on schedule, review, resolve, or cancel")', () => {
+  runWithSeededMarketDay(effect (now) => {
+    const store = try Store
+    try createVerifiedAccount("user-alice", "alice", INITIAL_GRANT_CENTS)
+    // Simulate drifted rows the current CHECK constraints would reject on
+    // write: drop only the status and side checks so the parsers, not the
+    // schema, are what is under test.
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query(`DO $$ DECLARE c record; BEGIN FOR c IN SELECT conname FROM pg_constraint WHERE conrelid = 'feed_prediction_markets'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%status%' LOOP EXECUTE 'ALTER TABLE feed_prediction_markets DROP CONSTRAINT ' || quote_ident(c.conname); END LOOP; END $$`)
+      try tx.query(`DO $$ DECLARE c record; BEGIN FOR c IN SELECT conname FROM pg_constraint WHERE conrelid = 'feed_prediction_positions'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%side%' LOOP EXECUTE 'ALTER TABLE feed_prediction_positions DROP CONSTRAINT ' || quote_ident(c.conname); END LOOP; END $$`)
+      try tx.query(
+        `INSERT INTO feed_prediction_markets
+           (id, slot_index, question, description, category, timeframe, phase, yes_shares, no_shares, liquidity_cents, secret_outcome, status, resolved_outcome, resolution_proof, resolution_article_id, expires_at, resolved_at, created_at)
+         VALUES
+           ('mkt-unknown-status', NULL, 'Unknown status?', 'desc', 'tech', '15m', 'open', 50000, 50000, 50000, 'YES', 'pending_review', NULL, NULL, NULL, $1, NULL, $2),
+           ('mkt-resolved-no-outcome', NULL, 'Resolved without outcome?', 'desc', 'tech', '15m', 'resolved', 50000, 50000, 50000, 'YES', 'resolved', NULL, NULL, NULL, $1, $2, $2)`,
+        [now + 3_600_000, now - 60_000]
+      )
+      try tx.query(
+        `INSERT INTO feed_prediction_positions
+           (market_id, holder_id, holder_kind, side, shares, cost_basis_cents, settled_at, payout_cents)
+         VALUES
+           ('seed-market-1', 'user-alice', 'user', 'MAYBE', 10000, 5000, NULL, 0),
+           ('mkt-resolved-no-outcome', 'user-alice', 'user', 'MAYBE', 10000, 5000, $1, 0)`,
+        [now]
+      )
+    })
+
+    const unknownStatusView = try getPredictionMarket("mkt-unknown-status")
+    const unknownStatusBuyCode = try marketErrorCode(buyPredictionShares({
+      actorId: "user-alice",
+      actorKind: "user",
+      marketId: "mkt-unknown-status",
+      side: "yes",
+      amountCents: 100
+    }))
+    const missingOutcomeCode = try marketErrorCode(resolvePredictionMarket({ marketId: "mkt-resolved-no-outcome" }))
+    const positions = try getUserPositions("user-alice")
+    const unreadableOpen = positions.predictionPositions.find((p) => p.marketId === "seed-market-1")
+    const closed = try listUserClosedPositions("user-alice")
+    const unreadableClosed = closed.predictionPositions.find((p) => p.marketId === "mkt-resolved-no-outcome")
+
+    try check(() => assert.deepStrictEqual(
+      {
+        unknownStatus: unknownStatusView.status,
+        unknownStatusBuyCode,
+        missingOutcomeCode,
+        unreadableOpenSide: unreadableOpen?.side,
+        unreadableOpenValue: [unreadableOpen?.grossEstimatedValueCents, unreadableOpen?.estimatedValueCents],
+        unreadableClosedSide: unreadableClosed?.side,
+        unreadableClosedOutcome: unreadableClosed?.outcome
+      },
+      {
+        unknownStatus: "manual_hold",
+        unknownStatusBuyCode: "MARKET_CLOSED",
+        missingOutcomeCode: "MISSING_OUTCOME",
+        unreadableOpenSide: null,
+        unreadableOpenValue: [0, 0],
+        unreadableClosedSide: null,
+        unreadableClosedOutcome: "lost"
+      }
+    ))
+  })
+})

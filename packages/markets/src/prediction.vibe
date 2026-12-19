@@ -74,7 +74,9 @@ export interface PredictionPositionView {
   readonly marketStatus: PredictionMarketStatus
   readonly holderId: string
   readonly holderKind: MarketActorKind
-  readonly side: PredictionSide
+  // Null when the stored side spelling is unreadable: the position is
+  // shown unvalued rather than mislabelled as a YES holding.
+  readonly side: PredictionSide | null
   readonly shares: number
   readonly costBasisCents: number
   readonly settledAt: number | null
@@ -91,7 +93,9 @@ export interface ClosedPredictionPositionView {
   readonly marketStatus: PredictionMarketStatus
   readonly resolvedOutcome: PredictionSide | null
   readonly outcome: ClosedPredictionOutcome
-  readonly side: PredictionSide
+  // Null when the stored side spelling is unreadable (see
+  // PredictionPositionView.side).
+  readonly side: PredictionSide | null
   readonly shares: number
   readonly costBasisCents: number
   readonly payoutCents: number
@@ -437,14 +441,13 @@ function toPredictionPositionView(row: Row, nowMs: number): PredictionPositionVi
   const yesPriceBps = yesOddsBps(yesShares, noShares)
   const noPriceBps = BPS_DENOMINATOR - yesPriceBps
   const parsedSide = parsePredictionSide(row.side)
-  const side: PredictionSide = parsedSide ?? "yes"
   const shares = toInt(row.shares)
   const status = parsePredictionStatus(row.market_status)
   const isTradeable = status === "open" && nowMs < toInt(row.expires_at)
   const grossEstimatedValueCents = status === "resolved" || status === "cancelled"
     ? toInt(row.payout_cents)
     : isTradeable && parsedSide !== null
-      ? safeSellGrossCents(yesShares, noShares, side, shares)
+      ? safeSellGrossCents(yesShares, noShares, parsedSide, shares)
       : 0
   const estimatedValueCents = status === "resolved" || status === "cancelled"
     ? grossEstimatedValueCents
@@ -455,7 +458,7 @@ function toPredictionPositionView(row: Row, nowMs: number): PredictionPositionVi
     marketStatus: status,
     holderId: requiredText(row.holder_id),
     holderKind: requiredText(row.holder_kind) === "npc" ? "npc" : "user",
-    side,
+    side: parsedSide,
     shares,
     costBasisCents: toInt(row.cost_basis_cents),
     settledAt: optionalInt(row.settled_at),
@@ -1249,7 +1252,6 @@ export effect function listUserClosedPositions(
     const predictionPositions: Array<ClosedPredictionPositionView> = predRows.map((row) => {
       const marketStatus = parsePredictionStatus(row.market_status)
       const parsedSide = parsePredictionSide(row.side)
-      const side: PredictionSide = parsedSide ?? "yes"
       const resolvedOutcome = parsePredictionSide(row.resolved_outcome)
       const costBasisCents = toInt(row.cost_basis_cents)
       const payoutCents = toInt(row.payout_cents)
@@ -1264,7 +1266,7 @@ export effect function listUserClosedPositions(
         marketStatus,
         resolvedOutcome,
         outcome,
-        side,
+        side: parsedSide,
         shares: toInt(row.shares),
         costBasisCents,
         payoutCents,
