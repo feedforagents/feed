@@ -207,6 +207,104 @@ interface HistoryWindowInput {
 
 type PriceHistoryResult = MarketPriceHistoryView!(MarketFailure | StoreFailure)!Store
 
+// Returns exactly the points fetch-all + downsamplePricePoints would
+// return, but transfers at most safeLimit history rows. Windows with at
+// most safeLimit rows keep the fetch-all path (including the
+// single-earlier-point fallback); larger windows fetch only the first
+// row, each downsample bucket's last row with its summed volume, and the
+// last row, replicating downsampleBucketed's bucket boundaries in SQL:
+// bucket i covers middle positions [floor(i*m/b), floor((i+1)*m/b)), so
+// middle position p = rn - 2 belongs to bucket ((p + 1) * b - 1) / m.
+effect function fetchBoundedPriceHistoryPointsTx(
+  tx: Tx,
+  args: {
+    readonly kind: "perp" | "prediction"
+    readonly ref: string
+    readonly cutoffMs: number | null
+    readonly safeLimit: number
+    readonly selectCols: string
+    readonly mapRow: (row: Row) => PriceHistoryPoint
+    readonly livePointFor: (last: PriceHistoryPoint | undefined) => PriceHistoryPoint | null
+  }
+): ReadonlyArray<PriceHistoryPoint>!StoreFailure {
+  const limit = Number.isFinite(args.safeLimit) ? Math.max(2, Math.floor(args.safeLimit)) : 2
+  const windowParams: unknown[] = [args.ref]
+  const cutoffCond = args.cutoffMs === null ? "" : (windowParams.push(args.cutoffMs), ` AND recorded_at >= $${windowParams.length}`)
+  const windowWhere = `market_kind = '${args.kind}' AND market_ref = $1${cutoffCond}`
+  const countRows = try tx.query(
+    `SELECT count(*)::bigint AS total FROM feed_market_price_history WHERE ${windowWhere}`,
+    windowParams
+  )
+  const total = toInt(countRows[0]?.total)
+  if (total <= limit) {
+    let rows = try tx.query(
+      `SELECT ${args.selectCols} FROM feed_market_price_history WHERE ${windowWhere} ORDER BY recorded_at ASC, id ASC`,
+      windowParams
+    )
+    if (args.cutoffMs !== null && rows.length < 2) {
+      const priorRows = try tx.query(
+        `SELECT ${args.selectCols} FROM feed_market_price_history WHERE market_kind = '${args.kind}' AND market_ref = $1 AND recorded_at < $2 ORDER BY recorded_at DESC, id DESC LIMIT 1`,
+        [args.ref, args.cutoffMs]
+      )
+      if (priorRows.length > 0) {
+        rows = [priorRows[0]!, ...rows]
+      }
+    }
+    const points = rows.map(args.mapRow)
+    const live = args.livePointFor(points[points.length - 1])
+    if (live !== null) points.push(live)
+    return downsamplePricePoints(points, limit)
+  }
+  const lastRows = try tx.query(
+    `SELECT ${args.selectCols} FROM feed_market_price_history WHERE ${windowWhere} ORDER BY recorded_at DESC, id DESC LIMIT 1`,
+    windowParams
+  )
+  const lastPoint = lastRows[0] === undefined ? undefined : args.mapRow(lastRows[0])
+  const live = args.livePointFor(lastPoint)
+  const finalLength = total + (live === null ? 0 : 1)
+  const buckets = limit - 2
+  if (buckets === 0) {
+    const edgeRows = try tx.query(
+      `WITH numbered AS (
+         SELECT ${args.selectCols}, ROW_NUMBER() OVER (ORDER BY recorded_at ASC, id ASC) AS rn
+         FROM feed_market_price_history WHERE ${windowWhere}
+       )
+       SELECT ${args.selectCols} FROM numbered WHERE rn = 1 OR rn = $${windowParams.length + 1}::bigint ORDER BY rn ASC`,
+      [...windowParams, total]
+    )
+    const first = args.mapRow(edgeRows[0]!)
+    const last = live ?? args.mapRow(edgeRows[edgeRows.length - 1]!)
+    return [first, last]
+  }
+  const lParam = `$${windowParams.length + 1}::bigint`
+  const bParam = `$${windowParams.length + 2}::bigint`
+  const mParam = `$${windowParams.length + 3}::bigint`
+  const rows = try tx.query(
+    `WITH numbered AS (
+       SELECT ${args.selectCols}, ROW_NUMBER() OVER (ORDER BY recorded_at ASC, id ASC) AS rn
+       FROM feed_market_price_history WHERE ${windowWhere}
+     ),
+     bucketed AS (
+       SELECT *,
+         CASE WHEN rn = 1 THEN -1
+              WHEN rn = ${lParam} THEN -2
+              ELSE (((rn - 1) * ${bParam} - 1) / ${mParam})::int
+         END AS bucket
+       FROM numbered
+     ),
+     agg AS (
+       SELECT *, SUM(volume_cents) OVER (PARTITION BY bucket) AS bucket_volume,
+              MAX(rn) OVER (PARTITION BY bucket) AS bucket_max_rn
+       FROM bucketed
+     )
+     SELECT ${args.selectCols}, bucket_volume FROM agg WHERE rn = 1 OR rn = bucket_max_rn ORDER BY rn ASC`,
+    [...windowParams, finalLength, buckets, finalLength - 2]
+  )
+  const points = rows.map((row) => ({ ...args.mapRow(row), volumeCents: toInt(row.bucket_volume) }))
+  if (live !== null) points.push(live)
+  return points
+}
+
 effect function withPriceHistoryTx(
   input: HistoryWindowInput,
   body: (tx: Tx, ctx: { readonly range: HistoryRange; readonly safeLimit: number; readonly now: number }) => MarketPriceHistoryView!(MarketFailure | StoreFailure)
@@ -233,53 +331,31 @@ export effect function getPerpPriceHistory(
     const liveMark = toInt(market.mark_price_cents)
     const durationMs = rangeDurationMs(range)
     const cutoffMs = durationMs === null ? null : now - durationMs
-    let rows = cutoffMs === null
-      ? try tx.query(
-          `SELECT price_cents, mark_price_cents, volume_cents, recorded_at
-           FROM feed_market_price_history
-           WHERE market_kind = 'perp' AND market_ref = $1
-           ORDER BY recorded_at ASC, id ASC`,
-          [input.ticker]
-        )
-      : try tx.query(
-          `SELECT price_cents, mark_price_cents, volume_cents, recorded_at
-           FROM feed_market_price_history
-           WHERE market_kind = 'perp' AND market_ref = $1 AND recorded_at >= $2
-           ORDER BY recorded_at ASC, id ASC`,
-          [input.ticker, cutoffMs]
-        )
-    if (cutoffMs !== null && rows.length < 2) {
-      const priorRows = try tx.query(
-        `SELECT price_cents, mark_price_cents, volume_cents, recorded_at
-         FROM feed_market_price_history
-         WHERE market_kind = 'perp' AND market_ref = $1 AND recorded_at < $2
-         ORDER BY recorded_at DESC, id DESC
-         LIMIT 1`,
-        [input.ticker, cutoffMs]
+    const points = try fetchBoundedPriceHistoryPointsTx(tx, {
+      kind: "perp",
+      ref: input.ticker,
+      cutoffMs,
+      safeLimit,
+      selectCols: "price_cents, mark_price_cents, volume_cents, recorded_at",
+      mapRow: mapPerpHistoryRow,
+      livePointFor: (last) => (
+        last === undefined ||
+        last.markPriceCents !== liveMark ||
+        last.indexPriceCents !== liveIndex ||
+        now - last.timestamp > 60_000
       )
-      if (priorRows.length > 0) {
-        rows = [priorRows[0]!, ...rows]
-      }
-    }
-    const points = rows.map(mapPerpHistoryRow)
-    const last = points[points.length - 1]
-    if (
-      last === undefined ||
-      last.markPriceCents !== liveMark ||
-      last.indexPriceCents !== liveIndex ||
-      now - last.timestamp > 60_000
-    ) {
-      points.push({
-        timestamp: Math.max(now, last !== undefined ? last.timestamp + 1 : now),
-        priceCents: liveMark,
-        indexPriceCents: liveIndex,
-        markPriceCents: liveMark,
-        volumeCents: 0
-      })
-    }
+        ? {
+            timestamp: Math.max(now, last !== undefined ? last.timestamp + 1 : now),
+            priceCents: liveMark,
+            indexPriceCents: liveIndex,
+            markPriceCents: liveMark,
+            volumeCents: 0
+          }
+        : null
+    })
     return {
       range,
-      points: downsamplePricePoints(points, safeLimit)
+      points
     }
   })
 }
@@ -306,52 +382,30 @@ export effect function getPredictionPriceHistory(
       : Math.max(1, Math.min(99, Math.round(liveYesBps / 100)))
     const durationMs = rangeDurationMs(range)
     const cutoffMs = durationMs === null ? null : now - durationMs
-    let rows = cutoffMs === null
-      ? try tx.query(
-          `SELECT price_cents, yes_price_bps, volume_cents, recorded_at
-           FROM feed_market_price_history
-           WHERE market_kind = 'prediction' AND market_ref = $1
-           ORDER BY recorded_at ASC, id ASC`,
-          [input.marketId]
-        )
-      : try tx.query(
-          `SELECT price_cents, yes_price_bps, volume_cents, recorded_at
-           FROM feed_market_price_history
-           WHERE market_kind = 'prediction' AND market_ref = $1 AND recorded_at >= $2
-           ORDER BY recorded_at ASC, id ASC`,
-          [input.marketId, cutoffMs]
-        )
-    if (cutoffMs !== null && rows.length < 2) {
-      const priorRows = try tx.query(
-        `SELECT price_cents, yes_price_bps, volume_cents, recorded_at
-         FROM feed_market_price_history
-         WHERE market_kind = 'prediction' AND market_ref = $1 AND recorded_at < $2
-         ORDER BY recorded_at DESC, id DESC
-         LIMIT 1`,
-        [input.marketId, cutoffMs]
-      )
-      if (priorRows.length > 0) {
-        rows = [priorRows[0]!, ...rows]
-      }
-    }
-    const points = rows.map(mapPredictionHistoryRow)
-    const last = points[points.length - 1]
     const marketEndTs = optionalInt(market.resolved_at) ?? now
-    if (
-      last === undefined ||
-      last.yesPriceBps !== liveYesBps ||
-      marketEndTs - last.timestamp > 60_000
-    ) {
-      points.push({
-        timestamp: Math.max(marketEndTs, last !== undefined ? last.timestamp + 1 : marketEndTs),
-        priceCents: livePriceCents,
-        yesPriceBps: liveYesBps,
-        volumeCents: 0
-      })
-    }
+    const points = try fetchBoundedPriceHistoryPointsTx(tx, {
+      kind: "prediction",
+      ref: input.marketId,
+      cutoffMs,
+      safeLimit,
+      selectCols: "price_cents, yes_price_bps, volume_cents, recorded_at",
+      mapRow: mapPredictionHistoryRow,
+      livePointFor: (last) => (
+        last === undefined ||
+        last.yesPriceBps !== liveYesBps ||
+        marketEndTs - last.timestamp > 60_000
+      )
+        ? {
+            timestamp: Math.max(marketEndTs, last !== undefined ? last.timestamp + 1 : marketEndTs),
+            priceCents: livePriceCents,
+            yesPriceBps: liveYesBps,
+            volumeCents: 0
+          }
+        : null
+    })
     return {
       range,
-      points: downsamplePricePoints(points, safeLimit)
+      points
     }
   })
 }

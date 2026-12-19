@@ -1,0 +1,83 @@
+// spec/markets/spotPerp.md, "Story: NPC spot trades drive the index price"
+import { assert, it } from "@effect/vitest"
+import { Store, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import { getPerpPriceHistory } from "../src/index.vibe"
+
+effect function check(run: () => void) {
+  try Effect.try(run)
+}
+
+it.effect(
+  'perp price history over a large window returns the same downsampled points as the full series (spec/markets/spotPerp.md, "Story: NPC spot trades drive the index price")',
+  () => effect {
+    try TestClock.setTime(Date.UTC(2026, 10, 19, 12, 0, 0))
+    provide localStoreLayer({ kind: "pglite", file: undefined }) {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+      const now = try Clock.currentTimeMillis
+      const store = try Store
+      try store.transaction(effect (tx: Tx) => {
+        try tx.query(
+          `INSERT INTO feed_organizations (id, name, ticker, org_type, description, post_style, can_be_involved, initial_price_cents, created_at)
+           VALUES ('org-bounded', 'Bounded Corp', 'BND', 'company', 'Synthetic bounded-history org', 'neutral', true, 10000, $1)
+           ON CONFLICT (id) DO NOTHING`,
+          [now]
+        )
+        try tx.query(
+          `INSERT INTO feed_spot_pools (ticker, organization_id, base_reserve, quote_reserve_cents, index_price_cents, updated_at)
+           VALUES ('BND', 'org-bounded', 50000, 5000000, 10000, $1)
+           ON CONFLICT (ticker) DO NOTHING`,
+          [now]
+        )
+        try tx.query(
+          `INSERT INTO feed_perp_markets (ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps, last_funding_period, updated_at)
+           VALUES ('BND', 10000, 10000, 0, 0, 20, 0, 0, $1)
+           ON CONFLICT (ticker) DO NOTHING`,
+          [now]
+        )
+        // 1200 recorded points: price 10000 + tick, volume tick % 5,
+        // recorded_at ending exactly at now. The last mark (11200) differs
+        // from the live mark (10000), so a live point is appended:
+        // final length 1201, limit 50 -> 48 buckets over 1199 middles.
+        try tx.query(
+          `INSERT INTO feed_market_price_history (id, market_kind, market_ref, price_cents, mark_price_cents, volume_cents, recorded_at)
+           SELECT 'bounded-' || tick, 'perp', 'BND', 10000 + tick, 10000 + tick, tick % 5, $1::bigint - 1200000 + tick * 1000
+           FROM generate_series(1, 1200) AS fixtures(tick)`,
+          [now]
+        )
+      })
+
+      const sampled = try getPerpPriceHistory({ ticker: "BND", range: "ALL", limit: 50 })
+      const wide = try getPerpPriceHistory({ ticker: "BND", range: "ALL", limit: 500 })
+
+      // Bucket 0 covers middle positions [0, floor(1199 / 48)) = [0, 24),
+      // i.e. rows 2..25 (tick 2..25); its representative is tick 25 and its
+      // volume is the sum of tick % 5 over ticks 2..25.
+      const bucket0Volume = Array.from({ length: 24 }, (_, i) => (i + 2) % 5).reduce((a, b) => a + b, 0)
+      const totalVolume = Array.from({ length: 1200 }, (_, i) => (i + 1) % 5).reduce((a, b) => a + b, 0)
+
+      try check(() => assert.deepStrictEqual({
+        sampledLength: sampled.points.length,
+        wideLength: wide.points.length,
+        first: sampled.points[0],
+        bucket0RepPrice: sampled.points[1]?.priceCents,
+        bucket0Volume: sampled.points[1]?.volumeCents,
+        last: sampled.points.at(-1),
+        sampledVolume: sampled.points.reduce((v, p) => v + p.volumeCents, 0),
+        wideVolume: wide.points.reduce((v, p) => v + p.volumeCents, 0)
+      }, {
+        sampledLength: 50,
+        wideLength: 500,
+        first: { timestamp: now - 1200000 + 1000, priceCents: 10001, indexPriceCents: 10001, markPriceCents: 10001, volumeCents: 1 },
+        bucket0RepPrice: 10025,
+        bucket0Volume,
+        last: { timestamp: now + 1, priceCents: 10000, indexPriceCents: 10000, markPriceCents: 10000, volumeCents: 0 },
+        sampledVolume: totalVolume,
+        wideVolume: totalVolume
+      }))
+    }
+  },
+  60_000
+)
