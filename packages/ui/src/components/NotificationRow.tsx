@@ -74,7 +74,7 @@ export function NotificationRow({
 }: NotificationRowProps) {
   const { Icon, tone } = iconMap[notification.kind];
   const blocked = disabled || loading;
-  const hasActor = Boolean(notification.actorAvatarUrl || notification.actorName);
+  const hasActor = Boolean(notification.actorAvatarUrl || notification.actorName || notification.actorHandle?.trim());
 
   return (
     <div
