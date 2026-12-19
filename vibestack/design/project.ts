@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { writeWhole } from "../run.ts"
 import { check, syncDoc, themeCss, tokensCss } from "./generate.ts"
-import { parseTokens } from "./tokens.ts"
+import { contrastIssues, parseTokens } from "./tokens.ts"
 
 const read = (file: string) => readFileSync(file, "utf8")
 
@@ -31,5 +31,10 @@ export function buildTokenProject(directory: string, tokens = loadTokens(directo
 }
 
 export function checkTokenProject(directory: string): string[] {
-  return check(loadTokens(directory), read(join(directory, "design.md")))
+  const tokens = loadTokens(directory)
+  const design = join(directory, "design.md")
+  // `build` treats design.md as optional and skips syncing it; `check` reports
+  // its absence as an issue instead of dying on the read, contrast included.
+  if (!existsSync(design)) return [...contrastIssues(tokens), "design.md: missing"]
+  return check(tokens, read(design))
 }
