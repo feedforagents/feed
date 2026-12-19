@@ -23,6 +23,14 @@ export type SegmentedControlProps = Omit<ComponentProps<typeof ToggleGroupPrimit
 
 /** Single-choice segmented control built on Radix ToggleGroup. */
 export function SegmentedControl({ options, value, onValueChange, disabled = false, className, ...props }: SegmentedControlProps) {
+  const seen = new Set<string>();
+  const uniqueOptions = options.filter((option) => {
+    const key = option.value.trim();
+    if (!key || !option.label.trim() || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (uniqueOptions.length === 0) return null;
   return (
     <ToggleGroupPrimitive.Root
       type="single"
@@ -34,7 +42,7 @@ export function SegmentedControl({ options, value, onValueChange, disabled = fal
       {...props}
       {...controlState(disabled)}
     >
-      {options.map((option) => (
+      {uniqueOptions.map((option) => (
         <ToggleGroupPrimitive.Item
           key={option.value}
           value={option.value}
