@@ -1,6 +1,6 @@
 // Runs against packages/design-system: its tokens.json, design.md and installed Tailwind and ESLint.
 import { execFileSync } from "node:child_process"
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -247,3 +247,15 @@ test("a build rewrites only what changed and returns those files, and the ESLint
   expect((await lint("scales.tsx", withScales)).map(({ line, ruleId }: { line: number; ruleId: string }) => [line, ruleId]))
     .toEqual(Array.from({ length: 12 }, (_, i) => [3 + i, restricted]))
 }, 60_000)
+
+test("a build through a symlinked design.md writes its target and keeps the link", () => {
+  mkdirSync(join(dir, ".cache"), { recursive: true })
+  const copy = mkdtempSync(join(dir, ".cache/design-test-"))
+  onTestFinished(() => rmSync(copy, { recursive: true, force: true }))
+  cpSync(join(dir, "tokens.json"), join(copy, "tokens.json"))
+  cpSync(join(dir, "design.md"), join(copy, "shared.md"))
+  symlinkSync(join(copy, "shared.md"), join(copy, "design.md"))
+  buildTokenProject(copy, applyChanges(tokens, [primary]).tokens)
+  expect(lstatSync(join(copy, "design.md")).isSymbolicLink()).toBe(true)
+  expect(readFileSync(join(copy, "shared.md"), "utf8")).toContain(primary.value)
+})
