@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { isWorkerApiOrMcpPath } from "../src/server/worker.vibe"
+import { isMcpRoutePath, isUnknownApiOrOauthPath } from "../src/server/router.vibe"
 
 it.effect("worker routing treats bare api/oauth and trailing-slash mcp as server paths", () => effect {
   try Effect.try(() => {
@@ -19,5 +20,21 @@ it.effect("worker routing treats bare api/oauth and trailing-slash mcp as server
     assert.strictEqual(isWorkerApiOrMcpPath("/some-page"), false)
     assert.strictEqual(isWorkerApiOrMcpPath("/apix"), false)
     assert.strictEqual(isWorkerApiOrMcpPath("/mcpx"), false)
+    // Doubled trailing slash and bare well-known are not server paths.
+    assert.strictEqual(isWorkerApiOrMcpPath("/mcp//"), false)
+    assert.strictEqual(isWorkerApiOrMcpPath("/.well-known"), false)
+    // Router half: /mcp/ reaches the MCP handler, bare /api and /oauth
+    // get the JSON 404 instead of falling through to static assets.
+    assert.strictEqual(isMcpRoutePath("/mcp"), true)
+    assert.strictEqual(isMcpRoutePath("/mcp/"), true)
+    assert.strictEqual(isMcpRoutePath("/mcp//"), false)
+    assert.strictEqual(isMcpRoutePath("/mcpx"), false)
+    assert.strictEqual(isUnknownApiOrOauthPath("/api"), true)
+    assert.strictEqual(isUnknownApiOrOauthPath("/oauth"), true)
+    assert.strictEqual(isUnknownApiOrOauthPath("/api/feed"), true)
+    assert.strictEqual(isUnknownApiOrOauthPath("/oauth/token"), true)
+    assert.strictEqual(isUnknownApiOrOauthPath("/apix"), false)
+    assert.strictEqual(isUnknownApiOrOauthPath("/.well-known"), false)
+    assert.strictEqual(isUnknownApiOrOauthPath("/"), false)
   })
 })
