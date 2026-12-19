@@ -90,6 +90,56 @@ module node {
     }
   }
 
+  export function installStreamingFetchStub(options: {
+    readonly chunkBytes: number
+    readonly chunkCount: number
+    readonly contentLength?: number
+  }): { readonly restore: () => void; readonly pulledBytes: () => number; readonly wasCancelled: () => boolean } {
+    const originalFetch = globalThis.fetch
+    let pulled = 0
+    let pulls = 0
+    let cancelled = false
+    const stubFetch = (async () => {
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulls += 1
+          if (pulls > options.chunkCount) {
+            controller.close()
+            return
+          }
+          pulled += options.chunkBytes
+          controller.enqueue(new Uint8Array(options.chunkBytes).fill(0x61))
+        },
+        cancel() {
+          cancelled = true
+        }
+      })
+      return new Response(body, {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          ...(options.contentLength === undefined ? {} : { "content-length": String(options.contentLength) })
+        }
+      })
+    }) as typeof fetch
+    globalThis.fetch = stubFetch
+    return {
+      restore: () => {
+        globalThis.fetch = originalFetch
+      },
+      pulledBytes: () => pulled,
+      wasCancelled: () => cancelled
+    }
+  }
+
+  export function installJsonFetchStub(body: string): () => void {
+    const originalFetch = globalThis.fetch
+    globalThis.fetch = (async () => new Response(body, { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch
+    return () => {
+      globalThis.fetch = originalFetch
+    }
+  }
+
   /** @throws {unknown} */
   export async function startCountingTcpProbe(): Promise<{
     readonly port: number
@@ -114,7 +164,9 @@ module node {
     }
   }
 }
-import { hmacSha256Hex, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
+import { hmacSha256Hex, installJsonFetchStub, installStreamingFetchStub, installTwilioFetchStub, pkceChallengeS256, startCountingTcpProbe } from node
+import { executeHttpJson } from "../src/http.vibe"
+import { HttpClientRequest } from "effect/http"
 
 const localnetConfig: AuthRuntimeConfig = {
   digestKey: "dev-digest-key-change-in-production-32-bytes",
@@ -1917,3 +1969,56 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
     ))
   })
 }, 60_000)
+
+it.effect('Upstream JSON reads stop at the byte limit instead of buffering the whole body (spec/auth/oauth.md, "Clients register via CIMD or DCR for hosted callbacks or RFC 8252 loopback redirects only")', () => effect {
+  const streaming = try Effect.try(() => installStreamingFetchStub({ chunkBytes: 16_384, chunkCount: 64 }))
+  const oversized = try refusedStatusAndCode(executeHttpJson(
+    HttpClientRequest.get("https://client.example/client.json"),
+    "invalid_client",
+    "Unable to fetch client metadata document.",
+    "error"
+  ))
+  const pulledAfterOversized = try Effect.try(() => streaming.pulledBytes())
+  const cancelledAfterOversized = try Effect.try(() => streaming.wasCancelled())
+  try Effect.try(() => streaming.restore())
+
+  const declared = try Effect.try(() => installStreamingFetchStub({ chunkBytes: 16_384, chunkCount: 64, contentLength: 1_048_576 }))
+  const declaredOversized = try refusedStatusAndCode(executeHttpJson(
+    HttpClientRequest.get("https://client.example/client.json"),
+    "invalid_client",
+    "Unable to fetch client metadata document.",
+    "error"
+  ))
+  const pulledAfterDeclared = try Effect.try(() => declared.pulledBytes())
+  try Effect.try(() => declared.restore())
+
+  const restoreJson = try Effect.try(() => installJsonFetchStub(JSON.stringify({ pad: "é".repeat(30_000) })))
+  const withinLimit = try executeHttpJson(
+    HttpClientRequest.get("https://client.example/client.json"),
+    "invalid_client",
+    "Unable to fetch client metadata document.",
+    "error"
+  )
+  try Effect.try(() => restoreJson())
+
+  try check(() => assert.deepStrictEqual(
+    {
+      oversized,
+      pulledWithinCapPlusOneChunk: pulledAfterOversized <= 65_536 + 16_384,
+      cancelledAfterOversized,
+      declaredOversized,
+      declaredPulledAtMostOneChunk: pulledAfterDeclared <= 16_384,
+      withinLimitStatus: withinLimit.status,
+      withinLimitPadLength: (withinLimit.body as { readonly pad: string }).pad.length
+    },
+    {
+      oversized: "502:invalid_client",
+      pulledWithinCapPlusOneChunk: true,
+      cancelledAfterOversized: true,
+      declaredOversized: "502:invalid_client",
+      declaredPulledAtMostOneChunk: true,
+      withinLimitStatus: 200,
+      withinLimitPadLength: 30_000
+    }
+  ))
+})
