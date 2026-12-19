@@ -1953,3 +1953,24 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('Mark-to-market refuses an unreadable side instead of valuing it as yes (spec/markets/prediction.md, "Story: Open and trade a prediction market")', () =>
+  check(() => assert.deepStrictEqual(
+    {
+      yesValues: markToMarketPredictionCents("yes", 10_000, 100_000, 100_000) > 0,
+      noValues: markToMarketPredictionCents("no", 10_000, 100_000, 100_000) > 0,
+      maybeValues: markToMarketPredictionCents("maybe", 10_000, 100_000, 100_000),
+      emptyValues: markToMarketPredictionCents("", 10_000, 100_000, 100_000),
+      nullValues: markToMarketPredictionCents(null, 10_000, 100_000, 100_000),
+      numericValues: markToMarketPredictionCents(7, 10_000, 100_000, 100_000)
+    },
+    {
+      yesValues: true,
+      noValues: true,
+      maybeValues: 0,
+      emptyValues: 0,
+      nullValues: 0,
+      numericValues: 0
+    }
+  ))
+)

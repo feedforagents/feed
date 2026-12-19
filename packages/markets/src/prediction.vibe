@@ -278,7 +278,11 @@ const publicMarketWithVolumeSql = `
 `
 
 function parsePredictionStatus(value: unknown): PredictionMarketStatus {
-  const text = requiredText(value, "open")
+  // Fail closed: an unrecognised status spelling is not evidence the
+  // market is open. Reading it as "open" would make the market
+  // tradeable and resolvable; manual_hold keeps it visible but
+  // untradeable until a recognised status is stored.
+  const text = requiredText(value, "")
   switch (text) {
     case "open":
     case "expired":
@@ -288,7 +292,7 @@ function parsePredictionStatus(value: unknown): PredictionMarketStatus {
     case "cancelled":
       return text
     default:
-      return "open"
+      return "manual_hold"
   }
 }
 
@@ -374,7 +378,8 @@ export function markToMarketPredictionCents(
   noShares: number
 ): number {
   if (shares <= 0 || yesShares <= 0 || noShares <= 0) return 0
-  const predSide: PredictionSide = toText(side)?.toUpperCase() === "NO" ? "no" : "yes"
+  const predSide = parsePredictionSide(side)
+  if (predSide === null) return 0
   const settled = safeSellGrossCents(yesShares, noShares, predSide, shares)
   if (settled <= 0) return 0
   return sellNetProceeds(settled)
@@ -431,13 +436,14 @@ function toPredictionPositionView(row: Row, nowMs: number): PredictionPositionVi
   const noShares = toInt(row.no_shares)
   const yesPriceBps = yesOddsBps(yesShares, noShares)
   const noPriceBps = BPS_DENOMINATOR - yesPriceBps
-  const side: PredictionSide = parsePredictionSide(row.side) ?? "yes"
+  const parsedSide = parsePredictionSide(row.side)
+  const side: PredictionSide = parsedSide ?? "yes"
   const shares = toInt(row.shares)
   const status = parsePredictionStatus(row.market_status)
   const isTradeable = status === "open" && nowMs < toInt(row.expires_at)
   const grossEstimatedValueCents = status === "resolved" || status === "cancelled"
     ? toInt(row.payout_cents)
-    : isTradeable
+    : isTradeable && parsedSide !== null
       ? safeSellGrossCents(yesShares, noShares, side, shares)
       : 0
   const estimatedValueCents = status === "resolved" || status === "cancelled"
@@ -1026,10 +1032,14 @@ export effect function resolvePredictionMarketTx(
   const question = requiredText(market.question)
   const status = parsePredictionStatus(market.status)
   if (status === "resolved") {
+    const resolvedOutcome = parsePredictionSide(market.resolved_outcome)
+    if (resolvedOutcome === null) {
+      throw marketFail("MISSING_OUTCOME", "Resolved market has no readable outcome")
+    }
     return {
       marketId: input.marketId,
       status: "resolved",
-      outcome: parsePredictionSide(market.resolved_outcome) ?? "yes",
+      outcome: resolvedOutcome,
       positionsSettled: 0,
       totalPayoutCents: 0,
       alreadyResolved: true
@@ -1238,13 +1248,14 @@ export effect function listUserClosedPositions(
     )
     const predictionPositions: Array<ClosedPredictionPositionView> = predRows.map((row) => {
       const marketStatus = parsePredictionStatus(row.market_status)
-      const side: PredictionSide = parsePredictionSide(row.side) ?? "yes"
+      const parsedSide = parsePredictionSide(row.side)
+      const side: PredictionSide = parsedSide ?? "yes"
       const resolvedOutcome = parsePredictionSide(row.resolved_outcome)
       const costBasisCents = toInt(row.cost_basis_cents)
       const payoutCents = toInt(row.payout_cents)
       const outcome: ClosedPredictionOutcome = marketStatus === "cancelled"
         ? "cancelled"
-        : resolvedOutcome !== null && resolvedOutcome === side
+        : resolvedOutcome !== null && parsedSide !== null && resolvedOutcome === parsedSide
           ? "won"
           : "lost"
       return {
