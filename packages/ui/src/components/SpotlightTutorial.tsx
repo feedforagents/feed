@@ -66,7 +66,14 @@ export function SpotlightTutorial({
   initialStep = 0,
   onComplete,
 }: SpotlightTutorialProps) {
-  const safeSteps = steps.length > 0 ? steps : DEFAULT_MARKETS_TUTORIAL_STEPS;
+  const seenStepIds = new Set<string>();
+  const uniqueSteps = steps.filter((step) => {
+    const key = step.id.trim();
+    if (!key || !step.title.trim() || seenStepIds.has(key)) return false;
+    seenStepIds.add(key);
+    return true;
+  });
+  const safeSteps = uniqueSteps.length > 0 ? uniqueSteps : DEFAULT_MARKETS_TUTORIAL_STEPS;
   const clampedInitial = Math.min(Math.max(initialStep, 0), safeSteps.length - 1);
   const [stepIndex, setStepIndex] = useState(clampedInitial);
 
