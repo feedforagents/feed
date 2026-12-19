@@ -2364,6 +2364,24 @@ it.effect(
     try blockAccount("alice", "carol")
     const createBlockedPair = try expectSocialCode(createDirectChat("carol", "alice"))
 
+    // Respond-vs-reinvite: both paths take pair locks before row locks, so
+    // the two operations serialize instead of deadlocking. Both must succeed
+    // (a deadlock abort would surface as a store failure, not "accepted"),
+    // and exactly one settled state remains: alice is a member with no
+    // pending invite left.
+    try unblockAccount("bob", "alice")
+    const group = try createUserGroupChat("bob", "Race Group", ["carol"])
+    const bobInvite = try inviteToUserGroupChat({ accountId: "bob", chatId: group.id, targetHandleOrId: "alice" })
+    const [respondRace, reinviteRace] = try.all([
+      expectSocialCode(respondGroupInvite({ accountId: "alice", inviteId: bobInvite.inviteId, accept: true })),
+      expectSocialCode(inviteToUserGroupChat({ accountId: "carol", chatId: group.id, targetHandleOrId: "alice" }))
+    ])
+    const groupAfterRace = try getChat("alice", group.id)
+    const pendingAfterRace = try queryStore(
+      "SELECT id FROM feed_group_invites WHERE chat_id = $1 AND status = 'pending'",
+      [group.id]
+    )
+
     try check(() => assert.deepStrictEqual({
       blockRace,
       createConsistent,
@@ -2371,7 +2389,11 @@ it.effect(
       sendConsistentWithLanding: (sendRace === "accepted") === racingLanded,
       sendAfterBlock,
       createAfterBlock,
-      createBlockedPair
+      createBlockedPair,
+      respondRace,
+      reinviteRace,
+      aliceMemberAfterRace: groupAfterRace.members.some((m) => m.memberId === "alice"),
+      pendingAfterRaceCount: pendingAfterRace.length
     }, {
       blockRace: "accepted",
       createConsistent: true,
@@ -2379,7 +2401,11 @@ it.effect(
       sendConsistentWithLanding: true,
       sendAfterBlock: "Blocked",
       createAfterBlock: "accepted",
-      createBlockedPair: "Blocked"
+      createBlockedPair: "Blocked",
+      respondRace: "accepted",
+      reinviteRace: "accepted",
+      aliceMemberAfterRace: true,
+      pendingAfterRaceCount: 0
     }))
   })
 )

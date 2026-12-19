@@ -1131,6 +1131,23 @@ export effect function respondGroupInvite(input: RespondGroupInviteInput): Group
   const now = try Clock.currentTimeMillis
   const committed = try store.transaction(effect (tx: Tx) => {
     const account = try resolveUserOrNpcTx(tx, input.accountId)
+    // Global lock order (shared with inviteToUserGroupChat): block-pair lock
+    // first, then the invite row lock. Read the invite unlocked only to learn
+    // the pair, take the pair lock, then re-read the row FOR UPDATE and
+    // re-validate it under both locks.
+    const invitePeekRows = try tx.query(
+      `${INVITE_SELECT_SQL} WHERE i.id = $1`,
+      [input.inviteId]
+    )
+    const invitePeek = invitePeekRows[0]
+    if (invitePeek === undefined) {
+      throw new SocialFailure({ code: "NotFound", message: "Group invite not found" })
+    }
+    const peekInvitedAccountId = toText(invitePeek.invited_account_id) ?? ""
+    if (peekInvitedAccountId !== account.id) {
+      throw new SocialFailure({ code: "Forbidden", message: "Invite belongs to another account" })
+    }
+    try lockBlockPairTx(tx, account.id, toText(invitePeek.invited_by_id) ?? "")
     const inviteRows = try tx.query(
       `${INVITE_SELECT_SQL} WHERE i.id = $1 FOR UPDATE OF i`,
       [input.inviteId]
@@ -1153,7 +1170,6 @@ export effect function respondGroupInvite(input: RespondGroupInviteInput): Group
     const isAlpha = chatKind === "npc_alpha"
     const chatId = toText(inviteRow.chat_id) ?? ""
     const inviterId = toText(inviteRow.invited_by_id) ?? ""
-    try lockBlockPairTx(tx, account.id, inviterId)
     const blocked = try isBlockedBetweenTx(tx, account.id, inviterId)
     if (input.accept && blocked) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot accept invite from a blocked account" })
@@ -1446,6 +1462,27 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
     if (target.id === inviter.id) {
       throw new SocialFailure({ code: "Forbidden", message: "Cannot invite yourself to a group" })
     }
+    // Global lock order (shared with respondGroupInvite): block-pair locks
+    // first, then the group-invite lock, then the pending invite rows. Read
+    // the prior inviters unlocked only to learn the pairs this decision
+    // reads (inviter and prior inviters against the target), take those pair
+    // locks in sorted order, then re-read the pending rows FOR UPDATE.
+    const pairKeyOf = (x: string) => (x < target.id ? `${x}:${target.id}` : `${target.id}:${x}`)
+    const lockedPairKeys = new Set<string>()
+    const lockPairsFor = effect (inviterIds: ReadonlyArray<string>) => {
+      const fresh = [...new Set(inviterIds.filter((x) => x !== "").map(pairKeyOf))]
+        .filter((pairKey) => !lockedPairKeys.has(pairKey))
+        .sort()
+      for (const pairKey of fresh) {
+        try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`social:pair:${pairKey}`])
+        lockedPairKeys.add(pairKey)
+      }
+    }
+    const peekPending = try tx.query(
+      "SELECT invited_by_id FROM feed_group_invites WHERE chat_id = $1 AND invited_account_id = $2 AND status = 'pending'",
+      [input.chatId, target.id]
+    )
+    try lockPairsFor([inviter.id, ...peekPending.map((pendingRow) => toText(pendingRow.invited_by_id) ?? "")])
     try tx.query(
       "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
       [`group-invite:${input.chatId}:${target.id}`]
@@ -1454,19 +1491,13 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
       "SELECT id, invited_by_id FROM feed_group_invites WHERE chat_id = $1 AND invited_account_id = $2 AND status = 'pending' ORDER BY created_at DESC, id DESC FOR UPDATE",
       [input.chatId, target.id]
     )
-    // Lock every block pair this invite decision reads (inviter and prior
-    // inviters against the target), in sorted pair-key order, before the
-    // block checks below so a concurrent block cannot land mid-decision.
-    const pairKeys = new Set<string>()
-    const pairKeyOf = (x: string) => (x < target.id ? `${x}:${target.id}` : `${target.id}:${x}`)
-    pairKeys.add(pairKeyOf(inviter.id))
-    for (const pendingRow of existingPending) {
-      const priorInviterId = toText(pendingRow.invited_by_id) ?? ""
-      if (priorInviterId !== "") pairKeys.add(pairKeyOf(priorInviterId))
-    }
-    for (const pairKey of [...pairKeys].sort()) {
-      try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`social:pair:${pairKey}`])
-    }
+    // A prior inviter whose invite landed after the unlocked peek is not
+    // pair-locked yet. Locking those pairs now cannot deadlock against
+    // respondGroupInvite: it takes its pair lock before its row lock, and
+    // this transaction already holds every pending row lock, so a concurrent
+    // respond either committed before the FOR UPDATE above or waits on its
+    // pair lock while this transaction finishes.
+    try lockPairsFor(existingPending.map((pendingRow) => toText(pendingRow.invited_by_id) ?? ""))
     if (try isBlockedBetweenTx(tx, inviter.id, target.id)) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot invite a blocked account" })
     }
