@@ -74,7 +74,10 @@ function resolveBudgetConfig(): { readonly budgetCents: number; readonly budgetM
     const parsed = Number(raw)
     if (Number.isFinite(parsed) && parsed > 0) {
       const budgetCents = Math.max(1, Math.round(parsed * 100))
-      return { budgetCents, budgetMicrosLimit: budgetCents * microsPerCent }
+      const budgetMicrosLimit = budgetCents * microsPerCent
+      if (Number.isSafeInteger(budgetCents) && Number.isSafeInteger(budgetMicrosLimit)) {
+        return { budgetCents, budgetMicrosLimit }
+      }
     }
   }
   return { budgetCents: dailyBudgetCents, budgetMicrosLimit: budgetMicros }
