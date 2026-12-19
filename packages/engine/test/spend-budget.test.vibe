@@ -144,3 +144,19 @@ it.effect('A reservation its worker never settled turns uncertain after the TTL 
     )
   }
 }))
+
+it.effect('Reserving an attemptId that already has a reservation is refused as INVALID_ARGUMENT, not a raw store unique-violation (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs } = spendDays()
+    try reserveLlmBudget({ attemptId: "dup-a", estimatedMicros: 10_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs })
+    const refusal = try Effect.flip(reserveLlmBudget({ attemptId: " dup-a ", estimatedMicros: 10_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs + 1 }))
+    assert.strictEqual(failureCode(refusal), "INVALID_ARGUMENT")
+    const status = try getDailySpendStatus(dayMs + 2)
+    assert.strictEqual(status.committedMicros, 10_000_000)
+    assert.strictEqual(status.activeReservations, 1)
+    try confirmLlmSpend({ attemptId: "dup-a", actualMicros: 10_000_000, nowMs: dayMs + 3 })
+    const settledRefusal = try Effect.flip(reserveLlmBudget({ attemptId: "dup-a", estimatedMicros: 10_000_000, provider: "openai", model: "gpt-4o-mini", nowMs: dayMs + 4 }))
+    assert.strictEqual(failureCode(settledRefusal), "INVALID_ARGUMENT")
+  }
+}))
