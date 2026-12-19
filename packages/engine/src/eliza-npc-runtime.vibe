@@ -56,6 +56,7 @@ import {
   isRuntimeNpcActor,
   maybePublishFeedEvent,
   newEngineId,
+  npcTradeInt,
   parseLlmJsonRecord,
   resolveClockNow,
   safeNonNegInt,
@@ -560,7 +561,7 @@ function buildNpcActions(actor: DbActorRow, runWithStore: StoreEffectRunner, now
     wrap("SPOT_TRADE", "Execute an NPC spot pool swap moving index price", effect (p) => {
       const ticker = String(p.ticker ?? "")
       const side = p.side === "sell" ? "sell" : "buy"
-      const quoteCents = Math.max(100, Math.round(Number(p.quoteCents ?? 2500)))
+      const quoteCents = npcTradeInt(p.quoteCents, 2_500, 100, 50_000)
       const spotReceipt = try executeNpcSpotTrade({ actorId: actor.id, ticker, side, quoteCents, nowMs })
       try maybePublishFeedEvent({
         type: "market.spot",
@@ -576,9 +577,9 @@ function buildNpcActions(actor: DbActorRow, runWithStore: StoreEffectRunner, now
     wrap("PERP_TRADE", "Open a leveraged NPC perpetual position", effect (p) => {
       const ticker = String(p.ticker ?? "")
       const side = p.side === "short" ? "short" : "long"
-      const leverage = Math.max(1, Math.min(20, Math.round(Number(p.leverage ?? 3))))
+      const leverage = npcTradeInt(p.leverage, 3, 1, 20)
       const minCollateral = Math.max(500, Math.ceil(1_000 / leverage))
-      const collateralCents = Math.max(minCollateral, Math.round(Number(p.collateralCents ?? 2500)))
+      const collateralCents = npcTradeInt(p.collateralCents, 2_500, minCollateral, 50_000)
       const opened = try openPerpPosition({ ownerId: actor.id, ownerKind: "npc", ticker, side, collateralCents, leverage, viaClientName: "eliza-npc", nowMs })
       try maybePublishFeedEvent({
         type: "market.perp",
@@ -632,7 +633,7 @@ function buildNpcActions(actor: DbActorRow, runWithStore: StoreEffectRunner, now
     wrap("PREDICTION_TRADE", "Buy prediction market YES/NO shares", effect (p) => {
       const marketId = String(p.marketId ?? "")
       const side = p.side === "no" ? "no" : "yes"
-      const amountCents = Math.max(100, Math.round(Number(p.amountCents ?? 1500)))
+      const amountCents = npcTradeInt(p.amountCents, 1_500, 100, 25_000)
       const receipt = try buyPredictionShares({ actorId: actor.id, actorKind: "npc", marketId, side, amountCents, viaClientName: "eliza-npc", nowMs })
       try publishPredictionMarketEvent(receipt)
       return { success: true, text: `Prediction ${side} ${amountCents}c on ${marketId}`, data: { marketId, side, amountCents } }
@@ -640,7 +641,7 @@ function buildNpcActions(actor: DbActorRow, runWithStore: StoreEffectRunner, now
     wrap("SELL_PREDICTION", "Sell held prediction market YES/NO shares", effect (p) => {
       const marketId = String(p.marketId ?? "")
       const side = p.side === "no" ? "no" : "yes"
-      const requestedShares = Math.max(MIN_SELL_SHARE_UNITS, Math.round(Number(p.shares ?? MIN_SELL_SHARE_UNITS)))
+      const requestedShares = npcTradeInt(p.shares, MIN_SELL_SHARE_UNITS, MIN_SELL_SHARE_UNITS, 1_000_000)
       if (!marketId) return { success: false, text: "Missing marketId" }
       const store = try Store
       const heldShares = try store.transaction(effect (tx: Tx) => {
