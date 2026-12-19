@@ -1224,7 +1224,7 @@ it.effect(
         viewerBlocksOrg: [false, false],
         viewerMutesOrg: [false, false],
         unrelatedGameViewer: [true, true],
-        socialModeViewer: [true, true],
+        socialModeViewer: [false, true],
         anonymousViewer: [true, true],
         brokenStore: [false, false]
       },

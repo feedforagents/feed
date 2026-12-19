@@ -384,6 +384,14 @@ effect function isAuthorVisibleInStore(
   }))
 }
 
+effect function isSocialModeViewerInStore(store: Store.Shape | undefined, viewerId: string): boolean!! {
+  if (store === undefined) return false
+  return try runFailClosedLookup(store.transaction(effect (tx: Tx) => {
+    const rows = try tx.query("SELECT 1 FROM feed_accounts WHERE account_id = $1 AND ui_mode = 'social' LIMIT 1", [viewerId])
+    return rows.length > 0
+  }))
+}
+
 // spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"; spec/social/moderation.md, "Story: Block, mute, follow, and report users or posts"
 effect function traderActivityDeliveryInStore(
   store: Store.Shape | undefined,
@@ -547,7 +555,9 @@ export effect function canDeliverRealtimeEventToViewer(
     case "article.published":
       return true
     case "org.posted":
-      return viewerId === undefined ? true : try isAuthorVisibleInStore(store, viewerId, event.organizationId)
+      if (viewerId === undefined) return true
+      if (event.ticker !== "" && try isSocialModeViewerInStore(store, viewerId)) return false
+      return try isAuthorVisibleInStore(store, viewerId, event.organizationId)
     case "market.clue":
       return viewerId === undefined ? true : try isAuthorVisibleInStore(store, viewerId, event.actorId)
     case "market.spot":

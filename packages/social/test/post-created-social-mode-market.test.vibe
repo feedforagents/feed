@@ -1,12 +1,12 @@
-// spec/social/posts.md, "Story: Project posts for Game and Social presentation modes"; spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"
 import { assert, it } from "@effect/vitest"
 import { Store, toText } from "@repo/db"
 import { TestClock } from "effect/testing"
-import { createPost, listFeedPosts, subscribeViewerFeedEvents } from "../src/index.vibe"
+import { createPost, listFeedPosts, publishFeedEvent, subscribeViewerFeedEvents } from "../src/index.vibe"
 import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
 
 it.effect(
-  'post.created reaches a SocialMode viewer only for posts the SocialMode feed shows (spec/social/posts.md, "Story: Project posts for Game and Social presentation modes")',
+  'post.created and org.posted reach a SocialMode viewer only for posts the SocialMode feed shows (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
   () => effect {
     try TestClock.setTime(1_761_300_000_000)
     provide socialTestLayer() {
@@ -25,14 +25,17 @@ it.effect(
 
       const socialEvents = try subscribeViewerFeedEvents("sm-reader")
       const gameEvents = try subscribeViewerFeedEvents("gm-reader")
-      const socialHead = fork Stream.runCollect(Stream.take(socialEvents, 2))
-      const gameHead = fork Stream.runCollect(Stream.take(gameEvents, 2))
+      const socialHead = fork Stream.runCollect(Stream.take(socialEvents, 4))
+      const gameHead = fork Stream.runCollect(Stream.take(gameEvents, 3))
       try Effect.yieldNow
 
       const orgPost = try createPost({ authorId: orgId, authorKind: "org", content: "Desk note from the trading floor", ticker })
+      try publishFeedEvent({ type: "org.posted", organizationId: orgId, ticker })
       const marketPost = try createPost({ authorId: orgId, authorKind: "org", content: "NEW MARKET (15m): Will the desk note trend?", marketId: "seed-market-1" })
       const plainPost = try createPost({ authorId: "sm-author", authorKind: "user", content: "Plain post every mode shows" })
       const secondPlainPost = try createPost({ authorId: "sm-author", authorKind: "user", content: "Second plain post" })
+      const orgPlainPost = try createPost({ authorId: orgId, authorKind: "org", content: "Desk note with no ticker" })
+      try publishFeedEvent({ type: "org.posted", organizationId: orgId, ticker: "" })
 
       const socialSeen = Array.from(try join socialHead).map((event) => event.type === "post.created" ? event.postId : event.type)
       const gameSeen = Array.from(try join gameHead).map((event) => event.type === "post.created" ? event.postId : event.type)
@@ -42,12 +45,12 @@ it.effect(
         {
           socialSeen,
           gameSeen,
-          socialFeedShows: [orgPost.id, marketPost.id, plainPost.id, secondPlainPost.id].map((id) => socialFeedIds.includes(id)),
+          socialFeedShows: [orgPost.id, marketPost.id, plainPost.id, secondPlainPost.id, orgPlainPost.id].map((id) => socialFeedIds.includes(id)),
         },
         {
-          socialSeen: [plainPost.id, secondPlainPost.id],
-          gameSeen: [orgPost.id, marketPost.id],
-          socialFeedShows: [false, false, true, true],
+          socialSeen: [plainPost.id, secondPlainPost.id, orgPlainPost.id, "org.posted"],
+          gameSeen: [orgPost.id, "org.posted", marketPost.id],
+          socialFeedShows: [false, false, true, true, true],
         },
       )
     }
