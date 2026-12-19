@@ -41,6 +41,7 @@ export type ArticleCardProps = Omit<ComponentProps<"article">, "children"> & {
 export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = false, className, ...props }: ArticleCardProps) {
   const isGame = mode === "GameMode";
   const clickable = Boolean(onSelect && !disabled);
+  const ticker = article.ticker?.trim().replace(/^\$+\s*/, "") || undefined;
 
   return (
     <article
@@ -63,9 +64,9 @@ export function ArticleCard({ article, mode = "GameMode", onSelect, disabled = f
         </span>
         <div className="flex items-center gap-1.5">
           {article.category ? <Badge variant="secondary">{article.category}</Badge> : null}
-          {isGame && article.ticker ? (
+          {isGame && ticker ? (
             <Badge variant="info" className="font-mono">
-              ${article.ticker}
+              ${ticker}
             </Badge>
           ) : null}
         </div>
