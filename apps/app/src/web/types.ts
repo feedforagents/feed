@@ -1156,7 +1156,12 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
       const marketId = optStr(entry.marketId ?? entry.market_id);
       const shares = num(entry.shares, 0);
       if (!marketId || shares <= 0) return null;
-      const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "no" : "yes";
+      // An explicitly unreadable side (the markets view sends null for
+      // one) is not a YES holding: drop the row instead of mislabelling
+      // it. A missing side keeps the legacy default.
+      const sideText = typeof entry.side === "string" ? entry.side.toLowerCase() : entry.side === undefined ? "yes" : "";
+      if (sideText !== "yes" && sideText !== "no") return null;
+      const rawSide = sideText === "no" ? "no" : "yes";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const estCents = num(entry.estimatedValueCents, costCents);
       const grossCents = num(entry.grossEstimatedValueCents, estCents > 0 ? estCents + Math.ceil(estCents / 999) : estCents);
@@ -1263,7 +1268,9 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
     .map((entry, idx): { readonly item: WalletClosedPosition; readonly closedAt: number } | null => {
       if (!isRecord(entry)) return null;
       const marketId = optStr(entry.marketId ?? entry.market_id) ?? `pred-${idx}`;
-      const rawSide = str(entry.side, "yes").toLowerCase() === "no" ? "NO" : "YES";
+      const sideText = typeof entry.side === "string" ? entry.side.toLowerCase() : entry.side === undefined ? "yes" : "";
+      if (sideText !== "yes" && sideText !== "no") return null;
+      const rawSide = sideText === "no" ? "NO" : "YES";
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, num(entry.payoutCents, 0) - costCents);
       const settledAt = num(entry.settledAt ?? entry.settled_at, 0);
