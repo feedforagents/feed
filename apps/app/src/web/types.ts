@@ -1012,12 +1012,12 @@ export function decodePerpMarket(raw: unknown): AppPerpMarket | null {
   const markCents = num(raw.markPriceCents ?? raw.mark_price_cents, indexCents);
   const fundingRateBps = num(raw.fundingRateBps ?? raw.funding_rate_bps, 0);
   const longOiCents = num(raw.longOiCents ?? raw.long_oi_cents, 0);
-  const shortOiCents = num(raw.shortOiCents ?? raw.short_oi_cents, 0);
-  const openInterestCents = num(raw.openInterestCents, longOiCents + shortOiCents);
+  const shortOiCents = num(raw.shortOiCents ?? raw.short_oi_cents ?? raw.shortOiInCents ?? raw.short_oi_in_cents, 0);
+  const openInterestCents = num(raw.openInterestCents ?? raw.openInterestInCents ?? raw.open_interest_in_cents, longOiCents + shortOiCents);
   const rawOrderLimitCents = raw.orderLimitCents ?? raw.order_limit_cents;
   const orderLimitCents = typeof rawOrderLimitCents === "number" && Number.isFinite(rawOrderLimitCents) && rawOrderLimitCents >= 0 ? rawOrderLimitCents : undefined;
   const change24hPct = num(raw.change24hPct ?? raw.change_24h_pct, 0);
-  const volume24hCents = num(raw.volume24hCents ?? raw.volume_24h_cents, 0);
+  const volume24hCents = num(raw.volume24hCents ?? raw.volume_24h_cents ?? raw.volume24hInCents ?? raw.volume_24h_in_cents, 0);
   const rawHistory = arr(raw.history ?? raw.priceHistory);
   const history = rawHistory
     .map((pt) => (isRecord(pt) ? { label: str(pt.label, ""), value: num(pt.value, markCents / 100) } : null))
