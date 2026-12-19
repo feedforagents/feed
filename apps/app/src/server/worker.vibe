@@ -227,11 +227,15 @@ export function describeWorkerFetchError(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+export function isWorkerApiOrMcpPath(pathname: string): boolean {
+  return pathname.startsWith("/api/") || pathname === "/api" || pathname === "/mcp" || pathname === "/mcp/" || pathname.startsWith("/oauth/") || pathname === "/oauth" || pathname.startsWith("/.well-known/") || pathname === "/SKILL.md" || pathname === "/skill.md" || pathname === "/llms.txt" || pathname === "/how-to-play.md"
+}
+
 export default {
   async fetch(request: Request, env: WorkerEnv, _ctx: WorkerExecutionContext): Promise<Response> {
     syncProcessEnv(env)
     const url = new URL(request.url)
-    const isApiOrMcp = url.pathname.startsWith("/api/") || url.pathname === "/mcp" || url.pathname.startsWith("/oauth/") || url.pathname.startsWith("/.well-known/") || url.pathname === "/SKILL.md" || url.pathname === "/skill.md" || url.pathname === "/llms.txt" || url.pathname === "/how-to-play.md"
+    const isApiOrMcp = isWorkerApiOrMcpPath(url.pathname)
     if (!isApiOrMcp && env.ASSETS !== undefined && (request.method === "GET" || request.method === "HEAD")) {
       return env.ASSETS.fetch(request)
     }
