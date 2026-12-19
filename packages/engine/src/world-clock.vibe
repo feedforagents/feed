@@ -797,14 +797,14 @@ export effect function runOrganizationTick(nowMs?: number): { readonly skipped: 
           const safeFallback = sampledExamples[0] ?? `${orgName} desk tracking live developments across Feed markets.`
           postContent = sanitizeNarrativeText(safeFallback, 260)
         }
-        try createPost({
+        const orgPost = try createPost({
           authorId: orgId,
           authorKind: "org",
           content: postContent,
           ...(ticker ? { ticker } : {}),
           nowMs: resolvedNow,
         })
-        try maybePublishFeedEvent({ type: "org.posted", organizationId: orgId, ticker })
+        try maybePublishFeedEvent({ type: "org.posted", organizationId: orgId, ticker, postId: orgPost.id })
         postsCreated += 1
       }
       const endWall = try Clock.currentTimeMillis
