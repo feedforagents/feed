@@ -2337,3 +2337,49 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'a block racing DM creation or a DM send leaves no DM or message the block should have refused (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => withSocialWorld(effect {
+    try seedChatParticipants()
+
+    const [createRace, blockRace] = try.all([
+      expectSocialCode(createDirectChat("alice", "bob")),
+      expectSocialCode(blockAccount("bob", "alice"))
+    ])
+    const aliceChatsAfterRace = try listChats("alice")
+    const dmAfterRace = aliceChatsAfterRace.find((c) => c.kind === "direct" && c.members.some((m) => m.memberId === "bob"))
+    const createConsistent = createRace === "Blocked" ? dmAfterRace === undefined : dmAfterRace !== undefined
+
+    try unblockAccount("bob", "alice")
+    const dm = try createDirectChat("alice", "bob")
+    const [sendRace, blockRace2] = try.all([
+      expectSocialCode(sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "Alice racing block" })),
+      expectSocialCode(blockAccount("bob", "alice"))
+    ])
+    const dmMsgs = try getChatMessages("bob", dm.id)
+    const racingLanded = dmMsgs.some((m) => m.content === "Alice racing block")
+    const sendAfterBlock = try expectSocialCode(sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "Alice after block" }))
+    const createAfterBlock = try expectSocialCode(createDirectChat("carol", "alice"))
+    try blockAccount("alice", "carol")
+    const createBlockedPair = try expectSocialCode(createDirectChat("carol", "alice"))
+
+    try check(() => assert.deepStrictEqual({
+      blockRace,
+      createConsistent,
+      blockRace2,
+      sendConsistentWithLanding: (sendRace === "accepted") === racingLanded,
+      sendAfterBlock,
+      createAfterBlock,
+      createBlockedPair
+    }, {
+      blockRace: "accepted",
+      createConsistent: true,
+      blockRace2: "accepted",
+      sendConsistentWithLanding: true,
+      sendAfterBlock: "Blocked",
+      createAfterBlock: "accepted",
+      createBlockedPair: "Blocked"
+    }))
+  })
+)

@@ -271,6 +271,15 @@ effect function loadChatMembersTx(tx: Tx, chatId: string): ReadonlyArray<Row>!St
   return try tx.query("SELECT member_id, member_kind, role FROM feed_chat_members WHERE chat_id = $1", [chatId])
 }
 
+// Same advisory pair lock graph.vibe lockAccountPairTx takes in blockAccount,
+// so a block check here observes every block that committed before it instead
+// of racing a block that lands mid-transaction.
+effect function lockBlockPairTx(tx: Tx, a: string, b: string): void!StoreFailure {
+  if (a === b) return
+  const pairKey = a < b ? `${a}:${b}` : `${b}:${a}`
+  try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`social:pair:${pairKey}`])
+}
+
 function toSpecAccounts(memberRows: ReadonlyArray<Row>): SpecAccount[] {
   return memberRows.map((m) => ({
     id: toText(m.member_id) ?? "",
@@ -538,6 +547,7 @@ export effect function createDirectChat(
         message: "Direct messages with NPCs are unavailable; engage with them on the feed and in markets to earn an alpha group invite"
       })
     }
+    try lockBlockPairTx(tx, actor.id, target.id)
     if (try isBlockedBetweenTx(tx, actor.id, target.id)) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot create a direct chat with a blocked account" })
     }
@@ -655,6 +665,7 @@ export effect function createUserGroupChat(
       throw new SocialFailure({ code: "Forbidden", message: "Group creation refused by messaging specification" })
     }
     const membersToInvite = new Map<string, { readonly id: string; readonly kind: ChatSenderKind }>()
+    const resolvedMembers = new Map<string, { readonly id: string; readonly kind: ChatSenderKind }>()
     for (const handle of memberHandles) {
       if (handle.trim() === "") continue
       const member = try resolveUserOrNpcTx(tx, handle)
@@ -662,8 +673,14 @@ export effect function createUserGroupChat(
       if (member.kind === "npc") {
         throw new SocialFailure({ code: "NpcDmDisallowed", message: "NPCs cannot be invited to user groups" })
       }
+      resolvedMembers.set(member.id, { id: member.id, kind: "user" })
+    }
+    // Lock block pairs in sorted member order before the blocked-skip checks
+    // so a block landing mid-creation cannot slip an invite through.
+    for (const member of [...resolvedMembers.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+      try lockBlockPairTx(tx, owner.id, member.id)
       if (try isBlockedBetweenTx(tx, owner.id, member.id)) continue
-      membersToInvite.set(member.id, { id: member.id, kind: "user" })
+      membersToInvite.set(member.id, member)
     }
     const chatId = freshId()
     try tx.query(
@@ -762,6 +779,9 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
     }
     const peer = memberRows.find((m) => toText(m.member_id) !== sender.id)
     const peerId = toText(peer?.member_id) ?? ""
+    if (kind === "direct" && peerId !== "") {
+      try lockBlockPairTx(tx, sender.id, peerId)
+    }
     const blockedDirect = kind === "direct" && peerId !== "" ? try isBlockedBetweenTx(tx, sender.id, peerId) : false
     if (blockedDirect) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot send message in a blocked direct chat" })
@@ -937,6 +957,9 @@ effect function mutateMessageReaction(
       throw new SocialFailure({ code: "Forbidden", message: "Not a member of this chat" })
     }
     const peerId = toText(memberRows.find((m) => toText(m.member_id) !== account.id)?.member_id) ?? ""
+    if (kind === "direct" && peerId !== "") {
+      try lockBlockPairTx(tx, account.id, peerId)
+    }
     const blockedDirect = kind === "direct" && peerId !== "" ? try isBlockedBetweenTx(tx, account.id, peerId) : false
     if (blockedDirect) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot react in a blocked direct chat" })
@@ -1130,6 +1153,7 @@ export effect function respondGroupInvite(input: RespondGroupInviteInput): Group
     const isAlpha = chatKind === "npc_alpha"
     const chatId = toText(inviteRow.chat_id) ?? ""
     const inviterId = toText(inviteRow.invited_by_id) ?? ""
+    try lockBlockPairTx(tx, account.id, inviterId)
     const blocked = try isBlockedBetweenTx(tx, account.id, inviterId)
     if (input.accept && blocked) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot accept invite from a blocked account" })
@@ -1281,6 +1305,7 @@ export effect function createNpcAlphaInvite(input: CreateNpcAlphaInviteInput): A
     if (targetRows.length === 0) {
       throw new SocialFailure({ code: "NotFound", message: `Target account not found: ${input.targetAccountId}` })
     }
+    try lockBlockPairTx(tx, actorId, input.targetAccountId)
     if (try isBlockedBetweenTx(tx, actorId, input.targetAccountId)) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot invite a blocked account" })
     }
@@ -1418,11 +1443,32 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
     if (target.kind === "npc") {
       throw new SocialFailure({ code: "NpcDmDisallowed", message: "NPCs cannot be invited to user groups" })
     }
-    if (try isBlockedBetweenTx(tx, inviter.id, target.id)) {
-      throw new SocialFailure({ code: "Blocked", message: "Cannot invite a blocked account" })
-    }
     if (target.id === inviter.id) {
       throw new SocialFailure({ code: "Forbidden", message: "Cannot invite yourself to a group" })
+    }
+    try tx.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+      [`group-invite:${input.chatId}:${target.id}`]
+    )
+    const existingPending = try tx.query(
+      "SELECT id, invited_by_id FROM feed_group_invites WHERE chat_id = $1 AND invited_account_id = $2 AND status = 'pending' ORDER BY created_at DESC, id DESC FOR UPDATE",
+      [input.chatId, target.id]
+    )
+    // Lock every block pair this invite decision reads (inviter and prior
+    // inviters against the target), in sorted pair-key order, before the
+    // block checks below so a concurrent block cannot land mid-decision.
+    const pairKeys = new Set<string>()
+    const pairKeyOf = (x: string) => (x < target.id ? `${x}:${target.id}` : `${target.id}:${x}`)
+    pairKeys.add(pairKeyOf(inviter.id))
+    for (const pendingRow of existingPending) {
+      const priorInviterId = toText(pendingRow.invited_by_id) ?? ""
+      if (priorInviterId !== "") pairKeys.add(pairKeyOf(priorInviterId))
+    }
+    for (const pairKey of [...pairKeys].sort()) {
+      try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`social:pair:${pairKey}`])
+    }
+    if (try isBlockedBetweenTx(tx, inviter.id, target.id)) {
+      throw new SocialFailure({ code: "Blocked", message: "Cannot invite a blocked account" })
     }
     const already = memberRows.some((m) => toText(m.member_id) === target.id)
     if (already) {
@@ -1438,14 +1484,6 @@ export effect function inviteToUserGroupChat(input: InviteToUserGroupInput): Inv
         events: [] as FeedRealtimeEvent[]
       }
     }
-    try tx.query(
-      "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-      [`group-invite:${input.chatId}:${target.id}`]
-    )
-    const existingPending = try tx.query(
-      "SELECT id, invited_by_id FROM feed_group_invites WHERE chat_id = $1 AND invited_account_id = $2 AND status = 'pending' ORDER BY created_at DESC, id DESC FOR UPDATE",
-      [input.chatId, target.id]
-    )
     let activePendingId: string | undefined = undefined
     for (const pendingRow of existingPending) {
       const pid = toText(pendingRow.id)
