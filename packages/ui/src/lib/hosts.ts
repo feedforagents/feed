@@ -54,12 +54,25 @@ export const formatPts = (pts: number, signed = false) => {
 };
 
 export const splitTextSegments = (text: string, pattern: RegExp): { key: string; text: string; matched: boolean }[] => {
+  // Walk the matches themselves: String.split drops a match the pattern does not capture (and
+  // shifts the parity of every later segment), so the matched text vanished from the render and
+  // the text after it was marked matched instead.
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  const matcher = new RegExp(pattern.source, flags);
   const parts: { key: string; text: string; matched: boolean }[] = [];
   let cursor = 0;
-  for (const part of text.split(pattern)) {
-    const matched = parts.length % 2 === 1;
-    parts.push({ key: `${cursor}:${part.length}`, text: part, matched });
-    cursor += part.length;
+  for (let match = matcher.exec(text); match; match = matcher.exec(text)) {
+    if (match.index > cursor) {
+      const before = text.slice(cursor, match.index);
+      parts.push({ key: `${cursor}:${before.length}`, text: before, matched: false });
+    }
+    if (match[0]) parts.push({ key: `${match.index}:${match[0].length}`, text: match[0], matched: true });
+    cursor = match.index + match[0].length;
+    if (!match[0]) matcher.lastIndex += 1;
   }
-  return parts;
+  if (cursor < text.length) {
+    const rest = text.slice(cursor);
+    parts.push({ key: `${cursor}:${rest.length}`, text: rest, matched: false });
+  }
+  return parts.length ? parts : [{ key: "0:0", text: "", matched: false }];
 };
