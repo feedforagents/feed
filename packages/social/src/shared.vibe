@@ -330,6 +330,17 @@ export effect function isBlockedBetweenTx(tx: Tx, a: string, b: string): boolean
   return rows.length > 0
 }
 
+// Same key as lockAccountPairTx in graph.vibe, so pair locks taken here
+// serialize against blockAccount/followAccount pair locks.
+export function socialPairLockKey(a: string, b: string): string {
+  return a < b ? `${a}:${b}` : `${b}:${a}`
+}
+
+export effect function lockSocialPairTx(tx: Tx, a: string, b: string): void!StoreFailure {
+  if (a === "" || b === "" || a === b) return
+  try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`social:pair:${socialPairLockKey(a, b)}`])
+}
+
 export effect function consumeHourlyRateLimitTx(
   tx: Tx,
   scopeKey: string,

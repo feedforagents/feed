@@ -40,11 +40,13 @@ import {
   isBlockedBetweenTx,
   loadProfilesByIdsTx,
   loadSubjectProfilesMapTx,
+  lockSocialPairTx,
   normalizeOptionalText,
   readViewerUiModeTx,
   resolveSubjectTx,
   safeInt,
   SocialFailure,
+  socialPairLockKey,
   toSpecMode,
   type SocialPresentationMode,
   type SubjectKind,
@@ -1109,6 +1111,31 @@ export effect function getPostThread(
   })
 }
 
+effect function collectReplyAncestorAuthorIdsTx(
+  tx: Tx,
+  replyTargetId: string,
+  parentReplyToPostId: string | null
+): ReadonlyArray<string>!StoreFailure {
+  if (parentReplyToPostId === null) return []
+  const rows = try tx.query(
+    `WITH RECURSIVE ancestors(id, author_id, reply_to_post_id, depth, visited) AS (
+       SELECT id, author_id, reply_to_post_id, 1, ARRAY[$1::text, id]
+       FROM feed_posts
+       WHERE id = $2 AND id <> $1
+       UNION ALL
+       SELECT p.id, p.author_id, p.reply_to_post_id, a.depth + 1, a.visited || p.id
+       FROM feed_posts p
+       INNER JOIN ancestors a ON p.id = a.reply_to_post_id
+       WHERE a.reply_to_post_id IS NOT NULL
+         AND a.depth < $3
+         AND NOT (p.id = ANY(a.visited))
+     )
+     SELECT DISTINCT author_id FROM ancestors`,
+    [replyTargetId, parentReplyToPostId, MAX_REPLY_ANCESTOR_DEPTH]
+  )
+  return rows.map((r) => toText(r.author_id) ?? "").filter((id) => id !== "")
+}
+
 effect function resolveReferencePostTx(
   tx: Tx,
   authorId: string,
@@ -1127,6 +1154,8 @@ effect function resolveReferencePostTx(
   }
   const resolvedId = toText(row.id) ?? targetPostId
   const targetAuthorId = toText(row.author_id) ?? ""
+  // createPost holds the social pair locks for the target and ancestor
+  // authors, so these block checks cannot race a concurrent block commit.
   if (try isBlockedBetweenTx(tx, authorId, targetAuthorId)) {
     throw new SocialFailure({ code: "Blocked", message: `Cannot ${label.toLowerCase()} a post from a blocked account` })
   }
@@ -1196,6 +1225,63 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
     }
     if (input.authorKind !== "org") {
       try consumeHourlyRateLimitTx(tx, `${input.authorId}:post`, POSTS_PER_HOUR_LIMIT, now)
+    }
+    // Global lock order: the rate-limit lock above, then reference post
+    // rows in id order, then social pair locks in pair-key order.
+    // blockAccount/followAccount take only a pair lock, engagePost takes
+    // its post row then its pair lock, and deletePost takes post rows
+    // upward only, so no wait cycle can form. Holding the pair locks
+    // across the block checks in resolveReferencePostTx and
+    // insertNotificationTx serializes them against a concurrent block
+    // commit, so a reply, quote, or mention notification cannot land
+    // after the block it was checked against.
+    const referenceIds = [...new Set([replyToPostId, quotePostId].filter((id): id is string => id !== null))]
+    const referenceParentById = new Map<string, string | null>()
+    const pairOtherIds = new Set<string>()
+    if (referenceIds.length > 0) {
+      const referenceRows = try tx.query(
+        "SELECT id, author_id, reply_to_post_id FROM feed_posts WHERE id = ANY($1) ORDER BY id FOR UPDATE",
+        [referenceIds]
+      )
+      for (const row of referenceRows) {
+        const refId = toText(row.id) ?? ""
+        const refAuthorId = toText(row.author_id) ?? ""
+        if (refId === "") continue
+        referenceParentById.set(refId, toText(row.reply_to_post_id) ?? null)
+        if (refAuthorId !== "") pairOtherIds.add(refAuthorId)
+      }
+    }
+    if (replyToPostId !== null) {
+      const ancestorAuthorIds = try collectReplyAncestorAuthorIdsTx(
+        tx,
+        replyToPostId,
+        referenceParentById.get(replyToPostId) ?? null
+      )
+      for (const ancestorAuthorId of ancestorAuthorIds) pairOtherIds.add(ancestorAuthorId)
+    }
+    const mentions = extractMentionHandles(input.content).slice(0, 5)
+    const mentionedAccountIds: string[] = []
+    if (mentions.length > 0) {
+      const mentionedRows = try tx.query(
+        "SELECT account_id FROM feed_accounts WHERE lower(handle) = ANY($1)",
+        [mentions]
+      )
+      for (const row of mentionedRows) {
+        const targetAccountId = toText(row.account_id)
+        if (targetAccountId !== undefined) {
+          mentionedAccountIds.push(targetAccountId)
+          pairOtherIds.add(targetAccountId)
+        }
+      }
+    }
+    pairOtherIds.delete(input.authorId)
+    const pairLockOrder = [...pairOtherIds].sort((a, b) => {
+      const ka = socialPairLockKey(input.authorId, a)
+      const kb = socialPairLockKey(input.authorId, b)
+      return ka < kb ? -1 : ka > kb ? 1 : 0
+    })
+    for (const otherId of pairLockOrder) {
+      try lockSocialPairTx(tx, input.authorId, otherId)
     }
     const replyTarget = try resolveReferencePostTx(tx, input.authorId, replyToPostId, "Reply", true)
     const quoteTarget = try resolveReferencePostTx(tx, input.authorId, quotePostId, "Quote", false)
@@ -1295,29 +1381,21 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       })
       if (ev !== undefined) events.push(ev)
     }
-    const mentions = extractMentionHandles(input.content).slice(0, 5)
-    if (mentions.length > 0) {
-      const mentionedRows = try tx.query(
-        "SELECT account_id FROM feed_accounts WHERE lower(handle) = ANY($1)",
-        [mentions]
-      )
-      for (const row of mentionedRows) {
-        const targetAccountId = toText(row.account_id)
-        if (targetAccountId !== undefined && !notifiedAccounts.has(targetAccountId)) {
-          notifiedAccounts.add(targetAccountId)
-          const ev = try insertNotificationTx(tx, {
-            accountId: targetAccountId,
-            kind: "mention",
-            actorId: input.authorId,
-            postId,
-            marketId: null,
-            title: "Mentioned you",
-            body: input.content.slice(0, 120),
-            isGameOnly: false,
-            createdAt: now
-          })
-          if (ev !== undefined) events.push(ev)
-        }
+    for (const targetAccountId of mentionedAccountIds) {
+      if (!notifiedAccounts.has(targetAccountId)) {
+        notifiedAccounts.add(targetAccountId)
+        const ev = try insertNotificationTx(tx, {
+          accountId: targetAccountId,
+          kind: "mention",
+          actorId: input.authorId,
+          postId,
+          marketId: null,
+          title: "Mentioned you",
+          body: input.content.slice(0, 120),
+          isGameOnly: false,
+          createdAt: now
+        })
+        if (ev !== undefined) events.push(ev)
       }
     }
     const createdRows = try tx.query("SELECT * FROM feed_posts WHERE id = $1 LIMIT 1", [postId])
@@ -1433,6 +1511,10 @@ effect function engagePost(
     const content = toText(postRow.content) ?? ""
     let likeCount = safeInt(postRow.like_count, 0)
     let repostCount = safeInt(postRow.repost_count, 0)
+    // The post row lock is already held; taking the pair lock next (the
+    // global post-then-pair order) serializes the block check below and
+    // the engagement notification against a concurrent block commit.
+    try lockSocialPairTx(tx, accountId, postAuthorId)
     const blocked = try isBlockedBetweenTx(tx, accountId, postAuthorId)
     if (active && blocked) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot engage with a blocked account's post" })

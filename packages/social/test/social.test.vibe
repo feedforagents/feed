@@ -2337,3 +2337,55 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'a like or reply racing a block stays consistent with the block outcome, and post-block attempts are refused (spec/social/posts.md, "Story: Like, repost, follow, and block enforcement")',
+  () => withSocialWorld(effect {
+    try seedChatParticipants()
+    try seedAccount("dave", "dave", "Dave Mentioned")
+
+    const bobPost = try createPost({ authorId: "bob", authorKind: "user", content: "Bob race target" })
+    const [likeRace, blockRace] = try.all([
+      expectSocialCode(likePost("alice", bobPost.id)),
+      expectSocialCode(blockAccount("bob", "alice"))
+    ])
+    const threadAfter = try getPostThread(bobPost.id, "carol", "game")
+    const likeAfterBlock = try expectSocialCode(likePost("alice", bobPost.id))
+    const replyAfterBlock = try expectSocialCode(createPost({ authorId: "alice", authorKind: "user", content: "Reply after block", replyToPostId: bobPost.id }))
+    const bobNotifs = try listNotifications("bob", 50, "game")
+
+    const carolPost = try createPost({ authorId: "carol", authorKind: "user", content: "Carol race target" })
+    const [replyRace, carolBlockRace] = try.all([
+      expectSocialCode(createPost({ authorId: "alice", authorKind: "user", content: "Racing reply", replyToPostId: carolPost.id })),
+      expectSocialCode(blockAccount("carol", "alice"))
+    ])
+    const carolThread = try getPostThread(carolPost.id)
+
+    try blockAccount("dave", "alice")
+    try createPost({ authorId: "alice", authorKind: "user", content: "Hello @dave after block" })
+    const daveMentionRows = try queryStore(
+      "SELECT count(*)::int AS count FROM feed_notifications WHERE account_id = $1 AND kind = 'mention'",
+      ["dave"]
+    )
+
+    try check(() => assert.deepStrictEqual({
+      blockRace,
+      likeConsistent: (likeRace === "accepted") === (threadAfter.post.likeCount === 1),
+      likeAfterBlock,
+      replyAfterBlock,
+      likeNotifVisible: bobNotifs.some((n) => n.kind === "like" && n.actorId === "alice"),
+      carolBlockRace,
+      replyConsistent: (replyRace === "accepted") === carolThread.replies.some((r) => r.content === "Racing reply"),
+      daveMentionCount: daveMentionRows[0]?.count
+    }, {
+      blockRace: "accepted",
+      likeConsistent: true,
+      likeAfterBlock: "Blocked",
+      replyAfterBlock: "Blocked",
+      likeNotifVisible: false,
+      carolBlockRace: "accepted",
+      replyConsistent: true,
+      daveMentionCount: 0
+    }))
+  })
+)
