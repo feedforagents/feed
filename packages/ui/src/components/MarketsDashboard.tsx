@@ -93,6 +93,15 @@ function formatCompactPts(value: number): string {
   return formatPts(value);
 }
 
+function compareSortValues(a: number, b: number, mult: number): number {
+  const aFinite = Number.isFinite(a);
+  const bFinite = Number.isFinite(b);
+  if (!aFinite && !bFinite) return 0;
+  if (!aFinite) return 1;
+  if (!bFinite) return -1;
+  return mult * (a - b);
+}
+
 function FavoriteButton({
   active,
   label,
@@ -416,15 +425,15 @@ export function MarketsDashboard({
         case "ticker":
           return mult * a.ticker.localeCompare(b.ticker);
         case "price":
-          return mult * (a.currentPrice - b.currentPrice);
+          return compareSortValues(a.currentPrice, b.currentPrice, mult);
         case "change":
-          return mult * (a.changePercent24h - b.changePercent24h);
+          return compareSortValues(a.changePercent24h, b.changePercent24h, mult);
         case "volume":
-          return mult * (a.volume24h - b.volume24h);
+          return compareSortValues(a.volume24h, b.volume24h, mult);
         case "openInterest":
-          return mult * (a.openInterest - b.openInterest);
+          return compareSortValues(a.openInterest, b.openInterest, mult);
         case "funding":
-          return mult * (a.fundingRatePct - b.fundingRatePct);
+          return compareSortValues(a.fundingRatePct, b.fundingRatePct, mult);
       }
     });
   }, [perpMarkets, favoritesOnly, normalizedQuery, perpSort, perpSortDir]);
@@ -454,11 +463,11 @@ export function MarketsDashboard({
         case "question":
           return mult * a.question.localeCompare(b.question);
         case "yesOdds":
-          return mult * (a.yesOddsPct - b.yesOddsPct);
+          return compareSortValues(a.yesOddsPct, b.yesOddsPct, mult);
         case "liquidity":
-          return mult * (a.liquidityPts - b.liquidityPts);
+          return compareSortValues(a.liquidityPts, b.liquidityPts, mult);
         case "timeLeft":
-          return mult * ((a.endsAtMs ?? 0) - (b.endsAtMs ?? 0));
+          return compareSortValues(a.endsAtMs ?? Number.NaN, b.endsAtMs ?? Number.NaN, mult);
       }
     });
   }, [predictionMarkets, hasClosedPredictions, predStatusFilter, favoritesOnly, normalizedQuery, predSort, predSortDir]);
