@@ -1,0 +1,276 @@
+// spec/markets/spotPerp.md, "Closing a perp settles equity and canonical fees at mark price without touching spot"
+import { assert, it } from "@effect/vitest"
+import { Store, StoreFailure, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { TestClock } from "effect/testing"
+import {
+  INITIAL_GRANT_CENTS,
+  closePerpPosition,
+  getAccountEconomy,
+  openPerpPosition,
+  previewPerpOrder
+} from "../src/index.vibe"
+
+effect function check(run: () => void) {
+  try Effect.try(run)
+}
+
+effect function runWithSeededDb<A, E>(body: A!E!Store) {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    return try body
+  }
+}
+
+effect function runWithSeededMarketDay<A, E>(body: (now: number) => A!E!Store) {
+  try TestClock.setTime(Date.UTC(2026, 10, 19, 12, 0, 0))
+  return try runWithSeededDb(effect {
+    const now = try Clock.currentTimeMillis
+    return try body(now)
+  })
+}
+
+const FEED_ACCOUNT_COLUMNS = `account_id, handle, display_name, bio, avatar_url, phone_hash, phone_last2,
+  phone_verified_at, age_confirmed_at, ui_mode, balance_cents, starting_grant_cents,
+  total_fees_paid_cents, is_admin, is_reviewer, reviewer_password_hash,
+  created_at, updated_at`
+
+effect function createVerifiedAccount(accountId: string, handle: string, balanceCents = INITIAL_GRANT_CENTS): void!StoreFailure!Store {
+  const store = try Store
+  const now = try Clock.currentTimeMillis
+  try store.transaction(effect (tx: Tx) => {
+    const orgId = `org-${accountId}`
+    try tx.query(
+      "INSERT INTO organizations (id, name, credit_balance, created_at) VALUES ($1, $2, 0, $3) ON CONFLICT (id) DO NOTHING",
+      [orgId, handle, now]
+    )
+    try tx.query(
+      `INSERT INTO accounts (key, state, revision, organization_id, status, email, phone, name, created_at, updated_at)
+       VALUES ($1, '{}'::jsonb, 1, $2, 'active', NULL, NULL, $3, $4, $4)
+       ON CONFLICT (key) DO NOTHING`,
+      [accountId, orgId, handle, now]
+    )
+    try tx.query(
+      `INSERT INTO feed_accounts (${FEED_ACCOUNT_COLUMNS})
+       VALUES ($1, $2, $3, '', NULL, $4, '01', $5, $5, 'game', $6, $6, 0, false, false, NULL, $5, $5)`,
+      [accountId, handle, handle, `phone-hash-${accountId}`, now, balanceCents]
+    )
+  })
+}
+
+effect function seedHundredCorpMarket(now: number): void!StoreFailure!Store {
+  const store = try Store
+  try store.transaction(effect (tx: Tx) => {
+    try tx.query(
+      `INSERT INTO feed_organizations (id, name, ticker, org_type, description, post_style, can_be_involved, initial_price_cents, created_at)
+       VALUES ('org-hundred', 'Hundred Corp', 'HUND', 'company', 'Synthetic $100 org', 'neutral', true, 10000, $1)
+       ON CONFLICT (id) DO NOTHING`,
+      [now]
+    )
+    try tx.query(
+      `INSERT INTO feed_spot_pools (ticker, organization_id, base_reserve, quote_reserve_cents, index_price_cents, updated_at)
+       VALUES ('HUND', 'org-hundred', 50000, 5000000, 10000, $1)
+       ON CONFLICT (ticker) DO NOTHING`,
+      [now]
+    )
+    try tx.query(
+      `INSERT INTO feed_perp_markets (ticker, index_price_cents, mark_price_cents, long_oi_cents, short_oi_cents, max_leverage, funding_rate_bps, last_funding_period, updated_at)
+       VALUES ('HUND', 10000, 10000, 0, 0, 20, 0, 0, $1)
+       ON CONFLICT (ticker) DO NOTHING`,
+      [now]
+    )
+  })
+}
+
+effect function setHundredIndex(indexPriceCents: number): void!StoreFailure!Store {
+  const store = try Store
+  try store.transaction(effect (tx: Tx) => {
+    try tx.query(
+      "UPDATE feed_perp_markets SET index_price_cents = $1, mark_price_cents = $1 WHERE ticker = 'HUND'",
+      [indexPriceCents]
+    )
+  })
+}
+
+it.effect('Perp close, reduce, and flip previews settle fees and debits like execution (spec/markets/spotPerp.md, "Closing a perp settles equity and canonical fees at mark price without touching spot")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try createVerifiedAccount("user-alice", "alice", INITIAL_GRANT_CENTS)
+    try seedHundredCorpMarket(now)
+
+    // Full close: the preview debits nothing and quotes the fee execution collects.
+    const opened = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const closePreview = try previewPerpOrder({
+      ownerId: "user-alice",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const closed = try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: opened.positionId
+    })
+
+    // Partial reduce: same zero-debit, collected-fee preview.
+    const reopened = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const reducePreview = try previewPerpOrder({
+      ownerId: "user-alice",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 400,
+      leverage: 5
+    })
+    const reduced = try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: reopened.positionId,
+      sizeCents: 2_000
+    })
+    try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: reopened.positionId
+    })
+
+    // Underwater close: equity at the post-close mark (9c) is below the raw
+    // fee (10c), so only 9c is collected and nothing is credited or debited.
+    const drowning = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    try setHundredIndex(9_460)
+    const drownPreview = try previewPerpOrder({
+      ownerId: "user-alice",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const drownClose = try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: drowning.positionId
+    })
+    try setHundredIndex(10_000)
+
+    // Flip: the preview debit is the new leg's collateral plus open fee minus
+    // the close credit execution pays first (513c here), not the gross debit.
+    const flipBase = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const balanceBeforeFlip = (try getAccountEconomy("user-alice")).balanceCents
+    const flipPreview = try previewPerpOrder({
+      ownerId: "user-alice",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 2_000,
+      leverage: 5,
+      mode: "flip"
+    })
+    const flipped = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 2_000,
+      leverage: 5,
+      mode: "flip"
+    })
+    try closePerpPosition({
+      ownerId: "user-alice",
+      positionId: flipped.positionId
+    })
+
+    // Self-funded flip: the close credit covers the new leg, so the preview
+    // requires no balance and execution leaves the balance higher.
+    const selfBase = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 10
+    })
+    const balanceBeforeSelfFlip = (try getAccountEconomy("user-alice")).balanceCents
+    const selfFlipPreview = try previewPerpOrder({
+      ownerId: "user-alice",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 400,
+      leverage: 5,
+      mode: "flip"
+    })
+    const selfFlipped = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "short",
+      collateralCents: 400,
+      leverage: 5,
+      mode: "flip"
+    })
+
+    try check(() => assert.deepStrictEqual(
+      {
+        closePreviewMatchesExecution: [
+          closePreview.action,
+          closePreview.totalDebitCents,
+          closePreview.feeCents === closed.feeCents,
+          closePreview.executionPriceCents === closed.exitPriceCents
+        ],
+        reducePreviewMatchesExecution: [
+          reducePreview.action,
+          reducePreview.totalDebitCents,
+          reducePreview.feeCents === reduced.feeCents,
+          reducePreview.executionPriceCents === reduced.exitPriceCents
+        ],
+        underwaterFeeCappedAtEquity: [
+          drownPreview.feeCents,
+          drownPreview.totalDebitCents,
+          drownClose.feeCents,
+          drownClose.netCreditCents
+        ],
+        flipPreviewMatchesExecution: [
+          flipPreview.action,
+          flipPreview.feeCents,
+          flipPreview.feeCents === flipped.feeCents,
+          flipPreview.totalDebitCents,
+          flipPreview.totalDebitCents === Math.max(0, balanceBeforeFlip - flipped.balanceAfterCents),
+          flipped.closedPositionId === flipBase.positionId
+        ],
+        selfFundedFlip: [
+          selfFlipPreview.totalDebitCents,
+          selfFlipped.balanceAfterCents > balanceBeforeSelfFlip,
+          selfFlipped.closedPositionId === selfBase.positionId
+        ]
+      },
+      {
+        closePreviewMatchesExecution: ["close", 0, true, true],
+        reducePreviewMatchesExecution: ["reduce", 0, true, true],
+        underwaterFeeCappedAtEquity: [9, 0, 9, 0],
+        flipPreviewMatchesExecution: ["flip", 20, true, 1_497, true, true],
+        selfFundedFlip: [0, true, true]
+      }
+    ))
+  }))
