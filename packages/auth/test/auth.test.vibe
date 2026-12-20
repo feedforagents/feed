@@ -48,6 +48,7 @@ import {
   verifyAccessToken,
   verifyEmailMagicLink,
   verifyPhoneCode,
+  verifyTurnstile,
   type AuthRuntimeConfig,
   type CloudflareEmailMessage
 } from "../src/index.vibe"
@@ -1916,4 +1917,14 @@ it.effect('Refuse trailing-dot local FQDNs, *.localhost, and non-public IPv4 ran
       }
     ))
   })
+}, 60_000)
+
+it.effect('Turnstile refuses unverified sends on https deployments without a secret, and still passes local http (spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code")', () => effect {
+  const httpsNoSecret = try verifyTurnstile({ config: { publicAppUrl: "https://feed.fun" } })
+  const httpsStagingNoSecret = try verifyTurnstile({ config: { publicAppUrl: "https://staging.feed.fun" } })
+  const localHttpNoSecret = try verifyTurnstile({ config: { publicAppUrl: "http://localhost:5173" } })
+  try check(() => assert.deepStrictEqual(
+    { httpsNoSecret, httpsStagingNoSecret, localHttpNoSecret },
+    { httpsNoSecret: false, httpsStagingNoSecret: false, localHttpNoSecret: true }
+  ))
 }, 60_000)

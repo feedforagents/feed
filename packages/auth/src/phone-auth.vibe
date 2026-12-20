@@ -292,8 +292,13 @@ export function readRuntimeEnvVar(name: string): string | undefined {
 
 function isProductionEnv(config: Pick<AuthRuntimeConfig, "publicAppUrl">): boolean {
   const deploymentEnv = readEnvVar("DEPLOYMENT_ENV")
-  if (deploymentEnv === "production") return true
-  if (deploymentEnv === "staging" || deploymentEnv === "localnet") return false
+  if (deploymentEnv === "production" || deploymentEnv === "staging") return true
+  if (deploymentEnv === "localnet") return false
+  // parseDeploymentEnv (apps/app/src/server/config.vibe) classifies every
+  // https public URL as staging or production, never localnet, so an https
+  // deployment requires the Turnstile secret even when DEPLOYMENT_ENV and
+  // NODE_ENV are unset (e.g. Workers), instead of passing unverified.
+  if (config.publicAppUrl.toLowerCase().startsWith("https://")) return true
   return readEnvVar("NODE_ENV") === "production" && config.publicAppUrl.startsWith("https://")
 }
 

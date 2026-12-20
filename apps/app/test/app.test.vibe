@@ -4,7 +4,7 @@ import { migrateFeedSchema, seedFeedWorld, Store, toInt, type Tx } from "@repo/d
 import { localStoreLayer } from "@repo/db/node"
 import { realtimeBusLayer } from "@repo/social"
 import { TestClock } from "effect/testing"
-import { parseAppServerConfig, type AppServerConfig } from "../src/server/config.vibe"
+import { missingRequiredSecrets, parseAppServerConfig, type AppServerConfig } from "../src/server/config.vibe"
 import { handleFeedRequest, runScheduledTicks, runWorkerCronLane, workerCronLanes } from "../src/server/router.vibe"
 
 module node {
@@ -1650,3 +1650,32 @@ it.effect('REST trade routes reject conflicting duplicate unit aliases, matching
     ))
   }
 }, 180_000)
+
+it.effect('Startup secret checks require the Turnstile secret outside localnet (spec/auth/phone.md, "Only allowed countries, non-VoIP lines, Turnstile-verified requests, and rate-limited numbers receive a 6-digit autofill code")', effect () => {
+  const missingTurnstile = missingRequiredSecrets(parseAppServerConfig(
+    {
+      DEPLOYMENT_ENV: "production",
+      PUBLIC_APP_URL: "https://feed.fun",
+      SMS_MODE: "twilio",
+      AUTH_DIGEST_KEY: "prod-digest-key-00000000000000000000000000000000",
+      OAUTH_SIGNING_SECRET: "prod-oauth-secret-000000000000000000000000000000"
+    },
+    "https://feed.fun"
+  ))
+  const complete = missingRequiredSecrets(parseAppServerConfig(
+    {
+      DEPLOYMENT_ENV: "production",
+      PUBLIC_APP_URL: "https://feed.fun",
+      SMS_MODE: "twilio",
+      AUTH_DIGEST_KEY: "prod-digest-key-00000000000000000000000000000000",
+      OAUTH_SIGNING_SECRET: "prod-oauth-secret-000000000000000000000000000000",
+      TURNSTILE_SECRET_KEY: "0x4AAAAAAA_test_turnstile_secret"
+    },
+    "https://feed.fun"
+  ))
+  const localnet = missingRequiredSecrets(TEST_CONFIG)
+  try check(() => assert.deepStrictEqual(
+    { missingTurnstile, complete, localnet },
+    { missingTurnstile: ["TURNSTILE_SECRET_KEY"], complete: [], localnet: [] }
+  ))
+})
