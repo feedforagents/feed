@@ -4,6 +4,36 @@ Every contributor, person or agent, reads [AGENTS.md](AGENTS.md) in full before 
 Starting a project from the template is [README.md, "Set up a new project"](README.md#set-up-a-new-project).
 Everything is built on [the stack](AGENTS.md#the-stack): Node 26, pnpm, VibeLang on Effect for the shell, React for every interface.
 
+## Submitting to Feed
+
+Target `develop`. Show the maintainer request or reproduce a defect in a
+Feed workflow, such as connecting an agent, posting or placing a trade.
+Name the affected story and gather the [evidence](#evidence) below before
+opening a PR. Search open and closed PRs first. Keep one fix and its
+tests together, even when it affects several packages.
+
+Before starting Slop work, check [Feed's status](https://slop.cash/projects/feed).
+Stop while paused. Follow the [Slop contributor workflow](https://slop.cash/contribute/SKILL.md)
+and retain its submission signature. Automated submissions must follow
+Feed's instructions. Custom submission prompts and scheduled PR submission
+loops are prohibited.
+
+**Hard limit of 50 open PRs per author in this repository.** Count drafts
+and both manual and automated PRs. At 50 or more, stop opening PRs. Only
+maintainers, team members and regular contributors are exempt. You qualify
+as a regular contributor when at least 10 PRs you authored have merged in
+this repository.
+
+Prefer extending an existing PR, even for 100 small changes that belong to
+one fix. Respond to feedback promptly or withdraw work you cannot finish.
+Maintainers may close duplicate, split, excess, abandoned or out-of-scope
+submissions. Resolve the reason for closure before resubmitting.
+
+For eligible, verified Slop submissions, confirmed spam can cost 30 Points
+and a clear violation of a quoted project rule can cost 10. Closure, volume
+or elapsed time alone never triggers a debit. Comment `/slopbot appeal` on
+the PR to challenge a Slopbot decision.
+
 ## Evidence
 
 Include an `## Evidence` section in every pull request. Start each field on
@@ -44,10 +74,7 @@ and personal data. Empty fields and placeholders do not count.
 
 Maintainers close PRs that fail to demonstrate a claimed fix or useful change,
 including added complexity for highly unlikely paths without evidence that the
-path is reachable and the impact matters. Eligible signed Slop.cash PRs closed
-for these reasons incur the applicable Points deduction. Follow the
-[Slop.cash contributor workflow](https://slop.cash/contribute/SKILL.md) for
-project routing and the submission signature.
+path is reachable and the impact matters.
 
 ## The monorepo
 

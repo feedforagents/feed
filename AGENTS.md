@@ -79,6 +79,8 @@ The spec format, naming rules and everything the tools accept are in
 
 ## Pull request evidence
 
+Before selecting work, follow [Submitting to Feed](CONTRIBUTING.md#submitting-to-feed)
+for project status, automation limits, closure rules and Slop appeals.
 Follow [the required PR evidence format](CONTRIBUTING.md#evidence) for every PR.
 Provide exact test results and proof of the change. Include redacted runtime
 logs, a before-and-after UI video, benchmarks, or physical-device results
@@ -87,8 +89,7 @@ PR head and retain the submission signature if you used Slop.cash.
 
 Maintainers close submissions that fail to prove a useful change or add
 complexity to unlikely paths without showing that the path is reachable and
-has a meaningful impact. Eligible signed Slop.cash submissions incur the
-applicable Points deduction.
+has a meaningful impact.
 
 ## Remote boxes (cloud containers)
 
