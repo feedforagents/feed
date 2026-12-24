@@ -19,6 +19,7 @@ import {
 } from "@repo/auth"
 import { RealtimeBus, createPost, listFeedPosts, type FeedRealtimeEvent } from "@repo/social"
 import {
+  MCP_TOOL_DEFINITIONS,
   getSkillDiscoveryIndex,
   handleMcpRequest,
   handleSkillRoute,
@@ -1690,3 +1691,16 @@ it.effect('MCP close_perp rejects sizeCents together with closePct (spec/markets
     })
   })
 )
+
+it.effect('MCP close_perp schema refuses closePct below 1 and sizeCents below the 1000-cent minimum order size (spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage"; spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")', () => effect {
+  const closePerp = MCP_TOOL_DEFINITIONS.find((tool) => tool.name === "close_perp")
+  try check(() => {
+    assert.isDefined(closePerp)
+    assert.strictEqual(closePerp?.inputSchema.properties.closePct?.minimum, 1)
+    assert.strictEqual(closePerp?.inputSchema.properties.sizeCents?.minimum, 1000)
+    assert.strictEqual(closePerp?.zodSchema.safeParse({ positionId: "pos-1", closePct: 0.5 }).success, false)
+    assert.strictEqual(closePerp?.zodSchema.safeParse({ positionId: "pos-1", closePct: 1 }).success, true)
+    assert.strictEqual(closePerp?.zodSchema.safeParse({ positionId: "pos-1", sizeCents: 999 }).success, false)
+    assert.strictEqual(closePerp?.zodSchema.safeParse({ positionId: "pos-1", sizeCents: 1000 }).success, true)
+  })
+})
