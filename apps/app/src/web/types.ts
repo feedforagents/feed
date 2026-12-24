@@ -1255,6 +1255,12 @@ export function decodePositions(raw: unknown): ReadonlyArray<AppPosition> {
   return [...predPositions, ...perpPositions];
 }
 
+function decodeClosedOutcome(entry: Record<string, unknown>): WalletClosedPosition["outcome"] {
+  const raw = str(entry.outcome).toLowerCase();
+  if (raw === "won" || raw === "lost" || raw === "even" || raw === "cancelled") return raw;
+  return str(entry.status).toLowerCase() === "cancelled" ? "cancelled" : undefined;
+}
+
 export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedPosition> {
   const rec = isRecord(raw) ? raw : {};
   const predRaw = arr(rec.predictionPositions ?? rec.predictions);
@@ -1267,6 +1273,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       const costCents = num(entry.costBasisCents ?? entry.cost_basis_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, num(entry.payoutCents, 0) - costCents);
       const settledAt = num(entry.settledAt ?? entry.settled_at, 0);
+      const outcome = decodeClosedOutcome(entry);
       return {
         closedAt: settledAt,
         item: {
@@ -1277,6 +1284,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
           realizedPnlPts: realizedPnlCents / 100,
           realizedPnlPct: costCents > 0 ? (realizedPnlCents / costCents) * 100 : 0,
           closedAtLabel: settledAt > 0 ? formatTimeLabel(settledAt) : "Settled",
+          ...(outcome ? { outcome } : {}),
         },
       };
     })
@@ -1291,6 +1299,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
       const marginCents = num(entry.marginCents ?? entry.margin_cents, 0);
       const realizedPnlCents = num(entry.realizedPnlCents ?? entry.realized_pnl_cents, 0);
       const closedAt = num(entry.closedAt ?? entry.closed_at, 0);
+      const outcome = decodeClosedOutcome(entry);
       return {
         closedAt,
         item: {
@@ -1301,6 +1310,7 @@ export function decodeClosedPositions(raw: unknown): ReadonlyArray<WalletClosedP
           realizedPnlPts: realizedPnlCents / 100,
           realizedPnlPct: marginCents > 0 ? (realizedPnlCents / marginCents) * 100 : 0,
           closedAtLabel: closedAt > 0 ? formatTimeLabel(closedAt) : "Closed",
+          ...(outcome ? { outcome } : {}),
         },
       };
     })

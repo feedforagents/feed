@@ -2135,7 +2135,8 @@ effect function handleMarketRoute(
         payoutCents: item.payoutCents,
         realizedPnlCents: item.realizedPnlCents,
         settledAt: item.closedAt,
-        status: item.status
+        status: item.status,
+        outcome: item.outcome
       }))
     const perpPositions = paged.items
       .filter((item) => item.kind === "perp")
@@ -2147,7 +2148,8 @@ effect function handleMarketRoute(
         sizeCents: item.sharesOrSize,
         realizedPnlCents: item.realizedPnlCents,
         closedAt: item.closedAt,
-        status: item.status
+        status: item.status,
+        outcome: item.outcome
       }))
     return jsonResponse({
       ...paged,
