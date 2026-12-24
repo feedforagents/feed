@@ -1307,7 +1307,7 @@ function parseReportCategory(raw: string | undefined): ReportCategory | undefine
   if (normalized === "spam") return "Spam"
   if (normalized === "harassment") return "Harassment"
   if (normalized === "impersonation") return "Impersonation"
-  if (normalized === "other" || normalized === "otherviolation" || normalized === "other_violation") return "OtherViolation"
+  if (normalized === "other" || normalized === "otherviolation" || normalized === "other_violation" || normalized === "market manipulation") return "OtherViolation"
   return undefined
 }
 

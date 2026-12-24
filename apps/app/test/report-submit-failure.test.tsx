@@ -13,10 +13,14 @@ installAppTestLifecycle(opened, () => {
   setStoreState({ viewer: null, route: "Home", reportTarget: null, toasts: [], errorMessage: null });
 });
 
+const reportBodies: Array<Record<string, unknown>> = [];
+
 function installNetwork(reportStatus: number): void {
+  reportBodies.length = 0;
   installMockNetwork((path, _url, init) => {
     const method = init?.method ?? "GET";
     if (path === "/api/reports" && method === "POST") {
+      reportBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       if (reportStatus === 200) return { id: "report-1", status: "open" };
       return Response.json({ error: { code: "RateLimited", message: "Hourly action limit exceeded" } }, { status: reportStatus });
     }
@@ -72,4 +76,23 @@ it("closes the report dialog when submitting a report succeeds", async () => {
   await submitReport();
 
   expect(document.querySelector('textarea[aria-label="Additional details"]')).toBeNull();
+});
+
+it("sends the selected report category as a structured field, not only in the reason text", async () => {
+  installNetwork(200);
+  await mountApp(opened);
+  await flush();
+  setStoreState({ viewer: makeViewerSession() });
+  await flush();
+
+  await openReport();
+  const harassment = findButtonByText("Harassment", dialogElement());
+  if (!harassment) throw new Error("Harassment category button not found");
+  act(() => { harassment.click(); });
+  await flush();
+  await submitReport();
+
+  expect(reportBodies).toEqual([
+    { targetKind: "post", targetId: "post-a", reason: "Harassment", category: "Harassment" },
+  ]);
 });
