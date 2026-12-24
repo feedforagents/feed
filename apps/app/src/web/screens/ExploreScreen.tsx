@@ -322,7 +322,7 @@ function ExploreBrowseScreen({ mode, browseTab, setBrowseTab, searchTab, setSear
 
   const isGame = mode === "GameMode";
   const hasSearch = s.exploreQuery.trim() !== "";
-  const qLower = s.exploreQuery.trim().toLowerCase();
+  const qLower = s.exploreQuery.trim().toLowerCase().replace(/^\$(?=.)/, "");
 
   const visibleTrending = s.explore.trending.filter((item) => isGame || !item.financial);
   const visibleTags = s.explore.tags.filter((tag) => isGame || tag.kind !== "ticker");
