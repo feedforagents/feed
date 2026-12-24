@@ -126,14 +126,18 @@ export function NotificationRow({
 
         {notification.detail ? <p className="text-sm text-muted-foreground">{notification.detail}</p> : null}
 
-        {notification.kind === "GroupInvite" && notification.invitePending ? (
+        {notification.kind === "GroupInvite" && notification.invitePending && (onAcceptInvite || onDeclineInvite) ? (
           <div className="flex items-center gap-2 pt-1">
-            <Button size="sm" loading={loading} disabled={blocked} onClick={() => !blocked && onAcceptInvite?.(notification.id)}>
-              Accept
-            </Button>
-            <Button variant="outline" size="sm" disabled={blocked} onClick={() => !blocked && onDeclineInvite?.(notification.id)}>
-              Decline
-            </Button>
+            {onAcceptInvite ? (
+              <Button size="sm" loading={loading} disabled={blocked} onClick={() => !blocked && onAcceptInvite(notification.id)}>
+                Accept
+              </Button>
+            ) : null}
+            {onDeclineInvite ? (
+              <Button variant="outline" size="sm" disabled={blocked} onClick={() => !blocked && onDeclineInvite(notification.id)}>
+                Decline
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>
