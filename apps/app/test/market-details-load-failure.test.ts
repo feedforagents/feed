@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getStoreSnapshot, setStoreState } from "../src/web/store-core.ts";
 import { navigate } from "../src/web/store.ts";
 import { loadMarketDetails, setMarketTimeRange } from "../src/web/store-world.ts";
-import { installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
+import { installDeferredFetch, installDeferredFetchQueue, jsonResponse } from "./deferred-fetch.ts";
 import { decodedPost, postRaw, resetWorldFeedStore, stubFetchUrl } from "./moderation-fixtures.ts";
 
 type PartStatuses = {
@@ -198,5 +198,35 @@ describe("market details reload failure", () => {
     await changingRange;
 
     expectClearedWeekChartWithLoadedMarketDetails();
+  });
+});
+
+describe("market details live refresh", () => {
+  it("keeps the loaded chart and trade tape on screen while a same-market refresh is in flight", async () => {
+    seedLoadedMarketDetails();
+    const pending = installDeferredFetch();
+    const refreshing = loadMarketDetails("prediction", "mkt-1");
+    const during = getStoreSnapshot();
+    expect({ chartLoading: during.marketHistoryLoading, tradesLoading: during.marketTradesLoading }).toEqual({
+      chartLoading: false,
+      tradesLoading: false,
+    });
+    await vi.waitFor(() => expect(pending.size).toBe(3));
+    for (const deferred of pending.values()) deferred.resolve(jsonResponse([]));
+    await refreshing;
+  });
+
+  it("still shows the chart loading state when the range changes", async () => {
+    seedLoadedMarketDetails();
+    const pending = installDeferredFetch();
+    const changingRange = setMarketTimeRange("1W");
+    const during = getStoreSnapshot();
+    expect({ chartLoading: during.marketHistoryLoading, history: during.marketHistory }).toEqual({
+      chartLoading: true,
+      history: [],
+    });
+    await vi.waitFor(() => expect(pending.size).toBe(3));
+    for (const deferred of pending.values()) deferred.resolve(jsonResponse([]));
+    await changingRange;
   });
 });
