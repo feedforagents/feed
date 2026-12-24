@@ -21,7 +21,8 @@ export function Tooltip(props: TooltipProps) {
 export const TooltipTrigger = TooltipPrimitive.Trigger;
 
 /** Floating tooltip label rendered in a portal. */
-export function TooltipContent({ sideOffset = 6, className, ...props }: TooltipContentProps) {
+export function TooltipContent({ sideOffset: sideOffsetProp = 6, className, ...props }: TooltipContentProps) {
+  const sideOffset = Number.isFinite(sideOffsetProp) ? sideOffsetProp : 6;
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content sideOffset={sideOffset} className={cn(popover, "px-2.5 py-1 text-xs font-medium", className)} {...props} />
