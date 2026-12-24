@@ -439,8 +439,14 @@ export effect function publishPhaseClues(nowMs?: number): number!(EngineFailure 
       .map((id) => orgById.get(id)?.ticker?.toUpperCase())
       .find((t): t is string => t !== undefined && t !== "")
     const claimed = try store.transaction(effect (tx: Tx) => {
+      // Lock the market row for the re-check: a phase flip
+      // (advanceNarrativePhases) or resolution committing between this
+      // read and the clue insert would otherwise be invisible, and a
+      // stale clue would be claimed for a past phase or a resolved
+      // market (spec/engine/narrativeArc.md, "Stale clues targeting a
+      // past phase or a non-trading market are refused").
       const currentRows = try tx.query(
-        `SELECT status, phase, created_at, expires_at FROM feed_prediction_markets WHERE id = $1`,
+        `SELECT status, phase, created_at, expires_at FROM feed_prediction_markets WHERE id = $1 FOR UPDATE`,
         [marketId],
       )
       const current = currentRows[0]
