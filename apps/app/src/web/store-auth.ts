@@ -1,5 +1,5 @@
 // spec/app/onboarding.md, "Story: Sign in through the Phone SMS door, AI Agent SKILL.md door, or Reviewer link"; spec/app/index.md, "Story: Connect and revoke the account's single AI agent"; spec/auth/email.md, "Story: Request and consume a single-use email magic link safely"
-import type { AgentHostId, JoinEmailStep, JoinPhoneStep, JoinTab, UiMode } from "@repo/ui";
+import { canonicalDeviceUserCode, type AgentHostId, type JoinEmailStep, type JoinPhoneStep, type JoinTab, type UiMode } from "@repo/ui";
 import { passThrough, requestJson } from "./api.ts";
 import {
   buildHostActionNote,
@@ -1047,7 +1047,7 @@ export async function submitOAuthDecision(approved: boolean, scopes: ReadonlyArr
 }
 
 export async function lookupDeviceCode(userCode: string): Promise<void> {
-  const cleaned = userCode.trim().toUpperCase();
+  const cleaned = canonicalDeviceUserCode(userCode);
   if (!cleaned) {
     setStoreState({ deviceLookup: null, deviceLookupLoading: false, linkError: "Enter a pairing code to look up." });
     return;
@@ -1075,7 +1075,7 @@ export async function approveDeviceCode(userCode: string, scopes: ReadonlyArray<
   setStoreState({ linkLoading: true, linkError: null, linkStatus: null });
   const res = await requestJson("/api/oauth/device/approve", {
     method: "POST",
-    body: { userCode: userCode.trim().toUpperCase(), scopes, ...(deny ? { deny: true } : {}) },
+    body: { userCode: canonicalDeviceUserCode(userCode), scopes, ...(deny ? { deny: true } : {}) },
     parse: passThrough,
   });
   if (!res.ok) {
@@ -1090,7 +1090,7 @@ export async function approveDeviceCode(userCode: string, scopes: ReadonlyArray<
   setStoreState({
     linkLoading: false,
     deviceLookup: null,
-    linkStatus: deny ? "Device authorization denied." : `Approved ${clientName ?? "agent"} (${userCode.trim().toUpperCase()}).`,
+    linkStatus: deny ? "Device authorization denied." : `Approved ${clientName ?? "agent"} (${canonicalDeviceUserCode(userCode)}).`,
   });
   await hydrateAuth();
 }
