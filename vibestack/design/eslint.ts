@@ -52,7 +52,7 @@ const noLiteralColors = {
 
 const variants = "^(?:.+:)?!?"
 const opacity = "(?:/[^!]+)?!?$"
-// Tailwind's own sizes of a shadow and of a radius; the tokens define some of them.
+// Tailwind's own sizes of a shadow and of a radius; the tokens define some of them. A shadow also has `inner`.
 const sizes = ["2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl", "4xl"]
 // The radii generate.ts derives from `radius`; tokens.rounded names more.
 const derived = ["sm", "md", "lg", "xl"]
@@ -87,7 +87,7 @@ export function designSystem<Plugin>({ tailwind, tokens, entryPoint }: { tailwin
   })
   const shadow = `Use a shadow token: ${names(tokens.shadow, "shadow-")}.`
   const extraRadii = besides(radii)
-  const extraShadows = besides(Object.keys(tokens.shadow))
+  const extraShadows = [...sizes, "inner"].filter((size) => !Object.keys(tokens.shadow).includes(size)).join("|")
   const restrict = [
     { pattern: `${variants}[a-z-]+-(?:(?:${palette})-\\d{2,3}|white|black)${opacity}`, message: `"$0" is a palette color. ${colors}` },
     { pattern: `${variants}[a-z-]+-\\[(?:[^\\]]*(?:#[\\da-fA-F]{3,8}|${functional})[^\\]]*|(?:color:)?${named})\\]${opacity}`, message: `"$0" is an arbitrary color. ${colors}` },
