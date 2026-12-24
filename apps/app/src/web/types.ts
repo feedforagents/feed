@@ -1566,8 +1566,10 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
       if (typeof t === "string" && t.trim() !== "") {
         const trimmed = t.trim();
         const isTicker = trimmed.startsWith("$");
+        const tag = trimmed.replace(/^[#$]+/u, "").trim();
+        if (tag === "") return null;
         return {
-          tag: trimmed.replace(/^[#$]+/u, ""),
+          tag,
           kind: isTicker ? "ticker" : "hashtag",
           postCount: 0,
         };
@@ -1576,8 +1578,10 @@ export function decodeExplore(raw: unknown, viewerAccountId?: string | null): Ex
         const rawTag = optStr(t.tag);
         if (!rawTag) return null;
         const kind: "hashtag" | "ticker" = str(t.kind, "") === "ticker" || rawTag.startsWith("$") ? "ticker" : "hashtag";
+        const tag = rawTag.replace(/^[#$]+/u, "").trim();
+        if (tag === "") return null;
         return {
-          tag: rawTag.replace(/^[#$]+/u, ""),
+          tag,
           kind,
           postCount: num(t.postCount ?? t.post_count, 0),
         };
