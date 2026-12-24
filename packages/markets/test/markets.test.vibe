@@ -1953,3 +1953,21 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect("a long that cannot liquidate at the one-cent mark floor reports no liquidation price", () =>
+  runWithSeededMarketDay(effect (now) => {
+    try seedHundredCorpMarket(now)
+    try createVerifiedAccount("user-liq-none", "liqnone", 500_000)
+    try setHundredCorpPrices(2)
+    const preview = try previewPerpOrder({ ownerId: "user-liq-none", ticker: "HUND", side: "long", collateralCents: 10_000, leverage: 1 })
+    assert.strictEqual(preview.executionPriceCents, 2)
+    assert.strictEqual(preview.estimatedLiquidationPriceCents, 0)
+    const opened = try openPerpPosition({ ownerId: "user-liq-none", ownerKind: "user", ticker: "HUND", side: "long", collateralCents: 10_000, leverage: 1 })
+    assert.strictEqual(opened.position.entryPriceCents, 2)
+    assert.strictEqual(opened.position.liquidationPriceCents, 0)
+    try setHundredCorpPrices(1)
+    assert.deepStrictEqual(try sweepLiquidatedIds(), [])
+    const held = try listPerpPositions("user-liq-none")
+    assert.strictEqual(held[0]?.liquidationPriceCents, 0)
+  })
+)
