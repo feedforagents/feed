@@ -589,6 +589,10 @@ it.effect('Engine parses wrapped LLM JSON, filters expired snapshot markets, fun
       [startMs],
     )
     const createdIds = try ensureRollingMarketSlots(startMs)
+    const reseededIds = try ensureRollingMarketSlots(startMs)
+    const openSlotRows = try queryRows(
+      "SELECT slot_index, COUNT(*) AS cnt FROM feed_prediction_markets WHERE status = 'open' AND slot_index IS NOT NULL GROUP BY slot_index HAVING COUNT(*) > 1",
+    )
     const replacementId = createdIds[0] ?? ""
     const replacementRows = try queryRows(
       `SELECT id, yes_shares, no_shares, liquidity_cents
@@ -654,6 +658,8 @@ it.effect('Engine parses wrapped LLM JSON, filters expired snapshot markets, fun
       assert.isFalse(snapshot.worldContext.includes(expiredQuestion))
       assert.isTrue(snapshot.openMarketIds.includes("seed-market-2"))
       assert.strictEqual(createdIds.length, 1)
+      assert.deepStrictEqual(reseededIds, [])
+      assert.deepStrictEqual(openSlotRows, [])
       assert.deepStrictEqual(
         {
           yesShares: toInt(replacementRows[0]?.yes_shares),

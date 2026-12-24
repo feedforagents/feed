@@ -627,14 +627,17 @@ export effect function ensureRollingMarketSlots(nowMs?: number): ReadonlyArray<s
         [slotIndex],
       )
       if (check.length > 0) return null
-      try tx.query(
+      const inserted = try tx.query(
         `INSERT INTO feed_prediction_markets (
            id, slot_index, question, description, category, timeframe, phase,
            yes_shares, no_shares, liquidity_cents, secret_outcome, status, expires_at, created_at
          )
-         VALUES ($1, $2, $3, $4, $5, $6, 'opening', 50000, 50000, 50000, $7, 'open', $8, $9)`,
+         VALUES ($1, $2, $3, $4, $5, $6, 'opening', 50000, 50000, 50000, $7, 'open', $8, $9)
+         ON CONFLICT (slot_index) WHERE status = 'open' DO NOTHING
+         RETURNING id`,
         [marketId, slotIndex, question, description, category, slotSpec.timeframe, secretOutcome, expiresAt, resolvedNow],
       )
+      if (inserted.length === 0) return null
       const mediaOrgId = try resolveMediaOrgIdTx(tx, `new-market:${marketId}`)
       try insertWorldEventTx(tx, {
         eventType: "market_opened",
