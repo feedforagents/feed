@@ -265,7 +265,14 @@ export function AppShell({
   const resolvedTitle = headerTitle ?? navConfig.find((item) => item.id === route)?.label ?? route;
   const visibleItems = navConfig.filter((item) => (!item.authOnly || signedIn) && (!item.gameOnly || !isSocial));
   const mobileItems = visibleItems.filter((item) => item.mobile).slice(0, 5);
-  const visibleTrending = trendingItems.filter((item) => !isSocial || !item.financial);
+  const seenTrendingIds = new Set<string>();
+  const visibleTrending = trendingItems.filter((item) => {
+    const key = item.id.trim();
+    if (!key || !item.title.trim() || seenTrendingIds.has(key)) return false;
+    if (isSocial && item.financial) return false;
+    seenTrendingIds.add(key);
+    return true;
+  });
   const resolvedRightRail = rightRailSlot ?? rightRail;
   const badgeCount = (id: AppNavRoute) => (id === "Notifications" ? unreadNotifications : id === "Chats" ? unreadChats : 0);
 
