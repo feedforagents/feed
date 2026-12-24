@@ -123,6 +123,16 @@ export interface SendChatMessageInput {
   readonly viaClientName?: string | null
 }
 
+export interface SentChatMessage {
+  readonly message: ChatMessageView
+  readonly events: ReadonlyArray<FeedRealtimeEvent>
+}
+
+export interface SentDirectChatMessage {
+  readonly chat: ChatSummaryView
+  readonly message: ChatMessageView
+}
+
 export interface ReactToMessageInput {
   readonly accountId: string
   readonly chatId?: string
@@ -520,55 +530,62 @@ export effect function getChatMessages(
   })
 }
 
+effect function createDirectChatTx(
+  tx: Tx,
+  accountId: string,
+  targetHandleOrId: string,
+  now: number
+): ChatSummaryView!(SocialFailure | StoreFailure) {
+  const actor = try resolveUserOrNpcTx(tx, accountId)
+  const target = try resolveUserOrNpcTx(tx, targetHandleOrId)
+  if (actor.id === target.id) {
+    throw new SocialFailure({ code: "InvalidInput", message: "Cannot create a direct chat with yourself" })
+  }
+  if (actor.kind === "user" && target.kind === "npc") {
+    throw new SocialFailure({
+      code: "NpcDmDisallowed",
+      message: "Direct messages with NPCs are unavailable; engage with them on the feed and in markets to earn an alpha group invite"
+    })
+  }
+  if (try isBlockedBetweenTx(tx, actor.id, target.id)) {
+    throw new SocialFailure({ code: "Blocked", message: "Cannot create a direct chat with a blocked account" })
+  }
+  const pairKey = [actor.id, target.id].sort().join(":")
+  try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`dm:${pairKey}`])
+  const existing = try tx.query(
+    "SELECT c.* FROM feed_chats c INNER JOIN feed_chat_members m1 ON m1.chat_id = c.id AND m1.member_id = $1 INNER JOIN feed_chat_members m2 ON m2.chat_id = c.id AND m2.member_id = $2 WHERE c.kind = 'direct' LIMIT 1",
+    [actor.id, target.id]
+  )
+  if (existing.length > 0) {
+    const hydrated = try hydrateChatsTx(tx, existing, actor.id)
+    const first = hydrated[0]
+    if (first !== undefined) return first
+  }
+  const chatId = freshId()
+  try tx.query(
+    "INSERT INTO feed_chats (id, kind, name, created_by, tier, created_at) VALUES ($1, 'direct', NULL, $2, NULL, $3)",
+    [chatId, actor.id, now]
+  )
+  try tx.query(
+    "INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at) VALUES ($1, $2, $3, 'member', $4, $4), ($1, $5, $6, 'member', $4, $7)",
+    [chatId, actor.id, actor.kind === "npc" ? "npc" : "user", now, target.id, target.kind === "npc" ? "npc" : "user", Math.max(0, now - 1)]
+  )
+  const createdRows = try tx.query("SELECT * FROM feed_chats WHERE id = $1 LIMIT 1", [chatId])
+  const chats = try hydrateChatsTx(tx, createdRows, actor.id)
+  const created = chats[0]
+  if (created === undefined) {
+    throw new SocialFailure({ code: "NotFound", message: "Created direct chat missing" })
+  }
+  return created
+}
+
 export effect function createDirectChat(
   accountId: string,
   targetHandleOrId: string
 ): ChatSummaryView!(SocialFailure | StoreFailure)!Store {
   const store = try Store
   const now = try Clock.currentTimeMillis
-  return try store.transaction(effect (tx: Tx) => {
-    const actor = try resolveUserOrNpcTx(tx, accountId)
-    const target = try resolveUserOrNpcTx(tx, targetHandleOrId)
-    if (actor.id === target.id) {
-      throw new SocialFailure({ code: "InvalidInput", message: "Cannot create a direct chat with yourself" })
-    }
-    if (actor.kind === "user" && target.kind === "npc") {
-      throw new SocialFailure({
-        code: "NpcDmDisallowed",
-        message: "Direct messages with NPCs are unavailable; engage with them on the feed and in markets to earn an alpha group invite"
-      })
-    }
-    if (try isBlockedBetweenTx(tx, actor.id, target.id)) {
-      throw new SocialFailure({ code: "Blocked", message: "Cannot create a direct chat with a blocked account" })
-    }
-    const pairKey = [actor.id, target.id].sort().join(":")
-    try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`dm:${pairKey}`])
-    const existing = try tx.query(
-      "SELECT c.* FROM feed_chats c INNER JOIN feed_chat_members m1 ON m1.chat_id = c.id AND m1.member_id = $1 INNER JOIN feed_chat_members m2 ON m2.chat_id = c.id AND m2.member_id = $2 WHERE c.kind = 'direct' LIMIT 1",
-      [actor.id, target.id]
-    )
-    if (existing.length > 0) {
-      const hydrated = try hydrateChatsTx(tx, existing, actor.id)
-      const first = hydrated[0]
-      if (first !== undefined) return first
-    }
-    const chatId = freshId()
-    try tx.query(
-      "INSERT INTO feed_chats (id, kind, name, created_by, tier, created_at) VALUES ($1, 'direct', NULL, $2, NULL, $3)",
-      [chatId, actor.id, now]
-    )
-    try tx.query(
-      "INSERT INTO feed_chat_members (chat_id, member_id, member_kind, role, joined_at, last_read_at) VALUES ($1, $2, $3, 'member', $4, $4), ($1, $5, $6, 'member', $4, $7)",
-      [chatId, actor.id, actor.kind === "npc" ? "npc" : "user", now, target.id, target.kind === "npc" ? "npc" : "user", Math.max(0, now - 1)]
-    )
-    const createdRows = try tx.query("SELECT * FROM feed_chats WHERE id = $1 LIMIT 1", [chatId])
-    const chats = try hydrateChatsTx(tx, createdRows, actor.id)
-    const created = chats[0]
-    if (created === undefined) {
-      throw new SocialFailure({ code: "NotFound", message: "Created direct chat missing" })
-    }
-    return created
-  })
+  return try store.transaction(effect (tx: Tx) => try createDirectChatTx(tx, accountId, targetHandleOrId, now))
 }
 
 effect function normalizeGroupTitle(title: string): string!SocialFailure {
@@ -720,133 +737,177 @@ export effect function createUserGroupChat(
   return committed.chat
 }
 
-export effect function sendChatMessage(input: SendChatMessageInput): ChatMessageView!(SocialFailure | StoreFailure)!Store {
-  if (input.content.trim() === "" || input.content.length > maxMessageChars) {
+effect function validateChatMessageContent(content: string): void!SocialFailure {
+  if (content.trim() === "" || content.length > maxMessageChars) {
     throw new SocialFailure({
       code: "InvalidInput",
       message: `Message content must be between 1 and ${maxMessageChars} characters`
     })
   }
+}
+
+effect function resolveMessageViaClientName(
+  senderKind: ChatSenderKind,
+  viaClientName: string | null | undefined
+): (string | null)!SocialFailure {
+  const normalized = normalizeOptionalText(viaClientName ?? undefined)
+  if (senderKind !== "user" && normalized !== null) {
+    throw new SocialFailure({ code: "Forbidden", message: "Non-user senders cannot specify viaClientName" })
+  }
+  return normalized
+}
+
+effect function sendChatMessageTx(
+  tx: Tx,
+  input: SendChatMessageInput,
+  viaClientName: string | null,
+  now: number
+): SentChatMessage!(SocialFailure | StoreFailure) {
+  const sender = try resolveUserOrNpcTx(tx, input.senderId)
+  if ((input.senderKind === "npc" && sender.kind !== "npc") || (input.senderKind === "user" && sender.kind !== "user")) {
+    throw new SocialFailure({ code: "InvalidInput", message: "Sender kind does not match account" })
+  }
+  if (input.senderKind === "user") {
+    if (viaClientName !== null) {
+      const grantRows = try tx.query(
+        "SELECT client_name FROM feed_agent_grants WHERE account_id = $1 AND status = 'active' LIMIT 1",
+        [sender.id]
+      )
+      if (toText(grantRows[0]?.client_name) !== viaClientName) {
+        throw new SocialFailure({ code: "Forbidden", message: "Active connected agent grant does not match viaClientName" })
+      }
+    }
+    try consumeHourlyRateLimitTx(tx, `${sender.id}:dm`, DMS_PER_HOUR_LIMIT, now)
+  }
+  const chat = try loadChatHeaderTx(tx, input.chatId)
+  const kind = chat.kind
+  const memberRows = try loadChatMembersTx(tx, input.chatId)
+  const isMember = memberRows.some((m) => toText(m.member_id) === sender.id)
+  if (!isMember) {
+    throw new SocialFailure({ code: "Forbidden", message: "Not a member of this chat" })
+  }
+  const peer = memberRows.find((m) => toText(m.member_id) !== sender.id)
+  const peerId = toText(peer?.member_id) ?? ""
+  const blockedDirect = kind === "direct" && peerId !== "" ? try isBlockedBetweenTx(tx, sender.id, peerId) : false
+  if (blockedDirect) {
+    throw new SocialFailure({ code: "Blocked", message: "Cannot send message in a blocked direct chat" })
+  }
+  const specAccounts = toSpecAccounts(memberRows)
+  const specChat: SpecChat = {
+    id: 1,
+    chatType: chatKindToSpecType(kind),
+    ownerId: chat.createdBy,
+    peerA: kind === "direct" ? sender.id : "",
+    peerB: kind === "direct" ? peerId : ""
+  }
+  const specMembers = toSpecChatMembers(memberRows)
+  const specBlocks: BlockPair[] = blockedDirect ? [{ blockerId: sender.id, blockedId: peerId }] : []
+  const specState: MessagingState = {
+    ...initialMessagingState,
+    accounts: specAccounts,
+    chats: [specChat],
+    members: specMembers,
+    blocks: specBlocks,
+    lastChatId: 1
+  }
+  if (!canSendMessage(specState, 1, input.content.length, sender.id)) {
+    throw new SocialFailure({ code: "Forbidden", message: "Message refused by messaging rules" })
+  }
+  const messageId = freshId()
+  const lastCreatedRows = try tx.query(
+    "SELECT MAX(created_at) AS max_created FROM feed_messages WHERE chat_id = $1",
+    [input.chatId]
+  )
+  const messageCreatedAt = Math.max(now, safeInt(lastCreatedRows[0]?.max_created, 0) + 1)
+  try tx.query(
+    "INSERT INTO feed_messages (id, chat_id, sender_id, sender_kind, via_client_name, body, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+    [messageId, input.chatId, sender.id, input.senderKind, viaClientName, input.content, messageCreatedAt]
+  )
+  try tx.query(
+    "UPDATE feed_chat_members SET last_read_at = GREATEST(last_read_at, $3) WHERE chat_id = $1 AND member_id = $2",
+    [input.chatId, sender.id, messageCreatedAt]
+  )
+  const message: ChatMessageView = {
+    id: messageId,
+    chatId: input.chatId,
+    senderId: sender.id,
+    senderKind: input.senderKind,
+    senderHandle: sender.handle,
+    senderDisplayName: sender.displayName,
+    senderAvatarUrl: sender.avatarUrl,
+    viaClientName,
+    content: input.content,
+    reactions: [],
+    createdAt: messageCreatedAt
+  }
+  const recipientIds = memberRows.map((m) => toText(m.member_id) ?? "").filter(Boolean)
+  const events: FeedRealtimeEvent[] = [
+    {
+      type: "chat.message",
+      chatId: input.chatId,
+      messageId,
+      senderId: sender.id,
+      senderKind: input.senderKind,
+      createdAt: messageCreatedAt,
+      recipientIds
+    }
+  ]
+  for (const memberRow of memberRows) {
+    const memberId = toText(memberRow.member_id) ?? ""
+    if (memberId === "" || memberId === sender.id || toSenderKind(memberRow.member_kind) !== "user") continue
+    const notifEvent = try insertNotificationTx(tx, {
+      accountId: memberId,
+      kind: "chat_message",
+      actorId: sender.id,
+      postId: null,
+      marketId: null,
+      chatId: input.chatId,
+      title: kind === "direct" ? "New direct message" : "New chat message",
+      body: input.content.slice(0, 120),
+      isGameOnly: false,
+      createdAt: now
+    })
+    if (notifEvent !== undefined) events.push(notifEvent)
+  }
+  return { message, events }
+}
+
+export effect function sendChatMessage(input: SendChatMessageInput): ChatMessageView!(SocialFailure | StoreFailure)!Store {
+  try validateChatMessageContent(input.content)
   if (input.chatId.trim() === "") {
     throw new SocialFailure({ code: "InvalidInput", message: "Chat ID is required" })
   }
-  const viaClientName = normalizeOptionalText(input.viaClientName ?? undefined)
-  if (input.senderKind !== "user" && viaClientName !== null) {
-    throw new SocialFailure({ code: "Forbidden", message: "Non-user senders cannot specify viaClientName" })
-  }
+  const viaClientName = try resolveMessageViaClientName(input.senderKind, input.viaClientName)
+  const store = try Store
+  const now = try Clock.currentTimeMillis
+  const committed = try store.transaction(effect (tx: Tx) => try sendChatMessageTx(tx, input, viaClientName, now))
+  try emitAfterCommit(committed.events)
+  return committed.message
+}
+
+export effect function createDirectChatAndSendMessage(input: {
+  readonly senderId: string
+  readonly senderKind: ChatSenderKind
+  readonly targetHandleOrId: string
+  readonly content: string
+  readonly viaClientName?: string | null
+}): SentDirectChatMessage!(SocialFailure | StoreFailure)!Store {
+  try validateChatMessageContent(input.content)
+  const viaClientName = try resolveMessageViaClientName(input.senderKind, input.viaClientName)
   const store = try Store
   const now = try Clock.currentTimeMillis
   const committed = try store.transaction(effect (tx: Tx) => {
-    const sender = try resolveUserOrNpcTx(tx, input.senderId)
-    if ((input.senderKind === "npc" && sender.kind !== "npc") || (input.senderKind === "user" && sender.kind !== "user")) {
-      throw new SocialFailure({ code: "InvalidInput", message: "Sender kind does not match account" })
-    }
-    if (input.senderKind === "user") {
-      if (viaClientName !== null) {
-        const grantRows = try tx.query(
-          "SELECT client_name FROM feed_agent_grants WHERE account_id = $1 AND status = 'active' LIMIT 1",
-          [sender.id]
-        )
-        if (toText(grantRows[0]?.client_name) !== viaClientName) {
-          throw new SocialFailure({ code: "Forbidden", message: "Active connected agent grant does not match viaClientName" })
-        }
-      }
-      try consumeHourlyRateLimitTx(tx, `${sender.id}:dm`, DMS_PER_HOUR_LIMIT, now)
-    }
-    const chat = try loadChatHeaderTx(tx, input.chatId)
-    const kind = chat.kind
-    const memberRows = try loadChatMembersTx(tx, input.chatId)
-    const isMember = memberRows.some((m) => toText(m.member_id) === sender.id)
-    if (!isMember) {
-      throw new SocialFailure({ code: "Forbidden", message: "Not a member of this chat" })
-    }
-    const peer = memberRows.find((m) => toText(m.member_id) !== sender.id)
-    const peerId = toText(peer?.member_id) ?? ""
-    const blockedDirect = kind === "direct" && peerId !== "" ? try isBlockedBetweenTx(tx, sender.id, peerId) : false
-    if (blockedDirect) {
-      throw new SocialFailure({ code: "Blocked", message: "Cannot send message in a blocked direct chat" })
-    }
-    const specAccounts = toSpecAccounts(memberRows)
-    const specChat: SpecChat = {
-      id: 1,
-      chatType: chatKindToSpecType(kind),
-      ownerId: chat.createdBy,
-      peerA: kind === "direct" ? sender.id : "",
-      peerB: kind === "direct" ? peerId : ""
-    }
-    const specMembers = toSpecChatMembers(memberRows)
-    const specBlocks: BlockPair[] = blockedDirect ? [{ blockerId: sender.id, blockedId: peerId }] : []
-    const specState: MessagingState = {
-      ...initialMessagingState,
-      accounts: specAccounts,
-      chats: [specChat],
-      members: specMembers,
-      blocks: specBlocks,
-      lastChatId: 1
-    }
-    if (!canSendMessage(specState, 1, input.content.length, sender.id)) {
-      throw new SocialFailure({ code: "Forbidden", message: "Message refused by messaging rules" })
-    }
-    const messageId = freshId()
-    const lastCreatedRows = try tx.query(
-      "SELECT MAX(created_at) AS max_created FROM feed_messages WHERE chat_id = $1",
-      [input.chatId]
-    )
-    const messageCreatedAt = Math.max(now, safeInt(lastCreatedRows[0]?.max_created, 0) + 1)
-    try tx.query(
-      "INSERT INTO feed_messages (id, chat_id, sender_id, sender_kind, via_client_name, body, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-      [messageId, input.chatId, sender.id, input.senderKind, viaClientName, input.content, messageCreatedAt]
-    )
-    try tx.query(
-      "UPDATE feed_chat_members SET last_read_at = GREATEST(last_read_at, $3) WHERE chat_id = $1 AND member_id = $2",
-      [input.chatId, sender.id, messageCreatedAt]
-    )
-    const message: ChatMessageView = {
-      id: messageId,
-      chatId: input.chatId,
-      senderId: sender.id,
-      senderKind: input.senderKind,
-      senderHandle: sender.handle,
-      senderDisplayName: sender.displayName,
-      senderAvatarUrl: sender.avatarUrl,
+    const chat = try createDirectChatTx(tx, input.senderId, input.targetHandleOrId, now)
+    const sent = try sendChatMessageTx(
+      tx,
+      { senderId: input.senderId, senderKind: input.senderKind, chatId: chat.id, content: input.content },
       viaClientName,
-      content: input.content,
-      reactions: [],
-      createdAt: messageCreatedAt
-    }
-    const recipientIds = memberRows.map((m) => toText(m.member_id) ?? "").filter(Boolean)
-    const events: FeedRealtimeEvent[] = [
-      {
-        type: "chat.message",
-        chatId: input.chatId,
-        messageId,
-        senderId: sender.id,
-        senderKind: input.senderKind,
-        createdAt: messageCreatedAt,
-        recipientIds
-      }
-    ]
-    for (const memberRow of memberRows) {
-      const memberId = toText(memberRow.member_id) ?? ""
-      if (memberId === "" || memberId === sender.id || toSenderKind(memberRow.member_kind) !== "user") continue
-      const notifEvent = try insertNotificationTx(tx, {
-        accountId: memberId,
-        kind: "chat_message",
-        actorId: sender.id,
-        postId: null,
-        marketId: null,
-        chatId: input.chatId,
-        title: kind === "direct" ? "New direct message" : "New chat message",
-        body: input.content.slice(0, 120),
-        isGameOnly: false,
-        createdAt: now
-      })
-      if (notifEvent !== undefined) events.push(notifEvent)
-    }
-    return { message, events }
+      now
+    )
+    return { chat, message: sent.message, events: sent.events }
   })
   try emitAfterCommit(committed.events)
-  return committed.message
+  return { chat: committed.chat, message: committed.message }
 }
 
 export effect function markChatRead(accountId: string, chatId: string): MarkChatReadResult!(SocialFailure | StoreFailure)!Store {

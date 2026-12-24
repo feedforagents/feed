@@ -92,6 +92,7 @@ export {
 export {
   assertAllowedChatKind,
   createDirectChat,
+  createDirectChatAndSendMessage,
   createNpcAlphaInvite,
   createUserGroupChat,
   deleteGroupChat,
@@ -133,7 +134,9 @@ export {
   type RemoveGroupMemberResult,
   type RespondAlphaInviteInput,
   type RespondGroupInviteInput,
-  type SendChatMessageInput
+  type SendChatMessageInput,
+  type SentChatMessage,
+  type SentDirectChatMessage
 } from "./messaging.vibe"
 
 export { validateProfileImageUrl } from "./shared.vibe"
