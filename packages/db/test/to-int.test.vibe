@@ -1,0 +1,14 @@
+import { assert, it } from "@effect/vitest"
+import { toInt } from "../src/index.vibe"
+
+it("toInt only returns safe integers", () => {
+  assert.strictEqual(toInt(null), 0)
+  assert.strictEqual(toInt(42), 42)
+  assert.strictEqual(toInt("-7"), -7)
+  assert.strictEqual(toInt(9n), 9)
+  assert.isTrue(Number.isNaN(toInt(1.5)))
+  assert.isTrue(Number.isNaN(toInt(Number.POSITIVE_INFINITY)))
+  assert.isTrue(Number.isNaN(toInt("9007199254740993")))
+  assert.isTrue(Number.isNaN(toInt(9007199254740993n)))
+  assert.isTrue(Number.isNaN(toInt("1.5")))
+})
