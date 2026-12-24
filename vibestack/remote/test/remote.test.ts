@@ -12,7 +12,7 @@ import { depotPaths, gcDepot, openDepot } from "../depot.ts";
 import { bootId, judge, keepOn, openJournal, replaces, type JobClock, type JobState, type Lifetime, type Replacing } from "../job.ts";
 import { digest, EXIT_UNAVAILABLE, findWorktree, normalizeOrigin } from "../machine.ts";
 import { emptyLedger, type Ledger } from "../packs.ts";
-import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
+import { planSetup, prepare, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { providerFor } from "../provider.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
@@ -1174,6 +1174,37 @@ describe("depot", () => {
     fs.rmSync(path.join(home, ".cache/vibestack/installations"), { recursive: true });
     fs.mkdirSync(path.join(home, ".cache/vibestack/installations"));
     expect(homes()).toEqual(held);
+  });
+
+  it("lets an install command be its own setup, however pnpm's options precede it", async () => {
+    const dir = repo({ "package.json": "{}\n" });
+    fs.mkdirSync(path.join(dir, "node_modules"));
+    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-state-"));
+    dirs.push(stateDir);
+    const needs = requirementsFor([], null);
+    const ran: string[] = [];
+    let code = 0;
+    const run = (argv: string[]) => prepare({
+      run: {
+        agent: "", repoKey: "repo", key: "key", worktree: dir, home: dir, cwd: "", origin: null, originToken: null,
+        state: "a".repeat(40), tree: "b".repeat(40), head: null, delivered: null, argv, script: null, env: {}, needs,
+        job: "0".repeat(32) as JobKey, stayOn: null, packs: null,
+      },
+      worktree: dir, stateDir, depot: { root: path.join(stateDir, "depot"), store: "linked" }, boot: "boot",
+      shell: async (command) => { ran.push(command); return code; },
+      phase: () => {}, say: () => {}, stopped: () => false,
+    });
+    expect(await run(["pnpm", "check"])).toBe(0);
+    expect(ran).toEqual(needs.setup);
+    write(dir, "package.json", "{\"dependencies\":{\"leftpad\":\"1\"}}\n");
+    code = 1;
+    ran.length = 0;
+    for (const argv of [["pnpm", "install"], ["pnpm", "--filter", "web", "install"], ["pnpm", "-C", "apps/web", "add", "leftpad"], ["pnpm", "--store-dir", "/tmp/store", "install"], ["pnpm", "--registry", "https://registry.example.com/", "add", "leftpad"], ["pnpm", "--cache-dir", "/tmp/cache", "--use-node-version", "22.0.0", "update"]]) {
+      expect({ argv, code: await run(argv) }).toEqual({ argv, code: 0 });
+    }
+    expect(ran).toEqual([]);
+    expect(await run(["pnpm", "run", "install"])).toBe(1);
+    expect(ran).toEqual(needs.setup);
   });
 
   it("keeps the depot under the laptop's home when a hard link from it reaches the worktree, else under the box's own until one does", () => {

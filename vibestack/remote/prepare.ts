@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { depotPaths, type Depot } from "./depot.ts";
 import { withLock } from "./lock.ts";
+import { pnpmSubcommand } from "./project.ts";
 import { expandInclude } from "./tree.ts";
 import type { RunRequest } from "./wire.ts";
 
@@ -155,7 +156,8 @@ function inputDigests(worktree: string, globs: readonly string[]): { readonly al
   return { all: all.digest("hex").slice(0, 24), locks: locks.digest("hex").slice(0, 24) };
 }
 
-const isInstall = (argv: readonly string[]) => /^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "") && ["install", "i", "add", "remove", "rm", "update", "up"].includes(argv[1] ?? "");
+const isInstall = (argv: readonly string[]) => /^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "")
+  && ["install", "i", "add", "remove", "rm", "update", "up"].includes(argv[0] === "pnpm" ? pnpmSubcommand(argv.slice(1)).name ?? "" : argv[1] ?? "");
 
 export interface PrepareWant {
   readonly run: RunRequest;

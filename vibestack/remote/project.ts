@@ -209,7 +209,17 @@ export type Route =
 const PNPM_LOCAL = new Set(["-v", "--version", "help", "-h", "--help", "config", "c", "get", "set", "store", "setup", "env",
   "self-update", "login", "logout", "adduser", "completion", "root", "bin", "server", "doctor"]);
 /** pnpm options that take a value, so the subcommand is found after them. */
-const PNPM_VALUE_FLAGS = new Set(["-C", "--dir", "--filter", "-F", "--workspace-dir", "--reporter", "--loglevel", "--filter-prod", "--test-pattern", "--changed-files-ignore-pattern"]);
+const PNPM_VALUE_FLAGS = new Set(["-C", "--dir", "--filter", "-F", "--workspace-dir", "--reporter", "--loglevel", "--filter-prod", "--test-pattern", "--changed-files-ignore-pattern",
+  "--resume-from", "--use-node-version", "--workspace-concurrency", "--child-concurrency", "--network-concurrency",
+  "--store-dir", "--registry", "--cache-dir", "--state-dir", "--global-dir", "--global-bin-dir", "--virtual-store-dir", "--virtual-store-dir-max-length",
+  "--modules-dir", "--modules-cache-max-age", "--dlx-cache-max-age", "--lockfile-dir", "--userconfig", "--globalconfig", "--pnpmfile",
+  "--proxy", "--https-proxy", "--noproxy", "--ca", "--cafile", "--cert", "--key", "--otp", "--email",
+  "--tag", "--access", "--branch", "--audit-level", "--init-type", "--cpu", "--os", "--libc", "--depth",
+  "--save-prefix", "--save-workspace-protocol", "--save-catalog-name", "--catalog-mode", "--resolution-mode", "--verify-deps-before-run",
+  "--node-linker", "--hoist-pattern", "--public-hoist-pattern", "--package-import-method", "--script-shell", "--node-options", "--umask",
+  "--fetch-retries", "--fetch-retry-factor", "--fetch-retry-mintimeout", "--fetch-retry-maxtimeout", "--fetch-timeout", "--git-shallow-hosts",
+  "--minimum-release-age", "--minimum-release-age-exclude", "--trust-policy", "--trust-policy-exclude",
+  "--only-built-dependencies", "--ignored-built-dependencies", "--never-built-dependencies", "--ignored-optional-dependencies"]);
 
 /** vibestack commands about this machine: its remote runs, its worktrees and what fills its disk. */
 const LOCAL_COMMANDS = new Set(["remote", "worktrees", "clean"]);
