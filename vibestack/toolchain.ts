@@ -47,7 +47,7 @@ export const sameFiles = (files: Stamps, links: Stamps) => sameParsed(parseStamp
 
 /** `credentials` is turbo-cache.json: a box's copy holds a `boxToken` in place of the machine's `writeToken`. */
 export function cacheCredentials(env: NodeJS.ProcessEnv, args: string[], declared: string | undefined, credentials: { apiUrl: string; writeToken?: string; boxToken?: string }): NodeJS.ProcessEnv {
-  const token = credentials.writeToken ?? credentials.boxToken;
+  const token = credentials.writeToken?.trim() || credentials.boxToken?.trim() || undefined;   // a blank token in the file is no token, so it cannot shadow the one beside it
   const options = args.slice(0, args.includes("--") ? args.indexOf("--") : args.length);
   const supplied = (name: string) => options.some((arg) => arg === name || arg.startsWith(`${name}=`));
   let endpoint = env.TURBO_API ?? declared;
