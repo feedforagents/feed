@@ -1427,7 +1427,7 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
         positionValueCents: num(econRec.positionValueCents ?? econRec.position_value_cents, 0),
         equityCents: num(econRec.equityCents ?? econRec.equity_cents, 0),
         startingGrantCents: num(econRec.startingGrantCents ?? econRec.starting_grant_cents, 10000),
-        totalFeesPaidCents: num(econRec.totalFeesPaidCents ?? econRec.total_fees_paid_cents, 0),
+        totalFeesPaidCents: num(econRec.totalFeesPaidCents ?? econRec.total_fees_paid_cents ?? econRec.totalFeesPaidInCents ?? econRec.total_fees_paid_in_cents, 0),
         netProfitCents: num(econRec.netProfitCents ?? econRec.net_profit_cents, 0),
       }
     : null;
@@ -1440,8 +1440,8 @@ export function decodeEconomy(raw: unknown): AppEconomyPayload {
       return {
         id,
         kind: str(entry.kind, "entry"),
-        deltaCents: num(entry.deltaCents ?? entry.delta_cents, 0),
-        balanceAfterCents: num(entry.balanceAfterCents ?? entry.balance_after_cents, 0),
+        deltaCents: num(entry.deltaCents ?? entry.delta_cents ?? entry.deltaInCents ?? entry.delta_in_cents, 0),
+        balanceAfterCents: num(entry.balanceAfterCents ?? entry.balance_after_cents ?? entry.balanceAfterInCents ?? entry.balance_after_in_cents, 0),
         refId: optStr(entry.refId ?? entry.ref_id),
         createdAtMs,
         timestamp: formatTimeLabel(createdAtMs),
