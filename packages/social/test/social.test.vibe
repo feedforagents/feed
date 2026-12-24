@@ -805,6 +805,16 @@ it.effect(
     }, {
       crossChat: [1_760_000_002_000, 1_760_000_002_000]
     }))
+
+    const emojiTitleGroup = try createUserGroupChat("alice", "😀".repeat(100), ["bob"])
+    const emojiTitleOverLimitCode = try expectSocialCode(createUserGroupChat("alice", "😀".repeat(101), ["bob"]))
+    try check(() => assert.deepStrictEqual({
+      emojiTitleGroupChars: Array.from(emojiTitleGroup.title).length,
+      emojiTitleOverLimitCode
+    }, {
+      emojiTitleGroupChars: 100,
+      emojiTitleOverLimitCode: "InvalidInput"
+    }))
   })
 )
 

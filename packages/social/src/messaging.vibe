@@ -573,7 +573,7 @@ export effect function createDirectChat(
 
 effect function normalizeGroupTitle(title: string): string!SocialFailure {
   const cleanTitle = title.trim()
-  if (cleanTitle === "" || cleanTitle.length > 100) {
+  if (cleanTitle === "" || Array.from(cleanTitle).length > 100) {
     throw new SocialFailure({ code: "InvalidInput", message: "Group title must be between 1 and 100 characters" })
   }
   return cleanTitle
