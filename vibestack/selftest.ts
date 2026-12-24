@@ -6405,6 +6405,19 @@ assert.equal((await other).status, 0);
     assert.equal(versionUpgrade.status, 0, versionUpgrade.stdout + versionUpgrade.stderr);
     assert.match(versionUpgrade.stdout, /https:\/\/github\.com\/lalalune\/vibestack\/releases\/download\/v0\.2\.0\/vibestack-0\.2\.0\.tgz/, versionUpgrade.stdout);
 
+    // A locally modified managed file with no manifest baseline is a
+    // conflict on every upgrade until --force, never adopted as the
+    // baseline and overwritten by the next run.
+    const conflictWs = scratch({ "SPEC.md": "MY CUSTOM SPEC\n" });
+    const conflictRel = path.relative(conflictWs, project).split(path.sep).join("/");
+    fs.writeFileSync(path.join(conflictWs, "package.json"), JSON.stringify({ name: "conflict-ws", type: "module", devDependencies: { vibestack: `file:${conflictRel.startsWith(".") ? conflictRel : `./${conflictRel}`}` } }));
+    for (let run = 0; run < 2; run++) {
+      const conflictUpgrade = await runCli(cli, conflictWs, "upgrade", "--from", path.join(project));
+      assert.equal(conflictUpgrade.status, 0, conflictUpgrade.stdout + conflictUpgrade.stderr);
+      assert.match(conflictUpgrade.stdout + conflictUpgrade.stderr, /SPEC\.md/, "the conflict is reported on every run");
+      assert.equal(read("SPEC.md", conflictWs), "MY CUSTOM SPEC\n", "a conflicted file is preserved without --force");
+    }
+
     const doctorRes = await runCli(cli, brownfield, "doctor");
     assert.equal(doctorRes.status, 0, doctorRes.stdout + doctorRes.stderr);
     assert.match(doctorRes.stdout, /node/i);

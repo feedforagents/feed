@@ -622,7 +622,10 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
       nextFiles[rel] = nextHash;
     } else {
       conflicts.push(rel);
-      nextFiles[rel] = prevHash ?? currentHash;
+      // Never adopt the local content as the baseline: with no previous
+      // hash the file stays unmanaged, so the next upgrade conflicts
+      // again instead of treating it as unmodified and overwriting it.
+      if (prevHash !== undefined) nextFiles[rel] = prevHash;
       warn(`Preserved locally modified ${rel} (pass --force to overwrite)`);
     }
   }
