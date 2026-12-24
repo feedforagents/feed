@@ -20,7 +20,7 @@ import { answeringCode, cacheCredentials, collectGarbage, entry, isActionEntry, 
 import { LIB_FILE, isolatedCopies, parseProofFile, readVerdict, splice } from "./prove.ts";
 import { heading, modules } from "./parse.ts";
 import { precomputeSimulations, prepareSimulationReceipts } from "./formal.ts";
-import { exec, run as tool, toolCpuSeconds } from "./run.ts";
+import { exec, relativeTo, run as tool, toolCpuSeconds } from "./run.ts";
 import { pendingSpecs, showPending, writeLedger } from "./review.ts";
 import { fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "./util.ts";
 import { profile } from "./testing/profile.ts";
@@ -588,6 +588,15 @@ pure def finish(entry: Entry): Entry = match entry {
     for (const output of ["Error: browser disconnected", "Test stopped after the browser stalled!", "Error: could not read trace"]) {
       assert.equal(explored(1, "", output, true).kind, "failed");
     }
+  });
+
+  test("what a tool printed names no checkout, as a path or as the file URL a Node stack trace prints", () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec selftest-")));
+    roots.push(root);
+    assert.equal(relativeTo(root, `${root}/spec/x.md:1`), "spec/x.md:1");
+    assert.equal(relativeTo(root, `at f (${pathToFileURL(path.join(root, "spec/x.md")).href}:1:2)`), "at f (spec/x.md:1:2)");
+    assert.equal(relativeTo(root, pathToFileURL(root).href), ".");
+    assert.equal(relativeTo(root, `${root}2/spec/x.md`), `${root}2/spec/x.md`, "a longer name that starts with the checkout's is another place");
   });
 
   test("transitions return effects and step rules inspect their order", async () => {
