@@ -11,10 +11,31 @@ export effect function executeHttpJson(
 ): { readonly status: number; readonly body: unknown }!AuthFailure {
   const run = effect {
     const response = try HttpClient.execute(request)
-    const text = try response.text
-    if (text.length > maxBytes) {
+    const declaredLength = Number(response.headers["content-length"] ?? "")
+    if (Number.isSafeInteger(declaredLength) && declaredLength > maxBytes) {
       throw new AuthFailure({ code: errorCode, message: "Upstream response exceeded size limit.", status: 502 })
     }
+    const chunks: Array<Uint8Array> = []
+    let totalBytes = 0
+    let exceeded = false
+    for try (const chunk of response.stream) {
+      totalBytes += chunk.byteLength
+      if (totalBytes > maxBytes) {
+        exceeded = true
+        break
+      }
+      chunks.push(chunk)
+    }
+    if (exceeded) {
+      throw new AuthFailure({ code: errorCode, message: "Upstream response exceeded size limit.", status: 502 })
+    }
+    const bytes = new Uint8Array(totalBytes)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    const text = new TextDecoder().decode(bytes)
     let parsed: unknown = undefined
     if (text.trim().length > 0) {
       parsed = try Effect.try({
