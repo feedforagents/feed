@@ -306,4 +306,10 @@ describe("project CLI", () => {
     expect(seen).toContain("POST /api/cron/minute-tick");
     expect(seen).toContain("POST /api/cron/npc-tick");
   });
+
+  test("treats repeated -hh as a help request instead of running the command", async () => {
+    const recorded = createRecorder();
+    expect(await runCli({ argv: ["status", "-hh", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: recorded.io })).toBe(0);
+    expect(parseJson(recorded.out())).toMatchObject({ ok: true, command: "help", data: { name: "status" } });
+  });
 });
