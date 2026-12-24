@@ -156,6 +156,13 @@ export function safeNonNegInt(value: unknown, fallback: number = 0): number {
   return parsed
 }
 
+/** @throws {never} */
+export function npcTradeInt(value: unknown, fallback: number, min: number, max: number): number {
+  const parsed = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN
+  if (!Number.isFinite(parsed)) return Math.max(min, Math.min(max, Math.round(fallback)))
+  return Math.max(min, Math.min(max, Math.round(parsed)))
+}
+
 const realNameReplacements: ReadonlyArray<{ readonly pattern: RegExp; readonly parody: string }> = REAL_TO_PARODY_MAPPINGS.map((entry) => ({
   pattern: new RegExp(
     `(?<![a-zA-Z0-9_@$])${escapeSlugRegExp(entry.real)}(?![a-zA-Z0-9_])`,

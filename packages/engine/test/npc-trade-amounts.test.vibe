@@ -1,0 +1,17 @@
+// spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds"
+import { assert, it } from "@effect/vitest"
+import { npcTradeInt } from "../src/shared.vibe"
+
+it.effect('Eliza NPC trade amounts fall back and clamp within D-25 bounds instead of propagating NaN or unbounded values (spec/engine/npcLoop.md, "Story: Drive NPC spot markets, social posts, and alpha-group invites within D-25 bounds")', () => effect {
+  assert.strictEqual(npcTradeInt(2_500, 2_500, 100, 50_000), 2_500)
+  assert.strictEqual(npcTradeInt("10000", 2_500, 100, 50_000), 10_000)
+  assert.strictEqual(npcTradeInt(undefined, 2_500, 100, 50_000), 2_500)
+  assert.strictEqual(npcTradeInt("abc", 2_500, 100, 50_000), 2_500)
+  assert.strictEqual(npcTradeInt(Number.NaN, 2_500, 100, 50_000), 2_500)
+  assert.strictEqual(npcTradeInt(Number.POSITIVE_INFINITY, 2_500, 100, 50_000), 2_500)
+  assert.strictEqual(npcTradeInt(1e308, 2_500, 100, 50_000), 50_000)
+  assert.strictEqual(npcTradeInt(50, 2_500, 100, 50_000), 100)
+  assert.strictEqual(npcTradeInt(Number.NaN, 3, 1, 20), 3)
+  assert.strictEqual(npcTradeInt(25, 3, 1, 20), 20)
+  assert.strictEqual(npcTradeInt(1_500.6, 1_500, 100, 25_000), 1_501)
+})
