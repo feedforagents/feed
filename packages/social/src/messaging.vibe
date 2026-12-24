@@ -938,9 +938,6 @@ effect function mutateMessageReaction(
     }
     const peerId = toText(memberRows.find((m) => toText(m.member_id) !== account.id)?.member_id) ?? ""
     const blockedDirect = kind === "direct" && peerId !== "" ? try isBlockedBetweenTx(tx, account.id, peerId) : false
-    if (blockedDirect) {
-      throw new SocialFailure({ code: "Blocked", message: "Cannot react in a blocked direct chat" })
-    }
     const existingReaction = try tx.query(
       "SELECT 1 FROM feed_message_reactions WHERE message_id = $1 AND account_id = $2 AND emoji = $3 LIMIT 1",
       [input.messageId, account.id, emoji]
@@ -963,6 +960,12 @@ effect function mutateMessageReaction(
         result: { messageId: input.messageId, chatId, accountId: account.id, emoji, added: false },
         events
       }
+    }
+    // Removal above must succeed while blocked (the reaction is visible
+    // forever otherwise, since DM history is preserved after a block);
+    // only adding a new reaction is refused in a blocked direct chat.
+    if (blockedDirect) {
+      throw new SocialFailure({ code: "Blocked", message: "Cannot react in a blocked direct chat" })
     }
     const specAccounts: SpecAccount[] = [{ id: account.id, role: account.kind === "npc" ? "NpcActor" : "HumanUser" }]
     const specChat: SpecChat = {
