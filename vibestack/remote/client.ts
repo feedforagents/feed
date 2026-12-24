@@ -16,7 +16,7 @@ import { BOX_NODE, boxRequirements, requirementsFor, type RemoteProject, type Re
 import { providerFor } from "./provider.ts";
 import { destination, gitSshCommand, repoUrl, shellQuote, sshControl, sshOptions, sshRun, type Box, type BoxWant, type Provider } from "./ssh.ts";
 import { applyDelta, git, snapshot, type Snapshot } from "./tree.ts";
-import { decodeFromBox, encode, isJobKey, lineReader, PING_MS, type FromBox, type JobKey, type JobPhase, type Link, type RunRecord, type RunRequest, type ToBox } from "./wire.ts";
+import { decodeFromBox, encode, isJobKey, isName, lineReader, PING_MS, type FromBox, type JobKey, type JobPhase, type Link, type RunRecord, type RunRequest, type ToBox } from "./wire.ts";
 
 export interface Invocation {
   readonly argv: readonly string[];
@@ -790,7 +790,7 @@ async function onBox(worktree: Worktree, args: readonly string[]) {
 }
 
 const isJobListing = (value: unknown): value is JobListing => typeof value === "object" && value !== null &&
-  typeof (value as JobListing).runId === "string" && Array.isArray((value as JobListing).argv) && typeof (value as JobListing).startedAt === "number" &&
+  isName((value as JobListing).runId) && Array.isArray((value as JobListing).argv) && typeof (value as JobListing).startedAt === "number" &&
   ["preparing", "running", "finished"].includes((value as JobListing).phase);
 
 /** This worktree's jobs on its box: the live ones and the finished ones no client collected, oldest first. */

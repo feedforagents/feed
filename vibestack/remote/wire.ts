@@ -142,7 +142,8 @@ function parse(line: string): Record<string, unknown> {
 }
 
 const isSeq = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
-const isName = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(value);
+/** A client or run name: it becomes shell text and a path on the other side, so it is a name or nothing. */
+export const isName = (value: unknown): value is string => typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(value);
 const PHASES_OF_JOB = new Set<unknown>(["preparing", "running", "finished"]);
 const isJobPhase = (value: unknown): value is JobPhase => PHASES_OF_JOB.has(value);
 
@@ -156,7 +157,7 @@ function numbered<F>(line: string, decode: (frame: Record<string, unknown>) => F
       }
       throw new Error("bad hello");
     case "ack":
-      if (isSeq(frame.n) && (frame.run === undefined || typeof frame.run === "string")) return frame.run === undefined ? { t: "ack", n: frame.n } : { t: "ack", n: frame.n, run: frame.run };
+      if (isSeq(frame.n) && (frame.run === undefined || isName(frame.run))) return frame.run === undefined ? { t: "ack", n: frame.n } : { t: "ack", n: frame.n, run: frame.run };
       throw new Error("bad ack");
     case "attached":
       if (isName(frame.run) && isSeq(frame.startedAt) && isJobPhase(frame.phase)) return { t: "attached", run: frame.run, startedAt: frame.startedAt, phase: frame.phase };
