@@ -370,6 +370,13 @@ export interface AppProfileBundle {
   readonly positions: ReadonlyArray<AppPosition>;
 }
 
+export function profileBundleMatches(bundle: AppProfileBundle, key: string): boolean {
+  const lower = key.toLowerCase();
+  return bundle.summary.handle.toLowerCase() === lower
+    || bundle.id.toLowerCase() === lower
+    || bundle.orgMeta?.ticker?.toLowerCase() === lower;
+}
+
 export interface AppFollowListEntry {
   readonly id: string;
   readonly kind: string;
