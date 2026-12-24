@@ -902,8 +902,12 @@ export function buildInsertBatches(
 /** @throws {never} */
 export function initialOrgPriceCents(org: PackOrganization): number | null {
   if (org.initialPrice === undefined) return org.ticker ? 10_000 : null
-  if (org.initialPrice <= 0) return null
-  return Math.round(org.initialPrice * 100)
+  if (!Number.isFinite(org.initialPrice) || org.initialPrice <= 0) return null
+  const priceCents = Math.round(org.initialPrice * 100)
+  // The cents land in bigint columns alongside a 500x spot quote reserve, so
+  // a merely finite price (e.g. 1e20 -> 1e22 cents) must seed no price
+  // instead of an inexact or out-of-range one.
+  return Number.isSafeInteger(priceCents) && priceCents > 0 ? priceCents : null
 }
 
 /** @throws {never} */
