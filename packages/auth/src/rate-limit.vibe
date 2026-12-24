@@ -57,6 +57,14 @@ export effect function consumeRateLimitWindowInTx(
 ): { readonly used: number; readonly limit: number; readonly remaining: number; readonly resetAt: number }!(RateLimited | StoreFailure) {
   const windowStart = Math.floor(input.now / input.windowMs) * input.windowMs
   const resetAt = windowStart + input.windowMs
+  if (input.limit < 1) {
+    const retryAfterSeconds = Math.max(1, Math.ceil((resetAt - input.now) / 1000))
+    throw new RateLimited({
+      message: input.message,
+      retryAfterSeconds,
+      ...(input.action === undefined ? {} : { action: input.action })
+    })
+  }
   const rows = try tx.query(
     `INSERT INTO feed_rate_limits (scope_key, window_start, count)
      VALUES ($1, $2, 1)
