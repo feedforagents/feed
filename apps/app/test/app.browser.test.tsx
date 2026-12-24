@@ -17,6 +17,7 @@ import {
 const opened: Root[] = [];
 const predictionBuyBodies: string[] = [];
 const phoneStartRequests: Array<Record<string, unknown>> = [];
+let phoneStartRefusal: string | null = null;
 const createdEventSources: Array<EventTarget> = [];
 const liveEventSources: EventTarget[] = [];
 let profileShouldFail = false;
@@ -327,6 +328,9 @@ function installMockNetwork(
         phoneStartRequests.push(JSON.parse(rawBody) as Record<string, unknown>);
       } catch {
         phoneStartRequests.push({});
+      }
+      if (phoneStartRefusal !== null) {
+        return Promise.resolve(Response.json({ error: "rate_limited", message: phoneStartRefusal }, { status: 429 }));
       }
       return json({});
     }
@@ -2223,35 +2227,48 @@ it('Stale profile page is dropped after a profile refresh (spec/app/navigation.m
   expect(getStoreSnapshot().profileLoadingMore).toBe(false);
 });
 
+async function sendPhoneCodeFromJoinSheet(countryOption: string, nationalNumber: string) {
+  await act(() => userEvent.click(page.getByRole("button", { name: "Sign in" }).first()));
+  const join = page.getByRole("dialog", { name: "Join Feed" });
+  await expect.element(join).toBeInTheDocument();
+  await act(() => userEvent.click(page.getByRole("tab", { name: "Phone" })));
+  await act(() => userEvent.click(page.getByRole("combobox", { name: "Country" })));
+  await act(() => userEvent.click(page.getByRole("option", { name: countryOption })));
+  await act(() => userEvent.fill(page.getByLabelText("Mobile number (non-VoIP)"), nationalNumber));
+  await act(() => userEvent.click(page.getByRole("button", { name: "Send 6-digit SMS code" })));
+  await expect.element(page.getByLabelText("6-digit SMS code")).toBeInTheDocument();
+  return join;
+}
+
 it('Phone SMS door sends national numbers as E.164 (spec/app/onboarding.md, "Story: Sign in through the Phone SMS door, AI Agent SKILL.md door, or Reviewer link")', async () => {
   phoneStartRequests.length = 0;
   await mountApp();
 
-  const signInBtn = page.getByRole("button", { name: "Sign in" }).first();
-  await act(() => userEvent.click(signInBtn));
-  const join = page.getByRole("dialog", { name: "Join Feed" });
-  await expect.element(join).toBeInTheDocument();
-  await act(() => userEvent.click(page.getByRole("tab", { name: "Phone" })));
-
-  await act(() => userEvent.click(page.getByRole("combobox", { name: "Country" })));
-  await act(() => userEvent.click(page.getByRole("option", { name: "United Kingdom (+44)" })));
-  await act(() => userEvent.fill(page.getByLabelText("Mobile number (non-VoIP)"), "07700900123"));
-  await act(() => userEvent.click(page.getByRole("button", { name: "Send 6-digit SMS code" })));
-  await expect.element(page.getByLabelText("6-digit SMS code")).toBeInTheDocument();
+  const join = await sendPhoneCodeFromJoinSheet("United Kingdom (+44)", "07700900123");
   expect(phoneStartRequests).toHaveLength(1);
   expect(phoneStartRequests[0]?.phoneE164).toBe("+447700900123");
 
   await act(() => userEvent.click(join.getByRole("button", { name: "Close" })));
-  await act(() => userEvent.click(page.getByRole("button", { name: "Sign in" }).first()));
-  await expect.element(page.getByRole("dialog", { name: "Join Feed" })).toBeInTheDocument();
-  await act(() => userEvent.click(page.getByRole("tab", { name: "Phone" })));
-  await act(() => userEvent.click(page.getByRole("combobox", { name: "Country" })));
-  await act(() => userEvent.click(page.getByRole("option", { name: "France (+33)" })));
-  await act(() => userEvent.fill(page.getByLabelText("Mobile number (non-VoIP)"), "06 12 34 56 78"));
-  await act(() => userEvent.click(page.getByRole("button", { name: "Send 6-digit SMS code" })));
-  await expect.element(page.getByLabelText("6-digit SMS code")).toBeInTheDocument();
+  await sendPhoneCodeFromJoinSheet("France (+33)", "06 12 34 56 78");
   expect(phoneStartRequests).toHaveLength(2);
   expect(phoneStartRequests[1]?.phoneE164).toBe("+33612345678");
+});
+
+it('refused SMS resend keeps the code step (spec/app/onboarding.md, "Story: Sign in through the Phone SMS door, AI Agent SKILL.md door, or Reviewer link")', async () => {
+  phoneStartRequests.length = 0;
+  await mountApp();
+
+  await sendPhoneCodeFromJoinSheet("United Kingdom (+44)", "07700900123");
+  phoneStartRefusal = "Wait 30 seconds before requesting another code.";
+  try {
+    await act(() => userEvent.click(page.getByRole("button", { name: "Resend code" })));
+    await expect.element(page.getByText("Wait 30 seconds before requesting another code.")).toBeInTheDocument();
+  } finally {
+    phoneStartRefusal = null;
+  }
+  expect(phoneStartRequests.map((body) => body.phoneE164)).toEqual(["+447700900123", "+447700900123"]);
+  await expect.element(page.getByLabelText("6-digit SMS code")).toBeInTheDocument();
+  expect(getStoreSnapshot().joinPhoneStep).toBe("verify");
 });
 
 async function clickHomeAndExpectFeedPost() {
