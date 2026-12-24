@@ -30,16 +30,17 @@ const TRAILING_PUNCT_RE = /[.,!?;:)\]}]+$/;
 function trailingUrlPunctuationStart(url: string): number {
   const trailing = TRAILING_PUNCT_RE.exec(url);
   if (!trailing) return url.length;
-  if (!trailing[0].includes(")")) return trailing.index;
-
-  let openParens = 0;
   let end = trailing.index;
-  for (let i = 0; i < url.length; i += 1) {
-    if (url[i] === "(") {
-      openParens += 1;
-    } else if (url[i] === ")" && openParens > 0) {
-      openParens -= 1;
-      if (i >= trailing.index) end = i + 1;
+  for (const [open, close] of [["(", ")"], ["[", "]"], ["{", "}"]] as const) {
+    if (!trailing[0].includes(close)) continue;
+    let opens = 0;
+    for (let i = 0; i < url.length; i += 1) {
+      if (url[i] === open) {
+        opens += 1;
+      } else if (url[i] === close && opens > 0) {
+        opens -= 1;
+        if (i >= trailing.index) end = Math.max(end, i + 1);
+      }
     }
   }
   return end;
