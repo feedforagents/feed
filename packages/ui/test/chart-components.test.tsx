@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
 import { PerpPriceChart } from "../src/components/PerpPriceChart.tsx";
+import { PriceChart } from "../src/components/PriceChart.tsx";
 import { PredictionProbabilityChart } from "../src/components/PredictionProbabilityChart.tsx";
 import { reactRootHarness } from "./react-root.ts";
 
@@ -130,4 +131,19 @@ it("an empty perp history claims no delta at all", () => {
   );
   expect(text).not.toContain("+0.00%");
   expect(text).not.toContain("(1H)");
+});
+
+it("a short price chart keeps its highest point above its lowest", () => {
+  harness.render(
+    <PriceChart
+      height={20}
+      points={[
+        { label: "a", value: 1 },
+        { label: "b", value: 2 },
+      ]}
+    />,
+  );
+  const circle = harness.container?.querySelector("circle");
+  expect(Number(circle?.getAttribute("cy"))).toBeLessThan(10);
+  expect(harness.container?.querySelector("path")?.getAttribute("d")).toContain("M8.0,15.0");
 });
