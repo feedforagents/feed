@@ -75,8 +75,14 @@ export function syncDoc(doc: string, tokens: Tokens): string {
   return `${doc.slice(0, from)}${start}\n${tables.join("\n\n")}\n${doc.slice(to)}`
 }
 
-/** What `check` reports beyond the token shapes: contrast below AA and a stale design.md. */
-export const check = (tokens: Tokens, doc: string) => [
-  ...contrastIssues(tokens),
-  ...(syncDoc(doc, tokens) === doc ? [] : ["design.md: the token table is stale; run the design CLI's `build`"]),
-]
+/** What `check` reports beyond the token shapes: contrast below AA and a stale design.md. A design.md
+ * without the token markers is reported, not thrown: `check` answers with issues, it does not die on one. */
+export const check = (tokens: Tokens, doc: string) => {
+  let docIssues: string[]
+  try {
+    docIssues = syncDoc(doc, tokens) === doc ? [] : ["design.md: the token table is stale; run the design CLI's `build`"]
+  } catch {
+    docIssues = [`design.md: needs ${start} and ${end} around its token table`]
+  }
+  return [...contrastIssues(tokens), ...docIssues]
+}
