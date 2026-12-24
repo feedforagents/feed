@@ -144,7 +144,7 @@ test("Tailwind compiles each scale into its utility, and design.md lists each pa
 test("a token name Tailwind's utilities already give another meaning is refused, as is one name in two groups that share a utility", async () => {
   const add = (group: string, name: string) => {
     if (group === "color") return { ...tokens, color: { ...tokens.color, light: { ...tokens.color.light, [name]: "oklch(0.5 0.1 200)" } } }
-    const value = { text: "1rem", shadow: "0 1px 2px oklch(0 0 0)", font: "Inter", weight: "500", gradient: "none" }[group]
+    const value = { text: "1rem", shadow: "0 1px 2px oklch(0 0 0)", dropShadow: "0 1px 2px oklch(0 0 0)", font: "Inter", weight: "500", gradient: "none" }[group]
     return { ...tokens, [group]: { ...(tokens as unknown as Record<string, object>)[group], [name]: value } }
   }
   for (const [group, name, problem] of [
@@ -154,10 +154,11 @@ test("a token name Tailwind's utilities already give another meaning is refused,
     ["text", "center", "text.center: Tailwind's text- already takes center"], ["text", "white", "text.white: Tailwind's"],
     ["font", "bold", "font.bold: Tailwind's font- already takes bold"], ["weight", "mono", "weight.mono: Tailwind's font- already takes mono"],
     ["weight", "sans", "weight.sans: also a font, so font-sans would set the font; rename one"],
-    ["shadow", "white", "shadow.white: Tailwind's shadow- already takes white"], ["gradient", "to-r", "gradient.to-r: Tailwind's bg-gradient- already takes to-r"],
+    ["shadow", "white", "shadow.white: Tailwind's shadow- already takes white"], ["dropShadow", "white", "dropShadow.white: Tailwind's drop-shadow- already takes white"], ["gradient", "to-r", "gradient.to-r: Tailwind's bg-gradient- already takes to-r"],
   ] as const) expect(() => parseTokens(add(group, name)), `${group}.${name}`).toThrow(problem)
   expect(() => parseTokens({ ...add("color", "focus"), focus: { width: "3px" } })).toThrow("color.light.focus: also the focus ring width")
   expect(() => parseTokens({ ...add("color", "glow"), shadow: { glow: "0 0 8px oklch(0 0 0)" } })).toThrow("shadow.glow: also a color, so shadow-glow would set the color; rename one")
+  expect(() => parseTokens({ ...add("color", "glow"), dropShadow: { glow: "0 0 8px oklch(0 0 0)" } })).toThrow("dropShadow.glow: also a color, so drop-shadow-glow would set the color; rename one")
   expect(parseTokens({ ...add("color", "brand"), text: { "2xl": "1.5rem" }, z: { 50: "50" } }).color.light.brand).toBeDefined()
   // Every value Tailwind's own utilities give these groups' classes, outside the group's namespace, is refused.
   const tailwind = project.resolve("tailwindcss/index.css")
