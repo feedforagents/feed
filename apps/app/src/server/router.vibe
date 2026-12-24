@@ -2753,17 +2753,17 @@ function npcJobsForCycle(cycle: number): ReadonlyArray<ScheduledJobEntry> {
 
 function periodicSlowJobsForCycle(cycle: number): ReadonlyArray<ScheduledJobEntry> {
   const jobs: ScheduledJobEntry[] = []
+  if (isRouteDue("RouteWorldFacts", cycle)) {
+    jobs.push({ name: "world-facts-tick", run: () => runWorldFactsTick() })
+  }
+  if (isRouteDue("RouteArticleTick", cycle)) {
+    jobs.push({ name: "article-tick", run: () => runArticleTick() })
+  }
   if (isRouteDue("RouteOrganizationTick", cycle)) {
     jobs.push({ name: "organization-tick", run: () => runOrganizationTick() })
   }
   if (isRouteDue("RouteRssRefresh", cycle)) {
     jobs.push({ name: "rss-refresh-tick", run: () => runRssRefreshTick() })
-  }
-  if (isRouteDue("RouteArticleTick", cycle)) {
-    jobs.push({ name: "article-tick", run: () => runArticleTick() })
-  }
-  if (isRouteDue("RouteWorldFacts", cycle)) {
-    jobs.push({ name: "world-facts-tick", run: () => runWorldFactsTick() })
   }
   return jobs
 }
