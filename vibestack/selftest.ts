@@ -38,6 +38,7 @@ import { harnessFiles, search, simulate, simulation } from "./simulate.ts";
 import { acceptContracts, acceptReviews, NODE, check, checkVerifiedSource, danglingCitations, expandListHelpers, generated, init, parseSpec, pending, pendingContracts, readSpecs, replay, show, typecheckAll, type Result, type Spec } from "./pipeline.ts";
 import { assertStageGuard, createHyperdriveRef, createR2BucketClient, hashAssetDirectory, HYPERDRIVE_LOOKUP_TYPE_ID, makeR2BucketObjects, resolveStage, StageGuardError, verifyDeploymentEndpoints } from "./alchemy.ts";
 import { checkAlchemy } from "./doctor.ts";
+import { loadConfig } from "./config.ts";
 import { GITIGNORE_ENTRIES } from "./upgrade.ts";
 
 const project = path.join(import.meta.dirname, "..");
@@ -949,6 +950,13 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
     fs.writeFileSync(path.join(root, "spec/lock.json"), after);
     const misconfigured = await run(scratch({ "vibestack.json": JSON.stringify({ signOff: "yes" }), "spec/index.md": "" }));
     assert.deepEqual([misconfigured.failed, misconfigured.said("model", /^vibestack\.json: signOff must be true or false\n/)?.ok], [["model"], false], misconfigured.text);
+    // A mistyped key is refused, never silently dropped: `signoff` would otherwise leave sign-off off.
+    for (const [config, key] of [[{ signoff: true }, "signoff"], [{ spec: { dirs: "specs" } }, "spec\\.dirs"], [{ stages: { test: "skip" } }, "stages\\.test"]] as const) {
+      assert.throws(() => loadConfig(scratch({ "vibestack.json": JSON.stringify(config) })), new RegExp(`vibestack\\.json: unknown key "${key}"$`));
+    }
+    assert.throws(() => loadConfig(scratch({ "package.json": JSON.stringify({ name: "typo", vibestack: { signoff: true } }) })), /package\.json#vibestack: unknown key "signoff"$/);
+    // Keys other readers own (`remote`, `tokens`, `design`) stay welcome beside this file's own.
+    assert.equal(loadConfig(scratch({ "vibestack.json": JSON.stringify({ signOff: true, remote: { node: "26.13.1" }, tokens: "design/tokens.json", design: { tokens: "design/tokens.json" } }) })).signOff, true);
     const accept = await runCli(path.join(project, "vibestack/spec.ts"), root, "accept");
     assert.deepEqual([accept.status, /^sign-off is off for this project/.test(accept.stdout)], [0, true], accept.stdout + accept.stderr);
     const unformalized = withoutSignOff(copyOfProject("spec/index.md", (s) => s + "\n### Refunds arrive within three days\n\nNot yet modelled.\n"));
