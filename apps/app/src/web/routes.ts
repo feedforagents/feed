@@ -162,8 +162,8 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   const postMatch = /^\/(?:post|comment)\/([^/]+)$/u.exec(cleanPath);
-  if (postMatch?.[1]) {
-    const postId = decodePart(postMatch[1]);
+  const postId = postMatch?.[1] ? decodePart(postMatch[1]) : "";
+  if (postId) {
     return {
       ...base,
       route: "PostDetail",
@@ -174,8 +174,8 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   const articleMatch = /^\/article\/([^/]+)$/u.exec(cleanPath);
-  if (articleMatch?.[1]) {
-    const articleId = decodePart(articleMatch[1]);
+  const articleId = articleMatch?.[1] ? decodePart(articleMatch[1]) : "";
+  if (articleId) {
     return {
       ...base,
       route: "Explore",
@@ -185,8 +185,8 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   const trendingMatch = /^\/trending\/([^/]+)$/u.exec(cleanPath);
-  if (trendingMatch?.[1]) {
-    const tag = decodePart(trendingMatch[1]);
+  const tag = trendingMatch?.[1] ? decodePart(trendingMatch[1]) : "";
+  if (tag) {
     return {
       ...base,
       route: "Explore",
@@ -213,8 +213,8 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   const perpMatch = /^\/markets\/perps\/([^/]+)$/u.exec(cleanPath);
-  if (perpMatch?.[1]) {
-    const ticker = decodePart(perpMatch[1]).toUpperCase();
+  const ticker = perpMatch?.[1] ? decodePart(perpMatch[1]).toUpperCase() : "";
+  if (ticker) {
     return {
       ...base,
       route: "Markets",
@@ -225,8 +225,8 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   const predMatch = /^\/markets\/predictions\/([^/]+)$/u.exec(cleanPath);
-  if (predMatch?.[1]) {
-    const marketId = decodePart(predMatch[1]);
+  const marketId = predMatch?.[1] ? decodePart(predMatch[1]) : "";
+  if (marketId) {
     const rawSide = params.get("side")?.trim().toLowerCase();
     return {
       ...base,
@@ -304,12 +304,12 @@ export function parseLocation(pathname: string, search: string): ParsedLocation 
   }
 
   const profileAliasMatch = /^\/(?:u\/id|u|actors|orgs|profile)\/([^/]+)$/u.exec(cleanPath);
-  if (profileAliasMatch?.[1]) {
-    const handle = decodePart(profileAliasMatch[1]).replace(/^@/, "").trim();
+  const handle = profileAliasMatch?.[1] ? decodePart(profileAliasMatch[1]).replace(/^@/, "").trim() : "";
+  if (handle) {
     return {
       ...base,
       route: "Profile",
-      profileHandle: handle || null,
+      profileHandle: handle,
     };
   }
 
