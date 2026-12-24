@@ -125,7 +125,28 @@ describe("project CLI", () => {
     expect(missingParsed.error).toContain("@repo/missing");
   });
 
-  test("returns exit code 2 on unknown commands and unknown flags", async () => {
+  test("returns exit code 2 when a string flag is given more than once", async () => {
+      const repeatedPackage = createRecorder();
+    expect(
+      await runCli({ argv: ["status", "--package", "a", "--package", "b", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: repeatedPackage.io }),
+    ).toBe(2);
+    expect(parseJson(repeatedPackage.out())).toMatchObject({
+      ok: false,
+      command: "status",
+      error: "Flag --package was given more than once.",
+    });
+    const repeatedStage = createRecorder();
+    expect(
+      await runCli({ argv: ["deploy", "-s", "staging", "--stage", "production"], commands, rootDir: templateRoot, cwd: templateRoot, io: repeatedStage.io }),
+    ).toBe(2);
+    expect(repeatedStage.err()).toContain("Flag --stage was given more than once.");
+    const single = createRecorder();
+    expect(
+      await runCli({ argv: ["status", "--package", "@repo/app", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: single.io }),
+    ).toBe(0);
+});
+
+test("returns exit code 2 on unknown commands and unknown flags", async () => {
     const unknownCmd = createRecorder();
     expect(await runCli({ argv: ["nope"], commands, rootDir: templateRoot, cwd: templateRoot, io: unknownCmd.io })).toBe(2);
     expect(unknownCmd.err()).toContain('Unknown command "nope"');

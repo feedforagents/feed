@@ -63,7 +63,11 @@ function buildParseConfig(flags: FlagSpecs): ParseArgsOptionsConfig {
     help: { type: "boolean", short: "h" },
   };
   for (const [name, spec] of Object.entries(flags)) {
-    config[name] = spec.short ? { type: spec.kind, short: spec.short } : { type: spec.kind };
+    config[name] = {
+      type: spec.kind,
+      ...(spec.kind === "string" ? { multiple: true } : {}),
+      ...(spec.short ? { short: spec.short } : {}),
+    };
   }
   return config;
 }
@@ -78,7 +82,10 @@ function extractFlags<F extends FlagSpecs>(
     if (spec.kind === "boolean") {
       parsed[name] = raw === true;
     } else {
-      parsed[name] = typeof raw === "string" ? raw : undefined;
+      if (Array.isArray(raw) && raw.length > 1) {
+        throw new Error(`Flag --${name} was given more than once.`);
+      }
+      parsed[name] = Array.isArray(raw) ? raw[0] : typeof raw === "string" ? raw : undefined;
     }
   }
   return parsed as FlagValues<F>;
@@ -96,6 +103,7 @@ export function defineCommand<const F extends FlagSpecs = Record<never, never>>(
     flags,
     execute: async (argv, ctx) => {
       let parsed: ReturnType<typeof parseArgs>;
+        let extracted: FlagValues<F>;
       try {
         parsed = parseArgs({
           args: [...argv],
@@ -103,6 +111,7 @@ export function defineCommand<const F extends FlagSpecs = Record<never, never>>(
           allowPositionals: true,
           strict: true,
         });
+        extracted = extractFlags(flags, parsed.values);
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : String(error);
         return { ok: false, message, exitCode: 2 };
@@ -110,7 +119,7 @@ export function defineCommand<const F extends FlagSpecs = Record<never, never>>(
       try {
         return await spec.run(
           {
-            flags: extractFlags(flags, parsed.values),
+            flags: extracted,
             positionals: parsed.positionals,
           },
           ctx,
