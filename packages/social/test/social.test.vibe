@@ -2122,24 +2122,34 @@ it.effect(
 )
 
 it.effect(
-  'NPC post rate limit: the shared 30-per-hour post limit applies to NPC authors too (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution")',
+  'NPC post and DM rate limits: the shared 30-per-hour post and 60-per-hour DM limits apply to NPC senders too (spec/social/posts.md, "Story: Create and delete posts with unified replies and attribution"; spec/shared/limits.md, "Posts, DMs, and trades share one hourly budget across web and MCP")',
   () => withSocialWorld(effect {
     const results: string[] = []
     for (let i = 0; i < 31; i++) {
       const code = try expectSocialCode(createPost({ authorId: "ailon-musk", authorKind: "npc", content: `NPC hourly post ${i}` }))
       results.push(code)
     }
-    const npcRateRows = try queryStore("SELECT scope_key, count FROM feed_rate_limits WHERE scope_key = 'ailon-musk:post'")
+    try seedAccount("alice", "alice", "Alice Player")
+    const alphaInvite = try createNpcAlphaInvite({ actorId: "ailon-musk", targetAccountId: "alice", tier: "inner_circle" })
+    const dmResults: string[] = []
+    for (let i = 0; i < 61; i++) {
+      dmResults.push(try expectSocialCode(sendChatMessage({ senderId: "ailon-musk", senderKind: "npc", chatId: alphaInvite.chatId, content: `NPC hourly alpha ${i}` })))
+    }
+    const npcRateRows = try queryStore("SELECT scope_key, count FROM feed_rate_limits WHERE scope_key IN ('ailon-musk:post', 'ailon-musk:dm') ORDER BY scope_key")
     try check(() => assert.deepStrictEqual(
       {
         acceptedCount: results.filter((code) => code === "accepted").length,
         thirtyFirstCode: results[30],
+        acceptedDmCount: dmResults.filter((code) => code === "accepted").length,
+        sixtyFirstDmCode: dmResults[60],
         npcRateKeys: npcRateRows.map((r) => [r.scope_key, r.count])
       },
       {
         acceptedCount: 30,
         thirtyFirstCode: "RateLimited",
-        npcRateKeys: [["ailon-musk:post", 30]]
+        acceptedDmCount: 60,
+        sixtyFirstDmCode: "RateLimited",
+        npcRateKeys: [["ailon-musk:dm", 60], ["ailon-musk:post", 30]]
       }
     ))
   })
