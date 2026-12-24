@@ -20,7 +20,6 @@ import {
   type Notification as SpecNotification,
   type ReportCategory
 } from "../gen/social__moderation.effect.vibe"
-import { socialModeMarketExclusionSql } from "./posts.vibe"
 import { type FeedRealtimeEvent } from "./realtime.vibe"
 import {
   clampLimit,
@@ -43,7 +42,7 @@ import {
   type SubjectKind,
   type SubjectProfile
 } from "./shared.vibe"
-import { viewerAuthorVisibilitySql } from "./visibility.vibe"
+import { socialModeMarketExclusionSql, viewerAuthorVisibilitySql } from "./visibility.vibe"
 
 export type { ReportCategory } from "../gen/social__moderation.effect.vibe"
 
