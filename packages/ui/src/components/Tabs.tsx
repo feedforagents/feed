@@ -1,4 +1,4 @@
-import { type ComponentProps, createContext, use } from "react";
+import { type ComponentProps, type ReactNode, createContext, use } from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn, focusRing, inactive } from "../lib/cn.ts";
 
@@ -61,7 +61,17 @@ export function TabsTrigger({ variant, className, ...props }: TabsTriggerProps) 
   );
 }
 
+function hasContent(children: ReactNode): boolean {
+  if (Array.isArray(children)) return children.some(hasContent);
+  return children !== null && children !== undefined && typeof children !== "boolean" && !(typeof children === "string" && children.trim() === "");
+}
+
 /** Content panel paired with a `TabsTrigger` value. */
-export function TabsContent({ className, ...props }: TabsContentProps) {
-  return <TabsPrimitive.Content className={cn(focusRing, "mt-3", className)} {...props} />;
+export function TabsContent({ className, children, ...props }: TabsContentProps) {
+  if (!hasContent(children)) return null;
+  return (
+    <TabsPrimitive.Content className={cn(focusRing, "mt-3", className)} {...props}>
+      {children}
+    </TabsPrimitive.Content>
+  );
 }
