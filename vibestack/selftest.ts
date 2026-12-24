@@ -2712,6 +2712,11 @@ pure def lawOwn(own: int): bool = shadowOwn(own) == own`));
     assert.ok(said("tests", /^test\/ had nothing to run it: added "test": "vitest run" to package\.json, as `spec init` does\n$/), text);
     assert.deepEqual(packageScripts(root), { test: "vitest run" });
     assert.ok(said("tests", /^pass\n$/), text);
+    // A code file linked in from outside the package is read like any other: its citations are checked too.
+    const outside = scratch({ "shared.ts": `${cite("Refunds are final")}export const shared = true\n` });
+    fs.symlinkSync(path.join(outside, "shared.ts"), path.join(root, "src/linked.ts"));
+    assert.deepEqual(danglingCitations(root, readSpecs(root)),
+      [...dangling, `src/linked.ts:1  ${cite("Refunds are final").slice(3, -1)}`].sort());
   });
 
   test("a driver reaches the application: it imports gen/ only as types, it is sent malformed input where it can receive it, and a shell without one is given one to fill in, which starts no second check in watch; a pass is remembered until what the run reads changes, and a failure runs again", async () => {

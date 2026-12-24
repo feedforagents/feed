@@ -852,7 +852,7 @@ export function packageFiles(root: string, keep: (file: string) => boolean,
     for (const e of fs.readdirSync(path.join(root, current), { withFileTypes: true })) {
       const rel = current ? `${current}/${e.name}` : e.name;
       if (e.name === ".git" || e.name === ".DS_Store" || e.name.startsWith(REGISTRY)) continue;
-      if (e.isFile()) {
+      if (e.isFile() || (e.isSymbolicLink() && fs.statSync(path.join(root, rel), { throwIfNoEntry: false })?.isFile())) {
         if (keep(rel)) out.push(rel);
         continue;
       }
