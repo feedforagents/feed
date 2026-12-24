@@ -619,6 +619,13 @@ function handleSseEvent(eventType: string, rawData: unknown): void {
   if (eventType.startsWith("chat.") || eventType === "alpha.invite") {
     if (!s.viewer) return;
     const chatId = data ? optStr(data.chatId) : null;
+    const action = data ? optStr(data.action) : null;
+    if (
+      eventType === "chat.updated"
+      && (action === "deleted" || action === "member_removed" || action === "member_left")
+    ) {
+      void runDomainRefresh("notifications", () => loadNotifications());
+    }
     void runDomainRefresh("chats", async () => {
       const live = getStoreSnapshot();
       if (eventType === "chat.updated") {
