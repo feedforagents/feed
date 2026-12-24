@@ -245,6 +245,22 @@ effect function connectAgentOAuthPkce(cookie: string, clientName: string) {
   return try readJson(tokenRes)
 }
 
+it("canonicalizes public URLs before deployment env inference", () => {
+  for (const publicAppUrl of ["HTTPS://feed.fun", "https://FEED.FUN", "https://feed.fun:443/"]) {
+    const config = parseAppServerConfig({ PUBLIC_APP_URL: publicAppUrl })
+    assert.strictEqual(config.deploymentEnv, "production")
+    assert.strictEqual(config.publicAppUrl, "https://feed.fun")
+    assert.strictEqual(config.auth.smsMode, "twilio")
+    assert.strictEqual(config.auth.digestKey, "")
+  }
+  const staging = parseAppServerConfig({ PUBLIC_APP_URL: "HTTPS://staging.example.com/" })
+  assert.strictEqual(staging.deploymentEnv, "staging")
+  assert.strictEqual(staging.publicAppUrl, "https://staging.example.com")
+  const localnet = parseAppServerConfig({ PUBLIC_APP_URL: "http://127.0.0.1:8787" })
+  assert.strictEqual(localnet.deploymentEnv, "localnet")
+  assert.strictEqual(localnet.publicAppUrl, "http://127.0.0.1:8787")
+})
+
 it.effect('Full HTTP + MCP + Single-Agent Replacement gameplay journey (spec/app/gameplayJourney.md, "Story: Walk the full Feed gameplay loop from visitor to settlement")', effect () => {
   provide appLayer() {
     try TestClock.setTime(Date.now())
