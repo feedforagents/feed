@@ -1,0 +1,22 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { assert, it } from "@effect/vitest"
+import { migrateFeedSchema, seedFeedWorld } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { getFilteredLeaderboardPage, getLeaderboard, getPointLedger } from "../src/index.vibe"
+
+it.effect('a non-numeric economy limit, page or pageSize falls back to the default instead of NaN (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', () => effect {
+  provide Layer.fresh(localStoreLayer({ kind: "pglite", file: undefined })) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    const ledger = try getPointLedger("nan-pagination-nobody", Number.NaN)
+    const board = try getLeaderboard({ page: Number.NaN, pageSize: Number.NaN })
+    const filtered = try getFilteredLeaderboardPage({ page: Number.NaN, pageSize: Number.NaN })
+    try check(() => {
+      assert.isTrue(Array.isArray(ledger))
+      assert.strictEqual(board.page, 1)
+      assert.strictEqual(board.pageSize, 50)
+      assert.strictEqual(filtered.pagination.page, 1)
+      assert.strictEqual(filtered.pagination.pageSize, 50)
+    })
+  }
+})

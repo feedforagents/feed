@@ -166,6 +166,14 @@ function timeframeCutoffMs(timeframe: LeaderboardTimeframe, nowMs: number): numb
   }
 }
 
+function safePageValue(value: number | undefined, fallback: number, max: number): number {
+  // A non-numeric page/pageSize/limit (Number("abc") at a query boundary) is NaN, and
+  // Math.max/Math.min propagate NaN: the slice/LIMIT then silently returns nothing or
+  // errors instead of the default page.
+  if (value === undefined || !Number.isFinite(value)) return fallback
+  return Math.max(1, Math.min(max, Math.floor(value)))
+}
+
 function buildLedger(
   accountId: string,
   verified: boolean,
@@ -250,7 +258,7 @@ export effect function getAccountEconomy(accountId: string): AccountEconomyView!
 }
 
 export effect function getPointLedger(accountId: string, limit = 50): ReadonlyArray<PointLedgerEntry>!StoreFailure!Store {
-  const rowLimit = Math.max(1, Math.min(200, Math.floor(limit)))
+  const rowLimit = safePageValue(limit, 50, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const rows = try tx.query(
@@ -594,8 +602,8 @@ export effect function getLeaderboard(input: GetLeaderboardInput = {}): Leaderbo
   const metric: LeaderboardMetric = input.metric === "return_pct" || input.metric === "win_rate" || input.metric === "volume"
     ? input.metric
     : "net_profit"
-  const pageSize = Math.max(1, Math.min(200, Math.floor(input.pageSize ?? 50)))
-  const requestedPage = Math.max(1, Math.floor(input.page ?? 1))
+  const pageSize = safePageValue(input.pageSize, 50, 200)
+  const requestedPage = safePageValue(input.page, 1, Number.MAX_SAFE_INTEGER)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const scored = scope === "characters"
@@ -628,7 +636,7 @@ export effect function getAccountLeaderboardRank(
   metric: LeaderboardMetric = "net_profit",
   pageSize = 50
 ): (AccountLeaderboardPosition | null)!StoreFailure!Store {
-  const safePageSize = Math.max(1, Math.min(200, Math.floor(pageSize)))
+  const safePageSize = safePageValue(pageSize, 50, 200)
   const store = try Store
   return try store.transaction(effect (tx: Tx) => {
     const scored = try scorePlayerLeaderboardTx(tx)
@@ -668,7 +676,7 @@ function normalizeLeaderboardQuery(options: Omit<LeaderboardQueryOptions, "page"
   const metric: LeaderboardMetric = options.metric === "return_pct" || options.metric === "win_rate" || options.metric === "volume"
     ? options.metric
     : "net_profit"
-  const safePageSize = Math.max(1, Math.min(200, Math.floor(options.pageSize ?? 50)))
+  const safePageSize = safePageValue(options.pageSize, 50, 200)
   return { filter, timeframe, metric, safePageSize }
 }
 
@@ -676,7 +684,7 @@ export effect function getFilteredLeaderboardPage(
   options: LeaderboardQueryOptions = {}
 ): FilteredLeaderboardPage!StoreFailure!Store {
   const { filter, timeframe, metric, safePageSize } = normalizeLeaderboardQuery(options)
-  const requestedPage = Math.max(1, Math.floor(options.page ?? 1))
+  const requestedPage = safePageValue(options.page, 1, Number.MAX_SAFE_INTEGER)
   const store = try Store
   const now = try Clock.currentTimeMillis
   return try store.transaction(effect (tx: Tx) => {
