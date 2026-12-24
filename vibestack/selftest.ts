@@ -3766,6 +3766,11 @@ function eachCheck() {
     assert.equal(changed.said("always", /alwaysSame|"Story \/ Same"/)?.ok, false, changed.text);
   });
 
+  test("an import after a Quint string ending in a backslash is still an import", () => {
+    const text = ["# S", "", "## Story", "", "### Rule", "", "```quint", 'pure val b: str = "p\\"', 'import helper.* from "./helper"', "pure val initial: int = 0", "```", ""].join("\n");
+    assert.deepEqual(parseSpec(os.tmpdir(), "spec/index.md", text).imports, ["helper"]);
+  });
+
   test("a verifier process that outlives a change to LemmaScript classifies obligations with the installed emitter", { skip: process.platform === "win32" }, async () => {
     const root = toolchain(scratch({ "package.json": '{"type":"module"}' }), "lsc");
     const launcher = path.join(root, "node_modules/.bin/lsc");

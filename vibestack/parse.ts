@@ -260,7 +260,7 @@ function importsOf(text: string, scanned = scan(text)): SpecImport[] {
   for (let i = 0; i < text.length; i++) {
     if (strings.has(i)) {
       let end = i + 1;
-      for (; end < text.length; end++) { if (text[end] === "\\") end++; else if (text[end] === '"') break; }
+      for (; end < text.length; end++) if (text[end] === '"') break;
       tokens.push({ text: text.slice(i, end + 1), index: i });
       i = end;
     } else if (code[i]) {
