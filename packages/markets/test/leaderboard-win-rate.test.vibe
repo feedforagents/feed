@@ -1,0 +1,63 @@
+// spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit"
+import { assert, it } from "@effect/vitest"
+import { Store, StoreFailure, migrateFeedSchema, seedFeedWorld, type Tx } from "@repo/db"
+import { localStoreLayer } from "@repo/db/node"
+import { INITIAL_GRANT_CENTS, getLeaderboard } from "../src/index.vibe"
+
+const FEED_ACCOUNT_COLUMNS = `account_id, handle, display_name, bio, avatar_url, phone_hash, phone_last2,
+  phone_verified_at, age_confirmed_at, ui_mode, balance_cents, starting_grant_cents,
+  total_fees_paid_cents, is_admin, is_reviewer, reviewer_password_hash,
+  created_at, updated_at`
+
+effect function createVerifiedAccount(accountId: string, handle: string): void!StoreFailure!Store {
+  const store = try Store
+  const now = try Clock.currentTimeMillis
+  try store.transaction(effect (tx: Tx) => {
+    const orgId = `org-${accountId}`
+    try tx.query(
+      "INSERT INTO organizations (id, name, credit_balance, created_at) VALUES ($1, $2, 0, $3) ON CONFLICT (id) DO NOTHING",
+      [orgId, handle, now]
+    )
+    try tx.query(
+      `INSERT INTO accounts (key, state, revision, organization_id, status, email, phone, name, created_at, updated_at)
+       VALUES ($1, '{}'::jsonb, 1, $2, 'active', NULL, NULL, $3, $4, $4)
+       ON CONFLICT (key) DO NOTHING`,
+      [accountId, orgId, handle, now]
+    )
+    try tx.query(
+      `INSERT INTO feed_accounts (${FEED_ACCOUNT_COLUMNS})
+       VALUES ($1, $2, $3, '', NULL, $4, '01', $5, $5, 'game', $6, $6, 0, false, false, NULL, $5, $5)`,
+      [accountId, handle, handle, `phone-hash-${accountId}`, now, INITIAL_GRANT_CENTS]
+    )
+  })
+}
+
+it.effect('Win-rate leaderboard ranks by exact win rate when rounded percents tie (spec/markets/economy.md, "Story: Trade with fixed starting capital and rank by net profit")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    try seedFeedWorld()
+    try createVerifiedAccount("user-alice", "alice")
+    try createVerifiedAccount("user-bob", "bob")
+    const store = try Store
+    const now = try Clock.currentTimeMillis
+    try store.transaction(effect (tx: Tx) => {
+      try tx.query(
+        `INSERT INTO feed_trades (id, trader_id, trader_kind, market_kind, market_ref, side, notional_cents, fee_cents, shares_or_size, price_cents, realized_pnl_cents, created_at)
+         SELECT 'winrate-alice-' || g, 'user-alice', 'user', 'prediction', 'seed-market-1', 'sell_yes', 0, 0, 1, 50, CASE WHEN g <= 67 THEN 1 ELSE -1 END, $1
+         FROM generate_series(1, 100) AS g`,
+        [now]
+      )
+      try tx.query(
+        `INSERT INTO feed_trades (id, trader_id, trader_kind, market_kind, market_ref, side, notional_cents, fee_cents, shares_or_size, price_cents, realized_pnl_cents, created_at)
+         SELECT 'winrate-bob-' || g, 'user-bob', 'user', 'prediction', 'seed-market-1', 'sell_yes', 0, 0, 1, 50, CASE WHEN g <= 2 THEN 100 ELSE -1 END, $1
+         FROM generate_series(1, 3) AS g`,
+        [now]
+      )
+    })
+    const board = try getLeaderboard({ scope: "players", metric: "win_rate", page: 1, pageSize: 10 })
+    assert.deepStrictEqual(
+      board.entries.slice(0, 2).map((entry) => [entry.accountId, entry.rank, entry.winRatePct, entry.wins, entry.settledCount]),
+      [["user-alice", 1, 67, 67, 100], ["user-bob", 2, 67, 2, 3]],
+    )
+  }
+}))
