@@ -127,6 +127,7 @@ import {
   formatPtsLabeled,
   getToolDefinition,
   insufficientScopeResponse,
+  isValidJsonRpcId,
   jsonRpcErrorResponse,
   jsonRpcSuccessResponse,
   mcpAcceptedResponse,
@@ -270,11 +271,6 @@ function perpTradeMeta(args: Record<string, unknown>, clientName: string) {
     viaClientName: clientName,
     ...(idempotencyKey === undefined ? {} : { idempotencyKey })
   }
-}
-
-function toJsonRpcId(raw: unknown): JsonRpcId {
-  if (typeof raw === "string" || typeof raw === "number" || raw === null) return raw
-  return null
 }
 
 function formatPostForMcp(post: PostView, mode: PlayMode): Record<string, unknown> {
@@ -1962,7 +1958,7 @@ export effect function handleMcpRequest(input: {
   const rpc = parsed.body
   if (rpc.jsonrpc !== "2.0" || typeof rpc.method !== "string") {
     return jsonRpcErrorResponse({
-      id: toJsonRpcId(rpc.id),
+      id: isValidJsonRpcId(rpc.id) ? rpc.id : null,
       status: 400,
       code: -32600,
       message: "Invalid JSON-RPC 2.0 request envelope."
@@ -1971,8 +1967,16 @@ export effect function handleMcpRequest(input: {
   if (rpc.id === undefined) {
     return mcpAcceptedResponse()
   }
+  if (!isValidJsonRpcId(rpc.id)) {
+    return jsonRpcErrorResponse({
+      id: null,
+      status: 400,
+      code: -32600,
+      message: "Invalid JSON-RPC 2.0 request id: expected a string or integer."
+    })
+  }
 
-  const id = toJsonRpcId(rpc.id)
+  const id = rpc.id
   const params = typeof rpc.params === "object" && rpc.params !== null && !Array.isArray(rpc.params)
     ? (rpc.params as Record<string, unknown>)
     : {}
