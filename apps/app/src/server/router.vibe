@@ -1122,7 +1122,7 @@ effect function handleAuthRoute(
   if (method === "POST" && path === "/api/auth/mode") {
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
-    const rawMode = try reqStr(data, "mode", "mode", "uiMode")
+    const rawMode = (try reqStr(data, "mode", "mode", "uiMode")).toLowerCase()
     if (rawMode !== "game" && rawMode !== "social") {
       return try badRequest("invalid_mode", "Mode must be game or social.")
     }
@@ -1594,7 +1594,7 @@ effect function handleSocialPostsAndUsers(
   if (method === "POST" && path === "/api/reports") {
     const session = try requireSession(request, config)
     const { data } = try readParsedBody(request)
-    const rawKind = try reqStr(data, "targetKind", "targetKind", "target_kind")
+    const rawKind = (try reqStr(data, "targetKind", "targetKind", "target_kind")).toLowerCase()
     if (rawKind !== "account" && rawKind !== "post") {
       return try badRequest("invalid_target_kind", "targetKind must be account or post.")
     }
