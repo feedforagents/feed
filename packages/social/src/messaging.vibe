@@ -642,6 +642,9 @@ export effect function createUserGroupChat(
     }
   }
   const cleanTitle = try normalizeGroupTitle(title)
+  if (memberHandles.length > 20) {
+    throw new SocialFailure({ code: "InvalidInput", message: "Group chat can invite at most 20 members" })
+  }
   const store = try Store
   const now = try Clock.currentTimeMillis
   const committed = try store.transaction(effect (tx: Tx) => {

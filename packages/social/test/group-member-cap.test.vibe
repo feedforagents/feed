@@ -1,0 +1,33 @@
+// spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave"
+import { assert, it } from "@effect/vitest"
+import { Store, StoreFailure } from "@repo/db"
+import { TestClock } from "effect/testing"
+import { SocialFailure, createUserGroupChat } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+effect function expectSocialCode<A>(program: A!(SocialFailure | StoreFailure)!Store): string!StoreFailure!Store {
+  const attempt = effect {
+    try program
+    return "accepted"
+  }
+  return attempt catch effect (err) => {
+    if (err instanceof SocialFailure) return err.code
+    throw err
+  }
+}
+
+it.effect(
+  'creating a group with more than 20 invited handles is refused (spec/social/messaging.md, "Story: Create groups, invite to alpha groups, respond to invites, and leave")',
+  () => effect {
+    try TestClock.setTime(1_760_000_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["alice", "Alice Player"],
+      ])
+
+      const handles = Array.from({ length: 21 }, (_, i) => `member${i}`)
+      const code = try expectSocialCode(createUserGroupChat("alice", "Too Many", handles))
+      assert.strictEqual(code, "InvalidInput")
+    }
+  },
+)
