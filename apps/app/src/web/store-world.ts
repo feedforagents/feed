@@ -2593,6 +2593,17 @@ export async function clearNotifications(): Promise<void> {
 
 let profileLoadCount = 0;
 
+function loadedPostsAfterFirstPage(
+  firstPage: AppProfileBundle,
+): { readonly posts: ReadonlyArray<AppPost>; readonly nextCursor: string | null } | null {
+  const loaded = getStoreSnapshot().profileBundle;
+  const lastFresh = firstPage.posts.at(-1);
+  if (!loaded || loaded.id !== firstPage.id || !lastFresh || firstPage.postsNextCursor === null) return null;
+  const lastFreshIndex = loaded.posts.findIndex((post) => post.card.id === lastFresh.card.id);
+  if (lastFreshIndex === -1 || lastFreshIndex === loaded.posts.length - 1) return null;
+  return { posts: loaded.posts.slice(lastFreshIndex + 1), nextCursor: loaded.postsNextCursor };
+}
+
 export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
   const s = getStoreSnapshot();
   const handle = (handleOrSelf ?? s.profileHandle ?? s.viewer?.handle ?? "").replace(/^@/, "").trim();
@@ -2651,14 +2662,19 @@ export async function loadProfile(handleOrSelf?: string | null): Promise<void> {
       && isAuthorBlockedNow(fetched.summary.handle);
     const ownerHiddenSince = wasAuthorHiddenSince(fetched.summary.handle, hidesAtStart);
     const moderated = ownerHiddenSince ? preserveModerationSince(fetched, hidesAtStart) : fetched;
+    const olderPages = sameProfile && !ownerHiddenSince ? loadedPostsAfterFirstPage(moderated) : null;
     setStoreState({
       profileBundle: {
         ...moderated,
         posts: dropAuthorsHiddenSince(
-          dropPostsDeletedSince(preserveEngagementSince(moderated.posts, engagementAtStart), deletionsAtStart),
+          dropPostsDeletedSince(
+            preserveEngagementSince(olderPages ? appendUniquePosts(moderated.posts, olderPages.posts) : moderated.posts, engagementAtStart),
+            deletionsAtStart,
+          ),
           hidesAtStart,
           moderated.summary.handle,
         ),
+        postsNextCursor: olderPages ? olderPages.nextCursor : moderated.postsNextCursor,
         postsCount: ownerHiddenSince ? 0 : Math.max(0, fetched.postsCount - droppedOwnPosts),
         ...(ownerBlockedSince ? { tradeCount: null, openPositionCount: null, positions: [] } : {}),
       },
@@ -2788,25 +2804,25 @@ export async function loadMoreProfilePosts(): Promise<void> {
   const s = getStoreSnapshot();
   const bundle = s.profileBundle;
   if (!bundle || !bundle.postsNextCursor || s.profileLoading || s.profileLoadingMore) return;
-  const loadId = profileLoadCount;
+  const cursor = bundle.postsNextCursor;
   const engagementAtStart = captureEngagement();
   const deletionsAtStart = capturePostDeletions();
   const hidesAtStart = captureAuthorHides();
   setStoreState({ profileLoadingMore: true });
   const url = appendAnonymousModeParam(
-    `/api/users/${encodeURIComponent(bundle.summary.handle)}?cursor=${encodeURIComponent(bundle.postsNextCursor)}`,
+    `/api/users/${encodeURIComponent(bundle.summary.handle)}?cursor=${encodeURIComponent(cursor)}`,
     s,
   );
   const res = await requestJson(url, {
     parse: (raw) => decodeProfileBundle(raw, s.viewer?.accountId ?? null),
   });
-  if (loadId !== profileLoadCount) {
+  const latest = getStoreSnapshot().profileBundle;
+  if (!latest || latest.id !== bundle.id || latest.postsNextCursor !== cursor) {
     setStoreState({ profileLoadingMore: false });
     return;
   }
   if (res.ok && res.data) {
-    const latest = getStoreSnapshot().profileBundle;
-    if (latest && latest.id === res.data.id) {
+    if (latest.id === res.data.id) {
       const ownerHiddenSince = wasAuthorHiddenSince(latest.summary.handle, hidesAtStart);
       setStoreState({
         profileBundle: {
