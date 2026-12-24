@@ -2337,3 +2337,75 @@ it.effect(
     }))
   })
 )
+
+it.effect(
+  'a block racing DM creation or a DM send leaves no DM or message the block should have refused (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => withSocialWorld(effect {
+    try seedChatParticipants()
+
+    const [createRace, blockRace] = try.all([
+      expectSocialCode(createDirectChat("alice", "bob")),
+      expectSocialCode(blockAccount("bob", "alice"))
+    ])
+    const aliceChatsAfterRace = try listChats("alice")
+    const dmAfterRace = aliceChatsAfterRace.find((c) => c.kind === "direct" && c.members.some((m) => m.memberId === "bob"))
+    const createConsistent = createRace === "Blocked" ? dmAfterRace === undefined : dmAfterRace !== undefined
+
+    try unblockAccount("bob", "alice")
+    const dm = try createDirectChat("alice", "bob")
+    const [sendRace, blockRace2] = try.all([
+      expectSocialCode(sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "Alice racing block" })),
+      expectSocialCode(blockAccount("bob", "alice"))
+    ])
+    const dmMsgs = try getChatMessages("bob", dm.id)
+    const racingLanded = dmMsgs.some((m) => m.content === "Alice racing block")
+    const sendAfterBlock = try expectSocialCode(sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "Alice after block" }))
+    const createAfterBlock = try expectSocialCode(createDirectChat("carol", "alice"))
+    try blockAccount("alice", "carol")
+    const createBlockedPair = try expectSocialCode(createDirectChat("carol", "alice"))
+
+    // Respond-vs-reinvite: both paths take pair locks before row locks, so
+    // the two operations serialize instead of deadlocking. Both must succeed
+    // (a deadlock abort would surface as a store failure, not "accepted"),
+    // and exactly one settled state remains: alice is a member with no
+    // pending invite left.
+    try unblockAccount("bob", "alice")
+    const group = try createUserGroupChat("bob", "Race Group", ["carol"])
+    const bobInvite = try inviteToUserGroupChat({ accountId: "bob", chatId: group.id, targetHandleOrId: "alice" })
+    const [respondRace, reinviteRace] = try.all([
+      expectSocialCode(respondGroupInvite({ accountId: "alice", inviteId: bobInvite.inviteId, accept: true })),
+      expectSocialCode(inviteToUserGroupChat({ accountId: "carol", chatId: group.id, targetHandleOrId: "alice" }))
+    ])
+    const groupAfterRace = try getChat("alice", group.id)
+    const pendingAfterRace = try queryStore(
+      "SELECT id FROM feed_group_invites WHERE chat_id = $1 AND status = 'pending'",
+      [group.id]
+    )
+
+    try check(() => assert.deepStrictEqual({
+      blockRace,
+      createConsistent,
+      blockRace2,
+      sendConsistentWithLanding: (sendRace === "accepted") === racingLanded,
+      sendAfterBlock,
+      createAfterBlock,
+      createBlockedPair,
+      respondRace,
+      reinviteRace,
+      aliceMemberAfterRace: groupAfterRace.members.some((m) => m.memberId === "alice"),
+      pendingAfterRaceCount: pendingAfterRace.length
+    }, {
+      blockRace: "accepted",
+      createConsistent: true,
+      blockRace2: "accepted",
+      sendConsistentWithLanding: true,
+      sendAfterBlock: "Blocked",
+      createAfterBlock: "accepted",
+      createBlockedPair: "Blocked",
+      respondRace: "accepted",
+      reinviteRace: "accepted",
+      aliceMemberAfterRace: true,
+      pendingAfterRaceCount: 0
+    }))
+  })
+)
