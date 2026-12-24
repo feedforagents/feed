@@ -86,3 +86,14 @@ it('the closed status filter is labelled Closed because it also holds cancelled 
   expect(container()?.textContent).toContain("Market awaiting proof?");
   expect(container()?.textContent).not.toContain("Open market still trading?");
 });
+
+it("compact points promote to millions instead of rounding to 1000.0K", () => {
+  renderDashboard([
+    predictionRow({ id: "pred-boundary", question: "Boundary liquidity market?", liquidityPts: 999_999 }),
+    predictionRow({ id: "pred-below", question: "Below boundary market?", liquidityPts: 999_949 }),
+  ]);
+
+  expect(container()?.textContent).toContain("1.00M pts");
+  expect(container()?.textContent).toContain("999.9K pts");
+  expect(container()?.textContent).not.toContain("1000.0K pts");
+});

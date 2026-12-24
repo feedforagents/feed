@@ -37,3 +37,20 @@ it("still offers buy buttons on an active market card (spec/markets/prediction.m
   expect(harness.container?.textContent).toContain("BUY YES");
   expect(harness.container?.textContent).toContain("BUY NO");
 });
+
+it("volume promotes to millions instead of rounding to 1000.0k", () => {
+  harness.render(
+    <FeedMarketCard
+      marketId="mkt-boundary"
+      question="Will it rain tomorrow?"
+      yesOddsPct={62}
+      status="active"
+      volumePts={999_999}
+      onOpen={() => {}}
+      onQuickTrade={() => {}}
+    />,
+  );
+
+  expect(harness.container?.textContent).toContain("Vol 1.0M pts");
+  expect(harness.container?.textContent).not.toContain("1000.0k pts");
+});

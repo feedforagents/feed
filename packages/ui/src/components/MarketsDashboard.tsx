@@ -88,7 +88,7 @@ type PerpSortColumn = "ticker" | "price" | "change" | "volume" | "openInterest" 
 type PredictionSortColumn = "question" | "yesOdds" | "liquidity" | "timeLeft";
 
 function formatCompactPts(value: number): string {
-  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M pts`;
+  if (Math.abs(value) >= 999_950) return `${(value / 1_000_000).toFixed(2)}M pts`;
   if (Math.abs(value) >= 1_000) return `${(value / 1_000).toFixed(1)}K pts`;
   return formatPts(value);
 }
