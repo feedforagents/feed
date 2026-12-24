@@ -1,0 +1,81 @@
+// spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering"; spec/app/navigation.md, "Surface visibility and delayed visitor banner derivation"
+import { assert, it } from "@effect/vitest"
+import { Store, toText } from "@repo/db"
+import { TestClock } from "effect/testing"
+import { createPost, listFeedPosts, publishFeedEvent, subscribeViewerFeedEvents, type FeedRealtimeEvent } from "../src/index.vibe"
+import { seedSocialTestStore, socialTestLayer } from "./social-test-store.vibe"
+
+it.effect(
+  'post.created and org.posted reach a SocialMode viewer only for posts the SocialMode feed shows (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    try TestClock.setTime(1_761_300_000_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["sm-reader", "Social Reader"],
+        ["gm-reader", "Game Reader"],
+        ["sm-author", "Plain Author"],
+      ])
+      const store = try Store
+      const orgRows = try store.transaction((tx) => tx.query(
+        "SELECT (SELECT id FROM feed_organizations ORDER BY id ASC LIMIT 1) AS id, (SELECT ticker FROM feed_perp_markets ORDER BY ticker ASC LIMIT 1) AS ticker"
+      ))
+      const orgId = toText(orgRows[0]?.id) ?? ""
+      const ticker = toText(orgRows[0]?.ticker) ?? ""
+      try store.transaction((tx) => tx.query("UPDATE feed_accounts SET ui_mode = 'social' WHERE account_id = 'sm-reader'"))
+
+      const socialEvents = try subscribeViewerFeedEvents("sm-reader")
+      const gameEvents = try subscribeViewerFeedEvents("gm-reader")
+      const socialHead = fork Stream.runCollect(Stream.take(socialEvents, 4))
+      const gameHead = fork Stream.runCollect(Stream.take(gameEvents, 13))
+      try Effect.yieldNow
+
+      const orgPost = try createPost({ authorId: orgId, authorKind: "org", content: "Desk note from the trading floor", ticker })
+      try publishFeedEvent({ type: "org.posted", organizationId: orgId, ticker, postId: orgPost.id })
+      const marketPost = try createPost({ authorId: orgId, authorKind: "org", content: "NEW MARKET (15m): Will the desk note trend?", marketId: "seed-market-1" })
+      const wirePost = try createPost({ authorId: orgId, authorKind: "org", content: "Settlement Wire: desk books close on the quarter" })
+      try publishFeedEvent({ type: "org.posted", organizationId: orgId, ticker: "", postId: wirePost.id })
+      const newMarketPost = try createPost({ authorId: orgId, authorKind: "org", content: "NEW MARKET (1h): Will the desk beat the close?" })
+      try publishFeedEvent({ type: "org.posted", organizationId: orgId, ticker: "", postId: newMarketPost.id })
+      const marketLinkedPost = try createPost({ authorId: orgId, authorKind: "org", content: "Desk view on the open question", marketId: "seed-market-1" })
+      try publishFeedEvent({ type: "org.posted", organizationId: orgId, ticker: "", postId: marketLinkedPost.id })
+      const plainPost = try createPost({ authorId: "sm-author", authorKind: "user", content: "Plain post every mode shows" })
+      const secondPlainPost = try createPost({ authorId: "sm-author", authorKind: "user", content: "Second plain post" })
+      const orgPlainPost = try createPost({ authorId: orgId, authorKind: "org", content: "Desk note with no ticker" })
+      try publishFeedEvent({ type: "org.posted", organizationId: orgId, ticker: "", postId: orgPlainPost.id })
+
+      const label = (event: FeedRealtimeEvent) => event.type === "post.created" ? event.postId : event.type === "org.posted" ? `org.posted:${event.postId}` : event.type
+      const socialSeen = Array.from(try join socialHead).map(label)
+      const gameSeen = Array.from(try join gameHead).map(label)
+      const socialFeedIds = (try listFeedPosts({ tab: "latest", viewerId: "sm-reader", limit: 50 })).items.map((post) => post.id)
+      const hiddenIds = [orgPost.id, marketPost.id, wirePost.id, newMarketPost.id, marketLinkedPost.id]
+      const shownIds = [plainPost.id, secondPlainPost.id, orgPlainPost.id]
+
+      assert.deepStrictEqual(
+        {
+          socialSeen,
+          gameSeen,
+          socialFeedShows: [...hiddenIds, ...shownIds].map((id) => socialFeedIds.includes(id)),
+        },
+        {
+          socialSeen: [plainPost.id, secondPlainPost.id, orgPlainPost.id, `org.posted:${orgPlainPost.id}`],
+          gameSeen: [
+            orgPost.id,
+            `org.posted:${orgPost.id}`,
+            marketPost.id,
+            wirePost.id,
+            `org.posted:${wirePost.id}`,
+            newMarketPost.id,
+            `org.posted:${newMarketPost.id}`,
+            marketLinkedPost.id,
+            `org.posted:${marketLinkedPost.id}`,
+            plainPost.id,
+            secondPlainPost.id,
+            orgPlainPost.id,
+            `org.posted:${orgPlainPost.id}`,
+          ],
+          socialFeedShows: [false, false, false, false, false, true, true, true],
+        },
+      )
+    }
+  },
+)
