@@ -1953,3 +1953,32 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('A concurrent NPC spot trade and NPC perp open for the same actor and ticker both settle without a lock-order abort (spec/markets/spotPerp.md, "Story: NPC spot trades drive the index price"; spec/markets/spotPerp.md, "Story: Open and close perpetuals up to 20x leverage")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try seedHundredCorpMarket(now)
+    const [spotCode, perpCode] = try.all([
+      marketErrorCode(executeNpcSpotTrade({ actorId: "ailon-musk", ticker: "HUND", side: "buy", quoteCents: 2_500 })),
+      marketErrorCode(openPerpPosition({ ownerId: "ailon-musk", ownerKind: "npc", ticker: "HUND", side: "long", collateralCents: 1_000, leverage: 10 }))
+    ])
+    const positions = try listPerpPositions("ailon-musk")
+    const hund = (try listPerpMarkets()).find((m) => m.ticker === "HUND")
+    const store = try Store
+    const holdingRows = try store.transaction((tx: Tx) =>
+      tx.query("SELECT base_units FROM feed_npc_spot_holdings WHERE actor_id = 'ailon-musk' AND ticker = 'HUND'")
+    )
+    try check(() => assert.deepStrictEqual({
+      spotCode,
+      perpCode,
+      openPositions: positions.filter((p) => p.ticker === "HUND" && p.status === "open").length,
+      longOiCents: hund?.longOiCents,
+      holdingBaseUnitsPositive: toInt(holdingRows[0]?.base_units) > 0
+    }, {
+      spotCode: "NONE",
+      perpCode: "NONE",
+      openPositions: 1,
+      longOiCents: 10_000,
+      holdingBaseUnitsPositive: true
+    }))
+  })
+)

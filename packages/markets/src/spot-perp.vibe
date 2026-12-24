@@ -527,10 +527,11 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
     if (userRows.length > 0) {
       throw marketFail("FORBIDDEN_NON_NPC", "Only NPC actors may trade spot pools")
     }
-    const actorRows = try tx.query("SELECT id, balance_cents FROM feed_actors WHERE id = $1 FOR UPDATE", [input.actorId])
-    if (actorRows.length === 0) {
-      throw marketFail("FORBIDDEN_NON_NPC", `Only registered NPC actors may trade spot pools: ${input.actorId}`)
-    }
+    // Lock pool and perp market before the actor balance row, matching the
+    // perp paths' market-before-balance order (open/close/liquidate/funding
+    // lock the market, then positions, then the balance row). Locking the
+    // actor first inverts that order and can deadlock against a concurrent
+    // perp trade or liquidation sweep for the same actor and ticker.
     const poolRows = try tx.query(
       "SELECT ticker, base_reserve, quote_reserve_cents, index_price_cents FROM feed_spot_pools WHERE ticker = $1 FOR UPDATE",
       [input.ticker]
@@ -539,6 +540,10 @@ export effect function executeNpcSpotTrade(input: NpcSpotTradeInput): SpotTradeR
       "SELECT ticker, long_oi_cents, short_oi_cents FROM feed_perp_markets WHERE ticker = $1 FOR UPDATE",
       [input.ticker]
     )
+    const actorRows = try tx.query("SELECT id, balance_cents FROM feed_actors WHERE id = $1 FOR UPDATE", [input.actorId])
+    if (actorRows.length === 0) {
+      throw marketFail("FORBIDDEN_NON_NPC", `Only registered NPC actors may trade spot pools: ${input.actorId}`)
+    }
     if (poolRows.length === 0 || marketRows.length === 0) {
       throw marketFail("MARKET_NOT_FOUND", `Spot pool not found for ticker: ${input.ticker}`)
     }
