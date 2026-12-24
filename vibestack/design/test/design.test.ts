@@ -144,7 +144,7 @@ test("Tailwind compiles each scale into its utility, and design.md lists each pa
 test("a token name Tailwind's utilities already give another meaning is refused, as is one name in two groups that share a utility", async () => {
   const add = (group: string, name: string) => {
     if (group === "color") return { ...tokens, color: { ...tokens.color, light: { ...tokens.color.light, [name]: "oklch(0.5 0.1 200)" } } }
-    const value = { text: "1rem", shadow: "0 1px 2px oklch(0 0 0)", font: "Inter", weight: "500", gradient: "none" }[group]
+    const value = { text: "1rem", shadow: "0 1px 2px oklch(0 0 0)", font: "Inter", weight: "500", gradient: "none", rounded: "1rem", blur: "4px", animate: "blink 1s step-end infinite", z: "5" }[group]
     return { ...tokens, [group]: { ...(tokens as unknown as Record<string, object>)[group], [name]: value } }
   }
   for (const [group, name, problem] of [
@@ -155,6 +155,9 @@ test("a token name Tailwind's utilities already give another meaning is refused,
     ["font", "bold", "font.bold: Tailwind's font- already takes bold"], ["weight", "mono", "weight.mono: Tailwind's font- already takes mono"],
     ["weight", "sans", "weight.sans: also a font, so font-sans would set the font; rename one"],
     ["shadow", "white", "shadow.white: Tailwind's shadow- already takes white"], ["gradient", "to-r", "gradient.to-r: Tailwind's bg-gradient- already takes to-r"],
+    ["rounded", "none", "rounded.none: Tailwind's rounded- already takes none"], ["rounded", "full", "rounded.full: Tailwind's rounded- already takes full"],
+    ["rounded", "t-md", "rounded.t-md: Tailwind's rounded- already takes t-md"], ["blur", "none", "blur.none: Tailwind's blur- or backdrop-blur- already takes none"],
+    ["animate", "none", "animate.none: Tailwind's animate- already takes none"], ["z", "auto", "z.auto: Tailwind's z- already takes auto"],
   ] as const) expect(() => parseTokens(add(group, name)), `${group}.${name}`).toThrow(problem)
   expect(() => parseTokens({ ...add("color", "focus"), focus: { width: "3px" } })).toThrow("color.light.focus: also the focus ring width")
   expect(() => parseTokens({ ...add("color", "glow"), shadow: { glow: "0 0 8px oklch(0 0 0)" } })).toThrow("shadow.glow: also a color, so shadow-glow would set the color; rename one")
