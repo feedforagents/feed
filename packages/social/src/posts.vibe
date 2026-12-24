@@ -1295,14 +1295,25 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
       })
       if (ev !== undefined) events.push(ev)
     }
-    const mentions = extractMentionHandles(input.content).slice(0, 5)
+    // The cap is on mention notifications delivered, so resolve every
+    // handle first: unresolvable handles, accounts already notified for
+    // this post, and blocked actors must not consume cap slots.
+    const mentions = extractMentionHandles(input.content)
     if (mentions.length > 0) {
       const mentionedRows = try tx.query(
-        "SELECT account_id FROM feed_accounts WHERE lower(handle) = ANY($1)",
+        "SELECT account_id, lower(handle) AS handle FROM feed_accounts WHERE lower(handle) = ANY($1)",
         [mentions]
       )
+      const accountByHandle = new Map<string, string>()
       for (const row of mentionedRows) {
-        const targetAccountId = toText(row.account_id)
+        const handle = toText(row.handle)
+        const accountId = toText(row.account_id)
+        if (handle !== undefined && accountId !== undefined) accountByHandle.set(handle, accountId)
+      }
+      let delivered = 0
+      for (const handle of mentions) {
+        if (delivered >= 5) break
+        const targetAccountId = accountByHandle.get(handle)
         if (targetAccountId !== undefined && !notifiedAccounts.has(targetAccountId)) {
           notifiedAccounts.add(targetAccountId)
           const ev = try insertNotificationTx(tx, {
@@ -1316,7 +1327,10 @@ export effect function createPost(input: CreatePostInput): PostView!(SocialFailu
             isGameOnly: false,
             createdAt: now
           })
-          if (ev !== undefined) events.push(ev)
+          if (ev !== undefined) {
+            events.push(ev)
+            delivered += 1
+          }
         }
       }
     }

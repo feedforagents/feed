@@ -65,3 +65,44 @@ it.effect(
     }
   },
 )
+
+it.effect(
+  'mention notifications are capped at five delivered, so unresolvable handles do not consume the cap (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")',
+  () => effect {
+    try TestClock.setTime(1_760_000_800_000)
+    provide socialTestLayer() {
+      try seedSocialTestStore([
+        ["alice", "Alice Player"],
+        ["bob", "Bob Trader"],
+        ["carol", "Carol"],
+        ["dave", "Dave"],
+        ["erin", "Erin"],
+        ["frank", "Frank"],
+        ["grace", "Grace"],
+        ["heidi", "Heidi"],
+      ])
+
+      const afterGhosts = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "@ghost1 @ghost2 @ghost3 @ghost4 @ghost5 @alice hi",
+        nowMs: 1_760_000_800_000
+      })
+      const alicePostIds = try mentionPostIds("alice")
+      assert.deepStrictEqual(alicePostIds.includes(afterGhosts.id), true)
+
+      const many = try createPost({
+        authorId: "bob",
+        authorKind: "user",
+        content: "@alice @carol @dave @erin @frank @grace @heidi all",
+        nowMs: 1_760_000_800_100
+      })
+      const delivered = []
+      for (const accountId of ["alice", "carol", "dave", "erin", "frank", "grace", "heidi"]) {
+        const ids = try mentionPostIds(accountId)
+        if (ids.includes(many.id)) delivered.push(accountId)
+      }
+      assert.deepStrictEqual(delivered, ["alice", "carol", "dave", "erin", "frank"])
+    }
+  },
+)
