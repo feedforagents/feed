@@ -228,8 +228,15 @@ type ResolvedVerifyLiveUrls =
   | { readonly ok: false; readonly message: string };
 
 function resolveDefaultUrls(stage: string | undefined, explicitUrl: string | undefined): ResolvedVerifyLiveUrls {
-  if (explicitUrl) {
-    return { ok: true, primaryUrl: explicitUrl, secondaryUrls: [] };
+  if (explicitUrl !== undefined) {
+    const trimmed = explicitUrl.trim();
+    if (!trimmed) {
+      return {
+        ok: false,
+        message: "Empty --url. Pass a base URL to probe, or omit --url to use the stage default.",
+      };
+    }
+    return { ok: true, primaryUrl: trimmed, secondaryUrls: [] };
   }
   const normalized = stage?.trim().toLowerCase();
   if (normalized === "production" || normalized === "prod") {
