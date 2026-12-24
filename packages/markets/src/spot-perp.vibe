@@ -266,6 +266,35 @@ function computeFlippedOiAndMark(
   }
 }
 
+// Mirrors settlePerpCloseSliceTx economics: the close fee is collected only
+// up to the closing slice's positive equity at the post-close mark, and the
+// remainder is credited, never debited.
+function previewCloseEconomics(
+  existing: PerpPosition,
+  closeSizeCents: number,
+  postCloseMarkCents: number
+): { readonly collectedFeeCents: number; readonly netCreditCents: number } {
+  const isFullClose = closeSizeCents === existing.sizeCents
+  const closedMarginCents = isFullClose
+    ? existing.marginCents
+    : Math.max(1, Math.min(existing.marginCents - 1, Math.floor((existing.marginCents * closeSizeCents) / existing.sizeCents)))
+  const closedFundingCents = isFullClose
+    ? existing.fundingPaidCents
+    : Math.trunc((existing.fundingPaidCents * closeSizeCents) / existing.sizeCents)
+  const closingSlice: PerpPosition = {
+    ...existing,
+    sizeCents: closeSizeCents,
+    marginCents: closedMarginCents,
+    fundingPaidCents: closedFundingCents
+  }
+  const grossCents = clampMin0(positionEquityAtMark(closingSlice, postCloseMarkCents))
+  const rawFeeCents = canonicalTradingFee(closeSizeCents)
+  return {
+    collectedFeeCents: minInt(rawFeeCents, grossCents),
+    netCreditCents: clampMin0(grossCents - rawFeeCents)
+  }
+}
+
 effect function assertSlippageWithinCap(beforeMark: number, afterMark: number, maxSlippageBps?: number): void!MarketFailure {
   if (maxSlippageBps === undefined) return
   if (!Number.isFinite(maxSlippageBps) || maxSlippageBps < 0) {
@@ -1180,7 +1209,12 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
           input.side,
           sizeCents
         )
-        const closeFeeCents = canonicalTradingFee(existing.sizeCents)
+        const postCloseMarkCents = computeMarkPriceCents(
+          indexPriceCents,
+          existingSide === "long" ? Math.max(0, longOi - existing.sizeCents) : longOi,
+          existingSide === "short" ? Math.max(0, shortOi - existing.sizeCents) : shortOi
+        )
+        const closeEconomics = previewCloseEconomics(existing, existing.sizeCents, postCloseMarkCents)
         const openFeeCents = canonicalTradingFee(sizeCents)
         return buildFreshPerpOrderPreview({
           ownerId: input.ownerId,
@@ -1190,8 +1224,8 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
           collateralCents: input.collateralCents,
           sizeCents,
           leverage: input.leverage,
-          feeCents: closeFeeCents + openFeeCents,
-          totalDebitCents: input.collateralCents + openFeeCents,
+          feeCents: closeEconomics.collectedFeeCents + openFeeCents,
+          totalDebitCents: Math.max(0, input.collateralCents + openFeeCents - closeEconomics.netCreditCents),
           indexPriceCents,
           preMarkPriceCents,
           executionPriceCents,
@@ -1209,7 +1243,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         const nextLong = existingSide === "long" ? Math.max(0, longOi - sizeCents) : longOi
         const nextShort = existingSide === "short" ? Math.max(0, shortOi - sizeCents) : shortOi
         const executionPriceCents = computeMarkPriceCents(indexPriceCents, nextLong, nextShort)
-        const feeCents = canonicalTradingFee(sizeCents)
+        const feeCents = previewCloseEconomics(existing, sizeCents, executionPriceCents).collectedFeeCents
         const closedMargin = isFull
           ? existing.marginCents
           : Math.max(1, Math.min(existing.marginCents - 1, Math.floor((existing.marginCents * sizeCents) / existing.sizeCents)))
@@ -1227,7 +1261,7 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
           sizeCents,
           leverage: existing.leverage,
           feeCents,
-          totalDebitCents: feeCents,
+          totalDebitCents: 0,
           indexPriceCents,
           preMarkPriceCents,
           executionPriceCents,
@@ -1251,6 +1285,13 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         input.side,
         flipSize
       )
+      const postCloseMarkCents = computeMarkPriceCents(
+        indexPriceCents,
+        existingSide === "long" ? Math.max(0, longOi - existing.sizeCents) : longOi,
+        existingSide === "short" ? Math.max(0, shortOi - existing.sizeCents) : shortOi
+      )
+      const closeEconomics = previewCloseEconomics(existing, existing.sizeCents, postCloseMarkCents)
+      const openFeeCents = canonicalTradingFee(flipSize)
       return buildFreshPerpOrderPreview({
         ownerId: input.ownerId,
         ticker: input.ticker,
@@ -1259,8 +1300,8 @@ export effect function previewPerpOrder(input: PreviewPerpOrderInput): PerpOrder
         collateralCents: flipMargin,
         sizeCents: flipSize,
         leverage: input.leverage,
-        feeCents: canonicalTradingFee(existing.sizeCents) + canonicalTradingFee(flipSize),
-        totalDebitCents: flipMargin + canonicalTradingFee(flipSize),
+        feeCents: closeEconomics.collectedFeeCents + openFeeCents,
+        totalDebitCents: Math.max(0, flipMargin + openFeeCents - closeEconomics.netCreditCents),
         indexPriceCents,
         preMarkPriceCents,
         executionPriceCents,
