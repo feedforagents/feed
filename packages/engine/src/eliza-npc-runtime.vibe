@@ -724,12 +724,11 @@ function buildNpcActions(actor: DbActorRow, runWithStore: StoreEffectRunner, now
   ]
 }
 
-function createFeedNpcPlugin(actor: DbActorRow, snapshot: NpcProviderSnapshot, runWithStore: StoreEffectRunner, nowMs: number): Plugin {
+function createFeedNpcPlugin(actor: DbActorRow, snapshot: NpcProviderSnapshot): Plugin {
   return {
     name: `@repo/engine/npc-${actor.id}`,
     description: `Feed autonomous actions and world context for ${actor.name}`,
     providers: buildNpcProviders(actor.id, snapshot),
-    actions: buildNpcActions(actor, runWithStore, nowMs),
   }
 }
 
@@ -864,13 +863,13 @@ export effect function executeNpcDecision(
   return result ?? { success: false, text: "No action result" }
 }
 
-effect function runSingleNpcTurn(actor: DbActorRow, maxSteps: number, nowMs: number): number!(EngineFailure | StoreFailure)!Store {
+effect function runSingleNpcTurn(actor: DbActorRow, maxSteps: number, nowMs: number, wallStartMs: number): number!(EngineFailure | StoreFailure)!Store {
   if (!isRuntimeNpcActor(actor.id, actor.name, actor.username)) return 0
   const runWithStore = try makeStoreEffectRunner()
   const snap = try loadNpcProviderSnapshot(actor, nowMs)
   const packActor = packActorById.get(actor.id) ?? actors.find((a) => a.username === actor.username.toLowerCase())
   const character = buildNpcCharacter(actor, packActor)
-  const plugin = createFeedNpcPlugin(actor, snap, runWithStore, nowMs)
+  const plugin = createFeedNpcPlugin(actor, snap)
   const agentUuid = safeElizaUuid(`feed-npc:${actor.id}`)
   const runtime = try Effect.try({
     try: () => new AgentRuntime({ character, agentId: agentUuid }),
@@ -953,12 +952,12 @@ effect function runSingleNpcTurn(actor: DbActorRow, maxSteps: number, nowMs: num
   let postedInTurn = hasRecentPost
   let repliedInTurn = false
   let actionsExecuted = 0
-  const actionMap = new Map((plugin.actions ?? []).map((act) => [act.name, act]))
   for (const decision of decisions) {
     if (actionsExecuted >= maxSteps) break
     if (decision.kind === "CREATE_POST" && postedInTurn) continue
     if (decision.kind === "CREATE_REPLY" && repliedInTurn) continue
-    const action = actionMap.get(decision.kind)
+    const actedAtMs = nowMs + Math.max(0, (try Clock.currentTimeMillis) - wallStartMs)
+    const action = buildNpcActions(actor, runWithStore, actedAtMs).find((act) => act.name === decision.kind)
     if (!action) continue
     const result = try executeNpcAction(runtime, agentUuid, action, decision, composedState)
     if (result?.success) {
@@ -1064,6 +1063,7 @@ function selectSmartNpcBatch(
 
 export effect function runBoundedNpcBatch(nowMs?: number): NpcTickBatchSummary!(EngineFailure | StoreFailure)!Store {
   const resolvedNow = try resolveClockNow(nowMs)
+  const wallStartMs = try Clock.currentTimeMillis
   const spendStatus = try getDailySpendStatus(resolvedNow)
   const batchLimit = Math.max(1, spendStatus.effectiveBatchSize)
   const maxSteps = resolveConfiguredMaxSteps(spendStatus.maxStepsAllowed)
@@ -1143,7 +1143,7 @@ export effect function runBoundedNpcBatch(nowMs?: number): NpcTickBatchSummary!(
   )
   const outcomes = try Effect.forEach(
     batch,
-    effect (actor: DbActorRow) => runSingleNpcTurn(actor, maxSteps, resolvedNow) catch effect () => null,
+    effect (actor: DbActorRow) => runSingleNpcTurn(actor, maxSteps, resolvedNow, wallStartMs) catch effect () => null,
     { concurrency: 4 },
   )
   let actorsCompleted = 0
