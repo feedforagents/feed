@@ -143,3 +143,43 @@ it.effect(
     }
   }
 )
+
+it.effect(
+  'concurrent toggles of one chat reaction serialize to sequential parity (spec/social/messaging.md, "Story: Direct messages, chat messages, and reactions")',
+  () => effect {
+    try TestClock.setTime(1_760_500_000_000)
+    provide localStoreLayer({ kind: "pglite", file: undefined }), realtimeBusLayer {
+      try migrateFeedSchema()
+      try seedFeedWorld()
+
+      try registerSocialUser("alice", "Alice")
+      try registerSocialUser("bob", "Bob")
+      const dm = try createDirectChat("alice", "bob")
+      const msg = try sendChatMessage({
+        senderId: "alice",
+        senderKind: "user",
+        chatId: dm.id,
+        content: "Toggle race anchor"
+      })
+      const absentRace = try.all([
+        reactToMessage({ accountId: "bob", messageId: msg.id, emoji: "fire" }),
+        reactToMessage({ accountId: "bob", messageId: msg.id, emoji: "fire" })
+      ])
+      const afterAbsentRace = try getChatMessages("alice", dm.id)
+      try reactToMessage({ accountId: "bob", messageId: msg.id, emoji: "fire" })
+      const presentRace = try.all([
+        reactToMessage({ accountId: "bob", messageId: msg.id, emoji: "fire" }),
+        reactToMessage({ accountId: "bob", messageId: msg.id, emoji: "fire" })
+      ])
+      const afterPresentRace = try getChatMessages("alice", dm.id)
+      try Effect.try(() => {
+        assert.deepStrictEqual(absentRace.map((r) => r.added).sort(), [false, true])
+        assert.deepStrictEqual(afterAbsentRace.find((m) => m.id === msg.id)?.reactions, [])
+        assert.deepStrictEqual(presentRace.map((r) => r.added).sort(), [false, true])
+        assert.deepStrictEqual(afterPresentRace.find((m) => m.id === msg.id)?.reactions, [
+          { emoji: "fire", count: 1, reactedByViewer: false }
+        ])
+      })
+    }
+  }
+)

@@ -941,6 +941,7 @@ effect function mutateMessageReaction(
     if (blockedDirect) {
       throw new SocialFailure({ code: "Blocked", message: "Cannot react in a blocked direct chat" })
     }
+    try tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`reaction:${input.messageId}:${account.id}:${emoji}`])
     const existingReaction = try tx.query(
       "SELECT 1 FROM feed_message_reactions WHERE message_id = $1 AND account_id = $2 AND emoji = $3 LIMIT 1",
       [input.messageId, account.id, emoji]
