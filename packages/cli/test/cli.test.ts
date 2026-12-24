@@ -123,6 +123,21 @@ describe("project CLI", () => {
     expect(missingParsed.ok).toBe(false);
     expect(missingParsed.command).toBe("status");
     expect(missingParsed.error).toContain("@repo/missing");
+
+    const padded = createRecorder();
+    expect(await runCli({ argv: ["status", "--package", " @repo/app ", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: padded.io })).toBe(0);
+    const paddedParsed = parseJson(padded.out()) as {
+      readonly data: { readonly packages: readonly { readonly name: string }[] };
+    };
+    expect(paddedParsed.data.packages.map((pkg) => pkg.name)).toEqual(["@repo/app"]);
+
+    // An empty --package (an unset script variable) is an unknown package,
+    // not a request for every package.
+    const blank = createRecorder();
+    expect(await runCli({ argv: ["status", "--package=", "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: blank.io })).toBe(1);
+    const blankParsed = parseJson(blank.out()) as { readonly ok: boolean; readonly error: string };
+    expect(blankParsed.ok).toBe(false);
+    expect(blankParsed.error).toContain("Unknown workspace package");
   });
 
   test("returns exit code 2 on unknown commands and unknown flags", async () => {
