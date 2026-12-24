@@ -821,4 +821,10 @@ describe("Studio through its server, its files and a browser", () => {
       malformed: [200, true, [], 409, malformedRaw],
     }))
   }) } })
+
+  it.live('a rule before the first story is not reported moved when only a story changes (spec/index.md, "Story: Sync with an agent")', effect () => {
+    const base = "# Door\n\n### The door is shut\n\nIt stays shut.\n\n## Story: Use the door\n\nOpen it.\n"
+    const changes = (try Effect.try(() => manifestOf(REPO_ROOT, { "spec/door.md": base }, { "spec/door.md": base.replace("Open it.", "Open it wide.") }, {}))).changes
+    try check(() => assert.deepStrictEqual(changes.map((c) => [c.kind, c.key, c.what]), [["story", "## Story: Use the door", ["text"]]]))
+  })
 })
