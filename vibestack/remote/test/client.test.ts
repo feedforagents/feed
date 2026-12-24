@@ -57,6 +57,13 @@ describe("command names", () => {
     expect(["dev", "dev:web", "web:dev", "test:watch", "app:storybook:serve"].map(watch)).toEqual([true, true, true, true, true]);
     expect(["devtools", "build", "test", "prestart", "watcher"].map(watch)).toEqual([false, false, false, false, false]);
   });
+
+  it("treats a build of a dev-server-named tool as a one-shot run, not a watch run", () => {
+    const watch = (script: string) => requirementsFor([], script).watch;
+    expect(["storybook:build", "dev:build", "preview:build"].map(watch)).toEqual([false, false, false]);
+    expect(requirementsFor([], "storybook:build").lifetime.kind).toBe("result");
+    expect(watch("storybook")).toBe(true);
+  });
 });
 
 describe("job key", () => {

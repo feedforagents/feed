@@ -82,6 +82,11 @@ export const BOX_NODE = "26.13.1";
 const NODE_VERSION = /^\d+\.\d+\.\d+$/;
 
 const WATCHED = /(?:^|:)(?:dev|start|serve|preview|studio|storybook|watch)(?::|$)/;
+/** A dev-server name in any segment, unless the script is that tool's build (`storybook:build` ends with its result). */
+const isWatched = (script: string) => {
+  const segments = script.split(":");
+  return WATCHED.test(script) && !(segments.at(-1) === "build" && !segments.includes("watch"));
+};
 const GB = 1024 ** 3;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -155,7 +160,7 @@ export function requirementsFor(layers: readonly RemoteProject[], script: string
   const overrides = layers.map((layer) => ({ ...layer.commands?.["*"], ...(script ? layer.commands?.[script] : undefined) }));
   const override: CommandOverride = Object.assign({}, ...overrides);
   const memoryBytes = Math.round((override.memoryGb ?? merged.memoryGb ?? DEFAULTS.memoryGb) * GB);
-  const watch = override.watch ?? (script !== null && WATCHED.test(script));
+  const watch = override.watch ?? (script !== null && isWatched(script));
   return {
     memoryBytes,
     // Most runs peak well below their limit; reserving all of it would admit few at a time.
