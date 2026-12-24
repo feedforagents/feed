@@ -47,10 +47,11 @@ export function CopyButton({
   const copied = activeStatus === "Copied";
   const failed = activeStatus === "CopyFailed";
   const copying = activeStatus === "Copying";
+  const empty = text === "";
   const iconOnly = variant === "icon" && !labels;
 
   const handlePress = async () => {
-    if (disabled || copying) return;
+    if (disabled || copying || empty) return;
     setState({ status: "Copying", copiedText: null });
     const written = await Promise.resolve(text).then(onCopy).then(
       () => true,
@@ -71,7 +72,7 @@ export function CopyButton({
         size={tone === "primary" ? "md" : iconOnly ? "icon" : "sm"}
         aria-label={iconOnly || labels ? label : undefined}
         data-copy={activeStatus}
-        disabled={disabled}
+        disabled={disabled || empty}
         aria-disabled={copying || ariaDisabled}
         aria-busy={copying || ariaBusy}
         onClick={() => void handlePress()}
