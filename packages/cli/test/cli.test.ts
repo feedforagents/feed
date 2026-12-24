@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
@@ -125,7 +127,37 @@ describe("project CLI", () => {
     expect(missingParsed.error).toContain("@repo/missing");
   });
 
-  test("returns exit code 2 on unknown commands and unknown flags", async () => {
+  test.skipIf(process.platform === "win32")("deploy --json survives alchemy output larger than 1MiB", async () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "feed-cli-deploy-"));
+      try {
+        fs.mkdirSync(path.join(root, "node_modules", ".bin"), { recursive: true });
+        fs.writeFileSync(path.join(root, "alchemy.run.ts"), "export default {};");
+        const alchemyBin = path.join(root, "node_modules", ".bin", "alchemy");
+        const script = [
+          "#!/usr/bin/env node",
+          "process.stdout.write('x'.repeat(2 * 1024 * 1024));",
+          "process.stdout.write('https://example.com');",
+          "",
+        ].join(String.fromCharCode(10));
+        fs.writeFileSync(alchemyBin, script);
+        fs.chmodSync(alchemyBin, 0o755);
+        const recorded = createRecorder();
+        expect(
+          await runCli({ argv: ["deploy", "--json"], commands, rootDir: root, cwd: root, io: recorded.io }),
+        ).toBe(0);
+        const parsed = parseJson(recorded.out()) as {
+          readonly ok: boolean;
+          readonly data: { readonly url: string | null; readonly exitCode: number };
+        };
+        expect(parsed.ok).toBe(true);
+        expect(parsed.data.exitCode).toBe(0);
+        expect(parsed.data.url).toBe("https://example.com");
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    test("returns exit code 2 on unknown commands and unknown flags", async () => {
     const unknownCmd = createRecorder();
     expect(await runCli({ argv: ["nope"], commands, rootDir: templateRoot, cwd: templateRoot, io: unknownCmd.io })).toBe(2);
     expect(unknownCmd.err()).toContain('Unknown command "nope"');
