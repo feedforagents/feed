@@ -2584,9 +2584,10 @@ export async function clearNotifications(): Promise<void> {
   const landed = getStoreSnapshot().notifications;
   const landedPredatesClear = landed.some((n) => idsBeforeClear.has(n.item.id));
   const arrivedDuringClear = landedPredatesClear ? [] : landed.filter((n) => !idsBeforeClear.has(n.item.id));
+  const mode = currentUiMode(getStoreSnapshot());
   setStoreState({
     notifications: arrivedDuringClear,
-    unreadNotifications: arrivedDuringClear.filter((n) => !n.item.read).length,
+    unreadNotifications: arrivedDuringClear.filter((n) => isNotificationVisibleInMode(n, mode) && !n.item.read).length,
   });
   setStatusNotice("Notifications cleared.");
 }
