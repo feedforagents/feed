@@ -130,13 +130,8 @@ export function parseAppServerConfig(
   const publicApiUrl = stripTrailingSlashes(trimmed(env.PUBLIC_API_URL) ?? publicAppUrl)
   const deploymentEnv = parseDeploymentEnv(env.DEPLOYMENT_ENV, publicAppUrl)
   const rawSmsMode = trimmed(env.SMS_MODE)?.toLowerCase()
-  const smsMode: "loopback" | "twilio" = rawSmsMode === "twilio"
-    ? "twilio"
-    : rawSmsMode === "loopback"
-      ? "loopback"
-      : deploymentEnv === "localnet"
-        ? "loopback"
-        : "twilio"
+  const smsMode: "loopback" | "twilio" =
+    deploymentEnv !== "localnet" || rawSmsMode === "twilio" ? "twilio" : "loopback"
   const cloudflareEmailSender = bindings?.emailSender
   const rawEmailMode = trimmed(env.EMAIL_MODE)?.toLowerCase()
   const emailMode: EmailMode = deploymentEnv !== "localnet" && rawEmailMode === "loopback"
