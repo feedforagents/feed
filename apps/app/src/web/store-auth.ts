@@ -95,6 +95,7 @@ const TRUNK_ZERO_COUNTRIES = new Set(["UK", "IE", "AU", "NZ", "FR", "DE", "NL", 
 
 export function formatPhoneToE164(country: string, rawPhone: string): string {
   const cleaned = rawPhone.trim().replace(/[\s\-().]/g, "");
+  if (cleaned.indexOf("+", 1) !== -1) return cleaned;
   if (cleaned.startsWith("+")) return cleaned;
   if (cleaned.startsWith("00")) return `+${cleaned.slice(2)}`;
   const prefix = COUNTRY_PREFIX[country] ?? "+1";
