@@ -167,6 +167,10 @@ export function AgentConnectCard({
 }: AgentConnectCardProps) {
   const [showSwitchers, setShowSwitchers] = useState(false);
   const blocked = disabled || loading || revoking;
+  const visibleRateLimits = (rateLimits ?? []).filter(
+    (item, index, items) =>
+      item.label.trim() !== "" && items.findIndex((other) => other.label.trim() === item.label.trim()) === index,
+  );
 
   if (grant) {
     const activeScopes = scopeEntries.filter(([key]) => grant.scopes[key]);
@@ -200,11 +204,11 @@ export function AgentConnectCard({
             ))}
           </div>
 
-          {rateLimits && rateLimits.length > 0 ? (
+          {visibleRateLimits.length > 0 ? (
             <dl className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-background px-3 py-2.5 text-xs sm:grid-cols-3">
-              {rateLimits.map((item) => (
-                <div key={item.label} className="flex flex-col gap-0.5">
-                  <dt className="text-muted-foreground">{item.label}</dt>
+              {visibleRateLimits.map((item) => (
+                <div key={item.label.trim()} className="flex flex-col gap-0.5">
+                  <dt className="text-muted-foreground">{item.label.trim()}</dt>
                   <dd className="font-mono font-semibold text-foreground tabular-nums">
                     {item.used} / {item.limit}
                   </dd>
