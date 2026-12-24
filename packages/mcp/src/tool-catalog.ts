@@ -1905,3 +1905,38 @@ export function parseJsonRpcBody(rawText: string): {
     return { ok: false, message: "Invalid JSON request body." }
   }
 }
+
+export const MAX_MCP_REQUEST_BODY_BYTES = 65_536
+
+/** @throws {unknown} */
+export async function readMcpRequestBody(request: Request): Promise<
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly tooLarge: true }
+> {
+  if (request.body === null) return { ok: true, text: "" }
+  const reader = request.body.getReader()
+  const chunks: Array<Uint8Array> = []
+  let totalBytes = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      totalBytes += value.byteLength
+      if (totalBytes > MAX_MCP_REQUEST_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined)
+        return { ok: false, tooLarge: true }
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  const merged = new Uint8Array(totalBytes)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) }
+}
+
