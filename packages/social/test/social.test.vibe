@@ -805,6 +805,16 @@ it.effect(
     }, {
       crossChat: [1_760_000_002_000, 1_760_000_002_000]
     }))
+
+    const emojiDm = try sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "😀".repeat(500) })
+    const emojiDmOverLimitCode = try expectSocialCode(sendChatMessage({ senderId: "alice", senderKind: "user", chatId: dm.id, content: "😀".repeat(501) }))
+    try check(() => assert.deepStrictEqual({
+      emojiDmChars: Array.from(emojiDm.content).length,
+      emojiDmOverLimitCode
+    }, {
+      emojiDmChars: 500,
+      emojiDmOverLimitCode: "InvalidInput"
+    }))
   })
 )
 

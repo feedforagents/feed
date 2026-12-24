@@ -721,7 +721,7 @@ export effect function createUserGroupChat(
 }
 
 export effect function sendChatMessage(input: SendChatMessageInput): ChatMessageView!(SocialFailure | StoreFailure)!Store {
-  if (input.content.trim() === "" || input.content.length > maxMessageChars) {
+  if (input.content.trim() === "" || Array.from(input.content).length > maxMessageChars) {
     throw new SocialFailure({
       code: "InvalidInput",
       message: `Message content must be between 1 and ${maxMessageChars} characters`
@@ -784,7 +784,7 @@ export effect function sendChatMessage(input: SendChatMessageInput): ChatMessage
       blocks: specBlocks,
       lastChatId: 1
     }
-    if (!canSendMessage(specState, 1, input.content.length, sender.id)) {
+    if (!canSendMessage(specState, 1, Array.from(input.content).length, sender.id)) {
       throw new SocialFailure({ code: "Forbidden", message: "Message refused by messaging rules" })
     }
     const messageId = freshId()
