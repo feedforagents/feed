@@ -1953,3 +1953,44 @@ it.effect("displayed liquidation price is the exact sweep boundary", () =>
     assert.deepStrictEqual(try sweepLiquidatedIds(), [shortD.position.id])
   })
 )
+
+it.effect('Funding catch-up after a skipped day claims every missed 8-hour period once (spec/markets/spotPerp.md, "Story: 8-hour funding accrual and mark-price liquidation")', () =>
+  runWithSeededMarketDay(effect (now) => {
+    try seedAliceHundredDay(now)
+    const opened = try openPerpPosition({
+      ownerId: "user-alice",
+      ownerKind: "user",
+      ticker: "HUND",
+      side: "long",
+      collateralCents: 1_000,
+      leverage: 20
+    })
+    try TestClock.adjust(Duration.seconds(24 * 3_600))
+    const accrued = try accruePerpFunding()
+    const held = try listPerpPositions("user-alice")
+    const store = try Store
+    const claimRows = try store.transaction((tx: Tx) =>
+      tx.query("SELECT COUNT(*) AS claims FROM feed_perp_funding_periods WHERE position_id = $1", [opened.position.id])
+    )
+    const second = try accruePerpFunding()
+    const heldAfterSecond = try listPerpPositions("user-alice")
+    try check(() => assert.deepStrictEqual(
+      {
+        accruedCount: accrued.accruedCount,
+        accruedFundingCents: held[0]?.accruedFundingCents,
+        periodsAdvanced: (held[0]?.lastFundingPeriod ?? 0) - opened.position.lastFundingPeriod,
+        claimRows: toInt(claimRows[0]?.claims),
+        secondAccruedCount: second.accruedCount,
+        accruedAfterSecond: heldAfterSecond[0]?.accruedFundingCents
+      },
+      {
+        accruedCount: 1,
+        accruedFundingCents: 300,
+        periodsAdvanced: 3,
+        claimRows: 3,
+        secondAccruedCount: 0,
+        accruedAfterSecond: 300
+      }
+    ))
+  })
+)
