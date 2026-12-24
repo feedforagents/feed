@@ -112,6 +112,62 @@ it('Signed-in Game boot on a shared Markets link keeps Markets (spec/app/navigat
   expect(replaceState).not.toHaveBeenCalled();
 });
 
+it.each([
+  { route: "Home", eventType: "market.resolved", heldBefore: true, marketsLoads: 1, noticeAfter: false },
+  { route: "Home", eventType: "market.prediction", heldBefore: true, marketsLoads: 0, noticeAfter: true },
+  { route: "Home", eventType: "market.resolved", heldBefore: false, marketsLoads: 0, noticeAfter: false },
+  { route: "Markets", eventType: "market.resolved", heldBefore: true, marketsLoads: 3, noticeAfter: false },
+  { route: "Leaderboard", eventType: "market.resolved", heldBefore: true, marketsLoads: 1, noticeAfter: false },
+] as const)('Social mode re-reads open positions on $eventType on $route so a settled position drops the at-risk notice (held before: $heldBefore) (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async ({ route, eventType, heldBefore, marketsLoads, noticeAfter }) => {
+  const { installStubEventSource, eventSources } = await import("./app-test-helpers.tsx");
+  const { installFetch, jsonResponse, marketsResponse } = await import("./deferred-fetch.ts");
+  const { aliceViewer } = await import("./moderation-fixtures.ts");
+  const { reconnectRealtime } = await import("../src/web/store.ts");
+  const { getStoreSnapshot, hasAtRiskOpenPositions, setStoreState } = await import("../src/web/store-core.ts");
+  const { loadPositionsSilent } = await import("../src/web/store-world.ts");
+  const socialViewer = { ...aliceViewer, uiMode: "social" as const };
+  installStubEventSource();
+  let loads = 0;
+  let settled = !heldBefore;
+  let holdNext = false;
+  let releaseRoute = () => {};
+  const routeHold = new Promise<void>((resolve) => {
+    releaseRoute = resolve;
+  });
+  installFetch(async (url, method) => {
+    const held = holdNext && method === "GET" && (url.pathname === "/api/markets" || url.pathname === "/api/leaderboard");
+    if (held) holdNext = false;
+    if (method === "GET" && url.pathname === "/api/markets") {
+      loads += 1;
+      const response = settled
+        ? jsonResponse({ predictions: [], perps: [], positions: { predictionPositions: [], perpPositions: [] } })
+        : marketsResponse(200);
+      if (held) await routeHold;
+      return response;
+    }
+    if (held) await routeHold;
+    if (method === "GET" && url.pathname === "/api/auth/me") {
+      return Promise.resolve(jsonResponse({ authenticated: true, viewer: socialViewer, acceptedCountries: ["+1"], publicAppUrl: "https://feed.local" }));
+    }
+    return Promise.resolve(jsonResponse({ message: `unexpected ${method} ${url.pathname}` }, 500));
+  });
+  setStoreState({ viewer: socialViewer, localUiMode: "social", route, positions: [] });
+  if (heldBefore) await loadPositionsSilent();
+  expect(hasAtRiskOpenPositions(getStoreSnapshot())).toBe(heldBefore);
+  const loadsBefore = loads;
+  reconnectRealtime();
+  const send = (type: string) => eventSources.at(-1)?.dispatchEvent(new MessageEvent(type, { data: JSON.stringify({ type, marketId: "pred-a" }) }));
+  holdNext = route !== "Home";
+  if (holdNext) send("market.prediction");
+  settled = true;
+  send(eventType);
+  releaseRoute();
+  await vi.waitFor(() => expect(loads - loadsBefore).toBe(marketsLoads));
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
+  expect(loads - loadsBefore).toBe(marketsLoads);
+  expect(hasAtRiskOpenPositions(getStoreSnapshot())).toBe(noticeAfter);
+});
+
 it('Game boot on a Markets link stays on Markets (spec/app/navigation.md, "Story: Switch between Game mode and Social mode")', async () => {
   stubStorage(null);
   const { replaceState } = stubWindow("/markets", "?ticker=TSLAI");
