@@ -19,10 +19,11 @@ Feed's instructions. Custom submission prompts and scheduled PR submission
 loops are prohibited.
 
 **Hard limit of 50 open PRs per author in this repository.** Count drafts
-and both manual and automated PRs. At 50 or more, stop opening PRs. Only
-maintainers, team members and regular contributors are exempt. You qualify
-as a regular contributor when at least 10 PRs you authored have merged in
-this repository.
+and both manual and automated PRs. The limit applies to regular contributors
+regardless of past merges. Only maintainers and team members are exempt.
+At 50, stop opening PRs. When 50 earlier PRs are still open, the repository
+closes the new submission and leaves the earlier PRs alone. Consolidate
+related work or ask a maintainer to reconsider on the closed PR.
 
 Prefer extending an existing PR, even for 100 small changes that belong to
 one fix. Respond to feedback promptly or withdraw work you cannot finish.
