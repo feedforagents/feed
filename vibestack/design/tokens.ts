@@ -88,6 +88,9 @@ const taken: [group: string, utilities: string, names: RegExp][] = [
   ["font", "font-", /^(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black|stretch(?:-.*)?)$/],
   ["weight", "font-", /^(?:sans|serif|mono|stretch(?:-.*)?)$/],
   ["gradient", "bg-gradient-", /^to(?:-.*)?$/],
+  // `dark:` is the dark-mode variant (generate.ts defines it as a custom variant), so a breakpoint
+  // named dark would never be a width query, unlike every other variant name a breakpoint can take.
+  ["breakpoint", "dark variant", /^dark$/],
 ]
 /** Groups whose utilities share a prefix, so one name in both would be ambiguous: `text-<size>` and `text-<color>`. */
 const shared: [group: string, other: string, utility: string, sets: string][] = [
