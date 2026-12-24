@@ -61,13 +61,23 @@ export function relativeTo(root: string, text: string): string {
   }
   return text.replace(pattern, (at) => /[\\/]$/.test(at) ? "" : ".");
 }
-/** Write a file whole or not at all: to a file of its own beside it, then renamed into place. */
+/** Write a file whole or not at all: to a file of its own beside it, then renamed into place. A symlinked file is written through to its target, so the link and every other reader of the target see the new text. */
 export function writeWhole(file: string, text: string | Uint8Array) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const temporary = `${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+  let target = file;
+  try { target = fs.realpathSync(file); } catch {
+    // A dangling link: follow it by hand to the file it names, which the write then creates.
+    for (let hops = 0; hops < 40; hops++) {
+      try {
+        if (!fs.lstatSync(target).isSymbolicLink()) break;
+        target = path.resolve(path.dirname(target), fs.readlinkSync(target));
+      } catch { break; }
+    }
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const temporary = `${target}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   try {
     fs.writeFileSync(temporary, text);
-    fs.renameSync(temporary, file);
+    fs.renameSync(temporary, target);
   } finally {
     fs.rmSync(temporary, { force: true });
   }
