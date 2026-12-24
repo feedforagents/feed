@@ -9,7 +9,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const holderAlive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const holderAlive = (pid: number) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;   // an empty/corrupt pid file reads as 0, and kill(0, 0) probes our own process group
+  try { process.kill(pid, 0); return true; } catch { return false; }
+};
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const BREAKER_STALE_MS = 10_000;
 const unique = (lock: string) => `${lock}.${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
