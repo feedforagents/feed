@@ -21,7 +21,8 @@ export const PopoverAnchor = PopoverPrimitive.Anchor;
 export const PopoverClose = PopoverPrimitive.Close;
 
 /** Floating card rendered inside a portal. */
-export function PopoverContent({ align = "center", sideOffset = 6, className, ...props }: PopoverContentProps) {
+export function PopoverContent({ align = "center", sideOffset: sideOffsetProp = 6, className, ...props }: PopoverContentProps) {
+  const sideOffset = Number.isFinite(sideOffsetProp) ? sideOffsetProp : 6;
   return (
     <PopoverPrimitive.Portal>
       <PopoverPrimitive.Content align={align} sideOffset={sideOffset} className={cn(popover, "w-72 p-4 outline-none", className)} {...props} />
