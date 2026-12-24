@@ -107,7 +107,7 @@ export function originOf(commonDir: string): string | null {
 export function readMarker(worktree: Pick<Worktree, "commonDir">): RepoMarker | null {
   const file = path.join(worktree.commonDir, MARKER);
   if (!fs.existsSync(file)) return null;
-  const raw: unknown = JSON.parse(fs.readFileSync(file, "utf8") || "{}");
+  const raw: unknown = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").trim() || "{}");
   if (typeof raw !== "object" || raw === null) return {};
   const marker = raw as Record<string, unknown>;
   return {
