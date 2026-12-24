@@ -287,13 +287,19 @@ export async function applyDelta(worktree: string, base: Sha, target: Sha, prior
     const full = path.resolve(root, step.path);
     if (step.kind === "kept") { if (step.entry) keptContent.set(step.path, blobs.get(step.entry.blob)!); continue; }
     if (step.kind === "delete") {
-      fs.rmSync(full, { force: true });
-      removeEmptyParents(root, path.dirname(full));
+      // A symlinked ancestor means the file on disk is not the worktree's:
+      // deleting through it would remove a file outside the worktree.
+      if (realParents(root, step.path, false)) {
+        fs.rmSync(full, { force: true });
+        removeEmptyParents(root, path.dirname(full));
+      }
       continue;
     }
     if (step.kind !== "write") continue;
     const body = blobs.get(step.entry.blob)!;
-    fs.mkdirSync(path.dirname(full), { recursive: true });
+    // The target wants a directory here, so a symlink (or file) standing in
+    // an ancestor's place is replaced, never written through.
+    realParents(root, step.path, true);
     const scratch = `${full}.vsr-${process.pid}`;
     if (step.entry.mode === "120000") {
       fs.rmSync(scratch, { force: true });
@@ -305,6 +311,29 @@ export async function applyDelta(worktree: string, base: Sha, target: Sha, prior
     fs.renameSync(scratch, full);
   }
   return { steps, keptContent };
+}
+
+/** Every ancestor of `file` is a real directory inside the worktree. With `create`, missing
+ * ancestors are made and a symlink or file in an ancestor's place is replaced by a directory;
+ * without it, any such ancestor (or a missing one) answers false. `safePath` checks the path
+ * lexically; this checks what is actually on disk, so a sync never writes or deletes through
+ * a symlinked directory into somewhere outside the worktree. */
+function realParents(root: string, file: string, create: boolean): boolean {
+  let dir = root;
+  for (const part of file.split("/").slice(0, -1)) {
+    dir = path.join(dir, part);
+    let stat: fs.Stats;
+    try { stat = fs.lstatSync(dir); } catch {
+      if (!create) return false;
+      fs.mkdirSync(dir);
+      continue;
+    }
+    if (stat.isDirectory()) continue;
+    if (!create) return false;
+    fs.rmSync(dir, { force: true });
+    fs.mkdirSync(dir);
+  }
+  return true;
 }
 
 function removeEmptyParents(root: string, dir: string) {
