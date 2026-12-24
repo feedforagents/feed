@@ -92,6 +92,13 @@ export function missingRequiredSecrets(config: AppServerConfig): ReadonlyArray<s
   const missing: Array<string> = []
   if (config.auth.digestKey.trim() === "") missing.push("AUTH_DIGEST_KEY")
   if (config.auth.oauthSigningSecret.trim() === "") missing.push("OAUTH_SIGNING_SECRET")
+  // Turnstile gates every SMS and email send; without its secret a
+  // non-localnet deployment would send unverified, so require it at startup
+  // whenever a real send channel is enabled.
+  if (
+    (config.auth.turnstileSecretKey?.trim() ?? "") === ""
+    && (config.auth.smsMode === "twilio" || config.auth.emailMode === "cloudflare")
+  ) missing.push("TURNSTILE_SECRET_KEY")
   return missing
 }
 
