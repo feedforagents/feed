@@ -88,6 +88,8 @@ const taken: [group: string, utilities: string, names: RegExp][] = [
   ["font", "font-", /^(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black|stretch(?:-.*)?)$/],
   ["weight", "font-", /^(?:sans|serif|mono|stretch(?:-.*)?)$/],
   ["gradient", "bg-gradient-", /^to(?:-.*)?$/],
+  ["motion.ease", "ease-", /^(?:linear|initial)$/],
+  ["motion.duration", "duration-", /^initial$/],
 ]
 /** Groups whose utilities share a prefix, so one name in both would be ambiguous: `text-<size>` and `text-<color>`. */
 const shared: [group: string, other: string, utility: string, sets: string][] = [
@@ -123,6 +125,9 @@ export function parseTokens(input: unknown): Tokens {
     .concat(taken.flatMap(([at, utilities, reserved]) => names(at).filter((name) => reserved.test(name))
       .map((name) => `${at}.${name}: Tailwind's ${utilities} already takes ${name}, so the class would be ambiguous; rename it`)))
     .concat(names("color.light").includes("focus") && group("focus").width !== undefined ? ["color.light.focus: also the focus ring width, so outline-focus would be ambiguous; rename one"] : [])
+    // `@keyframes <name>` is emitted unquoted, and none or a CSS-wide keyword is not a valid unquoted keyframes name.
+    .concat(names("keyframes").filter((name) => /^(?:none|initial|inherit|unset|revert|revert-layer|default)$/.test(name))
+      .map((name) => `keyframes.${name}: ${name} is not a valid unquoted @keyframes name, so the keyframes would never run; rename it`))
   if (problems.length) throw new Error(problems.join("\n"))
   const given = structuredClone(input) as Partial<Tokens>
   return { ...given, shadow: given.shadow ?? {}, dropShadow: given.dropShadow ?? {}, motion: { duration: {}, ease: {}, ...given.motion }, breakpoint: given.breakpoint ?? {}, rounded: given.rounded ?? {}, gradient: given.gradient ?? {}, text: given.text ?? {}, weight: given.weight ?? {}, leading: given.leading ?? {}, tracking: given.tracking ?? {}, z: given.z ?? {}, blur: given.blur ?? {}, keyframes: given.keyframes ?? {}, animate: given.animate ?? {} } as Tokens
