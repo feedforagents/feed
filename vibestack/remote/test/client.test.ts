@@ -120,3 +120,25 @@ describe("shared spec results", () => {
     }
   });
 });
+
+describe("machine config", () => {
+  it("falls back to the default machine when remote.json is corrupt, instead of crashing the remote command", () => {
+    const config = project("config-corrupt", {});
+    const before = process.env.XDG_CONFIG_HOME;
+    process.env.XDG_CONFIG_HOME = config;
+    try {
+      writeFiles(config, { "vibestack/remote.json": "{not json" });
+      expect(loadMachine()).toEqual({ defaultProvider: "", providers: {}, homeFiles: [".config/vibestack/turbo-cache.json"], onUnavailable: "fail" });
+      writeFiles(config, { "vibestack/remote.json": "null" });
+      expect(loadMachine()).toEqual({ defaultProvider: "", providers: {}, homeFiles: [".config/vibestack/turbo-cache.json"], onUnavailable: "fail" });
+      writeFiles(config, { "vibestack/remote.json": JSON.stringify({ defaultProvider: "boat", onUnavailable: "local" }) });
+      expect(loadMachine()).toMatchObject({ defaultProvider: "boat", onUnavailable: "local" });
+      fs.rmSync(path.join(config, "vibestack/remote.json"));
+      fs.mkdirSync(path.join(config, "vibestack/remote.json"));
+      expect(() => loadMachine()).toThrow(/EISDIR/);
+    } finally {
+      if (before === undefined) delete process.env.XDG_CONFIG_HOME;
+      else process.env.XDG_CONFIG_HOME = before;
+    }
+  });
+});
