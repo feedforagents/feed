@@ -1008,9 +1008,13 @@ export function tokenize(text: string, file?: string): Token[] | undefined {
   const out: Token[] = [];
   const open: boolean[] = []; // each bracket that is open: true for a template's `${`
   for (let kind = scanner.scan(); kind !== K.EndOfFileToken; kind = scanner.scan()) {
-    // A slash after a value divides; anywhere else it starts a regular expression.
+    // A slash after a value divides; anywhere else it starts a regular expression. A postfix
+    // `++`/`--` and a regular expression literal are values too, though neither ends in a word
+    // character or a closing bracket; a lone `/` or `/=` before the slash is not.
     const last = out.at(-1)?.text ?? "";
-    if ((kind === K.SlashToken || kind === K.SlashEqualsToken) && !(/[\w$)\]}'"`]$/.test(last) && !/^(?:return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/.test(last)))
+    const afterValue = last === "++" || last === "--" || (last.startsWith("/") && last !== "/" && last !== "/=")
+      || (/[\w$)\]}'"`]$/.test(last) && !/^(?:return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/.test(last));
+    if ((kind === K.SlashToken || kind === K.SlashEqualsToken) && !afterValue)
       kind = scanner.reScanSlashToken();
     if (kind === K.CloseBraceToken && open.at(-1)) kind = scanner.reScanTemplateToken(false);
     if (kind === K.CloseParenToken || kind === K.CloseBracketToken || kind === K.CloseBraceToken || kind === K.TemplateTail) {

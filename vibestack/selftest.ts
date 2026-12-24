@@ -5183,6 +5183,16 @@ await win.close();
     assert.ok(results.some(([ok, , summary]) => !ok && /1 tests touch only generated code/.test(summary)), JSON.stringify(results));
   });
 
+  test("tokenize reads a slash after a postfix ++/-- or a regular expression literal as division", async () => {
+    const { tokenize } = await import("./util.ts");
+    const texts = (source: string) => tokenize(source)?.map((t) => t.text);
+    assert.deepEqual(texts("const r = a++ / b / c;"), ["const", "r", "=", "a", "++", "/", "b", "/", "c", ";"]);
+    assert.deepEqual(texts("const r = a-- / b;"), ["const", "r", "=", "a", "--", "/", "b", ";"]);
+    assert.deepEqual(texts("const r = /x/ / 2;"), ["const", "r", "=", "/x/", "/", "2", ";"]);
+    assert.deepEqual(texts("const r = a / /x/.source.length;"), ["const", "r", "=", "a", "/", "/x/", ".", "source", ".", "length", ";"]);
+    assert.deepEqual(texts("return /x/.test(s);"), ["return", "/x/", ".", "test", "(", "s", ")", ";"]);
+  });
+
   test("spec watch tolerates a transiently malformed package.json and recovers once valid, finding each change by its scans when no watcher reports one", async () => {
     const root = scratch({
       "spec/index.md": watchedSpec("1"),
