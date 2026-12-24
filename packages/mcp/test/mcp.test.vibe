@@ -1381,6 +1381,18 @@ it.effect('list_markets with status resolved returns no perp markets', () =>
   })
 )
 
+it.effect('MCP enum arguments are read case-insensitively', () =>
+  withSeededWorld(effect (authConfig) => {
+    const resolvedPerps = unwrapToolPayload(try callMcpTool(201, "list_markets", { kind: " Perp ", status: " Resolved ", limit: 10 }, authConfig))
+    const searchRes = unwrapToolPayload(try callMcpTool(202, "search", { query: "Cybercab", kind: " Posts ", limit: 10 }, authConfig))
+    try check(() => {
+      assert.deepStrictEqual(resolvedPerps.perpMarkets, [])
+      assert.strictEqual(searchRes.kind, "posts")
+      assert.deepStrictEqual(searchRes.accounts, [])
+    })
+  })
+)
+
 it.effect(
   'get_market returns a related article older than the 50 newest articles (spec/mcp/tools.md, "Story: Call public and authenticated MCP tools under mixed auth, scope, mode, and D-30 rules")',
   () => withSeededWorld(effect (authConfig) => {
