@@ -37,3 +37,12 @@ it('still blocks a buy that pushes extreme odds further outside the 2%-98% band 
   expect(buttonByText("Buy NO")?.disabled).toBe(true);
   expect(submitted).toEqual([]);
 });
+
+it('labels YES and NO odds that sum to 100% at a rounding boundary (spec/markets/prediction.md, "Story: Open and trade a prediction market")', () => {
+  const submitted: PredictionOrderInput[] = [];
+  renderPanel({ market: { ...predictionPanelMarket, yesOddsPct: 50.5 } }, submitted);
+
+  expect(container()?.textContent).toContain("YES 51%");
+  expect(container()?.textContent).toContain("NO 49%");
+  expect(container()?.textContent).not.toContain("NO 50%");
+});
