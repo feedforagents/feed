@@ -1411,9 +1411,9 @@ effect function parsePerpOrderArgs(args: Record<string, unknown>): {
 readonly mode: "flip" | undefined
 }!InvalidRpcParamsFailure {
   const ticker = (asOptionalString(args.ticker) ?? "").toUpperCase()
-  const side = args.side === "short" ? "short" : "long"
+  const side = asOptionalString(args.side)?.toLowerCase() === "short" ? "short" : "long"
   const leverage = asOptionalInt(args.leverage) ?? 1
-const mode = args.mode === "flip" ? "flip" : undefined
+const mode = asOptionalString(args.mode)?.toLowerCase() === "flip" ? "flip" : undefined
   const collateralCents = ptsToWholeCents(Number(args.collateralPts))
   if (collateralCents === undefined) {
     throw new InvalidRpcParamsFailure({ message: "collateralPts must equal at least 0.01 pt (1 cent)." })
@@ -1518,7 +1518,7 @@ effect function executeProtectedTradeTool(
   switch (toolName) {
     case "buy_prediction": {
       const marketId = asOptionalString(args.marketId) ?? ""
-      const side = args.side === "no" ? "no" : "yes"
+      const side = asOptionalString(args.side)?.toLowerCase() === "no" ? "no" : "yes"
       const amountCents = ptsToWholeCents(Number(args.amountPts))
       if (amountCents === undefined) {
         throw new InvalidRpcParamsFailure({ message: "amountPts must equal at least 0.01 pt (1 cent)." })
@@ -1547,7 +1547,7 @@ effect function executeProtectedTradeTool(
     }
     case "sell_prediction": {
       const marketId = asOptionalString(args.marketId) ?? ""
-      const side = args.side === "no" ? "no" : "yes"
+      const side = asOptionalString(args.side)?.toLowerCase() === "no" ? "no" : "yes"
       const shareUnits = try resolveSellShareUnits(args)
       const idempotencyKey = asOptionalString(args.idempotencyKey)
       const receipt = try sellPredictionShares({

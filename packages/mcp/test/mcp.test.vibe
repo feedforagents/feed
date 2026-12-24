@@ -727,7 +727,7 @@ it.effect('Enforce OAuth scopes, single-agent replacement, viaClientName attribu
     const tradeRes = try callMcpTool(
       16,
       "buy_prediction",
-      { marketId: "seed-market-1", side: "yes", amountPts: 10 },
+      { marketId: "seed-market-1", side: " No ", amountPts: 10 },
       authConfig,
       token2Access
     )
@@ -772,6 +772,7 @@ it.effect('Enforce OAuth scopes, single-agent replacement, viaClientName attribu
       assertDual401(revokedOldRes, "revoked_token")
       const tradePayload = unwrapToolPayload(tradeRes)
       assert.strictEqual(tradePayload.viaClientName, "Hermes Agent")
+      assert.strictEqual(tradePayload.side, "no")
       assert.strictEqual(tradePayload.balanceAfterPts, 90)
       assert.strictEqual(whoamiGame.playMode, "game")
       assert.strictEqual(Object.hasOwn(whoamiGame, "balancePts"), true)
@@ -926,7 +927,7 @@ it.effect('Enforce MCP social delegation, canonical shared rate limits, predicti
     const previewRebalance = unwrapToolPayload(try callMcpTool(
       124,
       "preview_perp",
-      { ticker, side: "short", collateralPts: 5, leverage: 2 },
+      { ticker, side: " Short ", collateralPts: 5, leverage: 2 },
       authConfig,
       aliceToken
     ))
@@ -1610,7 +1611,7 @@ it.effect('MCP open_perp with mode flip closes the long and opens a short, and a
   const flipped = unwrapToolPayload(try callMcpTool(
     306,
     "open_perp",
-    { ticker, side: "short", collateralPts: 5, leverage: 3, mode: "flip" },
+    { ticker, side: "SHORT", collateralPts: 5, leverage: 3, mode: " Flip " },
     authConfig,
     aliceToken
   ))
