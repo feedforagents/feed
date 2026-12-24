@@ -2212,7 +2212,7 @@ export function decodeUsersSearch(raw: unknown): {
     if (!isRecord(item)) continue;
     const handle = optStr(item.handle ?? item.username);
     if (!handle) continue;
-    const isNpc = bool(item.isNpc, str(item.kind) === "npc");
+    const isNpc = str(item.kind) === "user" ? false : bool(item.isNpc, str(item.kind) === "npc");
     if (isNpc) {
       actors.push({
         id: str(item.id, handle),
