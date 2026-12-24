@@ -2094,7 +2094,7 @@ export function decodeWorldStatus(raw: unknown): AppWorldStatus | null {
     currentDay: Math.max(1, num(raw.currentDay ?? raw.current_day, 1)),
     currentHour: Math.max(0, num(raw.currentHour ?? raw.current_hour, 0)),
     phase: str(raw.phase, "active"),
-    gameRunning: bool(raw.gameRunning ?? raw.game_running, true),
+    gameRunning: bool(raw.gameRunning ?? raw.game_running, true) && !["ended", "stopped", "paused"].includes(str(raw.phase, "active").toLowerCase()),
     lastTickAt: Math.max(0, num(raw.lastTickAt ?? raw.last_tick_at, 0)),
     activeMarketsCount: Math.max(0, num(raw.activeMarketsCount ?? raw.active_markets_count, 0)),
     totalPostsCount: Math.max(0, num(raw.totalPostsCount ?? raw.total_posts_count, 0)),
