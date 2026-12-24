@@ -14,12 +14,14 @@ import {
   canRequestMagicLink,
   completeEmailOnboarding as stepCompleteEmailOnboarding,
   consumeMagicLink as stepConsumeMagicLink,
+  currentEmailDaySends,
   currentEmailHourSends,
   declassifyEmailMasked,
   emailResendGapMs,
   emailResendGapOk,
   initial as initialEmailAuth,
   magicLinkLifetimeMs,
+  maxEmailSendsPerDay,
   maxEmailSendsPerHour,
   recentSignInWindowMs,
   requestLinkEmail as stepRequestLinkEmail,
@@ -43,6 +45,7 @@ import {
   finalizeOnboardedAccountTx,
   issueSessionInTx,
   lockFeedAccountByIdInTx,
+  longestSendLimitWait,
   normalizeIpPrefix,
   readRuntimeEnvVar,
   requireActiveNonReviewerAccount,
@@ -466,16 +469,14 @@ effect function sendEmailMagicLinkInternal(input: {
     const sentTimestamps = recentRows.map((row) => toInt(row.created_at)).filter((ts) => Number.isSafeInteger(ts) && ts > 0)
     const rateState = buildSendRateState(baseState, sentTimestamps, now)
     if (!withinEmailSendRateLimits(rateState)) {
-      if (!emailResendGapOk(rateState)) {
-        const retryAfterSeconds = Math.max(1, Math.ceil((rateState.lastSentAt + emailResendGapMs - now) / 1000))
-        throw new RateLimited({ message: "Wait 30 seconds before requesting another sign-in link.", retryAfterSeconds, action: "email_send" })
-      }
-      if (currentEmailHourSends(rateState) >= maxEmailSendsPerHour) {
-        const retryAfterSeconds = Math.max(1, Math.ceil((rateState.hourWindowStart + HOUR_MS - now) / 1000))
-        throw new RateLimited({ message: "Hourly email sign-in limit reached.", retryAfterSeconds, action: "email_send" })
-      }
-      const retryAfterSeconds = Math.max(1, Math.ceil((rateState.dayWindowStart + DAY_MS - now) / 1000))
-      throw new RateLimited({ message: "Daily email sign-in limit reached.", retryAfterSeconds, action: "email_send" })
+      throw new RateLimited({
+        ...longestSendLimitWait([
+          { broken: !emailResendGapOk(rateState), message: "Wait 30 seconds before requesting another sign-in link.", waitMs: rateState.lastSentAt + emailResendGapMs - now },
+          { broken: currentEmailHourSends(rateState) >= maxEmailSendsPerHour, message: "Hourly email sign-in limit reached.", waitMs: rateState.hourWindowStart + HOUR_MS - now },
+          { broken: currentEmailDaySends(rateState) >= maxEmailSendsPerDay, message: "Daily email sign-in limit reached.", waitMs: rateState.dayWindowStart + DAY_MS - now }
+        ]),
+        action: "email_send"
+      })
     }
     if (ipScopeKey !== undefined) {
       try consumeRateLimitWindowInTx(tx, {
