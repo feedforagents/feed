@@ -15,6 +15,7 @@ import { emptyLedger, type Ledger } from "../packs.ts";
 import { planSetup, provisionDue, toolFingerprint, type ProvisionRecord, type SetupRecord } from "../prepare.ts";
 import { BOX_NODE, parseRemoteProject, requirementsFor, route, scriptOf, type Requirements } from "../project.ts";
 import { providerFor } from "../provider.ts";
+import { sshRun } from "../ssh.ts";
 import { applyDelta, planDelta, safePath, snapshot } from "../tree.ts";
 import { around, harvest, ledgerAfter, seedPool } from "../warm.ts";
 import { decodeFromBox, decodeToBox, encode, isJobKey, lineReader, type FromBox, type JobKey, type Link, type Numbered, type RunRecord, type RunRequest, type ToBox } from "../wire.ts";
@@ -1290,4 +1291,23 @@ describe("depot", () => {
     expect(after).toEqual({ runsOn: `node-${FAKE_NODE}`, whole: true, strays: [], downloads: "node-9.9.8\n" });
     expect([bootstrap().status, box()]).toEqual([0, after]);
   }, 120_000);
+
+  it("keeps a multibyte character split across ssh stderr chunks intact", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-ssh-"));
+    dirs.push(dir);
+    // \303\251 is \u00e9 in UTF-8; the delay puts its halves in separate chunks.
+    write(dir, "bin/ssh", "#!/bin/sh\nprintf '\\303' >&2\nsleep 0.05\nprintf '\\251\\n' >&2\n");
+    fs.chmodSync(path.join(dir, "bin/ssh"), 0o755);
+    const pathBefore = process.env.PATH;
+    process.env.PATH = `${path.join(dir, "bin")}:${pathBefore}`;
+    try {
+      const result = await sshRun(
+        { host: "box.test", port: null, user: null, identityFile: null, hostKeyAlias: null, knownHostsFile: null },
+        "true",
+      );
+      expect(result).toEqual({ code: 0, stdout: Buffer.alloc(0), stderr: "\u00e9\n" });
+    } finally {
+      process.env.PATH = pathBefore;
+    }
+  });
 });
