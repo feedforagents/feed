@@ -56,7 +56,8 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function normalizeRelativeDir(value: unknown, field: string, source: string): string {
+/** A project-relative directory as the configuration stores it, or a refusal naming the field: what `init` writes must load back. */
+export function normalizeRelativeDir(value: unknown, field: string, source: string): string {
   if (typeof value !== "string" || !value.trim()) {
     throw new Error(`${source}: ${field} must be a non-empty relative path`);
   }
