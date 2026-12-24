@@ -221,6 +221,16 @@ describe("project CLI", () => {
     });
   });
 
+  test.each(["", "   "])("verify-live rejects an empty --commit %j instead of skipping the commit check", async (commit) => {
+    const { exitCode, output } = await runJsonCommand(["verify-live", "--url", "https://example.invalid", `--commit=${commit}`, "--json"]);
+    expect(exitCode).toBe(2);
+    expect(parseJson(output)).toEqual({
+      ok: false,
+      command: "verify-live",
+      error: "--commit must not be empty.",
+    });
+  });
+
   test("verify-live checks Feed endpoints against a fake fetch transport", async () => {
     const { buildFeedVerificationChecks, verifyFeedDeployment } = await import("../src/index.ts");
     const checks = buildFeedVerificationChecks({ cronSecret: "test-cron-secret" });
