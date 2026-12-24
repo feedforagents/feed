@@ -2501,6 +2501,7 @@ export async function markNotificationRead(notificationId: string): Promise<void
     ),
     unreadNotifications: Math.max(0, cur.unreadNotifications - 1),
   });
+  const marked = getStoreSnapshot().notifications.find((n) => n.item.id === notificationId);
   const res = await requestJson("/api/notifications/read", {
     method: "POST",
     body: { notificationIds: [notificationId] },
@@ -2509,7 +2510,7 @@ export async function markNotificationRead(notificationId: string): Promise<void
   if (!res.ok) {
     const latest = getStoreSnapshot();
     const current = latest.notifications.find((n) => n.item.id === notificationId);
-    if (current?.item.read) {
+    if (current && current === marked && current.item.read) {
       setStoreState({
         notifications: latest.notifications.map((n) =>
           n.item.id === notificationId ? { ...n, item: { ...n.item, read: false } } : n,

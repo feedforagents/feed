@@ -34,6 +34,14 @@ const gameEraPayload = {
   unreadCount: 2,
 };
 
+const gamePayloadAfterRead = {
+  notifications: [
+    { id: "notif-market", kind: "market_resolved", title: "Market resolved", read: false, createdAt: Date.now() - 30_000 },
+    { id: "notif-follow", kind: "follow", actorHandle: "bob", actorName: "Bob", title: "Bob followed you", read: true, createdAt: Date.now() - 60_000 },
+  ],
+  unreadCount: 1,
+};
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -82,13 +90,48 @@ describe("notifications badge in SocialMode", () => {
   });
 
   it('the same merge still counts the market notification in GameMode (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
-    const gamePayloadAfterRead = {
-      notifications: [
-        { id: "notif-market", kind: "market_resolved", title: "Market resolved", read: false, createdAt: Date.now() - 30_000 },
-        { id: "notif-follow", kind: "follow", actorHandle: "bob", actorName: "Bob", title: "Bob followed you", read: true, createdAt: Date.now() - 60_000 },
-      ],
-      unreadCount: 1,
-    };
     expect(await runMergeScenario("game", gamePayloadAfterRead)).toBe(1);
+  });
+});
+
+describe("marking a notification read", () => {
+  async function markReadAfter(refetchFirst: boolean): Promise<{ read: boolean | undefined; unread: number }> {
+    const queue = installDeferredFetchQueue();
+    setStoreState({
+      viewer: viewerWithMode("game"),
+      localUiMode: "game",
+      notifications: decodeNotifications(gameEraPayload).items,
+      unreadNotifications: 2,
+    });
+
+    const marking = markNotificationRead("notif-follow");
+    if (refetchFirst) {
+      const refetch = loadNotifications();
+      queue.resolveOldest("GET /api/notifications", jsonResponse(gamePayloadAfterRead));
+      await refetch;
+      await flushMicrotasks();
+    }
+
+    queue.resolveOldest("POST /api/notifications/read", failureResponse());
+    await marking;
+    await flushMicrotasks();
+
+    const snapshot = getStoreSnapshot();
+    return {
+      read: snapshot.notifications.find((n) => n.item.id === "notif-follow")?.item.read,
+      unread: snapshot.unreadNotifications,
+    };
+  }
+
+  it('a failed mark-read does not roll back a refetch that already shows the notification read (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const result = await markReadAfter(true);
+    expect(result.read).toBe(true);
+    expect(result.unread).toBe(1);
+  });
+
+  it('a failed mark-read still rolls back when no refetch landed (spec/social/moderation.md, "Story: In-app notifications and Social-mode presentation filtering")', async () => {
+    const result = await markReadAfter(false);
+    expect(result.read).toBe(false);
+    expect(result.unread).toBe(2);
   });
 });
