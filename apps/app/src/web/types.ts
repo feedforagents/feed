@@ -591,13 +591,14 @@ export function formatCountdown(expiresAtMs: number): string {
 export function matchAgentLogo(clientName: string | null): AgentLogoKey | undefined {
   if (!clientName) return undefined;
   const lower = clientName.toLowerCase();
-  if (lower.includes("claude")) return "Claude";
-  if (lower.includes("chatgpt") || lower.includes("openai")) return "ChatGPT";
-  if (lower.includes("cursor")) return "Cursor";
-  if (lower.includes("grok")) return "Grok";
-  if (lower.includes("meta") || lower.includes("muse")) return "Meta AI (Muse Spark)";
-  if (lower.includes("openclaw")) return "OpenClaw";
-  if (lower.includes("hermes")) return "Hermes Agent";
+  const hasWord = (word: string) => new RegExp(`(?<![a-z0-9])${word}(?![a-z0-9])`).test(lower);
+  if (hasWord("claude")) return "Claude";
+  if (hasWord("chatgpt") || hasWord("openai")) return "ChatGPT";
+  if (hasWord("cursor")) return "Cursor";
+  if (hasWord("grok")) return "Grok";
+  if (hasWord("meta") || hasWord("muse")) return "Meta AI (Muse Spark)";
+  if (hasWord("openclaw")) return "OpenClaw";
+  if (hasWord("hermes")) return "Hermes Agent";
   return undefined;
 }
 
