@@ -309,6 +309,18 @@ export function clearPersistedPendingAction(): void {
   }
 }
 
+function canonicalWatchlistItem(item: string): string {
+  const trimmed = item.trim();
+  if (trimmed.startsWith("perp:")) {
+    return `perp:${trimmed.slice("perp:".length).trim().toUpperCase()}`;
+  }
+  return trimmed;
+}
+
+function canonicalWatchlist(items: ReadonlyArray<string>): ReadonlyArray<string> {
+  return [...new Set(items.map(canonicalWatchlistItem).filter((item) => item !== "" && item !== "perp:"))];
+}
+
 function readWatchlist(): ReadonlyArray<string> {
   try {
     if (typeof localStorage === "undefined") return [];
@@ -316,15 +328,17 @@ function readWatchlist(): ReadonlyArray<string> {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === "string" && item.trim() !== "");
+    return canonicalWatchlist(
+      parsed.filter((item): item is string => typeof item === "string" && item.trim() !== ""),
+    );
   } catch {
     return [];
   }
 }
 
 export function toggleWatchlistItem(kind: "perp" | "prediction", ref: string): void {
-  const key = `${kind}:${kind === "perp" ? ref.toUpperCase() : ref}`;
-  const current = currentState.watchlist;
+  const key = canonicalWatchlistItem(`${kind}:${kind === "perp" ? ref.toUpperCase() : ref}`);
+  const current = canonicalWatchlist(currentState.watchlist);
   const exists = current.includes(key);
   const next = exists ? current.filter((item) => item !== key) : [...current, key];
   try {
