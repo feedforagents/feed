@@ -31,11 +31,16 @@ export function boatTypeFor(memoryBytes: number, cpus: number, maxType: BoatType
 /**
  * The types `boat new` tries, largest first: `preferred` capped at the largest
  * type the plan makes available, then each smaller available one down to
- * `default`. An empty `available` means the plan did not say: try them all.
+ * `default`. `preferred` is the smallest type that fits, not the cap: when
+ * the plan offers nothing at or below it, the smallest available type above
+ * it is still tried up to `cap`. Only a plan offering nothing at or below
+ * `cap` leaves nothing to try — larger types never lift the cap. An empty
+ * `available` means the plan did not say: try them all.
  */
-export function boatTypesToTry(preferred: BoatType, available: readonly BoatType[]): BoatType[] {
+export function boatTypesToTry(preferred: BoatType, available: readonly BoatType[], cap: BoatType = preferred): BoatType[] {
   const types = BOAT_TYPES.map((t) => t.type).filter((type) => !available.length || available.includes(type));
-  const top = types.findLast((type) => rank(type) <= rank(preferred)) ?? types[0]!;
+  const top = types.findLast((type) => rank(type) <= rank(preferred)) ?? types.find((type) => rank(type) <= rank(cap));
+  if (!top) return [];
   return types.filter((type) => type === top || (rank(type) < rank(top) && rank(type) >= rank("default"))).reverse();
 }
 
@@ -159,7 +164,7 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
   const stateOf = (value: unknown) => String(findKey(value, "state") ?? "");
   const typeOf = (value: unknown) => BOAT_TYPES.find((t) => t.type === findKey(value, "type"))?.type ?? null;
   /** The type this project wants, capped by `maxType` and by what the plan allows. */
-  const wantedType = async (want: BoxWant) => boatTypeFor(want.memoryBytes, want.cpus, boatTypesToTry(config.maxType ?? "xlarge", (await boatPlan()).available)[0]!);
+  const wantedType = async (want: BoxWant) => boatTypeFor(want.memoryBytes, want.cpus, boatTypesToTry(config.maxType ?? "xlarge", (await boatPlan()).available)[0] ?? config.maxType ?? "xlarge");
 
   /** Only when boat itself says the sandbox is deleted or failed for good, never on a transient error. */
   async function gone(id: string): Promise<boolean> {
@@ -215,7 +220,10 @@ export function boatProvider(name: string, config: Extract<ProviderConfig, { kin
     const template = entry?.kind === "boat" ? entry.templates?.[want.worktree.repoKey] : undefined;
     const label = `vs ${path.basename(want.worktree.path)} ${want.worktree.key.slice(-10)}`;
     // Plans refuse some sizes (xlarge needs $100/month, trials stop at default): step down until boat accepts one.
-    const types = boatTypesToTry(boatTypeFor(want.memoryBytes, want.cpus, config.maxType), (await boatPlan()).available);
+    const cap = config.maxType ?? "xlarge";
+    const preferred = boatTypeFor(want.memoryBytes, want.cpus, cap);
+    const types = boatTypesToTry(preferred, (await boatPlan()).available, cap);
+    if (!types.length) throw new Error(`boat plan offers no sandbox size at or below ${cap} (the cap this project set); raise maxType or the plan`);
     for (const type of types) {
       const spec = BOAT_TYPES[rank(type)]!;
       note(`creating boat sandbox (${type}: ${spec.cpus} vCPU, ${spec.memoryGb} GB${spec.rate ? `, ${spec.rate}x rate` : ""}${template ? `, from ${template}` : ""})`);
