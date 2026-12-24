@@ -2153,7 +2153,7 @@ export function decodeAdminReports(raw: unknown): ReadonlyArray<AdminReportRow> 
         createdAtLabel: createdAtMs > 0 ? formatTimeLabel(createdAtMs) : "just now",
       };
     })
-    .filter((r): r is AdminReportRow => r !== null);
+    .filter((r): r is AdminReportRow => r !== null && r.targetId !== "");
 }
 
 export function decodeAdminUsers(raw: unknown): ReadonlyArray<AdminUserRow> {
