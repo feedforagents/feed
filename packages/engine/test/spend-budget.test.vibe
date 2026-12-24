@@ -144,3 +144,19 @@ it.effect('A reservation its worker never settled turns uncertain after the TTL 
     )
   }
 }))
+
+it.effect('A configured daily budget too large for exact cents falls back to the default budget instead of an infinite cap (spec/engine/spendBudget.md, "Story: Enforce atomic budget reservations and reconciliation")', () => scoped(effect {
+  provide localStoreLayer({ kind: "pglite", file: undefined }) {
+    try migrateFeedSchema()
+    const { dayMs } = spendDays()
+    const previousBudget = setDailyBudgetUsd("1e308")
+    const overflow = try getDailySpendStatus(dayMs)
+    assert.strictEqual(overflow.dailyBudgetCents, 10_000)
+    assert.strictEqual(overflow.budgetMicros, 100_000_000)
+    setDailyBudgetUsd("2.5")
+    const ordinary = try getDailySpendStatus(dayMs + 1)
+    assert.strictEqual(ordinary.dailyBudgetCents, 250)
+    assert.strictEqual(ordinary.budgetMicros, 2_500_000)
+    restoreDailyBudgetUsd(previousBudget)
+  }
+}))
