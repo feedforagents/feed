@@ -181,3 +181,18 @@ it("does not change a parent count for a top-level post.created event (spec/soci
     thread: 1,
   });
 });
+
+it("counts only followed authors' top-level posts in the Following tab new-post banner (spec/social/moderation.md, \"Story: Block, mute, follow, and report users or posts\")", () => {
+  vi.stubGlobal("scrollY", 240);
+  setStoreState({ feedTab: "following", pendingNewPostCount: 0 });
+  const fetchMock = vi.mocked(fetch);
+  fetchMock.mockClear();
+  dispatchCreated({ postId: "stranger-root", authorId: "stranger", replyToPostId: null, isFollowingAuthor: false });
+  vi.stubGlobal("scrollY", 0);
+  dispatchCreated({ postId: "stranger-root-2", authorId: "stranger", replyToPostId: null, isFollowingAuthor: false });
+  expect(getStoreSnapshot().pendingNewPostCount).toBe(0);
+  expect(fetchMock.mock.calls.some(([input]) => (input instanceof Request ? input.url : input.toString()).includes("/api/feed"))).toBe(false);
+  vi.stubGlobal("scrollY", 240);
+  dispatchCreated({ postId: "friend-root", authorId: "friend", replyToPostId: null, isFollowingAuthor: true });
+  expect(getStoreSnapshot().pendingNewPostCount).toBe(1);
+});

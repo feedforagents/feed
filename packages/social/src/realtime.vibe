@@ -13,6 +13,7 @@ export type FeedRealtimeEvent =
       readonly quoteAuthorId?: string | null
       readonly createdAt: number
       readonly parentReplyCount?: number | null
+      readonly isFollowingAuthor?: boolean
     }
   | {
       readonly type: "post.deleted"
@@ -313,6 +314,21 @@ effect function runFailClosedLookup(lookup: boolean!unknown!never): boolean!! {
   return Exit.isSuccess(res) ? res.value : false
 }
 
+effect function viewerFollowsAuthor(
+  store: Store.Shape,
+  viewerId: string,
+  authorId: string
+): (boolean | null)!! {
+  const res = try exit(store.transaction(effect (tx: Tx) => {
+    const rows = try tx.query(
+      "SELECT EXISTS (SELECT 1 FROM feed_follows f WHERE f.follower_id = $1 AND f.target_id = $2) AS is_following",
+      [viewerId, authorId]
+    )
+    return Boolean(rows[0]?.is_following)
+  }))
+  return Exit.isSuccess(res) ? res.value : null
+}
+
 effect function visibleParentReplyCountForViewer(
   store: Store.Shape,
   parentPostId: string,
@@ -341,7 +357,13 @@ export effect function personalizePostDeletedEvent(
 ): FeedRealtimeEvent!! {
   if (event.type === "post.created") {
     const parentId = event.replyToPostId
-    if (parentId === null || parentId === "" || store === undefined) return event
+    if (store === undefined) return event
+    if (parentId === null || parentId === "") {
+      const viewerId = normalizeViewerId(viewerAccountId)
+      if (viewerId === undefined || event.authorId === viewerId) return event
+      const following = try viewerFollowsAuthor(store, viewerId, event.authorId)
+      return following === null ? event : { ...event, isFollowingAuthor: following }
+    }
     const viewerId = normalizeViewerId(viewerAccountId)
     const count = try visibleParentReplyCountForViewer(store, parentId, viewerId)
     if (count === null) return event
