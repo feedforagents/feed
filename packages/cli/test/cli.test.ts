@@ -1,4 +1,6 @@
 import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { commands, defineCommand, runCli, type CliIo } from "../src/index.ts";
@@ -123,6 +125,26 @@ describe("project CLI", () => {
     expect(missingParsed.ok).toBe(false);
     expect(missingParsed.command).toBe("status");
     expect(missingParsed.error).toContain("@repo/missing");
+  });
+
+  test("status reads a BOM-led manifest and skips a malformed package manifest", async () => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "feed-cli-status-"));
+    try {
+      fs.writeFileSync(path.join(rootDir, "package.json"), "\uFEFF{\"name\":\"bom-root\"}");
+      fs.mkdirSync(path.join(rootDir, "packages", "good"), { recursive: true });
+      fs.writeFileSync(path.join(rootDir, "packages", "good", "package.json"), "{\"name\":\"@repo/good\",\"scripts\":{\"build\":\"x\"}}");
+      fs.mkdirSync(path.join(rootDir, "packages", "bad"), { recursive: true });
+      fs.writeFileSync(path.join(rootDir, "packages", "bad", "package.json"), "{not json");
+      const recorder = createRecorder();
+      expect(await runCli({ argv: ["status", "--json"], commands, rootDir, cwd: rootDir, io: recorder.io })).toBe(0);
+      const parsed = parseJson(recorder.out()) as {
+        readonly data: { readonly project: string; readonly packages: readonly { readonly name: string }[] };
+      };
+      expect(parsed.data.project).toBe("bom-root");
+      expect(parsed.data.packages.map((pkg) => pkg.name)).toEqual(["@repo/good"]);
+    } finally {
+      fs.rmSync(rootDir, { recursive: true, force: true });
+    }
   });
 
   test("returns exit code 2 on unknown commands and unknown flags", async () => {

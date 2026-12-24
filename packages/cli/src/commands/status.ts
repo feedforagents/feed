@@ -18,7 +18,15 @@ interface WorkspaceStatus {
 
 function readJsonRecord(filePath: string): Record<string, unknown> | undefined {
   if (!fs.existsSync(filePath)) return undefined;
-  const parsed: unknown = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  let parsed: unknown;
+  try {
+    // A BOM-led manifest is the manifest it is; a malformed one names no
+    // package, like a non-object manifest below, instead of failing status
+    // for every other package in the workspace.
+    parsed = JSON.parse(fs.readFileSync(filePath, "utf8").replace(/^\uFEFF/, ""));
+  } catch {
+    return undefined;
+  }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
   return parsed as Record<string, unknown>;
 }
