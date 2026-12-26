@@ -701,12 +701,17 @@ export async function refreshViewerSurfaces(): Promise<void> {
   await Promise.all(tasks);
 }
 
+let playModeRequestSeq = 0;
+let playModeReplyFloor = 0;
+
 export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean> {
   const s = getStoreSnapshot();
   const prevMode = s.viewer ? s.viewer.uiMode : s.localUiMode;
   if (prevMode === nextMode) return true;
-  const leavingGameRoute = nextMode === "social" && (s.route === "Markets" || s.route === "Leaderboard" || s.walletView);
+  const reqSeq = ++playModeRequestSeq;
   if (!s.viewer) {
+    playModeReplyFloor = reqSeq;
+    const leavingGameRoute = nextMode === "social" && (s.route === "Markets" || s.route === "Leaderboard" || s.walletView);
     syncMachineUiMode(nextMode);
     persistUiMode(nextMode);
     if (leavingGameRoute) {
@@ -720,24 +725,31 @@ export async function setPlayMode(nextMode: "game" | "social"): Promise<boolean>
     await refreshViewerSurfaces();
     return true;
   }
+  const accountId = s.viewer.accountId;
   const res = await requestJson("/api/auth/mode", {
     method: "POST",
     body: { mode: nextMode },
     parse: passThrough,
   });
+  const current = getStoreSnapshot();
+  if (current.viewer?.accountId !== accountId || reqSeq < playModeReplyFloor) {
+    return false;
+  }
   if (!res.ok) {
     setErrorNotice(res.message);
     return false;
   }
+  playModeReplyFloor = reqSeq;
+  const leavingGameRoute = nextMode === "social" && (current.route === "Markets" || current.route === "Leaderboard" || current.walletView);
   syncMachineUiMode(nextMode);
   if (leavingGameRoute) {
     pushBrowserRoute("Home");
   }
   setStoreState({
     localUiMode: nextMode,
-    viewer: { ...s.viewer, uiMode: nextMode },
-    route: leavingGameRoute ? "Home" : s.route,
-    walletView: leavingGameRoute ? false : s.walletView,
+    viewer: { ...current.viewer, uiMode: nextMode },
+    route: leavingGameRoute ? "Home" : current.route,
+    walletView: leavingGameRoute ? false : current.walletView,
   });
   setStatusNotice(nextMode === "social" ? "Social mode enabled." : "Game mode enabled.");
   await refreshViewerSurfaces();
@@ -909,6 +921,7 @@ function clearAccountStateKeepingRoute(): void {
 }
 
 function clearAccountState(): void {
+  playModeReplyFloor = ++playModeRequestSeq;
   clearPersistedPendingAction();
   sendNav({ type: "signOutNav" });
   sendOnboarding({ type: "signOutOnboarding" });
